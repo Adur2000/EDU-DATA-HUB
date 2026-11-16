@@ -11,13 +11,14 @@ TASK_PRESETS = {
     "academic": {
         "label": "Academic Teacher",
         "short": "Academic Hub",
-        "description": "Marks, exams, results, classes and academic reports.",
+        "description": "Marks, exams, results, classes, lesson plans and academic reports.",
         "fields": [
             "can_upload_marks", "can_view_results", "can_manage_exams",
             "can_manage_classes", "can_manage_subjects", "can_manage_streams",
             "can_view_analytics", "can_view_timetable", "can_export_results",
             "can_upload_summary", "can_manage_approvals",
             "can_view_exam_results", "can_view_attendance_records",
+            "can_access_curriculum",
         ],
     },
     "sports": {
@@ -88,7 +89,14 @@ TASK_PRESETS = {
         "fields": [
             "can_upload_marks", "can_view_results", "can_mark_attendance",
             "can_view_exam_results", "can_view_attendance_records",
+            "can_access_curriculum",
         ],
+    },
+    "curriculum": {
+        "label": "Lesson Plans & Schemes",
+        "short": "Curriculum",
+        "description": "Curriculum planning, schemes of work and lesson plans.",
+        "fields": ["can_access_curriculum"],
     },
 }
 
@@ -121,3 +129,81 @@ def apply_task_permissions(permission, task):
     if changed:
         permission.save(update_fields=changed)
     return changed
+
+
+def apply_task_to_teacher(teacher, task):
+    """Apply a task to both a teacher's and their staff-record permissions.
+
+    A teacher is also a staff member, and the two portals resolve different
+    permission rows. Granting only one of them left the task missing from
+    the other workspace, so both are kept in step.
+    """
+    from results.models import StaffPermission, TeacherPermission
+
+    changed = []
+    perm, _ = TeacherPermission.objects.get_or_create(teacher=teacher)
+    changed += apply_task_permissions(perm, task)
+    staff = getattr(teacher, "staff_record", None)
+    if staff is not None:
+        staff_perm, _ = StaffPermission.objects.get_or_create(staff=staff)
+        changed += apply_task_permissions(staff_perm, task)
+    return changed
+
+
+def apply_task_to_staff(staff, task):
+    """Apply a task to a staff record and, when linked, their teacher row."""
+    from results.models import StaffPermission, TeacherPermission
+
+    changed = []
+    staff_perm, _ = StaffPermission.objects.get_or_create(staff=staff)
+    changed += apply_task_permissions(staff_perm, task)
+    if staff.teacher_id:
+        teacher_perm, _ = TeacherPermission.objects.get_or_create(teacher=staff.teacher)
+        changed += apply_task_permissions(teacher_perm, task)
+    return changed
+
+
+#: Friendly labels for the permission flags shown in the staff/teacher views.
+MODULE_FIELD_LABELS = {
+    "can_access_library": "Library",
+    "can_access_sports": "Sports & Clubs",
+    "can_access_transport": "Transport & Fleet",
+    "can_access_health": "Health & Medical",
+    "can_access_accommodation": "Accommodation",
+    "can_access_discipline": "Discipline",
+    "can_access_communication": "Communication",
+    "can_access_erp": "ERP & Operations",
+    "can_access_curriculum": "Curriculum",
+    "can_manage_hr": "HR & Payroll",
+    "can_manage_accountant": "Accountant Dashboard",
+    "can_manage_fees": "Fees",
+    "can_mark_attendance": "Attendance",
+    "can_view_results": "Results",
+    "can_upload_marks": "Marks Entry",
+}
+
+
+def matched_task_labels(permission):
+    """Task presets fully enabled on a permission row."""
+    if permission is None:
+        return []
+    labels = []
+    for preset in TASK_PRESETS.values():
+        if preset["fields"] and all(
+            getattr(permission, field, False) for field in preset["fields"]
+        ):
+            labels.append(preset["label"])
+    return labels
+
+
+def module_access_summary(permission):
+    """A short, human-readable list of the modules this person can open."""
+    if permission is None:
+        return ""
+    labels = []
+    for field, label in MODULE_FIELD_LABELS.items():
+        if getattr(permission, field, False) and label not in labels:
+            labels.append(label)
+    if not labels:
+        return "No additional module access"
+    return ", ".join(labels)

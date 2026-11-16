@@ -1,0 +1,134 @@
+{% extends "results/election_base.html" %}
+{% block page_title %} — Voting Monitor{% endblock %}
+{% block brand_sub %}Voting Monitor · {{ election.title }}{% endblock %}
+
+{% block content %}
+<div class="el-page-head">
+  <div>
+    <h1>📡 Student Voting Monitor</h1>
+    <div class="sub">
+      {{ election.title }} · Live view of class representatives casting learner ballots.
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'election_class_reps' election.id %}" class="el-btn el-btn-light">
+      <i class="bi bi-people me-1"></i>Class Reps
+    </a>
+    <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-primary">
+      <i class="bi bi-trophy me-1"></i>Full Results
+    </a>
+    <a href="{% url 'election_list' %}" class="el-btn el-btn-light">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+  </div>
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#1e1b4b,#4f46e5);">
+      <div class="ic"><i class="bi bi-people"></i></div>
+      <div class="lbl">Eligible Learners</div>
+      <div class="val">{{ eligible_students }}</div>
+      <div class="hint">Across assigned classes</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#0f766e,#14b8a6);">
+      <div class="ic"><i class="bi bi-check2-circle"></i></div>
+      <div class="lbl">Learners Voted</div>
+      <div class="val">{{ students_voted }}</div>
+      <div class="hint">At least one position</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#b45309,#f59e0b);">
+      <div class="ic"><i class="bi bi-list-check"></i></div>
+      <div class="lbl">Ballots Cast</div>
+      <div class="val">{{ total_ballots }}</div>
+      <div class="hint">All positions combined</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#15803d,#22c55e);">
+      <div class="ic"><i class="bi bi-person-badge"></i></div>
+      <div class="lbl">Teacher-Assisted</div>
+      <div class="val">{{ teacher_assisted }}</div>
+      <div class="hint">Cast from teacher portals</div>
+    </div>
+  </div>
+</div>
+
+<div class="el-card mb-3">
+  <div class="el-card-header"><i class="bi bi-diagram-3"></i> Progress by class</div>
+  <div class="table-responsive">
+    <table class="table el-table mb-0">
+      <thead>
+        <tr>
+          <th>Class</th>
+          <th>Representative Teacher</th>
+          <th>Learners</th>
+          <th>Voted</th>
+          <th>Ballots</th>
+          <th>Teacher-Assisted</th>
+          <th>Last Activity</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><strong style="font-size:.84rem;">{{ row.school_class }}</strong></td>
+          <td>
+            {% if row.teacher %}
+              <span class="el-badge b-count">{{ row.teacher_name }}</span>
+            {% else %}
+              <span style="font-size:.75rem;color:#b45309;">Not assigned</span>
+            {% endif %}
+          </td>
+          <td>{{ row.students }}</td>
+          <td><span class="el-badge b-live">{{ row.students_voted }}</span></td>
+          <td><span class="el-badge b-count">{{ row.ballots }}</span></td>
+          <td>{{ row.teacher_assisted }}</td>
+          <td style="font-size:.76rem;color:#64748b;">{{ row.last_vote|date:"M j, H:i"|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-5 text-muted">No classes found for this school.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="el-card">
+  <div class="el-card-header"><i class="bi bi-clock-history"></i> Recent learner ballots</div>
+  <div class="table-responsive">
+    <table class="table el-table mb-0">
+      <thead>
+        <tr>
+          <th>Learner</th>
+          <th>Class</th>
+          <th>Position</th>
+          <th>Candidate</th>
+          <th>Cast By</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for vote in recent_votes %}
+        <tr>
+          <td><strong style="font-size:.82rem;">{{ vote.student.name }}</strong></td>
+          <td style="font-size:.78rem;">{{ vote.student.student_class|default:"—" }}</td>
+          <td><span class="el-badge b-count">{{ vote.position|default:"General" }}</span></td>
+          <td>{{ vote.candidate.name }}</td>
+          <td style="font-size:.78rem;">
+            {% if vote.cast_by %}{{ vote.cast_by.get_full_name|default:vote.cast_by.username }}{% else %}—{% endif %}
+          </td>
+          <td style="font-size:.76rem;color:#64748b;">{{ vote.timestamp|date:"M j, Y H:i" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-5 text-muted">No learner ballots have been cast yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

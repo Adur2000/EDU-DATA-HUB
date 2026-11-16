@@ -20,6 +20,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from results.models import SchoolSubscription, School
 
@@ -169,14 +170,20 @@ def payment_settings(request):
     if subscription:
         if subscription.is_valid():
             status_badge = "Active"
-        elif subscription.plan_type == "expired" or (
-            subscription.end_date and str(subscription.end_date) < str(subscription.end_date)
-        ):
+        elif subscription.end_date and subscription.end_date < timezone.localdate():
             status_badge = "Expired"
-        else:
-            status_badge = "Inactive"
 
     renewal_settings, _ = SubscriptionRenewalSettings.objects.get_or_create(school=school)
+
+    # Human-readable plan name for the subscription summary card. Plans can be
+    # deleted (SET_NULL), so fall back to the stored plan_type label instead of
+    # showing an empty card.
+    plan_label = "No plan"
+    if subscription is not None:
+        plan_label = (
+            subscription.plan.name if subscription.plan_id
+            else subscription.get_plan_type_display()
+        )
 
     # Payments that arrived but matched no plan — surfaced as a professional
     # "no plan for that amount" popup + banner so the school knows their
@@ -193,6 +200,7 @@ def payment_settings(request):
     return render(request, "documentation/payment_settings.html", {
         "school": school,
         "subscription": subscription,
+        "plan_label": plan_label,
         "status_badge": status_badge,
         "history": history,
         "renewal_settings": renewal_settings,

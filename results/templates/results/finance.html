@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finance — EduData Hub Control Tower</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <style>
   /* Tab bar (same pattern as System Settings) */
   .ct-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;border-bottom:1px solid #1e2a44;padding-bottom:10px;}
@@ -59,7 +59,7 @@
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
-            {% include "partials/back_button.html" with theme="dark" fallback="/finance/" %}
+            {% include "partials/back_button.html" with theme="light" fallback="/finance/" %}
             <a class="ct-btn gold" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
         </div>
     </div>

@@ -6,11 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CEO Control Tower — EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
+<link rel="stylesheet" href="{% static 'css/control_tower_dashboard.css' %}?v=20261114">
 {% load static %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 </head>
-<body class="ct-body">
+<body class="ct-body ct-dashboard">
 {% include "partials/ct_bars.html" %}
 
 
@@ -19,12 +20,14 @@
 <!-- ================= MAIN ================= -->
 <main class="ct-main">
     <div class="ct-topbar">
-        <div>
-            <h1>🌍 CEO Control Tower</h1>
+        <div class="ct-topbar-title">
+            <div class="ct-title-line">
+                <h1>CEO Control Tower</h1>
+                <span class="ct-live">Live</span>
+            </div>
             <p class="sub">Live command center for every school in the system</p>
         </div>
         <div class="ct-tools">
-            <span class="ct-live">LIVE</span>
             <form method="GET" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <select name="period" class="ct-select" onchange="this.form.submit()">
                     <option value="all" {% if period == "all" %}selected{% endif %}>All time</option>
@@ -43,87 +46,107 @@
     </div>
 
     <!-- ============ KPI STRIP ============ -->
-    <div class="ct-kpi-grid">
-        <div class="ct-kpi" style="--ct-accent:#4c8dff;">
-            <div class="k-label">Total Schools</div>
+    <div class="ct-kpi-grid ct-dashboard-kpis">
+        <div class="ct-kpi" style="--ct-accent:#2563eb;">
+            <div class="k-label"><span class="k-ic">🏫</span> Total Schools</div>
             <div class="k-value">{{ total_schools }}</div>
             <div><span class="k-delta {% if active_schools >= inactive_schools %}up{% else %}down{% endif %}">
                 {{ active_schools }} active · {{ inactive_schools }} offline</span></div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#22c55e;">
-            <div class="k-label">Students</div>
+        <div class="ct-kpi" style="--ct-accent:#16a34a;">
+            <div class="k-label"><span class="k-ic">🎓</span> Students</div>
             <div class="k-value">{{ students_period }}</div>
             <div>{% if student_delta is not None %}<span class="k-delta {% if student_delta >= 0 %}up{% else %}down{% endif %}">
                 {{ student_delta|default:0 }} vs prev. period</span>{% else %}<span class="k-delta flat">all time</span>{% endif %}</div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#22d3ee;">
-            <div class="k-label">Teachers</div>
+        <div class="ct-kpi" style="--ct-accent:#0891b2;">
+            <div class="k-label"><span class="k-ic">👩‍🏫</span> Teachers</div>
             <div class="k-value">{{ teachers_period }}</div>
             <div><span class="k-delta flat">across all schools</span></div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#f5b942;">
-            <div class="k-label">Revenue</div>
+        <div class="ct-kpi" style="--ct-accent:#d97706;">
+            <div class="k-label"><span class="k-ic">💳</span> Revenue</div>
             <div class="k-value"><small>KES</small> {{ revenue_period|floatformat:0 }}</div>
             <div>{% if revenue_delta is not None %}<span class="k-delta {% if revenue_delta >= 0 %}up{% else %}down{% endif %}">
                 {{ revenue_delta|floatformat:0 }} vs prev. period</span>{% else %}<span class="k-delta flat">all time</span>{% endif %}</div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#22c55e;">
-            <div class="k-label">Attendance Rate</div>
+        <div class="ct-kpi" style="--ct-accent:#16a34a;">
+            <div class="k-label"><span class="k-ic">✅</span> Attendance Rate</div>
             <div class="k-value">{{ attendance_rate|floatformat:1 }}%</div>
             <div><span class="k-delta up">{{ present_count }} present</span></div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#4c8dff;">
-            <div class="k-label">Pass Rate</div>
+        <div class="ct-kpi" style="--ct-accent:#2563eb;">
+            <div class="k-label"><span class="k-ic">📊</span> Pass Rate</div>
             <div class="k-value">{{ pass_rate|floatformat:1 }}%</div>
             <div><span class="k-delta flat">avg marks {{ average_marks|floatformat:1 }}</span></div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#f5b942;">
-            <div class="k-label">Subscriptions</div>
+        <div class="ct-kpi" style="--ct-accent:#b45309;">
+            <div class="k-label"><span class="k-ic">🔁</span> Subscriptions</div>
             <div class="k-value">{{ active_subscriptions }}</div>
             <div><span class="k-delta {% if expired_subscriptions %}down{% else %}up{% endif %}">
                 {{ expired_subscriptions }} expired</span></div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#22d3ee;">
-            <div class="k-label">Active Users</div>
+        <div class="ct-kpi" style="--ct-accent:#0f766e;">
+            <div class="k-label"><span class="k-ic">🟢</span> Active Users</div>
             <div class="k-value">{{ active_users }}</div>
             <div><span class="k-delta flat">online now</span></div>
         </div>
     </div>
 
     <!-- ============ EXECUTIVE INSIGHTS ============ -->
-    <div class="ct-insights">
-        <span class="ct-insight"><span class="dot gold"></span>🏆 Top school: <b>{{ ai_insights.top_school }}</b></span>
-        <span class="ct-insight"><span class="dot red"></span>📉 Needs support: <b>{{ ai_insights.weakest_school }}</b></span>
-        <span class="ct-insight"><span class="dot emerald"></span>🚀 Fastest growing: <b>{{ ai_insights.highest_growth }}</b></span>
-        <span class="ct-insight"><span class="dot amber"></span>⚠️ At risk: <b>{{ ai_insights.schools_at_risk }}</b> school{{ ai_insights.schools_at_risk|pluralize }}</span>
-        <span class="ct-insight"><span class="dot cyan"></span>💰 Revenue forecast: <b>KES {{ ai_insights.revenue_forecast|floatformat:0 }}</b></span>
-        <span class="ct-insight"><span class="dot red"></span>⏳ Churn risk: <b>{{ expiring_30|length }}</b> subscription{{ expiring_30|length|pluralize }} expiring ≤30d</span>
+    <div class="ct-insights ct-dashboard-insights">
+        <div class="ct-insight gold">
+            <span class="dot gold"></span>
+            <div><span class="i-label">Top school</span><b>{{ ai_insights.top_school }}</b></div>
+        </div>
+        <div class="ct-insight red">
+            <span class="dot red"></span>
+            <div><span class="i-label">Needs support</span><b>{{ ai_insights.weakest_school }}</b></div>
+        </div>
+        <div class="ct-insight emerald">
+            <span class="dot emerald"></span>
+            <div><span class="i-label">Fastest growing</span><b>{{ ai_insights.highest_growth }}</b></div>
+        </div>
+        <div class="ct-insight amber">
+            <span class="dot amber"></span>
+            <div><span class="i-label">At risk</span><b>{{ ai_insights.schools_at_risk }} school{{ ai_insights.schools_at_risk|pluralize }}</b></div>
+        </div>
+        <div class="ct-insight cyan">
+            <span class="dot cyan"></span>
+            <div><span class="i-label">Revenue forecast</span><b>KES {{ ai_insights.revenue_forecast|floatformat:0 }}</b></div>
+        </div>
+        <div class="ct-insight red">
+            <span class="dot red"></span>
+            <div><span class="i-label">Churn risk</span><b>{{ expiring_30|length }} subscription{{ expiring_30|length|pluralize }} expiring ≤30d</b></div>
+        </div>
     </div>
 
     <!-- ============ CHARTS ============ -->
-    <div class="ct-chart-grid">
+    <div class="ct-dashboard-charts ct-dashboard-charts-main">
         <div class="ct-panel">
-            <h3>💰 Revenue Trend</h3>
+            <h3>Revenue Trend</h3>
             <p class="p-sub">KES collected per month</p>
             <div class="ct-chart"><canvas id="revenueChart"></canvas></div>
         </div>
         <div class="ct-panel">
-            <h3>👨‍🎓 Student Growth</h3>
+            <h3>Student Growth</h3>
             <p class="p-sub">Students added per month</p>
             <div class="ct-chart"><canvas id="studentChart"></canvas></div>
         </div>
         <div class="ct-panel">
-            <h3>📊 Subscription Mix</h3>
+            <h3>Subscription Mix</h3>
             <p class="p-sub">Plan types across all schools</p>
             <div class="ct-chart"><canvas id="planChart"></canvas></div>
         </div>
+    </div>
+    <div class="ct-dashboard-charts ct-dashboard-charts-secondary">
         <div class="ct-panel">
-            <h3>📅 Attendance by School</h3>
+            <h3>Attendance by School</h3>
             <p class="p-sub">% present</p>
             <div class="ct-chart"><canvas id="attendanceChart"></canvas></div>
         </div>
         <div class="ct-panel">
-            <h3>🎓 Pass Rate by School</h3>
+            <h3>Pass Rate by School</h3>
             <p class="p-sub">% marks ≥ 50</p>
             <div class="ct-chart"><canvas id="passChart"></canvas></div>
         </div>
@@ -131,16 +154,16 @@
 
     <!-- ============ TABS ============ -->
     <div class="ct-tabs">
-        <button class="ct-tab active" onclick="ctTab('overview', this)">🏫 School Leaderboard</button>
-        <button class="ct-tab" onclick="ctTab('finance', this)">💰 Finance</button>
-        <button class="ct-tab" onclick="ctTab('compliance', this)">🛡️ Compliance &amp; Operations</button>
-        <button class="ct-tab" onclick="ctTab('activity', this)">📜 Recent Activity</button>
+        <button class="ct-tab active" onclick="ctTab('overview', this)">School Leaderboard</button>
+        <button class="ct-tab" onclick="ctTab('finance', this)">Finance</button>
+        <button class="ct-tab" onclick="ctTab('compliance', this)">Compliance &amp; Operations</button>
+        <button class="ct-tab" onclick="ctTab('activity', this)">Recent Activity</button>
     </div>
 
     <!-- TAB: OVERVIEW / LEADERBOARD -->
     <div class="ct-tabpane active" id="pane-overview">
         <div class="ct-panel">
-            <h3>🏆 School Leaderboard</h3>
+            <h3>School Leaderboard</h3>
             <p class="p-sub">Ranked by average academic score — drill into any school to govern it.</p>
             <div class="ct-table-wrap">
                 <table class="ct-table">
@@ -189,7 +212,7 @@
     <!-- TAB: FINANCE -->
     <div class="ct-tabpane" id="pane-finance">
         <div class="ct-panel">
-            <h3>💰 Group Finance</h3>
+            <h3>Group Finance</h3>
             <p class="p-sub">Invoiced vs collected vs expenses per school (KES).</p>
             <div class="ct-table-wrap">
                 <table class="ct-table">
@@ -204,10 +227,10 @@
                         <tr>
                             <td><b>{{ f.school.name }}</b></td>
                             <td>{{ f.invoiced|floatformat:0 }}</td>
-                            <td style="color:#4ade80;">{{ f.collected|floatformat:0 }}</td>
-                            <td style="color:#fbbf24;">{{ f.balance|floatformat:0 }}</td>
+                            <td style="color:#15803d;">{{ f.collected|floatformat:0 }}</td>
+                            <td style="color:#b45309;">{{ f.balance|floatformat:0 }}</td>
                             <td>{{ f.expenses|floatformat:0 }}</td>
-                            <td style="color:{% if f.net >= 0 %}#4ade80{% else %}#f87171{% endif %};">{{ f.net|floatformat:0 }}</td>
+                            <td style="color:{% if f.net >= 0 %}#15803d{% else %}#b91c1c{% endif %};">{{ f.net|floatformat:0 }}</td>
                         </tr>
                         {% empty %}
                         <tr><td colspan="6" style="color:var(--ct-muted);padding:24px;">No finance data yet.</td></tr>
@@ -222,10 +245,10 @@
     <div class="ct-tabpane" id="pane-compliance">
         <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));">
             <div class="ct-panel">
-                <h3>⏳ Subscriptions expiring ≤ 30 days</h3>
+                <h3>Subscriptions expiring ≤ 30 days</h3>
                 <ul style="padding-left:18px;line-height:2;font-size:13.5px;">
                     {% for s, days in expiring_30 %}
-                    <li>{{ s.name }} — <b style="color:#f87171;">{{ days }} day{{ days|pluralize }} left</b>
+                    <li>{{ s.name }} — <b style="color:#b91c1c;">{{ days }} day{{ days|pluralize }} left</b>
                         <a class="ct-btn ghost" style="padding:2px 8px;font-size:11px;margin-left:6px;" href="{% url 'ceo_school_control' s.id %}">Renew</a></li>
                     {% empty %}
                     <li style="color:var(--ct-muted);">No subscriptions expiring in the next 30 days.</li>
@@ -233,13 +256,13 @@
                 </ul>
             </div>
             <div class="ct-panel">
-                <h3>⚠️ Operational Signals</h3>
+                <h3>Operational Signals</h3>
                 <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;">
-                    <span>🚌 Vehicles with insurance ≤ 30 days: <b style="color:{% if vehicle_risk %}#f87171{% else %}#4ade80{% endif %};">{{ vehicle_risk }}</b></span>
-                    <span>📚 Library books overdue: <b style="color:{% if library_overdue %}#fbbf24{% else %}#4ade80{% endif %};">{{ library_overdue }}</b></span>
+                    <span>🚌 Vehicles with insurance ≤ 30 days: <b style="color:{% if vehicle_risk %}#b91c1c{% else %}#15803d{% endif %};">{{ vehicle_risk }}</b></span>
+                    <span>📚 Library books overdue: <b style="color:{% if library_overdue %}#b45309{% else %}#15803d{% endif %};">{{ library_overdue }}</b></span>
                     <span>🏥 Health passport coverage: <b>{{ passport_coverage }}%</b></span>
-                    <span>🏫 Schools flagged at risk: <b style="color:#f87171;">{{ ai_insights.schools_at_risk }}</b></span>
-                    <span>⛔ Suspended schools: <b style="color:#f87171;">{{ suspended_count }}</b>
+                    <span>🏫 Schools flagged at risk: <b style="color:#b91c1c;">{{ ai_insights.schools_at_risk }}</b></span>
+                    <span>⛔ Suspended schools: <b style="color:#b91c1c;">{{ suspended_count }}</b>
                         {% for s in school_data %}{% if s.suspended %}<span class="ct-badge suspended">{{ s.school.name }}</span>{% endif %}{% endfor %}</span>
                 </div>
             </div>
@@ -249,7 +272,7 @@
     <!-- TAB: ACTIVITY -->
     <div class="ct-tabpane" id="pane-activity">
         <div class="ct-panel">
-            <h3>📜 Recent Activity</h3>
+            <h3>Recent Activity</h3>
             <p class="p-sub">Latest audit events across all schools.</p>
             <div class="ct-feed">
                 {% for a in activity_rows %}
@@ -279,9 +302,10 @@ function ctTab(name, btn) {
     document.getElementById('pane-' + name).classList.add('active');
 }
 
-Chart.defaults.color = '#8ea0bd';
-Chart.defaults.borderColor = 'rgba(30,42,68,0.8)';
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#e8eef5';
 Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+Chart.defaults.font.size = 10.5;
 
 var revenueMonths = {{ revenue_months_json|safe }};
 var revenueVals = {{ revenue_values_json|safe }};
@@ -295,8 +319,8 @@ new Chart(document.getElementById('revenueChart'), {
         datasets: [{
             label: 'Revenue (KES)',
             data: revenueVals,
-            borderColor: '#f5b942',
-            backgroundColor: 'rgba(245,185,66,0.15)',
+            borderColor: '#0f766e',
+            backgroundColor: 'rgba(15,118,110,0.10)',
             fill: true,
             tension: 0.35,
             pointRadius: 3,
@@ -312,8 +336,8 @@ new Chart(document.getElementById('studentChart'), {
         datasets: [{
             label: 'Students',
             data: studentVals,
-            borderColor: '#22c55e',
-            backgroundColor: 'rgba(34,197,94,0.15)',
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37,99,235,0.09)',
             fill: true,
             tension: 0.35,
             pointRadius: 3,
@@ -333,8 +357,8 @@ new Chart(document.getElementById('planChart'), {
         labels: Object.keys(planCounts),
         datasets: [{
             data: Object.values(planCounts),
-            backgroundColor: ['#22c55e', '#f5b942', '#6366f1', '#ef4444'],
-            borderColor: '#101a30',
+            backgroundColor: ['#0f766e', '#f59e0b', '#6366f1', '#ef4444'],
+            borderColor: '#ffffff',
             borderWidth: 3,
         }]
     },
@@ -361,7 +385,7 @@ new Chart(document.getElementById('attendanceChart'), {
         datasets: [{
             label: 'Attendance %',
             data: att,
-            backgroundColor: 'rgba(34,211,238,0.65)',
+            backgroundColor: 'rgba(8,145,178,0.62)',
             borderRadius: 6,
         }]
     },
@@ -381,7 +405,7 @@ new Chart(document.getElementById('passChart'), {
         datasets: [{
             label: 'Pass rate %',
             data: pas,
-            backgroundColor: 'rgba(99,102,241,0.7)',
+            backgroundColor: 'rgba(99,102,241,0.62)',
             borderRadius: 6,
         }]
     },

@@ -31,6 +31,7 @@ from results.models import (
 )
 from results.portal import (
     PortalBackend,
+    portal_nav,
     provision_parent_account,
     provision_student_account,
     provision_teacher_account,
@@ -58,6 +59,45 @@ def _mk_result(school, student, subject, exam, marks):
     return Result.objects.create(
         student=student, subject=subject, exam=exam, marks=marks, school=school,
     )
+
+
+class PortalSidebarOrderTests(TestCase):
+    """Teacher, parent and student portals share the admin's operating groups."""
+
+    def setUp(self):
+        self.school = _mk_school(code="ORDER", name="Order Academy")
+        self.cls = _mk_class(self.school)
+        self.student = _mk_student(self.school, self.cls, "S101", "Order Learner")
+        self.student_user = provision_student_account(self.student)
+        self.parent_user = provision_parent_account(self.student)
+        self.teacher_user = User.objects.create_user(
+            username="order_teacher", email="ot@order.test", password="x",
+            role="teacher", first_name="Order", last_name="Teacher",
+        )
+        self.teacher_user.school = self.school
+        self.teacher_user.save()
+        Teacher.objects.create(
+            school=self.school, full_name="Order Teacher",
+            email="ot@order.test", user=self.teacher_user,
+        )
+
+    def test_all_portals_use_the_same_group_order(self):
+        expected = [
+            "Academic & Admissions",
+            "Finance & Administration",
+            "Operations & Welfare",
+            "Engagement & Community",
+            "System & Support",
+        ]
+        for role, user in (
+            ("teacher", self.teacher_user),
+            ("parent", self.parent_user),
+            ("student", self.student_user),
+        ):
+            nav = portal_nav(role, user)
+            groups = list(dict.fromkeys(item["group"] for item in nav))
+            self.assertEqual(groups, expected, role)
+            self.assertNotIn("More", groups, role)
 
 
 class PortalAuthTests(TestCase):

@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
 
 from modules.sports.models import (
+    Certificate,
     Club,
     CoCurricularEvent,
     EquipmentItem,
@@ -23,6 +24,7 @@ from modules.sports.models import (
     TeamMember,
     Tournament,
 )
+from modules.sports.services import issue_certificates
 
 from .permissions import WRITE_ROLES, may_write
 from .services import record_audit
@@ -266,6 +268,162 @@ def create_equipment(request, organisation):
     return _back("equipment")
 
 
+def _certificate(organisation, raw_id):
+    """Resolve a certificate through the tenant scope, never by bare id."""
+    from .panels import scoped
+
+    raw_id = str(raw_id or "")
+    if not raw_id.isdigit():
+        return None
+    return scoped(Certificate, organisation).filter(pk=int(raw_id)).first()
+
+
+def _certificate_fields(request):
+    """Parsed, validated values shared by issuing and editing."""
+    category = request.POST.get("category") or "sports"
+    cert_type = request.POST.get("certificate_type") or "participation"
+    template = request.POST.get("template") or "institutional"
+    return {
+        "category": category if category in dict(Certificate.CATEGORY_CHOICES) else "sports",
+        "certificate_type": (cert_type if cert_type in dict(Certificate.CERT_TYPE_CHOICES)
+                             else "participation"),
+        "template": template if template in dict(Certificate.TEMPLATE_CHOICES)
+                    else "institutional",
+        "title": (request.POST.get("title") or "").strip()[:200],
+        "detail": (request.POST.get("detail") or "").strip()[:200],
+        "citation": (request.POST.get("citation") or "").strip(),
+        "signatory": (request.POST.get("signatory") or "").strip()[:120],
+        "date": parse_date(request.POST.get("date") or "") or timezone.localdate(),
+    }
+
+
+def issue_certificate(request, organisation):
+    """Issue one or more certificates to learners in this organisation's school."""
+    from results.models import Student
+
+    school = organisation.school
+    if school is None:
+        messages.error(
+            request,
+            "Link this organisation to a school before issuing certificates, "
+            "because every certificate belongs to a learner.",
+        )
+        return _back("certificates")
+    fields = _certificate_fields(request)
+    if not fields["title"]:
+        messages.error(request, "Choose or enter the activity the certificate is for.")
+        return _back("certificates")
+    student_ids = [sid for sid in request.POST.getlist("student_ids") if str(sid).isdigit()]
+    students = list(Student.objects.filter(school=school, pk__in=student_ids))
+    if not students:
+        messages.error(request, "Select at least one learner from this school.")
+        return _back("certificates")
+
+    created, skipped = issue_certificates(
+        school=school, students=students, issued_by=request.user, **fields,
+    )
+    if created:
+        record_audit(
+            organisation, request.user, "certificate.issued", target=created[0],
+            request=request,
+            detail={
+                "count": len(created),
+                "serials": ", ".join(cert.serial for cert in created[:8]),
+                "title": fields["title"],
+            },
+        )
+        suffix = (f" · {len(skipped)} already held this certificate and were skipped"
+                  if skipped else "")
+        messages.success(
+            request,
+            f"{len(created)} certificate{'s' if len(created) != 1 else ''} issued "
+            f"for {fields['title']}{suffix}.",
+        )
+    else:
+        messages.info(
+            request,
+            "Those learners already hold this certificate — nothing was duplicated.",
+        )
+    return _back("certificates")
+
+
+def update_certificate(request, organisation):
+    certificate = _certificate(organisation, request.POST.get("certificate_id"))
+    if certificate is None:
+        messages.error(request, "That certificate does not belong to this organisation.")
+        return _back("certificates")
+    fields = _certificate_fields(request)
+    if not fields["title"]:
+        messages.error(request, "A certificate needs an activity name.")
+        return _back("certificates")
+    for name, value in fields.items():
+        setattr(certificate, name, value)
+    certificate.save(update_fields=list(fields))
+    record_audit(
+        organisation, request.user, "certificate.updated", target=certificate,
+        request=request,
+        detail={"serial": certificate.serial, "title": certificate.title},
+    )
+    messages.success(request, f"Certificate {certificate.serial} updated.")
+    return _back("certificates")
+
+
+def revoke_certificate(request, organisation):
+    certificate = _certificate(organisation, request.POST.get("certificate_id"))
+    if certificate is None:
+        messages.error(request, "That certificate does not belong to this organisation.")
+        return _back("certificates")
+    if certificate.is_revoked:
+        messages.info(request, f"Certificate {certificate.serial} is already revoked.")
+        return _back("certificates")
+    certificate.revoked_at = timezone.now()
+    certificate.revoked_by = request.user
+    certificate.revoke_reason = (request.POST.get("reason") or "").strip()[:255]
+    certificate.save(update_fields=["revoked_at", "revoked_by", "revoke_reason"])
+    record_audit(
+        organisation, request.user, "certificate.revoked", target=certificate,
+        request=request,
+        detail={"serial": certificate.serial, "reason": certificate.revoke_reason},
+    )
+    messages.success(request, f"Certificate {certificate.serial} revoked; its public verification now shows revoked.")
+    return _back("certificates")
+
+
+def restore_certificate(request, organisation):
+    certificate = _certificate(organisation, request.POST.get("certificate_id"))
+    if certificate is None:
+        messages.error(request, "That certificate does not belong to this organisation.")
+        return _back("certificates")
+    if not certificate.is_revoked:
+        messages.info(request, f"Certificate {certificate.serial} is already active.")
+        return _back("certificates")
+    certificate.revoked_at = None
+    certificate.revoked_by = None
+    certificate.revoke_reason = ""
+    certificate.save(update_fields=["revoked_at", "revoked_by", "revoke_reason"])
+    record_audit(
+        organisation, request.user, "certificate.restored", target=certificate,
+        request=request, detail={"serial": certificate.serial},
+    )
+    messages.success(request, f"Certificate {certificate.serial} restored.")
+    return _back("certificates")
+
+
+def delete_certificate(request, organisation):
+    certificate = _certificate(organisation, request.POST.get("certificate_id"))
+    if certificate is None:
+        messages.error(request, "That certificate does not belong to this organisation.")
+        return _back("certificates")
+    serial = certificate.serial
+    record_audit(
+        organisation, request.user, "certificate.deleted", target=certificate,
+        request=request, detail={"serial": serial, "title": certificate.title},
+    )
+    certificate.delete()
+    messages.success(request, f"Certificate {serial} deleted from the register.")
+    return _back("certificates")
+
+
 def create_club(request, organisation):
     name = (request.POST.get("name") or "").strip()[:120]
     school = organisation.school
@@ -297,6 +455,11 @@ ACTIONS = {
     "create_event": create_event,
     "create_facility": create_facility,
     "create_equipment": create_equipment,
+    "issue_certificate": issue_certificate,
+    "update_certificate": update_certificate,
+    "revoke_certificate": revoke_certificate,
+    "restore_certificate": restore_certificate,
+    "delete_certificate": delete_certificate,
 }
 
 

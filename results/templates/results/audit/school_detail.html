@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ school.name }} Audit — EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <style>
   .lg-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
   .lg-upload{background:#052e16;color:#4ade80;} .lg-download{background:#1e3a8a;color:#93c5fd;}
@@ -111,7 +111,7 @@
         {% if module_rows %}
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;">
             {% for m in module_rows %}
-            <div style="background:#111c33;border-radius:10px;padding:12px 14px;">
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                     <small style="color:#8ea0bd;">{{ m.label }}</small>
                     <b style="color:#fff;">{{ m.total }}</b>

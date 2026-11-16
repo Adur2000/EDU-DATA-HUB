@@ -40,7 +40,7 @@
   <div class="table-responsive">
     <table class="table tr-table mb-0">
       <thead>
-        <tr><th>#</th><th>Name</th><th>Subjects</th><th>Phone</th><th>Email</th><th>Days Available</th><th>Action</th></tr>
+        <tr><th>#</th><th>Name</th><th>Subjects</th><th>Phone</th><th>Email</th><th>Login</th><th>Days Available</th><th>Action</th></tr>
       </thead>
       <tbody>
         {% for t in teachers %}
@@ -52,6 +52,16 @@
           </td>
           <td>{{ t.phone|default:"—" }}</td>
           <td>{{ t.email|default:"—" }}</td>
+          <td>
+            {% if t.user %}
+            <span class="badge bg-success bg-opacity-10 text-success" style="font-size:.78rem;">
+              <i class="bi bi-link-45deg"></i> {{ t.user.get_full_name|default:t.user.username }}
+            </span>
+            {% else %}
+            <span class="badge bg-warning bg-opacity-10 text-warning" style="font-size:.78rem;"
+                  title="Link a teacher login so this tutor can open the Tutor Portal">Not linked</span>
+            {% endif %}
+          </td>
           <td><span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:.8rem;">{{ t.days_available }} days</span></td>
           <td class="text-nowrap">
             <a class="btn btn-light btn-sm" title="Edit teacher"
@@ -65,7 +75,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="7" class="text-center text-muted py-5">
+        <tr><td colspan="8" class="text-center text-muted py-5">
           <i class="bi bi-person-video3" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
           No teachers yet. Click <strong>Add Teacher</strong> to get started.
         </td></tr>
@@ -102,6 +112,16 @@
             <div class="col-md-6">
               <label class="form-label fw-semibold">Days Available</label>
               <input type="number" name="days_available" class="form-control" min="0" placeholder="e.g. 5">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Teacher login <small class="text-muted">(links this tutor to the Tutor Portal)</small></label>
+              <select name="login_user" class="form-select">
+                <option value="">No login linked yet</option>
+                {% for a in teacher_accounts %}
+                <option value="{{ a.pk }}">{{ a.get_full_name|default:a.username }}{% if a.email %} · {{ a.email }}{% endif %}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Choose the teacher account this tutor uses to sign in. Linking grants the normal teaching sections; finance and Admin Room access stay off.</div>
             </div>
             <div class="col-12">
               <label class="form-label fw-semibold">Subjects <small class="text-muted">(hold Ctrl/Cmd for multiple)</small></label>
@@ -148,6 +168,16 @@
             <div class="col-md-6">
               <label class="form-label fw-semibold">Days Available</label>
               <input type="number" name="days_available" class="form-control" min="0" value="{{ edit_teacher.days_available }}">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Teacher login <small class="text-muted">(links this tutor to the Tutor Portal)</small></label>
+              <select name="login_user" class="form-select">
+                <option value="">No login linked</option>
+                {% for a in teacher_accounts %}
+                <option value="{{ a.pk }}" {% if edit_teacher.user_id == a.pk %}selected{% endif %}>{{ a.get_full_name|default:a.username }}{% if a.email %} · {{ a.email }}{% endif %}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Saving with a login links the Tutor Portal immediately. Finance and Admin Room access stay controlled in the Admin Room.</div>
             </div>
             <div class="col-12">
               <label class="form-label fw-semibold">Subjects <small class="text-muted">(hold Ctrl/Cmd for multiple)</small></label>

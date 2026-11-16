@@ -1,0 +1,513 @@
+{% include "edusport/panels/generic.html" %}
+
+<style>
+  .cert-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px;border-bottom:1px solid var(--es-line);padding-bottom:11px}
+  .cert-toolbar .spacer{flex:1}
+  .cert-tab{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--es-line-strong);background:var(--es-surface);color:var(--es-body);border-radius:var(--es-radius-sm);padding:9px 14px;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;text-decoration:none}
+  .cert-tab:hover{border-color:var(--es-blue);color:var(--es-blue)}
+  .cert-tab.is-active{background:var(--es-navy);border-color:var(--es-navy);color:#fff}
+  .cert-tab-panel[hidden]{display:none}
+  .cert-preview-stage{background:#eef3f8;border:1px solid var(--es-line);border-radius:var(--es-radius);padding:18px;overflow-x:auto}
+  .cert-preview-note{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .cert-preview-note p{margin:3px 0 0;font-size:.8rem;color:var(--es-muted)}
+  body.dark-mode .cert-preview-stage{background:#0f1c2e}
+  .cert-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.8fr);gap:16px;margin-bottom:16px}
+  .cert-card .es-card-head{margin-bottom:14px}
+  .cert-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px}
+  .cert-form .full{grid-column:1/-1}
+  .cert-form .es-field select[multiple]{min-height:128px;padding:7px}
+  .cert-form .es-field select[multiple] option{padding:5px 6px;border-radius:4px}
+  .cert-form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+  .cert-students-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .cert-verify{display:flex;gap:7px;margin-top:10px}
+  .cert-verify input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--es-line-strong);border-radius:var(--es-radius-sm);background:var(--es-surface);color:var(--es-ink);font:inherit;font-size:.84rem}
+  .cert-trail{list-style:none;margin:14px 0 0;padding:0}
+  .cert-trail li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--es-line)}
+  .cert-trail li:last-child{border-bottom:0}
+  .cert-trail b{display:block;font-size:.78rem;color:var(--es-ink)}
+  .cert-trail small{display:block;color:var(--es-muted);font-size:.72rem;margin-top:2px}
+  .cert-trail .when{white-space:nowrap;color:var(--es-muted);font-size:.7rem}
+  .cert-filter{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .cert-filter input,.cert-filter select{padding:8px 10px;border:1px solid var(--es-line-strong);border-radius:var(--es-radius-sm);background:var(--es-surface);color:var(--es-ink);font:inherit;font-size:.8rem}
+  .cert-filter input[type="text"]{min-width:210px}
+  .cert-row-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center;min-width:250px}
+  .cert-row-actions form{display:inline}
+  .cert-serial{font-family:var(--es-mono);font-size:.74rem;white-space:nowrap}
+  .cert-title{display:block;font-weight:700;color:var(--es-ink)}
+  .cert-meta{display:block;color:var(--es-muted);font-size:.73rem;margin-top:2px}
+  .cert-state{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;font-weight:800}
+  .cert-state i{width:7px;height:7px;border-radius:50%;background:var(--es-emerald);display:inline-block}
+  .cert-state.revoked{color:var(--es-danger)}
+  .cert-state.revoked i{background:var(--es-danger)}
+  .cert-pager{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  .cert-pager .pages{color:var(--es-muted);font-size:.76rem}
+  .cert-empty{padding:26px 16px;text-align:center;color:var(--es-muted);font-size:.84rem}
+  .cert-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  .cert-modal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:14px}
+  .cert-modal-grid .full{grid-column:1/-1}
+  @media(max-width:900px){.cert-grid{grid-template-columns:1fr}}
+  @media(max-width:640px){.cert-tab{padding:8px 10px;font-size:.76rem}}
+</style>
+
+<div class="cert-toolbar" role="tablist" aria-label="Certification Centre sections">
+  <a class="cert-tab is-active" href="#issue-certificate" data-cert-tab-target="cert-issue" role="tab" aria-selected="true">＋ Issue &amp; generate</a>
+  <a class="cert-tab" href="#certificate-preview" data-cert-tab-target="cert-preview" role="tab" aria-selected="false">👁️ Preview certificate design</a>
+  <a class="cert-tab" href="#certificate-register" data-cert-tab-target="cert-register" role="tab" aria-selected="false">📜 Certificate register</a>
+  <span class="spacer"></span>
+  {% if not panel.can_write %}<span class="es-badge">Read-only access</span>{% endif %}
+</div>
+
+<div class="cert-tab-panel" id="cert-issue" role="tabpanel">
+{% if not panel.has_school %}
+<div class="es-alert warning">Link this organisation to a school from Control Tower before issuing certificates — every certificate belongs to a learner.</div>
+{% endif %}
+
+<div class="cert-grid">
+  <div class="es-card cert-card" id="issue-certificate">
+    <div class="es-card-head">
+      <div>
+        <h2>🖊️ Generate and issue certificates</h2>
+        <p class="es-note" style="margin-top:3px">Issue one or many at once. Learners who already hold the same certificate are skipped, never duplicated.</p>
+      </div>
+    </div>
+    {% if panel.can_write %}
+    <form class="cert-form" method="post" action="?panel=certificates" id="cert-issue-form">
+      {% csrf_token %}
+      <input type="hidden" name="panel" value="certificates">
+      <input type="hidden" name="action" value="issue_certificate">
+      <div class="es-field">
+        <label for="cert-category">Category</label>
+        <select name="category" id="cert-category">
+          {% for value, label in panel.category_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="es-field">
+        <label for="cert-type">Certificate type</label>
+        <select name="certificate_type" id="cert-type">
+          {% for value, label in panel.cert_type_choices %}<option value="{{ value }}" {% if value == 'participation' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="es-field full">
+        <label for="cert-activity">Activity / event</label>
+        <select id="cert-activity">
+          <option value="">— choose a team, event, tournament or club —</option>
+          {% for activity in panel.activities %}<option value="{{ activity.value }}" data-category="{{ activity.category }}">{{ activity.label }}</option>{% endfor %}
+        </select>
+        <input name="title" id="cert-title" required maxlength="200" placeholder="…or type the activity name" autocomplete="off">
+      </div>
+      <div class="es-field">
+        <label for="cert-detail">Achievement / detail</label>
+        <input name="detail" id="cert-detail" maxlength="200" placeholder="e.g. Champions · undefeated season">
+      </div>
+      <div class="es-field">
+        <label for="cert-date">Issue date</label>
+        <input type="date" name="date" id="cert-date" value="{{ panel.today|date:'Y-m-d' }}">
+      </div>
+      <div class="es-field">
+        <label for="cert-template">Design</label>
+        <select name="template" id="cert-template">
+          {% for value, label in panel.template_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="es-field">
+        <label for="cert-signatory">Authorised signatory</label>
+        <input name="signatory" id="cert-signatory" maxlength="120" placeholder="e.g. Principal J. Otieno">
+      </div>
+      <div class="es-field full">
+        <label for="cert-citation">Citation <span style="font-weight:500;text-transform:none;letter-spacing:0">(optional — printed on the certificate)</span></label>
+        <textarea name="citation" id="cert-citation" rows="2" placeholder="A short line printed on the certificate"></textarea>
+      </div>
+      <div class="es-field full">
+        <div class="cert-students-head">
+          <label for="cert-students">Learners</label>
+          <label class="es-check" style="font-size:.74rem;padding:0">
+            <input type="checkbox" data-cert-select-all> Select all
+          </label>
+        </div>
+        <select name="student_ids" id="cert-students" multiple size="8" required>
+          {% for student in panel.students %}<option value="{{ student.pk }}">{{ student.name }} ({{ student.student_id }})</option>{% empty %}<option value="" disabled>No learners found in this school.</option>{% endfor %}
+        </select>
+        <span class="es-help">Ctrl/Cmd-click to choose several learners.</span>
+      </div>
+      <div class="full cert-form-actions">
+        <button type="submit" class="es-btn primary">Issue certificates</button>
+        <button type="button" class="es-btn ghost" data-cert-preview-open>Preview design</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="es-note">You can inspect and verify certificates, but your role cannot issue or change them.</p>
+    {% endif %}
+  </div>
+
+  <div class="es-card cert-card">
+    <div class="es-card-head"><h2>🔎 Verification desk</h2></div>
+    <p class="es-note" style="margin-top:0">Every serial is unique and can be checked without signing in.</p>
+    <form class="cert-verify" data-cert-verify-form>
+      <input name="serial" placeholder="EDH-SPT-2026-000001" aria-label="Certificate serial" autocomplete="off">
+      <button class="es-btn dark sm" type="submit">Verify</button>
+    </form>
+    <p class="es-note">A revoked or unknown serial is shown as not valid; a valid serial shows only the details printed on the certificate.</p>
+    <div class="es-card-head" style="margin-top:16px;margin-bottom:0"><h2 style="font-size:.82rem">Recent certificate activity</h2></div>
+    <ul class="cert-trail">
+      {% for entry in panel.certificate_trail %}
+      <li>
+        <span>
+          <b>{{ entry.action|cut:"certificate."|title }}</b>
+          <small>{{ entry.detail_summary }}</small>
+        </span>
+        <span class="when">{{ entry.created_at|date:"d M · H:i" }}<br>{{ entry.actor.get_full_name|default:entry.actor.username|default:"System" }}</span>
+      </li>
+      {% empty %}
+      <li><span class="es-note">No certificate actions have been recorded yet.</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+</div>
+
+<div class="cert-tab-panel" id="cert-preview" role="tabpanel">
+  <div class="es-card cert-card">
+    <div class="cert-preview-note">
+      <div>
+        <h2>👁️ Certificate design preview</h2>
+        <p>This is a live sample using the current form values — nothing is issued until you click <strong>Issue certificates</strong>.</p>
+      </div>
+      <button type="button" class="es-btn ghost sm" data-cert-preview-refresh>↻ Refresh from form</button>
+    </div>
+    <div class="cert-preview-stage" id="cert-preview-stage">
+      {% include "sports/certificate_design.html" with certificate=panel.preview.certificate school=panel.preview.school signatory=panel.preview.signatory crest_src=panel.preview.crest_src seal_src=panel.preview.seal_src trophy_src=panel.preview.trophy_src qr_src=panel.preview.qr_src %}
+    </div>
+  </div>
+</div>
+
+<div class="cert-tab-panel" id="cert-register" role="tabpanel">
+<div class="es-card" id="certificate-register">
+  <div class="es-card-head">
+    <div>
+      <h2>📜 Certificate register</h2>
+      <p class="es-note" style="margin-top:3px">{{ panel.certificate_total }} certificate{{ panel.certificate_total|pluralize }} match this view.</p>
+    </div>
+    <form class="cert-filter" method="get">
+      <input type="hidden" name="panel" value="certificates">
+      <input type="text" name="q" value="{{ panel.query }}" placeholder="Search learner, activity or serial" aria-label="Search certificates">
+      <select name="category" aria-label="Category filter">
+        <option value="">All categories</option>
+        {% for value, label in panel.category_choices %}<option value="{{ value }}" {% if panel.selected_category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <select name="type" aria-label="Type filter">
+        <option value="">All types</option>
+        {% for value, label in panel.cert_type_choices %}<option value="{{ value }}" {% if panel.selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <select name="status" aria-label="Status filter">
+        <option value="">All statuses</option>
+        <option value="active" {% if panel.selected_status == 'active' %}selected{% endif %}>Active</option>
+        <option value="revoked" {% if panel.selected_status == 'revoked' %}selected{% endif %}>Revoked</option>
+      </select>
+      <button class="es-btn ghost sm" type="submit">Filter</button>
+      {% if panel.query or panel.selected_category or panel.selected_type or panel.selected_status %}<a class="es-btn-link" href="?panel=certificates">Clear</a>{% endif %}
+    </form>
+  </div>
+
+  {% if panel.certificate_page.object_list %}
+  <div class="es-table-wrap">
+    <table class="es-table">
+      <thead>
+        <tr><th>Learner &amp; certificate</th><th>Serial</th><th>Type</th><th>Issued</th><th>Status</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for certificate in panel.certificate_page %}
+        <tr>
+          <td>
+            <span class="cert-title">{{ certificate.student.name }}</span>
+            <span class="cert-meta">{{ certificate.title }}{% if certificate.detail %} · {{ certificate.detail }}{% endif %}</span>
+          </td>
+          <td><span class="cert-serial">{{ certificate.serial }}</span></td>
+          <td>{{ certificate.get_certificate_type_display }}<span class="cert-meta">{{ certificate.get_category_display }} · {{ certificate.get_template_display }}</span></td>
+          <td>{{ certificate.date|date:"d M Y" }}</td>
+          <td>
+            {% if certificate.is_revoked %}
+            <span class="cert-state revoked"><i></i>Revoked</span>
+            <span class="cert-meta">{{ certificate.revoked_at|date:"d M Y" }}{% if certificate.revoke_reason %} · {{ certificate.revoke_reason }}{% endif %}</span>
+            {% else %}
+            <span class="cert-state"><i></i>Active</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="cert-row-actions">
+              <a class="es-btn ghost sm" href="{% url 'module_sports:certificate_preview' certificate.pk %}">Preview</a>
+              <a class="es-btn ghost sm" href="{% url 'module_sports:certificate_pdf' certificate.pk %}" target="_blank" rel="noopener">PDF</a>
+              <a class="es-btn ghost sm" href="{% url 'module_sports:verify_certificate' certificate.serial %}" target="_blank" rel="noopener">Verify</a>
+              {% if panel.can_write %}
+              <button type="button" class="es-btn ghost sm" data-cert-edit
+                data-id="{{ certificate.pk }}"
+                data-title="{{ certificate.title }}"
+                data-type="{{ certificate.certificate_type }}"
+                data-category="{{ certificate.category }}"
+                data-template="{{ certificate.template }}"
+                data-date="{{ certificate.date|date:'Y-m-d' }}"
+                data-detail="{{ certificate.detail }}"
+                data-citation="{{ certificate.citation }}"
+                data-signatory="{{ certificate.signatory }}">Edit</button>
+              {% if certificate.is_revoked %}
+              <form method="post" action="?panel=certificates" onsubmit="return confirm('Restore certificate {{ certificate.serial|escapejs }}?');">
+                {% csrf_token %}<input type="hidden" name="panel" value="certificates"><input type="hidden" name="action" value="restore_certificate"><input type="hidden" name="certificate_id" value="{{ certificate.pk }}">
+                <button class="es-btn success sm" type="submit">Restore</button>
+              </form>
+              {% else %}
+              <button type="button" class="es-btn danger sm" data-cert-revoke data-id="{{ certificate.pk }}" data-serial="{{ certificate.serial }}">Revoke</button>
+              {% endif %}
+              <form method="post" action="?panel=certificates" onsubmit="return confirm('Delete certificate {{ certificate.serial|escapejs }} permanently? Revoke keeps the audit trail; delete does not.');">
+                {% csrf_token %}<input type="hidden" name="panel" value="certificates"><input type="hidden" name="action" value="delete_certificate"><input type="hidden" name="certificate_id" value="{{ certificate.pk }}">
+                <button class="es-btn ghost sm" type="submit" style="color:var(--es-danger)">Delete</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if panel.certificate_page.has_other_pages %}
+  <div class="cert-pager">
+    <span class="pages">Page {{ panel.certificate_page.number }} of {{ panel.certificate_page.paginator.num_pages }}</span>
+    <span>
+      {% if panel.certificate_page.has_previous %}<a class="es-btn ghost sm" href="?panel=certificates&page={{ panel.certificate_page.previous_page_number }}{% if panel.query %}&q={{ panel.query|urlencode }}{% endif %}{% if panel.selected_category %}&category={{ panel.selected_category }}{% endif %}{% if panel.selected_type %}&type={{ panel.selected_type }}{% endif %}{% if panel.selected_status %}&status={{ panel.selected_status }}{% endif %}">← Previous</a>{% endif %}
+      {% if panel.certificate_page.has_next %}<a class="es-btn ghost sm" href="?panel=certificates&page={{ panel.certificate_page.next_page_number }}{% if panel.query %}&q={{ panel.query|urlencode }}{% endif %}{% if panel.selected_category %}&category={{ panel.selected_category }}{% endif %}{% if panel.selected_type %}&type={{ panel.selected_type }}{% endif %}{% if panel.selected_status %}&status={{ panel.selected_status }}{% endif %}">Next →</a>{% endif %}
+    </span>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="cert-empty">
+    <strong style="display:block;color:var(--es-ink);margin-bottom:4px">No certificates match this view</strong>
+    Issue participation, achievement, leadership or championship certificates from the form above.
+  </div>
+  {% endif %}
+</div>
+</div>
+
+{% if panel.can_write %}
+<div class="es-modal" id="cert-edit-modal" role="dialog" aria-modal="true" aria-labelledby="cert-edit-title" hidden>
+  <div class="es-modal-card" style="max-width:720px">
+    <div class="es-modal-head">
+      <h2 id="cert-edit-title">Edit certificate</h2>
+      <button type="button" class="es-modal-close" data-cert-close aria-label="Close">×</button>
+    </div>
+    <form method="post" action="?panel=certificates">
+      {% csrf_token %}
+      <input type="hidden" name="panel" value="certificates">
+      <input type="hidden" name="action" value="update_certificate">
+      <input type="hidden" name="certificate_id" id="cert-edit-id">
+      <div class="cert-modal-grid">
+        <div class="es-field full"><label for="cert-edit-title-input">Activity / event</label><input name="title" id="cert-edit-title-input" required maxlength="200"></div>
+        <div class="es-field"><label for="cert-edit-category">Category</label><select name="category" id="cert-edit-category">{% for value, label in panel.category_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="es-field"><label for="cert-edit-type">Certificate type</label><select name="certificate_type" id="cert-edit-type">{% for value, label in panel.cert_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="es-field"><label for="cert-edit-template">Design</label><select name="template" id="cert-edit-template">{% for value, label in panel.template_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="es-field"><label for="cert-edit-date">Issue date</label><input type="date" name="date" id="cert-edit-date"></div>
+        <div class="es-field"><label for="cert-edit-signatory">Authorised signatory</label><input name="signatory" id="cert-edit-signatory" maxlength="120"></div>
+        <div class="es-field full"><label for="cert-edit-detail">Achievement / detail</label><input name="detail" id="cert-edit-detail" maxlength="200"></div>
+        <div class="es-field full"><label for="cert-edit-citation">Citation</label><textarea name="citation" id="cert-edit-citation" rows="2"></textarea></div>
+      </div>
+      <div class="cert-modal-actions">
+        <button type="button" class="es-btn ghost" data-cert-close>Cancel</button>
+        <button type="submit" class="es-btn primary">Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="es-modal" id="cert-revoke-modal" role="dialog" aria-modal="true" aria-labelledby="cert-revoke-title" hidden>
+  <div class="es-modal-card" style="max-width:520px">
+    <div class="es-modal-head">
+      <h2 id="cert-revoke-title">Revoke certificate</h2>
+      <button type="button" class="es-modal-close" data-cert-close aria-label="Close">×</button>
+    </div>
+    <form method="post" action="?panel=certificates">
+      {% csrf_token %}
+      <input type="hidden" name="panel" value="certificates">
+      <input type="hidden" name="action" value="revoke_certificate">
+      <input type="hidden" name="certificate_id" id="cert-revoke-id">
+      <p class="es-note" style="margin-top:10px">Certificate <strong id="cert-revoke-serial"></strong> will stay in the register and its public verification will show as revoked. You can restore it later.</p>
+      <div class="es-field" style="margin-top:14px"><label for="cert-revoke-reason">Reason <span style="font-weight:500;text-transform:none;letter-spacing:0">(optional)</span></label><textarea name="reason" id="cert-revoke-reason" rows="2" maxlength="255" placeholder="Why is this certificate being revoked?"></textarea></div>
+      <div class="cert-modal-actions">
+        <button type="button" class="es-btn ghost" data-cert-close>Cancel</button>
+        <button type="submit" class="es-btn danger">Revoke certificate</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  var sampleUrl = "{{ panel.sample_url|escapejs }}";
+  var verifyUrl = "{{ panel.verify_url_template|escapejs }}";
+
+  var previewStage = document.getElementById('cert-preview-stage');
+  var previewStyle = previewStage ? previewStage.querySelector('style') : null;
+  var previewStyleHtml = previewStyle ? previewStyle.outerHTML : '';
+  var previewTimer = null;
+
+  function previewParams() {
+    var form = document.getElementById('cert-issue-form');
+    if (!form) { return new URLSearchParams(); }
+    return new URLSearchParams({
+      template: form.querySelector('[name="template"]').value,
+      category: form.querySelector('[name="category"]').value,
+      certificate_type: form.querySelector('[name="certificate_type"]').value,
+      title: form.querySelector('[name="title"]').value || 'Inter-House Athletics 2026',
+      detail: form.querySelector('[name="detail"]').value || '',
+      citation: form.querySelector('[name="citation"]').value || '',
+      signatory: form.querySelector('[name="signatory"]').value || ''
+    });
+  }
+
+  function refreshPreview() {
+    if (!previewStage) { return; }
+    fetch(sampleUrl + '?' + previewParams().toString(), {
+      headers: {'X-Requested-With': 'XMLHttpRequest'}
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('preview'); }
+      return response.text();
+    }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var sheet = doc.querySelector('.crt-sheet');
+      if (sheet) { previewStage.innerHTML = previewStyleHtml + sheet.outerHTML; }
+    }).catch(function () {});
+  }
+
+  function activateTab(target, updateHash) {
+    document.querySelectorAll('[data-cert-tab-target]').forEach(function (button) {
+      var on = button.getAttribute('data-cert-tab-target') === target;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.cert-tab-panel').forEach(function (panel) {
+      panel.hidden = panel.id !== target;
+    });
+    if (target === 'cert-preview') { refreshPreview(); }
+    if (updateHash) {
+      var hash = target === 'cert-register' ? 'certificate-register'
+        : (target === 'cert-preview' ? 'certificate-preview' : 'issue-certificate');
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', '#' + hash);
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-cert-tab-target]').forEach(function (button) {
+    button.addEventListener('click', function (event) {
+      event.preventDefault();
+      activateTab(button.getAttribute('data-cert-tab-target'), true);
+    });
+  });
+  document.querySelectorAll('[data-cert-preview-open]').forEach(function (button) {
+    button.addEventListener('click', function () { activateTab('cert-preview', true); });
+  });
+  var previewRefresh = document.querySelector('[data-cert-preview-refresh]');
+  if (previewRefresh) { previewRefresh.addEventListener('click', refreshPreview); }
+
+  var hash = window.location.hash || '';
+  var initialTab = 'cert-issue';
+  if (hash.indexOf('certificate-register') !== -1) { initialTab = 'cert-register'; }
+  else if (hash.indexOf('certificate-preview') !== -1) { initialTab = 'cert-preview'; }
+  activateTab(initialTab, false);
+
+  var previewInputs = document.querySelectorAll('#cert-issue-form [name="template"], #cert-issue-form [name="category"], #cert-issue-form [name="certificate_type"], #cert-issue-form [name="title"], #cert-issue-form [name="detail"], #cert-issue-form [name="citation"], #cert-issue-form [name="signatory"]');
+  previewInputs.forEach(function (field) {
+    field.addEventListener('change', function () {
+      if (!document.getElementById('cert-preview').hidden) {
+        window.clearTimeout(previewTimer);
+        previewTimer = window.setTimeout(refreshPreview, 250);
+      }
+    });
+  });
+
+  var activity = document.getElementById('cert-activity');
+  var title = document.getElementById('cert-title');
+  if (activity && title) {
+    activity.addEventListener('change', function () {
+      if (activity.value) { title.value = activity.value; }
+    });
+    title.addEventListener('input', function () {
+      if (title.value !== activity.value) { activity.value = ''; }
+    });
+  }
+
+  var selectAll = document.querySelector('[data-cert-select-all]');
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      var select = document.getElementById('cert-students');
+      if (!select) { return; }
+      Array.prototype.forEach.call(select.options, function (option) {
+        if (!option.disabled) { option.selected = selectAll.checked; }
+      });
+    });
+  }
+
+  var verifyForm = document.querySelector('[data-cert-verify-form]');
+  if (verifyForm) {
+    verifyForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var serial = (verifyForm.querySelector('[name="serial"]').value || '').trim();
+      if (!serial) { return; }
+      window.open(verifyUrl.replace('__SERIAL__', encodeURIComponent(serial)), '_blank', 'noopener');
+    });
+  }
+
+  function openModal(id) {
+    var modal = document.getElementById(id);
+    if (!modal) { return; }
+    modal.hidden = false;
+    document.body.classList.add('es-modal-open');
+    var close = modal.querySelector('[data-cert-close]');
+    if (close) { close.focus(); }
+  }
+  function closeModals() {
+    document.querySelectorAll('#cert-edit-modal, #cert-revoke-modal').forEach(function (modal) {
+      modal.hidden = true;
+    });
+    document.body.classList.remove('es-modal-open');
+  }
+  document.querySelectorAll('[data-cert-close]').forEach(function (button) {
+    button.addEventListener('click', closeModals);
+  });
+  document.querySelectorAll('#cert-edit-modal, #cert-revoke-modal').forEach(function (modal) {
+    modal.addEventListener('click', function (event) {
+      if (event.target === modal) { closeModals(); }
+    });
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') { closeModals(); }
+  });
+
+  document.querySelectorAll('[data-cert-edit]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var set = function (name, value) {
+        var field = document.querySelector('#cert-edit-modal [name="' + name + '"]');
+        if (field) { field.value = value || ''; }
+      };
+      set('certificate_id', button.dataset.id);
+      set('title', button.dataset.title);
+      set('category', button.dataset.category);
+      set('certificate_type', button.dataset.type);
+      set('template', button.dataset.template);
+      set('date', button.dataset.date);
+      set('detail', button.dataset.detail);
+      set('citation', button.dataset.citation);
+      set('signatory', button.dataset.signatory);
+      openModal('cert-edit-modal');
+    });
+  });
+
+  document.querySelectorAll('[data-cert-revoke]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      document.getElementById('cert-revoke-id').value = button.dataset.id;
+      document.getElementById('cert-revoke-serial').textContent = button.dataset.serial;
+      document.getElementById('cert-revoke-reason').value = '';
+      openModal('cert-revoke-modal');
+    });
+  });
+})();
+</script>

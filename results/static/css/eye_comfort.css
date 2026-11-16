@@ -1,0 +1,302 @@
+/* ============================================================================
+   EduData Hub — low-glare default theme
+   ----------------------------------------------------------------------------
+   The default light theme now uses a soft sage/mist canvas and warm off-white
+   cards instead of pure white. Accents keep their brand meaning but are
+   slightly deeper and less luminous, reducing glare during long sessions.
+
+   Dark mode is untouched: the existing moon toggle still wins because these
+   overrides are scoped to :root and body:not(.dark-mode).
+   ========================================================================== */
+
+:root {
+    color-scheme: light;
+
+    /* Softer brand accents — same hierarchy, less screen glare. */
+    --brand-blue: #3f6f86;
+    --brand-blue-dark: #2d4c5c;
+    --brand-blue-secondary: #547f92;
+    --brand-blue-light: #e7eef0;
+
+    --brand-green: #4b7f68;
+    --brand-green-dark: #35604d;
+    --brand-green-secondary: #64917b;
+    --brand-green-light: #e8efe8;
+
+    --brand-primary: var(--brand-blue);
+    --brand-secondary: var(--brand-green);
+    --brand-ink: var(--brand-blue-dark);
+    --brand-blue-ink: #35657b;
+    --brand-green-ink: #356550;
+    --on-brand: #fbfcf8;
+
+    /* Canvas and surfaces */
+    --surface-page: #edf2ed;
+    --surface-card: #f7f9f4;
+    --surface-muted: #e7ede5;
+
+    --text-primary: #263631;
+    --text-secondary: #5c6f67;
+    --text-on-dark: #eef4ef;
+
+    --border-default: #d5dfd3;
+    --border-strong: #bccbb9;
+
+    /* Status colours: still distinguishable, never fluorescent. */
+    --status-success: #356b50;
+    --status-success-bg: #e2f0e4;
+    --status-warning: #8a5a12;
+    --status-warning-bg: #f8eedb;
+    --status-danger: #9b3a3a;
+    --status-danger-bg: #f6e4e2;
+    --status-info: #35657b;
+    --status-info-bg: #e3edf0;
+
+    --shadow-card: 0 2px 8px rgba(38, 54, 49, .055);
+    --shadow-elevated: 0 8px 24px rgba(38, 54, 49, .09);
+    --focus-ring: 0 0 0 3px rgba(63, 111, 134, .30);
+
+    /* Shared application shell */
+    --shell-bg: #edf2ed;
+    --shell-card: #f7f9f4;
+    --shell-soft: #f1f5ef;
+    --shell-line: #d8e2d6;
+    --shell-line-strong: #bfccbc;
+    --shell-ink: #263631;
+    --shell-muted: #5f726a;
+    --shell-teal: #3f7d6a;
+    --shell-teal-dark: #346555;
+    --shell-teal-soft: #e8f0e9;
+    --shell-sidebar: #142c2b;
+    --shell-sidebar-2: #102323;
+    --shell-shadow: 0 1px 2px rgba(38, 54, 49, .035), 0 6px 18px rgba(38, 54, 49, .04);
+
+    /* HR & payroll */
+    --hr-page: #edf2ed;
+    --hr-card: #f7f9f4;
+    --hr-line: #d8e2d6;
+    --hr-ink: #263631;
+    --hr-ink-2: #344c43;
+    --hr-muted: #5f726a;
+    --hr-teal: #3f7d6a;
+    --hr-teal-dark: #346555;
+    --hr-teal-soft: #e8f0e9;
+    --hr-blue: #3f6f86;
+    --hr-blue-soft: #e7eef0;
+    --hr-amber: #8a5a12;
+    --hr-amber-soft: #f8eedb;
+    --hr-rose: #9b3a3a;
+    --hr-rose-soft: #f6e4e2;
+    --hr-violet: #68538a;
+    --hr-violet-soft: #eee9f2;
+
+    /* Portal and self-contained module shells */
+    --navy-900: #173b3b;
+    --navy-800: #1d4746;
+    --navy-700: #285856;
+    --blue-600: #3f6f86;
+    --blue-500: #4d7e93;
+    --blue-100: #dde9ec;
+    --blue-50: #eaf1f2;
+    --ink: #263631;
+    --muted: #5f726a;
+    --line: #d8e2d6;
+    --bg: #edf2ed;
+    --card: #f7f9f4;
+    --green: #356b50;
+    --green-bg: #e2f0e4;
+    --amber: #8a5a12;
+    --amber-bg: #f8eedb;
+    --red: #9b3a3a;
+    --red-bg: #f6e4e2;
+    --navy: #173b3b;
+    --brand: var(--brand-blue);
+    --brand-dark: var(--brand-blue-dark);
+    --cyan: var(--brand-green);
+    --grad: linear-gradient(135deg, #3f6f86, #4b7f68);
+    --brand-grad: linear-gradient(135deg, #3f6f86, #4b7f68);
+}
+
+/* ── Base surfaces ──────────────────────────────────────────────────────── */
+body:not(.dark-mode) {
+    background: var(--surface-page);
+    color: var(--text-primary);
+}
+
+body:not(.dark-mode).app-shell,
+body:not(.dark-mode).portal {
+    background:
+        radial-gradient(900px 340px at 88% -12%, rgba(63, 125, 106, .07), transparent 64%),
+        radial-gradient(700px 300px at -10% 105%, rgba(63, 111, 134, .04), transparent 60%),
+        var(--shell-bg) !important;
+}
+
+body:not(.dark-mode) .user-bar {
+    background: rgba(247, 249, 244, .97) !important;
+    border-bottom: 1px solid var(--shell-line) !important;
+    box-shadow: 0 1px 2px rgba(38, 54, 49, .04) !important;
+}
+
+body:not(.dark-mode) .site-ticker {
+    background: linear-gradient(135deg, #1d3f3d, #3f7d6a) !important;
+}
+
+body:not(.dark-mode) .page-container,
+body:not(.dark-mode) .main,
+body:not(.dark-mode) .sap-main,
+body:not(.dark-mode) .portal-content {
+    background: transparent !important;
+}
+
+body:not(.dark-mode) .home-btn,
+body:not(.dark-mode) .theme-mini-btn {
+    background: #3f7d6a !important;
+    border-color: #3f7d6a !important;
+    color: #fbfcf8 !important;
+}
+
+body:not(.dark-mode) .home-btn:hover,
+body:not(.dark-mode) .theme-mini-btn:hover {
+    background: #346555 !important;
+}
+
+/* Tables and forms: soft paper instead of pure white. */
+body:not(.dark-mode) table {
+    background: var(--surface-card);
+    color: var(--text-primary);
+}
+
+body:not(.dark-mode) table th {
+    background: #e8eee5;
+    color: #3d5148;
+    border-color: var(--border-default);
+}
+
+body:not(.dark-mode) table td {
+    border-color: #e1e8df;
+}
+
+body:not(.dark-mode) input:not([type="checkbox"]):not([type="radio"]),
+body:not(.dark-mode) select,
+body:not(.dark-mode) textarea {
+    background: #fbfcf8;
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+body:not(.dark-mode) .profile-details {
+    background: var(--surface-card);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-elevated);
+}
+
+/* ── Cards that use the common shell/portal tokens ─────────────────────── */
+body:not(.dark-mode) .header,
+body:not(.dark-mode) .sap-pagehead,
+body:not(.dark-mode) .portal-header {
+    color: var(--text-primary);
+}
+
+body:not(.dark-mode) .ana-card,
+body:not(.dark-mode) .sap-card,
+body:not(.dark-mode) .sap-panel,
+body:not(.dark-mode) .page-card,
+body:not(.dark-mode) .panel-card,
+body:not(.dark-mode) .p-card,
+body:not(.dark-mode) .tp-card,
+body:not(.dark-mode) .tr-card,
+body:not(.dark-mode) .dash-card,
+body:not(.dark-mode) .card {
+    border-color: var(--border-default);
+}
+
+/* ── HR & payroll shell ─────────────────────────────────────────────────── */
+body:not(.dark-mode) .hr-layout {
+    background:
+        radial-gradient(900px 300px at 100% -10%, rgba(63, 125, 106, .06), transparent 65%),
+        var(--hr-page);
+}
+
+body:not(.dark-mode) .hr-panel,
+body:not(.dark-mode) .hr-kpi-card,
+body:not(.dark-mode) .hr-date-chip,
+body:not(.dark-mode) .hr-btn {
+    background: var(--hr-card);
+    border-color: var(--hr-line);
+}
+
+body:not(.dark-mode) .hr-panel-head {
+    border-bottom-color: #dfe7dd;
+}
+
+body:not(.dark-mode) .hr-table thead th {
+    background: #e8eee5;
+    color: #52675d;
+    border-bottom-color: var(--hr-line);
+}
+
+body:not(.dark-mode) .hr-table tbody td {
+    border-bottom-color: #e6ece3;
+    color: #3d5148;
+}
+
+body:not(.dark-mode) .hr-table tbody tr:hover td {
+    background: #f2f6ef;
+}
+
+body:not(.dark-mode) .hr-mini-stat {
+    background: #f3f7f0;
+    border-color: #e0e8dd;
+}
+
+body:not(.dark-mode) .hr-sub-sidebar {
+    background:
+        radial-gradient(320px 180px at 0% 0%, rgba(63, 125, 106, .18), transparent 70%),
+        linear-gradient(180deg, #122b2b 0%, #183b38 100%);
+}
+
+body:not(.dark-mode) .hr-sub-nav.hr-active {
+    background: linear-gradient(135deg, #3f7d6a, #4b8a72);
+    border-color: rgba(184, 226, 203, .24);
+}
+
+body:not(.dark-mode) .hr-btn.primary {
+    background: linear-gradient(135deg, #3f7d6a, #4b8a72);
+    border-color: #3f7d6a;
+    color: #fbfcf8;
+}
+
+/* ── Portal shell ───────────────────────────────────────────────────────── */
+body.portal .portal-header {
+    background: var(--navy-900);
+}
+
+body.portal .portal-sidebar {
+    background: linear-gradient(180deg, #122b2b 0%, #173b3b 100%);
+}
+
+body.portal .p-brand,
+body.portal .p-brand:hover {
+    background: #3f7d6a !important;
+    border-color: #3f7d6a !important;
+}
+
+/* ── Self-contained tuition / election shells ──────────────────────────── */
+body.app-shell .tr-sidebar {
+    --sidebar-bg: #142c2b;
+    --sidebar-accent: #3f7d6a;
+    --sidebar-hover: #1d3f3c;
+    box-shadow: 4px 0 22px rgba(20, 44, 43, .30);
+}
+
+body.app-shell .tr-nav a.active {
+    box-shadow: 0 6px 16px rgba(63, 125, 106, .30);
+}
+
+body.app-shell .el-header {
+    background: var(--navy);
+}
+
+body.app-shell .el-btn-primary {
+    box-shadow: 0 4px 14px rgba(63, 125, 106, .24);
+}

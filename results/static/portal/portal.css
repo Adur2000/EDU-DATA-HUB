@@ -716,24 +716,27 @@ body.portal-parent .portal-sidebar a.ps-item.active {
 
 /* ---------- Sidebar polish shared by every portal role ---------- */
 .portal-sidebar { width: 244px; border-right: 1px solid rgba(255, 255, 255, .06); }
-.ps-scroll { padding: 12px 10px 16px; }
+.ps-scroll { padding: 8px 8px 12px; }
 .ps-group { margin-bottom: 1px; }
 .ps-group > summary {
-  padding: 13px 10px 6px; font-size: 12px; font-weight: 600; letter-spacing: .01em;
+  padding: 9px 10px 3px; font-size: 10px; font-weight: 700;
+  letter-spacing: .09em; text-transform: uppercase;
+  border-top: 1px solid rgba(255, 255, 255, .08);
 }
+.ps-group:first-child > summary { border-top: 0; padding-top: 3px; }
 .portal-sidebar a.ps-item,
 body.portal-teacher .portal-sidebar a.ps-item {
-  min-height: 38px; padding: 0 10px; margin-bottom: 1px;
-  border-radius: 8px; font-size: 13px;
+  min-height: 32px; padding: 0 10px; margin-bottom: 1px;
+  border-radius: 8px; font-size: 12.5px;
 }
-.portal-sidebar a.ps-item .ps-ic { width: 18px; height: 18px; }
-.ps-ic-wrap { width: 18px; height: 18px; }
-.portal-sidebar .side-foot { padding: 12px 14px; }
+.portal-sidebar a.ps-item .ps-ic { width: 16px; height: 16px; }
+.ps-ic-wrap { width: 16px; height: 16px; }
+.portal-sidebar .side-foot { padding: 10px 14px; }
 .portal-sidebar .side-foot b { font-size: 12.5px; }
 
 /* Sidebar needs to stay usable at short viewport heights (laptop 768/800). */
 @media (max-height: 780px) {
-  .portal-sidebar a.ps-item, body.portal-teacher .portal-sidebar a.ps-item { min-height: 34px; }
-  .ps-group > summary { padding: 9px 10px 5px; }
-  .ps-scroll { padding-top: 8px; }
+  .portal-sidebar a.ps-item, body.portal-teacher .portal-sidebar a.ps-item { min-height: 30px; }
+  .ps-group > summary { padding: 7px 10px 2px; }
+  .ps-scroll { padding-top: 6px; }
 }

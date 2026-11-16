@@ -88,20 +88,30 @@ class SystemEventMiddleware:
 
 
 class ActiveUserMiddleware:
+    """Record the live presence heartbeat for every signed-in session."""
+
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        response = self.get_response(request)
         user = getattr(request, "user", None)
         if user is not None and getattr(user, "is_authenticated", False):
             session_key = request.session.session_key
             if session_key:
                 try:
+                    module = audit.module_for_request(request) or ""
                     ActiveSession.objects.update_or_create(
                         user=user,
                         session_key=session_key,
-                        defaults={"last_activity": _now(), "is_online": True},
+                        defaults={
+                            "last_activity": _now(),
+                            "is_online": True,
+                            "module": module[:40],
+                            "path": (request.path or "")[:255],
+                            "ip_address": request.META.get("REMOTE_ADDR"),
+                        },
                     )
                 except Exception:
                     pass
-        return self.get_response(request)
+        return response

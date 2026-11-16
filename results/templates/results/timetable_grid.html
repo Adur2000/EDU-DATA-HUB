@@ -11,7 +11,7 @@ body{
 
 /* ================= WRAPPER ================= */
 .wrapper{
-    max-width:1200px;
+    max-width:1240px;
     margin:auto;
     padding:20px;
     color:white;
@@ -23,7 +23,7 @@ body{
     justify-content:space-between;
     align-items:center;
     gap:12px;
-    margin-bottom:15px;
+    margin-bottom:12px;
     flex-wrap:wrap;
 }
 
@@ -50,11 +50,190 @@ body{
 .btn-blue{ background:#6366f1; }
 .btn-orange{ background:#f59e0b; }
 
+/* ================= BREAK LEGEND ================= */
+.break-legend{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    flex-wrap:wrap;
+    margin:0 0 10px;
+    padding:9px 12px;
+    border:1px solid rgba(255,255,255,.2);
+    border-radius:10px;
+    background:rgba(15,23,42,.24);
+    backdrop-filter:blur(4px);
+    font-size:10.5px;
+}
+.break-legend .legend-title{
+    font-size:9px;
+    font-weight:900;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:#cbd5e1;
+    margin-right:2px;
+}
+.legend-pill{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    padding:4px 8px;
+    border-radius:999px;
+    font-size:9.5px;
+    font-weight:900;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    color:#fff;
+    border:1px solid rgba(255,255,255,.22);
+}
+.legend-pill small{
+    font-size:8px;
+    font-weight:700;
+    letter-spacing:0;
+    opacity:.82;
+    text-transform:none;
+}
+.legend-pill::before{
+    content:"";
+    width:5px;
+    height:5px;
+    border-radius:50%;
+    background:rgba(255,255,255,.85);
+}
+.legend-pill.tea{background:#b45309;}
+.legend-pill.large{background:#4338ca;}
+.legend-pill.games{background:#047857;}
+.legend-pill.remedial{background:#475569;}
+.legend-note{
+    margin-left:auto;
+    color:#cbd5e1;
+    font-size:9.5px;
+    font-weight:600;
+}
+
+/* ================= EDIT BREAKS ================= */
+.break-settings{
+    margin:0 0 12px;
+    border:1px solid rgba(255,255,255,.22);
+    border-radius:10px;
+    background:rgba(15,23,42,.32);
+    overflow:hidden;
+}
+.break-settings summary{
+    list-style:none;
+    cursor:pointer;
+    padding:9px 13px;
+    font-size:10px;
+    font-weight:900;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:#e2e8f0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+.break-settings summary::-webkit-details-marker{display:none;}
+.break-settings summary::after{
+    content:"⌄";
+    margin-left:auto;
+    font-size:14px;
+    transition:transform .18s ease;
+}
+.break-settings[open] summary::after{transform:rotate(180deg);}
+.break-settings[open] summary{border-bottom:1px solid rgba(255,255,255,.12);}
+.break-settings-form{padding:11px 13px 13px;}
+.break-setting-row{
+    display:flex;
+    align-items:flex-end;
+    gap:10px;
+    flex-wrap:wrap;
+    padding:8px 9px;
+    margin-bottom:6px;
+    border-radius:7px;
+    background:rgba(255,255,255,.055);
+    border-left:3px solid #94a3b8;
+}
+.break-setting-row.tea{border-left-color:#f59e0b;}
+.break-setting-row.large{border-left-color:#6366f1;}
+.break-setting-row.games{border-left-color:#10b981;}
+.break-setting-row.remedial{border-left-color:#94a3b8;}
+.break-check{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    align-self:center;
+    width:22px;
+    height:22px;
+    flex:0 0 22px;
+}
+.break-check input{
+    width:15px;
+    height:15px;
+    accent-color:#10b981;
+    cursor:pointer;
+}
+.break-setting-name{
+    flex:1 1 120px;
+    font-size:10.5px;
+    font-weight:900;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    color:#e2e8f0;
+    padding-bottom:5px;
+}
+.break-time-field{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+    font-size:8px;
+    font-weight:800;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:#cbd5e1;
+}
+.break-time-field input{
+    min-height:32px;
+    padding:5px 7px;
+    border:1px solid rgba(255,255,255,.22);
+    border-radius:6px;
+    background:rgba(15,23,42,.58);
+    color:#fff;
+    font:inherit;
+    font-size:12px;
+    font-weight:700;
+    color-scheme:dark;
+}
+.break-settings-actions{
+    display:flex;
+    align-items:center;
+    gap:9px;
+    flex-wrap:wrap;
+    margin-top:9px;
+}
+.break-settings-actions button{
+    border:0;
+    border-radius:7px;
+    padding:8px 13px;
+    background:#10b981;
+    color:#fff;
+    font:inherit;
+    font-size:10px;
+    font-weight:900;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    cursor:pointer;
+}
+.break-settings-actions span{
+    font-size:9.5px;
+    color:#94a3b8;
+    font-weight:600;
+}
+
 /* ================= TABLE ================= */
 .card{
     background:white;
     border-radius:12px;
     overflow:auto;
+    box-shadow:0 12px 32px rgba(15,23,42,.22);
 }
 
 table{
@@ -63,24 +242,126 @@ table{
     min-width:760px;
 }
 
+.timetable{
+    table-layout:fixed;
+    min-width:1010px;
+}
+
+.timetable .day-col{width:92px;}
+.timetable .period-head,
+.timetable .cell{width:auto;min-width:74px;}
+.timetable .break-head,
+.timetable .break-cell{width:32px;min-width:32px;max-width:32px;padding:0;}
+
 @media(max-width:768px){
     .wrapper{padding:12px 10px;}
     .header h2{font-size:1.05rem;}
-    .cell{height:66px;}
-    th,td{padding:7px 6px;font-size:12px;}
-    .lesson{padding:5px;font-size:11px;}
+    .timetable{min-width:940px;}
+    .timetable .day-col{width:82px;}
+    th,td{padding:7px 5px;font-size:12px;}
+    .lesson{padding:4px;font-size:10px;}
+    .break-legend .legend-note{display:none;}
+    .break-setting-name{flex-basis:90px;}
 }
 
 th, td{
     border:1px solid #eee;
     text-align:center;
-    padding:10px;
+    padding:8px 6px;
     font-size:13px;
 }
 
 th{
     background:#0f172a;
     color:white;
+}
+
+.timetable thead th{height:96px;vertical-align:middle;}
+.timetable .day-col{position:sticky;left:0;z-index:3;}
+.timetable .day-cell{
+    position:sticky;
+    left:0;
+    z-index:2;
+    background:#f1f5f9;
+    color:#0f172a;
+    font-weight:800;
+}
+
+.period-head{
+    font-size:10.5px;
+    font-weight:800;
+    letter-spacing:.01em;
+}
+.period-time{display:inline-block;}
+.period-sep{display:inline-block;padding:0 1px;opacity:.55;font-size:9px;}
+
+/* ================= BREAK COLUMNS ================= */
+.break-head{
+    position:relative;
+    border-left:2px solid #fff !important;
+    border-right:2px solid #fff !important;
+    overflow:hidden;
+}
+.break-label{
+    display:inline-block;
+    writing-mode:vertical-rl;
+    text-orientation:mixed;
+    white-space:nowrap;
+    font-size:9px;
+    font-weight:900;
+    letter-spacing:1.35px;
+    line-height:1;
+    text-transform:uppercase;
+}
+.break-head.break-tea{background:linear-gradient(180deg,#b45309,#f59e0b);}
+.break-head.break-large{background:linear-gradient(180deg,#312e81,#4f46e5);}
+.break-head.break-games{background:linear-gradient(180deg,#047857,#10b981);}
+.break-head.break-remedial{
+    color:#334155;
+    background:repeating-linear-gradient(135deg,#f8fafc 0 6px,#e2e8f0 6px 12px);
+    border-left:2px dashed #94a3b8 !important;
+    border-right:2px dashed #94a3b8 !important;
+}
+
+/* One rowspan cell per break column: the band is continuous from Monday
+   through Friday instead of restarting at every weekday row. */
+.break-cell{
+    vertical-align:middle;
+    border-left:2px solid #fff;
+    border-right:2px solid #fff;
+    overflow:hidden;
+}
+.break-cell.break-tea{
+    background:linear-gradient(180deg,#fef3c7 0%,#fffbeb 46%,#fde68a 100%);
+    border-left-color:#f59e0b;
+    border-right-color:#f59e0b;
+}
+.break-cell.break-large{
+    background:linear-gradient(180deg,#e0e7ff 0%,#eef2ff 46%,#c7d2fe 100%);
+    border-left-color:#6366f1;
+    border-right-color:#6366f1;
+}
+.break-cell.break-games{
+    background:linear-gradient(180deg,#d1fae5 0%,#ecfdf5 46%,#a7f3d0 100%);
+    border-left-color:#10b981;
+    border-right-color:#10b981;
+}
+.break-cell.break-remedial{
+    background:repeating-linear-gradient(135deg,#f8fafc 0 8px,#e2e8f0 8px 16px);
+    border-left:2px dashed #94a3b8;
+    border-right:2px dashed #94a3b8;
+}
+.break-spine{
+    display:inline-block;
+    writing-mode:vertical-rl;
+    text-orientation:mixed;
+    white-space:nowrap;
+    font-size:9px;
+    font-weight:900;
+    letter-spacing:2px;
+    line-height:1;
+    text-transform:uppercase;
+    color:rgba(15,23,42,.42);
 }
 
 .time{
@@ -91,25 +372,38 @@ th{
 
 /* ================= CELL ================= */
 .cell{
-    height:80px;
+    height:76px;
     vertical-align:top;
+    padding:4px 3px;
 }
 
 /* ================= LESSON ================= */
 .lesson{
     background:#1e3c72;
     color:white;
-    padding:6px;
-    border-radius:6px;
-    font-size:12px;
-    margin:3px 0;
+    padding:5px 4px;
+    border-radius:5px;
+    font-size:10.5px;
+    line-height:1.3;
+    margin:2px 0;
     cursor:pointer;
     transition:0.2s;
+    overflow-wrap:anywhere;
 }
+
+.lesson strong{
+    display:block;
+    font-size:10.8px;
+    line-height:1.2;
+    margin-bottom:2px;
+}
+.lesson-meta,
+.lesson-teacher{display:block;font-size:9.5px;line-height:1.25;}
+.lesson-teacher{opacity:.72;margin-top:2px;}
 
 .lesson:hover{
     background:#0f2a55;
-    transform:scale(1.03);
+    transform:translateY(-1px);
 }
 
 </style>
@@ -157,20 +451,76 @@ th{
     {% if not timetable %}
     <p class="empty-note">{% if teacher_view %}No lessons have been assigned to you yet.{% else %}No lessons yet — add one or use Auto Generate.{% endif %}</p>
     {% endif %}
-        
+
+    {% if has_active_breaks %}
+    <div class="break-legend" aria-label="Daily break structure">
+        <span class="legend-title">Daily rhythm</span>
+        {% for item in break_schedule %}
+            {% if item.active %}
+            <span class="legend-pill {{ item.kind }}">
+                {{ item.label }} <small>{{ item.start }}–{{ item.end }}</small>
+            </span>
+            {% endif %}
+        {% endfor %}
+        <span class="legend-note">Same breaks Monday–Friday · Remedial is optional per school</span>
+    </div>
+    {% endif %}
+
+    {% if can_edit_breaks %}
+    <details class="break-settings" id="break-settings" {% if breaks_saved %}open{% endif %}>
+        <summary>⚙ Edit break times</summary>
+        <form class="break-settings-form" method="post" action="{% url 'edit_timetable_breaks' %}">
+            {% csrf_token %}
+            {% for item in break_schedule %}
+            <div class="break-setting-row {{ item.kind }}">
+                <label class="break-check" title="Show {{ item.label|title }} on the timetable">
+                    <input type="checkbox" name="active_{{ item.kind }}"
+                           aria-label="Show {{ item.label|title }}"
+                           {% if item.active %}checked{% endif %}>
+                </label>
+                <span class="break-setting-name">{{ item.label|title }}</span>
+                <label class="break-time-field">
+                    <span>Start</span>
+                    <input type="time" name="start_{{ item.kind }}" value="{{ item.start }}" required>
+                </label>
+                <label class="break-time-field">
+                    <span>End</span>
+                    <input type="time" name="end_{{ item.kind }}" value="{{ item.end }}" required>
+                </label>
+            </div>
+            {% endfor %}
+            <div class="break-settings-actions">
+                <button type="submit">Save break schedule</button>
+                <span>Changes apply to Monday–Friday for this school.</span>
+            </div>
+        </form>
+    </details>
+    {% endif %}
+
     <!-- TABLE -->
     <div class="card">
 
-        <table>
+        <table class="timetable" data-periods="{{ timeslots|length }}">
 
-            <!-- HEADER ROW (TIME SLOTS) -->
+            <!-- HEADER ROW (TIME SLOTS + WEEKLY BREAKS) -->
             <thead>
                 <tr>
-                    <th>Day / Time</th>
-                    {% for slot in timeslots %}
-                        <th>
-                            {{ slot.start_time }} <br> {{ slot.end_time }}
-                        </th>
+                    <th class="day-col" scope="col">Day / Time</th>
+                    {% for col in timetable_columns %}
+                        {% if col.column == "break" %}
+                            <th class="break-head break-{{ col.kind }}"
+                                data-break="{{ col.kind }}"
+                                title="{{ col.label|title }} {{ col.start }}–{{ col.end }} — Monday to Friday"
+                                scope="col">
+                                <span class="break-label">{{ col.label }}</span>
+                            </th>
+                        {% else %}
+                            <th class="period-head" scope="col">
+                                <span class="period-time">{{ col.slot.start_time|time:"H:i" }}</span>
+                                <span class="period-sep">—</span>
+                                <span class="period-time">{{ col.slot.end_time|time:"H:i" }}</span>
+                            </th>
+                        {% endif %}
                     {% endfor %}
                 </tr>
             </thead>
@@ -182,31 +532,42 @@ th{
                 <tr>
 
                     <!-- DAY LABEL -->
-                    <td class="time">
+                    <th class="day-cell" scope="row">
                         {{ d }}
-                    </td>
+                    </th>
 
-                    <!-- TIME SLOT COLUMNS -->
-                    {% for slot in timeslots %}
-                    <td class="cell">
-
-                        {% for t in timetable %}
-
-                            {% if t.timeslot.day == d and t.timeslot.start_time == slot.start_time and t.timeslot.end_time == slot.end_time %}
-
-                                                                <div class="lesson"{% if not teacher_view %} onclick="window.location.href='{% url 'edit_timetable' t.id %}'"{% endif %}>
-
-                                    <strong>{{ t.subject.name }}</strong><br>
-                                    {{ t.class_obj }}{% if t.stream %} - {{ t.stream }}{% endif %}<br>
-                                    {% if not teacher_view %}<small>{{ t.teacher.full_name }}</small>{% endif %}
-
-                                </div>
-
+                    <!-- TIME SLOT / BREAK COLUMNS -->
+                    {% for col in timetable_columns %}
+                        {% if col.column == "break" %}
+                            {% if forloop.parentloop.first %}
+                            <td rowspan="{{ days|length }}"
+                                class="break-cell break-{{ col.kind }}"
+                                data-break="{{ col.kind }}"
+                                aria-label="{{ col.label|title }} {{ col.start }}–{{ col.end }}, Monday to Friday">
+                                <span class="break-spine">{{ col.label }}</span>
+                            </td>
                             {% endif %}
+                        {% else %}
+                            <td class="cell">
 
-                        {% endfor %}
+                                {% for t in timetable %}
 
-                    </td>
+                                    {% if t.timeslot.day == d and t.timeslot.start_time == col.slot.start_time and t.timeslot.end_time == col.slot.end_time %}
+
+                                        <div class="lesson"{% if not teacher_view %} onclick="window.location.href='{% url 'edit_timetable' t.id %}'"{% endif %}>
+
+                                            <strong>{{ t.subject.name }}</strong>
+                                            <span class="lesson-meta">{{ t.class_obj }}{% if t.stream %} · {{ t.stream }}{% endif %}</span>
+                                            {% if not teacher_view %}<span class="lesson-teacher">{{ t.teacher.full_name }}</span>{% endif %}
+
+                                        </div>
+
+                                    {% endif %}
+
+                                {% endfor %}
+
+                            </td>
+                        {% endif %}
                     {% endfor %}
 
                 </tr>

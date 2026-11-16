@@ -1,138 +1,348 @@
-{% load static %}
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Payment Settings · {{ school.name }}</title>
-  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
-    :root{--navy:var(--brand-blue-dark);--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:#fff;padding:20px 4vw}
-    .top a{color:#fff}.top h1{margin:8px 0 0;font-size:26px}
-    .wrap{max-width:1000px;margin:auto;padding:22px 20px 70px}
-    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 5px 18px #16345a0c;margin-bottom:16px}
-    .card h2{margin:0 0 12px;font-size:17px}
-    .subcard{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
-    .plan{flex:1;min-width:230px;background:#f8faff;border:1px solid var(--line);border-radius:12px;padding:14px}
-    .plan b{font-size:20px;display:block}
-    .badge{display:inline-block;border-radius:99px;padding:4px 12px;font-weight:700;font-size:12px}
-    .badge.active{background:#e5f6ec;color:var(--ok)}.badge.inactive{background:#fff3dc;color:var(--warn)}.badge.expired{background:#fde8e8;color:var(--bad)}
-    label{display:block;font-size:12px;font-weight:700;color:#40516c;margin:10px 0 5px}
-    input[type=text],select{width:100%;max-width:340px;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff;font:inherit}
-    .grid2{display:flex;gap:14px;flex-wrap:wrap}
-    .grid2>div{flex:1;min-width:220px}
-    .check{display:flex;gap:9px;align-items:flex-start;font-size:13px;font-weight:600;color:#40516c;margin-top:12px}
-    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
-    .btn.green{background:#10804a}
-    .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
-    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:13px}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
-    .pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;background:#e8efff;color:#254f9d}
-    .pill.ok{background:#e5f6ec;color:var(--ok)}.pill.bad{background:#fde8e8;color:var(--bad)}.pill.warn{background:#fff3dc;color:var(--warn)}
-    .empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
-    .hint{color:var(--muted);font-size:12px;margin-top:6px}
+  <link rel="stylesheet" href="{% static 'css/app_shell_theme.css' %}">
+  <style>
+    :root{
+      --ps-teal:#0f766e; --ps-teal-dark:#115e59; --ps-ink:#172033;
+      --ps-muted:#64748b; --ps-line:#e2e8f0; --ps-soft:#f8fafc;
+      --ps-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 28px rgba(15,23,42,.05);
+    }
+    *{box-sizing:border-box}
+    body.app-shell{margin:0;color:var(--ps-ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+    a{color:inherit}
+    .ps-shell{max-width:1180px;margin:0 auto;padding:22px 20px 72px}
+    .ps-back{display:inline-flex;align-items:center;gap:7px;color:#0f5f59;text-decoration:none;
+      font-size:12.5px;font-weight:700;margin-bottom:14px;opacity:.9}
+    .ps-back:hover{opacity:1;color:#08212d}
+    .ps-hero{position:relative;overflow:hidden;border-radius:18px;padding:28px 30px;color:#fff;
+      background:linear-gradient(125deg,#08212d 0%,#0b3b47 52%,#0f766e 100%);
+      box-shadow:0 18px 44px rgba(8,33,45,.18);margin-bottom:16px}
+    .ps-hero:after{content:"";position:absolute;right:-120px;top:-150px;width:420px;height:420px;
+      border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 66%);pointer-events:none}
+    .ps-hero-inner{position:relative;z-index:1;display:flex;justify-content:space-between;
+      align-items:flex-start;gap:24px;flex-wrap:wrap}
+    .ps-eyebrow{display:block;font-size:10.5px;font-weight:800;letter-spacing:.15em;
+      text-transform:uppercase;color:#9fd8d1;margin-bottom:7px}
+    .ps-hero h1{margin:0;font-size:clamp(25px,3.4vw,34px);line-height:1.15;letter-spacing:-.035em}
+    .ps-hero p{margin:8px 0 0;max-width:610px;color:#c9e2e4;font-size:13.5px}
+    .ps-hero-badge{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.22);
+      border-radius:999px;padding:7px 13px;background:rgba(255,255,255,.08);
+      font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+    .ps-hero-badge .dot{width:7px;height:7px;border-radius:50%;background:#86efac;box-shadow:0 0 0 4px rgba(134,239,172,.13)}
+    .ps-hero-badge.is-warn .dot{background:#fbbf24;box-shadow:0 0 0 4px rgba(251,191,36,.13)}
+    .ps-hero-badge.is-bad .dot{background:#fca5a5;box-shadow:0 0 0 4px rgba(252,165,165,.13)}
+
+    .ps-flash{border-radius:11px;padding:11px 14px;margin-bottom:12px;background:#fff;
+      border:1px solid var(--ps-line);border-left:4px solid var(--ps-teal);box-shadow:var(--ps-shadow);font-size:13px}
+    .ps-flash.error{border-left-color:#dc2626;background:#fff7f7}
+    .ps-flash.warning{border-left-color:#d97706;background:#fffbf2}
+    .ps-flash.success{border-left-color:#15803d;background:#f7fff9}
+
+    .ps-top-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);
+      gap:14px;margin-bottom:14px}
+    .ps-identity,.ps-plan{position:relative;overflow:hidden;background:#fff;border:1px solid var(--ps-line);
+      border-radius:15px;box-shadow:var(--ps-shadow);padding:19px 20px}
+    .ps-identity:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;
+      background:linear-gradient(180deg,#0f766e,#14b8a6)}
+    .ps-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}
+    .ps-card-head h2{margin:0;font-size:16px;line-height:1.2;letter-spacing:-.015em}
+    .ps-card-head p{margin:4px 0 0;color:var(--ps-muted);font-size:12px}
+    .ps-chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 9px;
+      font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+    .ps-chip.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+    .ps-chip.warn{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+    .ps-chip.bad{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+    .ps-chip.neutral{background:#f8fafc;color:#475569;border:1px solid #e2e8f0}
+
+    .ps-identity-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}
+    .ps-identity-item{min-width:0;border:1px solid #e8eef4;background:linear-gradient(180deg,#fbfdff,#f8fafc);
+      border-radius:10px;padding:10px 12px}
+    .ps-identity-item span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.11em;
+      text-transform:uppercase;color:#7b8aa0;margin-bottom:4px}
+    .ps-identity-item strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+      font:800 15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:#0f3d48}
+    .ps-identity-item strong.secret{color:#0e7490;font-size:13.5px}
+    .ps-copy-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid #0f766e;border-radius:9px;
+      background:#0f766e;color:#fff;padding:8px 12px;font:700 12px/1 inherit;cursor:pointer;transition:.16s}
+    .ps-copy-btn:hover{background:#115e59;border-color:#115e59;transform:translateY(-1px)}
+    .ps-copy-btn.copied{background:#15803d;border-color:#15803d}
+    .ps-hint{margin:11px 0 0;color:var(--ps-muted);font-size:11.5px;line-height:1.55}
+
+    .ps-plan{background:linear-gradient(160deg,#f8fbfd,#eef7f6);border-color:#d6e7e5}
+    .ps-plan-name{font-size:21px;font-weight:800;letter-spacing:-.025em;margin:0 0 5px}
+    .ps-countdown{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:#0f5f59;
+      margin:3px 0 12px}
+    .ps-countdown.is-bad{color:#b91c1c}
+    .ps-plan-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px dashed #cfe0de;padding-top:12px}
+    .ps-plan-meta span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.09em;
+      text-transform:uppercase;color:#7b8aa0;margin-bottom:2px}
+    .ps-plan-meta b{font-size:12.5px;color:#334155}
+
+    .ps-panel{background:#fff;border:1px solid var(--ps-line);border-radius:15px;
+      box-shadow:var(--ps-shadow);padding:20px;margin-bottom:14px}
+    .ps-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+      margin-bottom:16px;padding-bottom:13px;border-bottom:1px solid #eef2f7}
+    .ps-panel-head h2{margin:0;font-size:16px;letter-spacing:-.015em}
+    .ps-panel-head p{margin:4px 0 0;color:var(--ps-muted);font-size:12px;max-width:670px}
+    .ps-two-col{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.65fr);gap:18px}
+    .ps-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .ps-field{min-width:0}
+    .ps-field.full{grid-column:1/-1}
+    .ps-field label{display:block;font-size:11.5px;font-weight:800;color:#40516c;margin:0 0 5px}
+    .ps-field input,.ps-field select{width:100%;border:1px solid #cbd7e6;border-radius:9px;
+      padding:9px 11px;background:#fff;color:var(--ps-ink);font:inherit;font-size:13px}
+    .ps-field input:focus,.ps-field select:focus{border-color:var(--ps-teal);outline:0;
+      box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+    .ps-field .ps-hint{margin-top:5px}
+    .ps-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:9px;
+      padding:10px 16px;background:linear-gradient(125deg,#0f766e,#0d9488);color:#fff;
+      font:800 12.5px/1 inherit;cursor:pointer;box-shadow:0 5px 14px rgba(15,118,110,.18);transition:.16s}
+    .ps-btn:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(15,118,110,.24)}
+    .ps-btn.ghost{background:#fff;color:#334155;border:1px solid var(--ps-line);box-shadow:none}
+    .ps-btn.ghost:hover{background:#f8fafc;border-color:#cbd5e1}
+    .ps-btn.green{background:linear-gradient(125deg,#15803d,#16a34a);box-shadow:0 5px 14px rgba(21,128,61,.18)}
+    .ps-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .ps-renew-side{border:1px solid #e6eef5;border-radius:11px;background:#f9fbfd;padding:14px}
+    .ps-renew-side h3{margin:0 0 4px;font-size:13px;letter-spacing:-.01em}
+    .ps-renew-side p{margin:0 0 11px;color:var(--ps-muted);font-size:11.5px;line-height:1.55}
+    .ps-renew-side .ps-btn{width:100%;font-size:11.5px;padding:9px 12px}
+    .ps-note{display:flex;gap:8px;border-radius:9px;background:#f0fdfa;border:1px solid #ccfbf1;
+      padding:9px 11px;color:#115e59;font-size:11.5px;line-height:1.55;margin-top:12px}
+    .ps-check{display:flex;align-items:flex-start;gap:9px;margin:12px 0 0;font-size:12px;
+      font-weight:600;color:#40516c}
+    .ps-check input{margin-top:3px;accent-color:#0f766e}
+
+    .ps-table-wrap{overflow-x:auto}
+    table.ps-table{width:100%;border-collapse:collapse;min-width:680px}
+    .ps-table th,.ps-table td{text-align:left;padding:9px 10px;border-bottom:1px solid #edf1f6;
+      font-size:12.5px;vertical-align:top}
+    .ps-table th{font-size:9.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--ps-muted);
+      background:#f8fafc;font-weight:800;white-space:nowrap}
+    .ps-table tbody tr:hover{background:#fbfdfe}
+    .ps-table a{color:#0f766e;font-weight:700;text-decoration:none}
+    .ps-empty{padding:22px;text-align:center;color:var(--ps-muted);border:1px dashed var(--ps-line);
+      border-radius:10px;font-size:12.5px}
+
+    .ps-notice{border-left:4px solid #d97706;background:#fffbf2;border-radius:12px;padding:15px 17px;
+      margin-bottom:14px;border-top:1px solid #fde68a;border-right:1px solid #fde68a;border-bottom:1px solid #fde68a}
+    .ps-notice h2{margin:0 0 5px;font-size:14px}
+    .ps-notice p{margin:5px 0;font-size:12.5px}
+    .ps-modal{position:fixed;inset:0;background:rgba(8,33,45,.58);display:flex;align-items:center;
+      justify-content:center;z-index:60;padding:18px;backdrop-filter:blur(2px)}
+    .ps-modal-box{background:#fff;border-radius:16px;max-width:450px;width:100%;padding:25px;
+      box-shadow:0 24px 70px rgba(4,17,45,.35);text-align:center}
+    .ps-modal-icon{width:54px;height:54px;border-radius:50%;background:#fffbeb;display:flex;
+      align-items:center;justify-content:center;font-size:25px;margin:0 auto 11px}
+    .ps-modal-box h3{margin:0 0 7px;font-size:18px}
+    .ps-modal-box p{color:var(--ps-muted);font-size:12.5px;margin:0 0 15px}
+    .ps-modal-actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+
+    @media (max-width:900px){
+      .ps-top-grid,.ps-two-col{grid-template-columns:1fr}
+    }
+    @media (max-width:620px){
+      .ps-shell{padding:14px 12px 60px}
+      .ps-hero{padding:22px 20px;border-radius:15px}
+      .ps-identity,.ps-plan,.ps-panel{padding:16px}
+      .ps-identity-grid,.ps-form-grid,.ps-plan-meta{grid-template-columns:1fr}
+      .ps-field.full{grid-column:auto}
+      .ps-card-head,.ps-panel-head{flex-direction:column;gap:8px}
+    }
   </style>
 </head>
-<body>
-<header class="top">
-  <a href="{% url 'dashboard' %}">← Back to dashboard</a>
-  <h1>💳 Payment Settings</h1>
-</header>
-<main class="wrap">
-  {% if messages %}{% for message in messages %}<div class="card" style="padding:11px 15px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}
+<body class="app-shell">
+<main class="ps-shell">
+  <a class="ps-back" href="{% url 'dashboard' %}">← Back to dashboard</a>
+
+  <header class="ps-hero">
+    <div class="ps-hero-inner">
+      <div>
+        <span class="ps-eyebrow">Settings · Billing &amp; collections</span>
+        <h1>Payment Settings</h1>
+        <p>Manage your school identity, subscription, renewal and the payment details your parents and students use.</p>
+      </div>
+      <span class="ps-hero-badge {% if status_badge == 'Expired' %}is-bad{% elif status_badge != 'Active' %}is-warn{% endif %}">
+        <span class="dot"></span>{{ status_badge }} subscription
+      </span>
+    </div>
+  </header>
+
+  {% if messages %}
+    {% for message in messages %}
+    <div class="ps-flash {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
 
   {% if pending_notices %}
-  <!-- Professional notice: payment recorded, no plan matched the amount -->
-  <div class="card" style="border-left:4px solid var(--warn);background:#fffaf0;">
-    <h2 style="font-size:15px;margin-bottom:6px;">⏳ Payment received — no plan matches this amount</h2>
+  <div class="ps-notice">
+    <h2>⏳ Payment received — no plan matches this amount</h2>
     {% for n in pending_notices %}
-    <p style="margin:6px 0;font-size:13.5px;">
-      <b>KES {{ n.amount }}</b>{% if n.invoice %} · invoice {{ n.invoice.invoice_number }}{% endif %}
-      — {{ n.notes|default:"Your payment does not match any subscription plan." }}
-    </p>
+    <p><b>KES {{ n.amount }}</b>{% if n.invoice %} · invoice {{ n.invoice.invoice_number }}{% endif %}
+      — {{ n.notes|default:"Your payment does not match any subscription plan." }}</p>
     {% endfor %}
-    <div class="hint">Your payment is recorded and safe. The Control Tower activates the matching plan for you (or contacts you to confirm) — no action needed from you.</div>
+    <p class="ps-hint">Your payment is recorded and safe. The Control Team activates the matching plan for you, or contacts you to confirm — no action is needed from you.</p>
   </div>
 
-  <!-- Popup shown on load until dismissed -->
-  <div id="noPlanModal" style="position:fixed;inset:0;background:rgba(15,39,73,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;">
-    <div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:26px;box-shadow:0 24px 70px rgba(4,17,45,.35);text-align:center;">
-      <div style="width:56px;height:56px;border-radius:50%;background:#fff3dc;display:flex;align-items:center;justify-content:center;font-size:26px;margin:0 auto 12px;">⏳</div>
-      <h3 style="margin:0 0 8px;font-size:19px;">No plan for that amount</h3>
-      <p style="color:var(--muted);font-size:13.5px;margin:0 0 16px;">
-        We received your payment{% for n in pending_notices|slice:":1" %} of <b style="color:var(--ink);">KES {{ n.amount }}</b>{% endfor %},
-        but no subscription plan matches this amount yet.
-        Your money is safe and fully recorded — the Control Tower will
-        activate the right plan for you, or reach out to confirm the details.
-      </p>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-        <a class="btn ghost" href="{% url 'help_support' %}">Contact support</a>
-        <button class="btn" type="button" onclick="document.getElementById('noPlanModal').style.display='none'">Got it</button>
+  <div id="noPlanModal" class="ps-modal">
+    <div class="ps-modal-box">
+      <div class="ps-modal-icon">⏳</div>
+      <h3>No plan for that amount</h3>
+      <p>We received your payment{% for n in pending_notices|slice:":1" %} of <b style="color:var(--ps-ink);">KES {{ n.amount }}</b>{% endfor %},
+        but no subscription plan matches this amount yet. Your money is safe and fully recorded — the Control Team will activate the right plan for you, or reach out to confirm the details.</p>
+      <div class="ps-modal-actions">
+        <a class="ps-btn ghost" href="{% url 'help_support' %}">Contact support</a>
+        <button class="ps-btn" type="button" onclick="document.getElementById('noPlanModal').style.display='none'">Got it</button>
       </div>
     </div>
   </div>
   {% endif %}
 
-  <div class="card">
-    <h2>Current Subscription</h2>
-    <div class="subcard">
-      <div class="plan">
-        <b>{% if subscription.plan %}{{ subscription.plan.name }}{% else %}{{ subscription.get_plan_type_display|default:"No plan" }}{% endif %}</b>
-        <span class="badge {{ status_badge|lower }}">{{ status_badge }}</span>
+  <section class="ps-top-grid">
+    <div class="ps-identity">
+      <div class="ps-card-head">
+        <div>
+          <h2>School identity</h2>
+          <p>Your account credentials for imports and activations.</p>
+        </div>
+        <span class="ps-chip neutral">Secure</span>
       </div>
-      <div class="plan">
-        <small style="color:var(--muted)">Price</small>
-        <div>{% if subscription.plan and subscription.plan.price %}KES {{ subscription.plan.price }}{% if subscription.plan.billing_cycle %} / {{ subscription.plan.billing_cycle }}{% endif %}{% else %}—{% endif %}</div>
+      <div class="ps-identity-grid">
+        <div class="ps-identity-item">
+          <span>School code</span>
+          <strong title="{{ school.code }}">{{ school.code|default:"Not set" }}</strong>
+        </div>
+        <div class="ps-identity-item">
+          <span>Secret key</span>
+          <strong class="secret" title="{{ school.import_secret }}">{{ school.import_secret|default:"Not generated" }}</strong>
+        </div>
       </div>
-      <div class="plan">
-        <small style="color:var(--muted)">Expiry date</small>
-        <div>{{ subscription.end_date|date:"M j, Y"|default:"—" }}</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Renew Subscription</h2>
-    <form method="post">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="renew">
-      {% if daraja_available or kcb_available %}
-      <label>Pay with</label>
-      <select name="payment_method">
-        {% if daraja_available %}<option value="mpesa_stk" selected>M-Pesa STK push</option>{% endif %}
-        {% if kcb_available %}<option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }} STK push</option>{% endif %}
-      </select>
-      {% endif %}
-      <label>Phone number for the payment prompt</label>
-      <input type="text" name="phone_number" value="{{ renewal_settings.phone_number }}" placeholder="07XX XXX XXX" required>
-      <label>Amount (KES)</label>
-      <input type="text" name="amount" value="{{ default_amount }}" placeholder="Plan price">
-      <div class="hint">You'll receive a payment prompt (STK push) on the number above — approve it with your PIN. The renewal is applied automatically once the payment confirms.</div>
-      <button class="btn" style="margin-top:12px">Pay Now / Renew Subscription</button>
-    </form>
-    <form method="post" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="toggle_auto_renew">
-      <button class="btn ghost">
-        Auto-renewal reminders: {% if renewal_settings.auto_renew_enabled %}ON — turn off{% else %}OFF — turn on{% endif %}
+      {% if school.code %}
+      <button type="button" class="ps-copy-btn" id="sideCreds"
+              data-copy="{{ school.code }}{% if school.import_secret %} {{ school.import_secret }}{% endif %}"
+              title="Copy the school code and secret key">
+        <span class="copy-label">⧉ Copy code &amp; secret</span>
+        <span class="copied-label" style="display:none;">✓ Copied</span>
       </button>
-    </form>
-  </div>
+      {% endif %}
+      <p class="ps-hint">Used by the Tuition Room import lookup and EduSport activation. Keep the secret key private — anyone with it can connect to your school account.</p>
+    </div>
 
-  <div class="card">
-    <h2>💠 Client Payment Methods</h2>
-    <p class="hint" style="margin-top:0;">These are your school's own collection details —
-      where your parents and students send fees. Daraja credentials stay with the
-      platform, so only the public identifiers appear here.
-      {% if daraja_available %}<span class="pill ok" style="margin-left:6px;">M-Pesa ready</span>
-      {% else %}<span class="pill warn" style="margin-left:6px;">M-Pesa not configured</span>{% endif %}</p>
+    <div class="ps-plan {% if status_badge == 'Expired' %}is-expired{% endif %}"
+         {% if subscription.end_date %}id="subChip" data-end="{{ subscription.end_date|date:'Y-m-d' }}"{% endif %}>
+      <div class="ps-card-head">
+        <div>
+          <h2>Subscription</h2>
+          <p>Your current plan and remaining time.</p>
+        </div>
+        <span class="ps-chip {% if status_badge == 'Active' %}ok{% elif status_badge == 'Expired' %}bad{% else %}warn{% endif %}">{{ status_badge }}</span>
+      </div>
+      {% if subscription %}
+      <p class="ps-plan-name">{{ plan_label }}</p>
+      <div class="ps-countdown {% if status_badge == 'Expired' %}is-bad{% endif %}" id="subCount">
+        {% if subscription.is_valid %}
+        ⏳ {{ subscription.days_left }} day{{ subscription.days_left|pluralize }} left
+        {% else %}
+        ⛔ Subscription expired
+        {% endif %}
+      </div>
+      <div class="ps-plan-meta">
+        <div>
+          <span>Ends</span>
+          <b>{{ subscription.end_date|date:"d M Y"|default:"—" }}</b>
+        </div>
+        <div>
+          <span>Plan price</span>
+          <b>{% if subscription.plan and subscription.plan.price %}KES {{ subscription.plan.price }}{% if subscription.plan.billing_cycle %} / {{ subscription.plan.billing_cycle }}{% endif %}{% else %}—{% endif %}</b>
+        </div>
+      </div>
+      {% else %}
+      <p class="ps-plan-name">No subscription set</p>
+      <p class="ps-hint" style="margin-top:0;">Choose a plan and complete payment below to activate your school.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="ps-panel">
+    <div class="ps-panel-head">
+      <div>
+        <h2>Renew subscription</h2>
+        <p>Pay securely through M-Pesa or your configured bank rail. Your plan dates update automatically once the payment confirms.</p>
+      </div>
+      <span class="ps-chip {% if daraja_available or kcb_available %}ok{% else %}warn{% endif %}">
+        {% if daraja_available or kcb_available %}Payment rail ready{% else %}Payment rail not configured{% endif %}
+      </span>
+    </div>
+
+    <div class="ps-two-col">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="renew">
+        <div class="ps-form-grid">
+          {% if daraja_available or kcb_available %}
+          <div class="ps-field full">
+            <label for="psMethod">Pay with</label>
+            <select id="psMethod" name="payment_method">
+              {% if daraja_available %}<option value="mpesa_stk" selected>M-Pesa STK push</option>{% endif %}
+              {% if kcb_available %}<option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }} STK push</option>{% endif %}
+            </select>
+          </div>
+          {% endif %}
+          <div class="ps-field">
+            <label for="psPhone">Phone number for the payment prompt</label>
+            <input id="psPhone" type="text" name="phone_number" value="{{ renewal_settings.phone_number }}" placeholder="07XX XXX XXX" required>
+          </div>
+          <div class="ps-field">
+            <label for="psAmount">Amount (KES)</label>
+            <input id="psAmount" type="text" name="amount" value="{{ default_amount }}" placeholder="Plan price">
+          </div>
+        </div>
+        <div class="ps-note">
+          <span>🔐</span>
+          <span>You will receive an STK prompt on the number above. Approve it with your PIN — the renewal is applied automatically after the payment confirms.</span>
+        </div>
+        <div class="ps-actions">
+          <button class="ps-btn" type="submit">Pay now / Renew subscription</button>
+        </div>
+      </form>
+
+      <aside class="ps-renew-side">
+        <h3>Auto-renewal reminders</h3>
+        <p>Get a reminder before your subscription ends so your school never loses access.</p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="toggle_auto_renew">
+          <button class="ps-btn ghost" type="submit">
+            {% if renewal_settings.auto_renew_enabled %}Turn reminders off{% else %}Turn reminders on{% endif %}
+          </button>
+        </form>
+        <div class="ps-note" style="margin-top:11px;">
+          <span>{% if renewal_settings.auto_renew_enabled %}✅{% else %}🔔{% endif %}</span>
+          <span>Reminders are currently <b>{% if renewal_settings.auto_renew_enabled %}ON{% else %}OFF{% endif %}</b>.</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="ps-panel">
+    <div class="ps-panel-head">
+      <div>
+        <h2>Client Payment Methods</h2>
+        <p>These are your school's own collection details — where parents and students send fees. Provider credentials stay with the platform, so only the public identifiers appear here.</p>
+      </div>
+      <span class="ps-chip {% if daraja_available %}ok{% else %}warn{% endif %}">
+        {% if daraja_available %}M-Pesa ready{% else %}M-Pesa not configured{% endif %}
+      </span>
+    </div>
 
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_client_payments">
-
-      <div class="grid2">
-        <div>
+      <div class="ps-form-grid">
+        <div class="ps-field">
           <label for="clProvider">Provider</label>
           <select id="clProvider" name="provider">
             {% for value, label in providers %}
@@ -140,67 +350,142 @@
             {% endfor %}
           </select>
         </div>
-        <div>
+        <div class="ps-field">
           <label for="clShortcode">Business short code</label>
           <input id="clShortcode" type="text" name="business_short_code"
                  value="{{ client_settings.business_short_code|default_if_none:'' }}" placeholder="Optional override">
         </div>
-      </div>
-
-      <div class="grid2">
-        <div>
+        <div class="ps-field">
           <label for="clPaybill">Paybill number</label>
           <input id="clPaybill" type="text" name="paybill_number"
                  value="{{ client_settings.paybill_number|default_if_none:'' }}" placeholder="e.g. 522522">
         </div>
-        <div>
+        <div class="ps-field">
           <label for="clTill">Till number</label>
           <input id="clTill" type="text" name="till_number"
                  value="{{ client_settings.till_number|default_if_none:'' }}" placeholder="e.g. 5123456">
         </div>
+        <div class="ps-field">
+          <label for="clRef">Account reference format</label>
+          <input id="clRef" type="text" name="account_reference_format"
+                 value="{{ client_settings.account_reference_format|default_if_none:'{student_id}' }}" placeholder="{student_id}">
+          <p class="ps-hint">Rendered per student — e.g. <code>ADM-{student_id}</code>, so every payment lands on the right account automatically.</p>
+        </div>
+        <div class="ps-field">
+          <label for="clDesc">Default payment description</label>
+          <input id="clDesc" type="text" name="default_payment_description"
+                 value="{{ client_settings.default_payment_description|default_if_none:'' }}"
+                 placeholder="School fees payment">
+        </div>
+        <div class="ps-field">
+          <label for="clPrefix">Receipt prefix</label>
+          <input id="clPrefix" type="text" name="receipt_prefix" maxlength="10"
+                 value="{{ client_settings.receipt_prefix|default_if_none:'' }}" placeholder="e.g. BFC">
+        </div>
       </div>
 
-      <label for="clRef">Account reference format</label>
-      <input id="clRef" type="text" name="account_reference_format"
-             value="{{ client_settings.account_reference_format|default_if_none:'{student_id}' }}" placeholder="{student_id}">
-      <div class="hint">Rendered per student — e.g. <code>ADM-{student_id}</code>, so every
-        payment lands on the right account automatically.</div>
-
-      <label for="clDesc">Default payment description</label>
-      <input id="clDesc" type="text" name="default_payment_description"
-             value="{{ client_settings.default_payment_description|default_if_none:'' }}"
-             placeholder="School fees payment">
-
-      <label for="clPrefix">Receipt prefix</label>
-      <input id="clPrefix" type="text" name="receipt_prefix" maxlength="10"
-             value="{{ client_settings.receipt_prefix|default_if_none:'' }}" placeholder="e.g. BFC">
-
-      <label class="check">
+      <label class="ps-check">
         <input type="checkbox" name="payments_enabled" {% if client_settings.payments_enabled %}checked{% endif %}>
         <span>Accept online payments from parents and students</span>
       </label>
 
-      <button class="btn green" style="margin-top:14px">Save payment methods</button>
+      <div class="ps-actions">
+        <button class="ps-btn green" type="submit">Save payment methods</button>
+      </div>
     </form>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Payment History</h2>
-    <table>
-      <tr><th>Date</th><th>Amount</th><th>Reference</th><th>Status</th><th>Receipt</th></tr>
-      {% for payment in history %}
-        <tr>
-          <td>{{ payment.created_at|date:"M j, Y H:i" }}</td>
-          <td>KES {{ payment.amount }}</td>
-          <td>{{ payment.reference }}</td>
-          <td><span class="pill {% if payment.status == 'success' %}ok{% elif payment.status == 'failed' %}bad{% else %}warn{% endif %}">{{ payment.get_status_display }}</span>{% if payment.result_description %}<br><small style="color:var(--muted)">{{ payment.result_description|truncatechars:60 }}</small>{% endif %}</td>
-          <td>{% if payment.status == 'success' %}<a href="#" onclick="window.print();return false" style="text-decoration:none">🖨 Print receipt</a>{% else %}—{% endif %}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5"><div class="empty">No subscription payments yet.</div></td></tr>
-      {% endfor %}
-    </table>
-  </div>
+  <section class="ps-panel">
+    <div class="ps-panel-head">
+      <div>
+        <h2>Payment History</h2>
+        <p>Every subscription payment recorded against {{ school.name }}.</p>
+      </div>
+    </div>
+    <div class="ps-table-wrap">
+      <table class="ps-table">
+        <thead>
+          <tr><th>Date</th><th>Amount</th><th>Reference</th><th>Status</th><th>Receipt</th></tr>
+        </thead>
+        <tbody>
+          {% for payment in history %}
+          <tr>
+            <td>{{ payment.created_at|date:"M j, Y H:i" }}</td>
+            <td><b>KES {{ payment.amount }}</b></td>
+            <td>{{ payment.reference }}</td>
+            <td>
+              <span class="ps-chip {% if payment.status == 'success' %}ok{% elif payment.status == 'failed' %}bad{% else %}warn{% endif %}">{{ payment.get_status_display }}</span>
+              {% if payment.result_description %}<div class="ps-hint">{{ payment.result_description|truncatechars:60 }}</div>{% endif %}
+            </td>
+            <td>{% if payment.status == 'success' %}<a href="#" onclick="window.print();return false">🖨 Print receipt</a>{% else %}—{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5"><div class="ps-empty">No subscription payments yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </main>
+
+<script>
+(function () {
+  var btn = document.getElementById('sideCreds');
+  if (!btn) return;
+  function done() {
+    btn.classList.add('copied');
+    btn.querySelector('.copy-label').style.display = 'none';
+    btn.querySelector('.copied-label').style.display = 'inline';
+    setTimeout(function () {
+      btn.classList.remove('copied');
+      btn.querySelector('.copy-label').style.display = 'inline';
+      btn.querySelector('.copied-label').style.display = 'none';
+    }, 1600);
+  }
+  function fallback(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  btn.addEventListener('click', function () {
+    var text = btn.getAttribute('data-copy') || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallback(text); });
+    } else {
+      fallback(text);
+    }
+  });
+})();
+
+(function () {
+  var chip = document.getElementById('subChip');
+  var out = document.getElementById('subCount');
+  if (!chip || !out || !chip.getAttribute('data-end')) return;
+  var end = new Date(chip.getAttribute('data-end') + 'T23:59:59');
+  if (isNaN(end.getTime())) return;
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function tick() {
+    var diff = end.getTime() - Date.now();
+    if (diff <= 0) {
+      out.textContent = '⛔ Subscription expired';
+      out.classList.add('is-bad');
+      return;
+    }
+    var d = Math.floor(diff / 86400000);
+    var h = Math.floor(diff % 86400000 / 3600000);
+    var m = Math.floor(diff % 3600000 / 60000);
+    var s = Math.floor(diff % 60000 / 1000);
+    var daysTxt = d + ' day' + (d === 1 ? '' : 's');
+    out.textContent = '⏳ ' + daysTxt + ' left · ' + pad(h) + ':' + pad(m) + ':' + pad(s);
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
 </body>
 </html>

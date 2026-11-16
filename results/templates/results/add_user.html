@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Add User — EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <style>
   .au-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px;}
   .au-form{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:22px;}
@@ -60,7 +60,7 @@
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
-            {% include "partials/back_button.html" with theme="dark" fallback="/ceo/users/add/" %}
+            {% include "partials/back_button.html" with theme="light" fallback="/ceo/users/add/" %}
             <a class="ct-btn ghost" href="{% url 'user_list' %}">👥 Manage Users</a>
         </div>
     </div>

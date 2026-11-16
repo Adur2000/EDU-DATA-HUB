@@ -25,14 +25,21 @@
 {% if winners %}
 <div class="el-winner mb-4">
   <div class="crown">👑</div>
-  <div>
-    <div class="w-sub" style="text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;">{% if election.status == "live" %}Leading{% else %}Winner{% endif %}</div>
-    <div class="w-name">{{ winners.0.name }}</div>
-    {% if winners.0.position %}<div class="w-sub">{{ winners.0.position }}</div>{% endif %}
+  <div style="min-width:0;">
+    <div class="w-sub" style="text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;">
+      {% if election.status == "live" %}Leading by position{% else %}Winners by position{% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-1">
+      {% for winner in winners %}
+      <span style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:700;">
+        {{ winner.position_label }} · {{ winner.name }}
+      </span>
+      {% endfor %}
+    </div>
   </div>
   <div class="ms-auto text-end">
-    <div style="font-size:2rem;font-weight:800;" class="d-none d-md-block">{{ winners.0.count }} <span style="font-size:1rem;opacity:.7;">votes</span></div>
-    <div class="w-sub">{{ winners.0.percentage|floatformat:1 }}% of votes</div>
+    <div style="font-size:2rem;font-weight:800;" class="d-none d-md-block">{{ distinct_voters }} <span style="font-size:1rem;opacity:.7;">voters</span></div>
+    <div class="w-sub">{{ total_votes }} ballots across {{ positions|length }} position{{ positions|length|pluralize }}</div>
   </div>
 </div>
 {% endif %}
@@ -126,7 +133,7 @@
               <strong>{{ candidate.name }}</strong>
             </div>
           </td>
-          <td><span style="font-size:.82rem;color:#64748b;">{{ candidate.position|default:"—" }}</span></td>
+          <td><span style="font-size:.82rem;color:#64748b;">{{ candidate.position }}</span></td>
           <td><span class="el-badge b-count">{{ candidate.count }}</span></td>
           <td>
             <div class="d-flex align-items-center gap-2">

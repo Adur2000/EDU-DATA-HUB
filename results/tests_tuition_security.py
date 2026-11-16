@@ -1060,6 +1060,29 @@ class RecordEditTests(TuitionBase):
         self.assertIn(f"Edit {self.tutor.name}", html)
         self.assertIn(f'action="{self._teacher_url(self.tutor)}"', html)
 
+    def test_admin_can_link_a_teacher_login_and_the_tutor_portal_opens(self):
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(reverse("tuition_teachers"), {
+            "name": "Linked Tutor", "login_user": self.teacher_a.pk,
+            "days_available": "5",
+        })
+        self.assertRedirects(resp, reverse("tuition_teachers"))
+
+        tutor = TuitionRoomTeacher.objects.get(
+            school=self.school_a, name="Linked Tutor")
+        self.assertEqual(tutor.user_id, self.teacher_a.pk)
+        access = tutor.access
+        self.assertTrue(access.can_attendance)
+        self.assertTrue(access.can_students)
+        self.assertFalse(access.can_finance)
+        self.assertFalse(access.can_admin)
+
+        # The previous warning is gone: this teacher now reaches the Tutor
+        # Portal dashboard instead of being bounced to teacher_dashboard.
+        self.client.force_login(self.teacher_a)
+        resp = self.client.get(reverse("tuition_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+
     def test_editing_another_tenants_tutor_is_a_404(self):
         foreign = TuitionRoomTeacher.objects.create(
             school=self.school_b, name="B Tutor")

@@ -51,272 +51,110 @@
         <h2>EduData Hub</h2>
     </div>
 
-    <!-- This tenant's unique school code + system-generated secret key,
-         directly below the logo. Click the block to copy both at once —
-         then paste them into the Tuition Room "Import from School" lookup. -->
-    {% if user.school and user.school.code %}
-    <button type="button" class="side-code" id="sideCreds"
-            data-copy="{{ user.school.code }}{% if user.school.import_secret %} {{ user.school.import_secret }}{% endif %}"
-            title="Click to copy the school code and secret key — used by the Tuition Room import lookup and by EduSport activation">
-        <span class="sc-col">
-            <span class="sc-lbl">School code</span>
-            <span class="sc-val">{{ user.school.code }}</span>
-        </span>
-        {% if user.school.import_secret %}
-        <span class="sc-col sc-col-key">
-            <span class="sc-lbl">Secret key</span>
-            <span class="sc-key">{{ user.school.import_secret }}</span>
-        </span>
-        {% endif %}
-        <span class="sc-copy" aria-hidden="true">⧉</span>
-        <span class="sc-copied" aria-hidden="true">✓</span>
-    </button>
-    {% endif %}
-
-    <!-- Live subscription status (below the logo, above the menu) -->
-    {% if subscription %}
-    <div class="side-sub side-sub-{{ subscription.status }}" id="subChip"
-         data-end="{{ subscription.end_date_iso }}">
-        <div class="side-sub-plan">💳 {{ subscription.plan_label }}</div>
-        <div class="side-sub-count" id="subCount">
-            {% if subscription.is_valid %}
-            ⏳ {{ subscription.days_left }} day{{ subscription.days_left|pluralize }} left
-            {% else %}
-            ⛔ Subscription expired
-            {% endif %}
-        </div>
-        {% if subscription.end_date %}
-        <div class="side-sub-end">ends {{ subscription.end_date|date:"d M Y" }}</div>
-        {% endif %}
-    </div>
-    {% else %}
-    <div class="side-sub side-sub-muted">
-        <div class="side-sub-plan">💳 No subscription set</div>
-    </div>
-    {% endif %}
-
-    <style>
-    /* Live subscription card (sidebar, under the logo) — compact */
-    .side-sub {
-        margin: 2px 8px 6px;
-        padding: 5px 9px;
-        border-radius: 8px;
-        background: #1e293b;
-        border: 1px solid #334155;
-        border-left: 2px solid #16a34a;
-        color: #e2e8f0;
-        font-size: 10px;
-        line-height: 1.3;
-        flex-shrink: 0;
-    }
-    .side-sub-warn { border-left-color: #f59e0b; }
-    .side-sub-danger { border-left-color: #ef4444; }
-    .side-sub-muted { border-left-color: #64748b; opacity: .8; }
-    .side-sub-plan { font-weight: 600; font-size: 12px; color: #fff; }
-    .side-sub-count { margin-top: 1px; font-weight: 600; font-size: 10px; }
-    .side-sub-end { margin-top: 1px; font-size: 10px; color: #94a3b8; }
-
-    /* School code chip — sits under the logo so this tenant's code is
-       always visible (quotes in support requests, joins, receipts). */
-    .side-code {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        width: calc(100% - 16px);
-        margin: 0 8px 6px;
-        padding: 5px 10px;
-        border-radius: 8px;
-        background: #0f172a;
-        border: 1px dashed #3b4f6d;
-        flex-shrink: 0;
-        cursor: pointer;
-        text-align: left;
-        font-family: inherit;
-        transition: .15s;
-    }
-    .side-code:hover { border-color: #f5b942; background: #12203a; }
-    .side-code:focus-visible { outline: 2px solid #f5b942; outline-offset: 2px; }
-    .side-code .sc-col { display: flex; flex-direction: column; min-width: 0; }
-    .side-code .sc-col-key { flex: 1; min-width: 0; }
-    .side-code .sc-lbl {
-        font-size: 9.5px;
-        text-transform: uppercase;
-        letter-spacing: .6px;
-        color: #8ea0bd;
-        font-weight: 700;
-    }
-    .side-code .sc-val {
-        font-size: 12px;
-        font-weight: 800;
-        color: #f5b942;
-        letter-spacing: .8px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .side-code .sc-key {
-        font-size: 11px;
-        font-weight: 700;
-        color: #7dd3fc;
-        letter-spacing: .4px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .side-code .sc-copy { color: #8ea0bd; font-size: 13px; flex-shrink: 0; }
-    .side-code .sc-copied { display: none; color: #22c55e; font-size: 13px; font-weight: 800; flex-shrink: 0; }
-    .side-code.copied { border-style: solid; border-color: #16a34a; }
-    .side-code.copied .sc-copy { display: none; }
-    .side-code.copied .sc-copied { display: inline; }
-    </style>
-
-    <script>
-    // Click-to-copy: writes "CODE SECRET" so it can be pasted straight into
-    // the Tuition Room import lookup (which takes both values).
-    (function () {
-        var btn = document.getElementById('sideCreds');
-        if (!btn) return;
-        function done() {
-            btn.classList.add('copied');
-            setTimeout(function () { btn.classList.remove('copied'); }, 1600);
-        }
-        function fallback(text) {
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); done(); } catch (e) {}
-            document.body.removeChild(ta);
-        }
-        btn.addEventListener('click', function () {
-            var text = btn.getAttribute('data-copy') || '';
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(done, function () { fallback(text); });
-            } else {
-                fallback(text);
-            }
-        });
-    })();
-    </script>
-
-    <script>
-    // Live countdown: ticks down every second until the subscription ends
-    (function () {
-        var chip = document.getElementById('subChip');
-        var out = document.getElementById('subCount');
-        if (!chip || !out || !chip.getAttribute('data-end')) return;
-        var end = new Date(chip.getAttribute('data-end') + 'T23:59:59');
-        if (isNaN(end.getTime())) return;
-        function pad(n) { return (n < 10 ? '0' : '') + n; }
-        function tick() {
-            var diff = end.getTime() - Date.now();
-            if (diff <= 0) {
-                out.textContent = '⛔ Subscription expired';
-                chip.className = 'side-sub side-sub-danger';
-                return;
-            }
-            var d = Math.floor(diff / 86400000);
-            var h = Math.floor(diff % 86400000 / 3600000);
-            var m = Math.floor(diff % 3600000 / 60000);
-            var s = Math.floor(diff % 60000 / 1000);
-            var daysTxt = d + ' day' + (d === 1 ? '' : 's');
-            out.textContent = '⏳ ' + daysTxt + ' left · ' + pad(h) + ':' + pad(m) + ':' + pad(s);
-            if (d <= 7 && !chip.className.includes('sub-danger')) {
-                chip.className = 'side-sub side-sub-danger';
-            } else if (d <= 30 && d > 7 && !chip.className.includes('sub-warn')) {
-                chip.className = 'side-sub side-sub-warn';
-            }
-        }
-        tick();
-        setInterval(tick, 1000);
-    })();
-    </script>
-
+    <!-- School code and subscription details now live in Settings →
+         Payment Settings, keeping the sidebar focused on navigation. -->
 
     <!-- MENU (ONLY THIS SCROLLS) -->
     <ul class="sidebar-menu">
 
-    {% if sidebar_perms.staff %}<li><a href="{% url 'teachers_and_staff' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Teachers and Staff</span></a></li>{% endif %}
-        {% if sidebar_perms.students %}<li><a href="{% url 'student_list' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-userplus"/></svg><span class="nav-label">Admissions</span></a></li>{% endif %}
-        {% if sidebar_perms.library %}<li>
-        <a href="{% url 'module_library:dashboard' %}">
-            <svg class="nav-ic" aria-hidden="true"><use href="#i-book"/></svg><span class="nav-label">Library Management</span>
-        </a>
-    </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'library' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-book"/></svg><span class="nav-label">Library Management</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-        {% if sidebar_perms.timetable %}<li><a href="{% url 'timetable_grid' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav-label">Timetable Dashboard</span></a></li>{% endif %}
+      <li class="nav-group">
+        <span class="nav-group-title">Academic &amp; Admissions</span>
+        <span class="nav-group-sub">Daily School Operations</span>
+      </li>
+      {% if sidebar_perms.students %}<li><a href="{% url 'student_list' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-userplus"/></svg><span class="nav-label">Admissions</span></a></li>{% endif %}
+      {% if sidebar_perms.staff %}<li><a href="{% url 'teachers_and_staff' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Teachers and Staff</span></a></li>{% endif %}
+      {% if sidebar_perms.classes or sidebar_perms.results or sidebar_perms.streams or sidebar_perms.subjects or sidebar_perms.exams %}
+      <li><a href="{% url 'academic_hub' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-hub"/></svg><span class="nav-label">Academic Hub</span></a></li>
+      {% endif %}
+      <li><a href="{% url 'admin_attendance_overview' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-check"/></svg><span class="nav-label">Attendance Overview</span></a></li>
+      {% if sidebar_perms.teacher_attendance %}{% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
+      <li><a href="{% url 'teacher_attendance' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Teachers Attendance</span></a></li>
+      {% endif %}{% endif %}
+      {% if sidebar_perms.timetable %}<li><a href="{% url 'timetable_grid' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav-label">Timetable Dashboard</span></a></li>{% endif %}
+      <li><a href="{% url 'module_curriculum:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-bulb"/></svg><span class="nav-label">Curriculum &amp; Planning</span></a></li>
+      <li><a href="{% url 'school_admin_templates' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Upload Templates</span></a></li>
 
-        <li class="nav-divider" role="separator"></li>
-        {% if sidebar_perms.classes or sidebar_perms.results or sidebar_perms.streams or sidebar_perms.subjects or sidebar_perms.exams %}
-        <li><a href="{% url 'academic_hub' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-hub"/></svg><span class="nav-label">Academic Hub</span></a></li>
-        {% endif %}
-        <li><a href="{% url 'school_admin_templates' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Upload Templates</span></a></li>
-        <li><a href="{% url 'module_curriculum:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-bulb"/></svg><span class="nav-label">Curriculum &amp; Planning</span></a></li>
-        {% if edusport_entry %}<li><a href="{% url 'edusport:workspace' %}?panel=calendar"><svg class="nav-ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav-label">Calendar</span></a></li>{% elif sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav-label">Calendar</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav-label">Calendar</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-        {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-grad"/></svg><span class="nav-label">Alumni &amp; Fundraising</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'alumni' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-grad"/></svg><span class="nav-label">Alumni &amp; Fundraising</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
+      <li class="nav-group">
+        <span class="nav-group-title">Finance &amp; Administration</span>
+        <span class="nav-group-sub">Money &amp; Human Resources</span>
+      </li>
+      {% if sidebar_perms.accountant or sidebar_perms.fees or sidebar_perms.accounting %}<li><a href="{% url 'accountant_dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-calc"/></svg><span class="nav-label">Accountant Dashboard</span></a></li>{% endif %}
+      {% if tuition_entitlement.allowed and sidebar_perms.tuition %}
+      <li><a href="{% url 'tuition_dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-receipt"/></svg><span class="nav-label">Tuition Management</span></a></li>
+      {% else %}
+      <li class="locked-module" title="{{ tuition_entitlement.reason|default:'Not included in your current plan.' }}"><a href="{% url 'tuition_access_denied' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-receipt"/></svg><span class="nav-label">Tuition Management</span> <span class="lock-ic">🔒</span></a></li>
+      {% endif %}
+      {% if sidebar_perms.hr %}<li><a href="{% url 'payroll_runs' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-cash"/></svg><span class="nav-label">Payroll &amp; HR</span></a></li>{% endif %}
+      {% if sidebar_perms.accounts %}<li><a href="{% url 'account_management' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-lock"/></svg><span class="nav-label">Account Management</span></a></li>{% endif %}
+      {# Assets + ERP are one module: one entry when either grant is held, one locked entry otherwise. #}
+      {% if sidebar_perms.erp or sidebar_perms.assets %}<li><a href="{% url 'module_erp:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="nav-label">ERP &amp; Operations</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="nav-label">ERP &amp; Operations</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
 
-        <li><a href="{% url 'admin_attendance_overview' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-check"/></svg><span class="nav-label">Attendance Overview</span></a></li>
+      <li class="nav-group">
+        <span class="nav-group-title">Operations &amp; Welfare</span>
+        <span class="nav-group-sub">Facilities, Rules &amp; Health</span>
+      </li>
+      {% if sidebar_perms.library %}<li><a href="{% url 'module_library:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-book"/></svg><span class="nav-label">Library Management</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'library' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-book"/></svg><span class="nav-label">Library Management</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
+      {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-bus"/></svg><span class="nav-label">Transport &amp; Fleet</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'transport' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-bus"/></svg><span class="nav-label">Transport &amp; Fleet</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
+      {% if sidebar_perms.accommodation %}<li><a href="{% url 'module_accommodation:bed_allocations' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-bed"/></svg><span class="nav-label">Accommodation</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'accommodation' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-bed"/></svg><span class="nav-label">Accommodation</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
+      {% if sidebar_perms.discipline %}<li><a href="{% url 'module_discipline:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-scale"/></svg><span class="nav-label">Discipline &amp; Behavior</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'discipline' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-scale"/></svg><span class="nav-label">Discipline &amp; Behavior</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
+      {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="nav-label">Health &amp; Medical</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'health' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="nav-label">Health &amp; Medical</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
+      {# EduSport is the single sports & clubs centre — it hosts every sports service, so there is no separate entry. #}
+      {% if sidebar_perms.sports and edusport_entry %}<li><a href="{{ edusport_entry.url }}" title="EduSport workspace"><svg class="nav-ic" aria-hidden="true"><use href="#i-ball"/></svg><span class="nav-label">EduSport</span>{% if edusport_entry.badge %} <span class="cs-mini">{{ edusport_entry.badge }}</span>{% endif %}</a></li>{% endif %}
 
-        {% if sidebar_perms.teacher_attendance %}{% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
-            <li><a href="{% url 'teacher_attendance' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Teachers Attendance</span></a></li>
-        {% endif %}{% endif %}
-        {% if sidebar_perms.accounts %}<li>
-        <a href="{% url 'account_management' %}">
-            <svg class="nav-ic" aria-hidden="true"><use href="#i-lock"/></svg><span class="nav-label">Account Management</span>
-        </a>
-    </li>{% endif %}
+      <li class="nav-group">
+        <span class="nav-group-title">Engagement &amp; Community</span>
+        <span class="nav-group-sub">Parents, News &amp; Alumni</span>
+      </li>
+      {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="nav-label">Communication &amp; Alerts</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'communication' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="nav-label">Communication &amp; Alerts</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
+      <!-- Education News Centre: reader view (publishing stays in the Control Tower) -->
+      <li><a href="{% url 'module_communication:news_home' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-news"/></svg><span class="nav-label">News Centre</span></a></li>
+      <li><a href="{% url 'school_calendar' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav-label">Calendar</span></a></li>
+      {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-grad"/></svg><span class="nav-label">Alumni &amp; Fundraising</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'alumni' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-grad"/></svg><span class="nav-label">Alumni &amp; Fundraising</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
 
-        {% if sidebar_perms.documents %}<li><a href="{% url 'upload_material' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Upload Documents</span></a></li>{% endif %}
-    <li class="nav-divider" role="separator"></li>
-  <!-- ✅ FIXED: Tuition inside menu (entitlement-aware: shown only when the
-       school actually has Tuition Management; otherwise a locked entry that
-       explains why — the server enforces access either way) -->
-    {% if tuition_entitlement.allowed and sidebar_perms.tuition %}
-        <li>
-            <a href="{% url 'tuition_dashboard' %}">
-                <svg class="nav-ic" aria-hidden="true"><use href="#i-receipt"/></svg><span class="nav-label">Tuition Management</span>
-            </a>
-        </li>
-    {% else %}
-        <li class="locked-module" title="{{ tuition_entitlement.reason|default:'Not included in your current plan.' }}">
-            <a href="{% url 'tuition_access_denied' %}" class="locked-link">
-                <svg class="nav-ic" aria-hidden="true"><use href="#i-receipt"/></svg><span class="nav-label">Tuition Management</span> <span class="lock-ic">🔒</span>
-            </a>
-        </li>
-    {% endif %}
-    <li><a href="{% url 'module_documentation:help_home' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-help"/></svg><span class="nav-label">Help &amp; Documentation</span></a></li>
-    {% if sidebar_perms.hr %}<li>
-        <a href="{% url 'payroll_runs' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-cash"/></svg><span class="nav-label">Payroll &amp; HR</span></a>
-    </li>{% endif %}
-    {% if sidebar_perms.accountant or sidebar_perms.fees or sidebar_perms.accounting %}<li><a href="{% url 'accountant_dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-calc"/></svg><span class="nav-label">Accountant Dashboard</span></a></li>{% endif %}
-    {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-bus"/></svg><span class="nav-label">Transport &amp; Fleet</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'transport' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-bus"/></svg><span class="nav-label">Transport &amp; Fleet</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-    {% if sidebar_perms.accommodation %}<li>
-        <a href="{% url 'module_accommodation:bed_allocations' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-bed"/></svg><span class="nav-label">Accommodation</span></a>
-    </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'accommodation' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-bed"/></svg><span class="nav-label">Accommodation</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-    {% if sidebar_perms.discipline %}<li>
-        <a href="{% url 'module_discipline:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-scale"/></svg><span class="nav-label">Discipline &amp; Behavior</span></a>
-    </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'discipline' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-scale"/></svg><span class="nav-label">Discipline &amp; Behavior</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-    {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="nav-label">Health &amp; Medical</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'health' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="nav-label">Health &amp; Medical</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-    {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="nav-label">Communication &amp; Alerts</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'communication' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="nav-label">Communication &amp; Alerts</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-    <!-- Education News Centre: reader view (publishing stays in the Control Tower) -->
-    <li><a href="{% url 'module_communication:news_home' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-news"/></svg><span class="nav-label">News Centre</span></a></li>
-    <li><a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');"><svg class="nav-ic" aria-hidden="true"><use href="#i-video"/></svg><span class="nav-label">Boardroom &amp; Meetings</span> <span class="cs-mini">soon</span></a></li>
-    {# Assets + ERP are one module: one entry when either grant is held, one locked entry otherwise. #}
-    {% if sidebar_perms.erp or sidebar_perms.assets %}<li><a href="{% url 'module_erp:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="nav-label">ERP &amp; Operations</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="nav-label">ERP &amp; Operations</span> <span class="lock-ic">🔒</span></a></li>{% endif %}
-    {# EduSport is the single sports & clubs centre — it hosts every sports service, so there is no separate entry. #}
-    {% if sidebar_perms.sports and edusport_entry %}<li><a href="{{ edusport_entry.url }}" title="EduSport workspace"><svg class="nav-ic" aria-hidden="true"><use href="#i-ball"/></svg><span class="nav-label">EduSport</span>{% if edusport_entry.badge %} <span class="cs-mini">{{ edusport_entry.badge }}</span>{% endif %}</a></li>{% endif %}
-
-    <li class="nav-divider" role="separator"></li>
-    <!-- <svg class="nav-ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Settings</span> — subscription & payment management (Payment Settings inside) -->
-    <li class="has-submenu">
+      <li class="nav-group">
+        <span class="nav-group-title">System &amp; Support</span>
+        <span class="nav-group-sub">Admin Tools</span>
+      </li>
+      {% if sidebar_perms.documents %}<li><a href="{% url 'upload_material' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Upload Documents</span></a></li>{% endif %}
+      <li><a href="{% url 'module_documentation:help_home' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-help"/></svg><span class="nav-label">Help &amp; Documentation</span></a></li>
+      <li class="has-submenu">
         <a href="{% url 'module_documentation:payment_settings' %}" onclick="toggleSettingsSubmenu(event)"><svg class="nav-ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Settings</span> <span class="submenu-arrow" id="settingsArrow">▾</span></a>
         <ul class="submenu" id="settingsSubmenu">
-            <li><a href="{% url 'module_documentation:payment_settings' %}">💳 Payment Settings</a></li>
+          <li><a href="{% url 'module_documentation:payment_settings' %}">💳 Payment Settings</a></li>
         </ul>
-    </li>
+      </li>
+
+      <li class="nav-group nav-group-upcoming">
+        <span class="nav-group-title">Upcoming Features</span>
+      </li>
+      <li><a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');"><svg class="nav-ic" aria-hidden="true"><use href="#i-video"/></svg><span class="nav-label">Boardroom &amp; Meetings</span> <span class="cs-mini">soon</span></a></li>
+
+    </ul>
+
+    {% include "partials/coming_soon_toast.html" %}
+
+    <!-- FOOTER — stays at the absolute bottom of the sidebar. -->
+    <div class="side-footer">
+      <button class="side-mode" type="button" onclick="toggleTheme()">🌙 Mode</button>
+      <ul class="sidebar-menu sidebar-footer-menu">
+        <li class="side-visit">
+          <a href="/" target="_blank" rel="noopener">
+            <svg class="nav-ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="nav-label">Visit Website</span>
+          </a>
+        </li>
+        <li class="side-logout">
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit">
+              <svg class="nav-ic" aria-hidden="true"><use href="#i-logout"/></svg><span class="nav-label">Logout</span>
+            </button>
+          </form>
+        </li>
+      </ul>
+    </div>
+
     <script>
-    /* <svg class="nav-ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Settings</span> submenu — first click expands, second navigates */
+    /* Settings submenu — first click expands, second navigates. */
     function toggleSettingsSubmenu(e) {
         var menu = document.getElementById('settingsSubmenu');
         var arrow = document.getElementById('settingsArrow');
@@ -328,27 +166,6 @@
         }
     }
     </script>
-
-    <li class="side-visit">
-        <a href="/" target="_blank" rel="noopener">
-            <svg class="nav-ic" aria-hidden="true"><use href="#i-globe"/></svg><span class="nav-label">Visit Website</span>
-        </a>
-    </li>
-    <li class="side-logout">
-        <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button type="submit">
-                <svg class="nav-ic" aria-hidden="true"><use href="#i-logout"/></svg><span class="nav-label">Logout</span>
-            </button>
-        </form>
-    </li>
-
-</ul>
-
-    {% include "partials/coming_soon_toast.html" %}
-
-    <!-- THEME BUTTON -->
-    <button class="side-mode" type="button" onclick="toggleTheme()">🌙 Mode</button>
 
 </div>
 
@@ -2251,7 +2068,7 @@ function openAcademicReportExport() {
                 </div>
                 <canvas id="attendanceChart"></canvas>
             </div>
-            <div class="chart-card">
+            <div class="chart-card workload-card">
                 <div class="ana-cardhead">
                     <h4 class="ana-card-title"><span class="ana-ic">👩‍🏫</span> Teacher Workload</h4>
                     <a class="ana-viewall" href="{% url 'admin_teacher_workload' %}">View All Teachers →</a>
@@ -3455,11 +3272,11 @@ nav.site-ticker, .user-bar, .sys-update-bar{
   overscroll-behavior:contain; padding-bottom:0;
   scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.25) transparent;
   top:0!important; height:100vh!important; }
-/* Logo, code card and plan card stay fixed; only the feature list scrolls. */
+/* Logo stays fixed; only the feature list scrolls. */
 .sidebar-menu{ flex:1 1 auto!important; overflow-y:auto!important; overflow-x:hidden!important;
   min-height:0; overscroll-behavior:contain; padding-bottom:6px;
   -webkit-overflow-scrolling:touch; }
-.logo-section, .side-code, .side-sub{ flex-shrink:0; }
+.logo-section{ flex-shrink:0; }
 .side-mode{ flex-shrink:0; }
 body.dark-mode .sidebar{ background:#082B34!important; }
 .sidebar::-webkit-scrollbar{ width:5px; }
@@ -3494,23 +3311,41 @@ body.dark-mode .sidebar{ background:#082B34!important; }
   font-weight:500; }
 .lock-ic{ margin-left:auto; opacity:.85; }
 
-/* School code + plan cards */
-.side-code{ width:calc(100% - 16px)!important; margin:8px!important; padding:8px 10px!important;
-  border-radius:8px!important; background:rgba(255,255,255,.07)!important;
-  border:1px solid rgba(255,255,255,.14)!important; }
-.side-code:hover{ background:rgba(255,255,255,.1)!important; border-color:var(--brand-light)!important; }
-.side-code .sc-lbl{ color:#9FC3CB!important; font-weight:400!important; }
-.side-code .sc-val, .side-code .sc-key{ color:#5EEAD4!important;
-  font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace!important; font-weight:500!important; }
-.side-code .sc-copy, .side-code .sc-copied{ color:#9FC3CB!important; }
-.side-sub{ margin:6px 8px 8px!important; padding:8px 10px!important; border-radius:8px!important;
-  background:rgba(255,255,255,.06)!important; border:1px solid var(--brand-light)!important;
-  color:#E6F2F4!important; }
-.side-sub-plan{ font-size:14px!important; font-weight:500!important; color:#fff!important; }
-.side-sub-count, .side-sub-end{ color:#9FC3CB!important; font-weight:400!important; font-size:11px!important; }
-.side-sub-warn{ border-color:var(--warning)!important; }
-.side-sub-danger{ border-color:var(--danger)!important; }
-.side-sub-muted{ border-color:rgba(255,255,255,.2)!important; }
+/* Compact grouped navigation. Group labels organize the links without
+   adding numbered headings; rows stay tight so more tools fit on screen. */
+.sidebar-menu{ padding:2px 0 4px!important; }
+.sidebar-menu li a{ min-height:29px!important; padding:3px 8px!important;
+  margin:0 6px!important; font-size:12.5px!important; gap:7px!important; }
+.sidebar-menu .nav-ic{ width:15px; height:15px; flex-basis:15px; }
+.sidebar-menu li.nav-group{ list-style:none; margin:0; padding:8px 10px 3px;
+  border-top:1px solid rgba(255,255,255,.09); }
+.sidebar-menu li.nav-group:first-child{ border-top:0; padding-top:5px; }
+.nav-group-title{ display:block; color:#7DD3FC; font-size:8.5px; font-weight:700;
+  letter-spacing:.09em; text-transform:uppercase; line-height:1.15;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nav-group-sub{ display:block; color:#7F96A8; font-size:8px; font-weight:400;
+  letter-spacing:.02em; line-height:1.2; margin-top:1px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nav-group-upcoming .nav-group-title{ color:#FBBF24; }
+.sidebar-menu li a .cs-mini{ font-size:8px; padding:1px 5px; border-radius:999px; }
+
+/* Footer is outside the scrolling menu, so Settings always stays at the
+   absolute bottom of the sidebar. */
+.side-footer{ flex-shrink:0; margin-top:auto; padding:5px 0 7px;
+  border-top:1px solid rgba(255,255,255,.12); background:inherit;
+  position:relative; }
+.side-footer .side-mode{ display:block; width:calc(100% - 16px); margin:4px 8px!important;
+  min-height:34px!important; padding:5px 8px!important; font-size:12px!important; }
+.sidebar-footer-menu{ flex:0 0 auto!important; overflow:visible!important;
+  padding:0!important; position:relative; }
+.sidebar-footer-menu li a{ min-height:32px!important; }
+.sidebar-footer-menu .has-submenu{ position:relative; }
+.sidebar-footer-menu ul.submenu{ position:absolute; left:6px; right:6px;
+  bottom:calc(100% + 4px); margin:0!important; padding:4px!important;
+  background:#082B34!important; border:1px solid rgba(255,255,255,.16);
+  border-radius:8px; box-shadow:0 -8px 24px rgba(0,0,0,.25); z-index:9; }
+.sidebar-footer-menu ul.submenu li a{ margin:0!important; padding:6px 8px!important;
+  min-height:28px!important; font-size:12px!important; }
 
 .nav-close{ display:none; }
 .side-mode{ position:static!important; z-index:4; margin:8px!important;
@@ -3556,7 +3391,7 @@ body.dark-mode .reports-menu{ background:var(--card)!important; border-color:var
   border:1px solid #BFE6E0!important; min-height:40px; border-radius:12px!important;
   padding:8px 14px!important; margin:0!important; font-size:14px!important;
   font-weight:500!important; box-shadow:none!important; justify-content:flex-start;
-  display:inline-flex; align-items:center; gap:6px; }
+  display:inline-flex; align-items:center; gap:6px; flex:1 1 170px; }
 .dashboard-button:hover{ background:var(--brand)!important; color:#fff!important;
   transform:none!important; opacity:1!important; }
 body.dark-mode .dashboard-button{ background:rgba(20,184,166,.12)!important;
@@ -3569,18 +3404,20 @@ body.dark-mode .ana-range-btn.active{ background:var(--brand)!important; color:#
   border-color:var(--brand)!important; }
 .locked-link{ opacity:.72; }
 
-/* KPI tiles */
-.kpi-grid{ display:grid!important; grid-template-columns:repeat(5,minmax(0,1fr))!important;
-  gap:16px!important; margin:0 0 16px; }
+/* KPI tiles — compact, matching the shared app-shell KPI policy so every
+   School Admin page reads at the same density. */
+.kpi-grid{ display:grid!important; grid-template-columns:repeat(auto-fit,minmax(126px,1fr))!important;
+  gap:8px!important; margin:0 0 12px; }
 .kpi-card{ background:var(--card)!important; border:1px solid var(--border)!important;
-  border-top:3px solid var(--brand)!important; border-radius:12px!important;
-  text-align:left!important; padding:14px 16px!important; color:var(--text)!important;
-  box-shadow:none!important; }
-.kpi-card h3{ font-size:28px!important; font-weight:500!important; line-height:1.15!important;
-  color:var(--brand-deep)!important; }
+  border-top:3px solid var(--brand)!important; border-radius:9px!important;
+  text-align:left!important; padding:8px 10px!important; color:var(--text)!important;
+  box-shadow:0 1px 2px rgba(15,23,42,.035)!important; }
+.kpi-card h3{ font-size:15px!important; font-weight:800!important; line-height:1.1!important;
+  color:var(--brand-deep)!important; margin:0!important; letter-spacing:-.02em; }
 body.dark-mode .kpi-card h3{ color:var(--text)!important; }
-.kpi-card p{ font-size:12px!important; letter-spacing:.06em!important; text-transform:uppercase;
-  color:var(--text-muted)!important; opacity:1!important; margin-top:4px!important; }
+.kpi-card p{ font-size:8.5px!important; letter-spacing:.04em!important; text-transform:uppercase;
+  color:var(--text-muted)!important; opacity:1!important; margin-top:1px!important;
+  font-weight:800; line-height:1.2!important; }
 .kpi-card.blue{ border-top-color:var(--brand)!important; }
 .kpi-card.green{ border-top-color:var(--blue)!important; }
 .kpi-card.orange{ border-top-color:var(--warning)!important; }
@@ -3781,9 +3618,13 @@ body{ padding-bottom:0; }
       display:block!important; }
     .button-group{ display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); }
     .dashboard-button{ width:100%; justify-content:flex-start; min-height:44px; }
+    .button-group .dashboard-button:last-child:nth-child(odd){ grid-column:1/-1; }
     .kpi-grid{ grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:10px!important; }
     .kpi-card:nth-child(5){ grid-column:span 2; }
     .charts{ grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:12px!important; }
+    /* Fill the second tablet column instead of leaving a hole beside the
+       workload card before the full-width attendance summary. */
+    .workload-card{ grid-column:1/-1!important; }
     .chart-card canvas{ height:230px!important; }
     .attendance-card{ grid-column:span 2; }
     .attendance-card canvas{ height:270px!important; flex-basis:270px; }
@@ -3806,10 +3647,12 @@ body{ padding-bottom:0; }
     .dashboard-button{ font-size:13.5px!important; padding:8px 10px!important;
       white-space:normal; text-align:left; }
     .kpi-grid{ grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:8px!important; }
-    .kpi-card{ padding:10px 12px!important; }
-    .kpi-card h3{ font-size:22px!important; }
-    .kpi-card p{ font-size:10.5px!important; }
+    .kpi-card{ padding:8px 10px!important; }
+    .kpi-card h3{ font-size:15px!important; }
+    .kpi-card p{ font-size:8.5px!important; }
     .charts{ grid-template-columns:1fr!important; gap:12px!important; }
+    .workload-card{ grid-column:1/-1!important; }
+    .button-group .dashboard-button:last-child:nth-child(odd){ grid-column:1/-1; }
     .chart-card{ padding:12px!important; }
     .chart-card canvas{ height:220px!important; }
     .attendance-card{ grid-column:span 1; }

@@ -8,7 +8,7 @@
     <div class="sap-cardhead">
         <div>
             <h2 class="sap-card-title"><span aria-hidden="true">🔐</span> Staff &amp; Teacher Permissions</h2>
-            <p class="sap-sub">Tick the boxes and save — rows on the posted page are updated, others untouched.</p>
+            <p class="sap-sub">Tick the boxes and save — rows on the posted page are updated, others untouched. Lesson Plans needs both the Control Tower module grant and the teacher’s Curriculum tick below.</p>
         </div>
         <a class="sap-back" href="{% url 'school_admin_dashboard' %}">← Back to Dashboard</a>
     </div>
@@ -40,7 +40,7 @@
                         <th title="{{ field }}">{{ label }}</th>
                         {% endfor %}
                         {% if request.user.is_superuser or request.user.role == 'admin' %}
-                        <th title="Curriculum access (admin-only grant)">Curriculum</th>
+                        <th title="Lesson Plans & Schemes access (admin-only grant)">Lesson Plans &amp; Schemes</th>
                         <th title="Curriculum management (admin-only grant)">Curriculum Manage</th>
                         {% endif %}
                     </tr>

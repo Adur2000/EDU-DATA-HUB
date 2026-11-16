@@ -105,6 +105,76 @@ def _plan_for(org_type):
             or OrganisationPlan.objects.filter(slug="starter").first())
 
 
+def activate_subscription(organisation, plan, billing_cycle="monthly", *,
+                          actor=None, request=None, amount_paid=None, reference=""):
+    """Activate or renew one EduSport plan and unlock its features immediately.
+
+    The subscription is the single entitlements source, so writing it here is
+    enough for the workspace, sidebar and API feature gates to open. A renewal
+    of the same plan extends from the current period end; a plan change starts
+    today. Every change is audited with the amount/reference supplied by the
+    payment path.
+    """
+    from .models import OrganisationPlan
+
+    if plan is None:
+        raise ValueError("Choose an EduSport plan before activating.")
+    if not isinstance(plan, OrganisationPlan):
+        plan = OrganisationPlan.objects.filter(pk=getattr(plan, "pk", plan)).first()
+    if plan is None:
+        raise ValueError("That EduSport plan no longer exists.")
+
+    cycle = "annual" if billing_cycle == "annual" else "monthly"
+    days = 365 if cycle == "annual" else 30
+    today = timezone.localdate()
+
+    with transaction.atomic():
+        subscription, _ = (
+            SportsOrganisationSubscription.objects.select_for_update()
+            .get_or_create(organisation=organisation)
+        )
+        before = {
+            "plan": subscription.plan.slug if subscription.plan else "",
+            "status": subscription.status,
+            "end": subscription.current_period_end.isoformat()
+            if subscription.current_period_end else "",
+        }
+        same_plan = subscription.plan_id == plan.pk
+        period_start = (
+            subscription.current_period_end
+            if same_plan and subscription.current_period_end
+            and subscription.current_period_end >= today
+            else today
+        )
+        subscription.plan = plan
+        subscription.billing_cycle = cycle
+        subscription.status = "active"
+        subscription.current_period_start = period_start
+        subscription.current_period_end = period_start + timedelta(days=days)
+        subscription.trial_ends_at = None
+        subscription.cancelled_at = None
+        subscription.save()
+
+        if organisation.status in ("pending", "trial", "suspended", "expired"):
+            organisation.status = "active"
+            organisation.save(update_fields=["status", "updated_at"])
+
+        record_audit(
+            organisation, actor, "subscription.activated",
+            target=subscription, request=request,
+            detail={
+                "before": before,
+                "after": plan.slug,
+                "cycle": cycle,
+                "period_start": period_start.isoformat(),
+                "period_end": subscription.current_period_end.isoformat(),
+                "amount_paid": amount_paid if amount_paid is not None else "",
+                "reference": reference or "",
+            },
+        )
+    return subscription
+
+
 def ensure_tenant_records(organisation, *, actor=None, request=None):
     """Branding, settings and a trial subscription — idempotent."""
     SportsOrganisationBranding.objects.get_or_create(

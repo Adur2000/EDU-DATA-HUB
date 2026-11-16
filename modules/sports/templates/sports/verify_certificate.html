@@ -38,7 +38,11 @@
     </div>
     <div class="body">
       {% if certificate %}
+        {% if certificate.is_revoked %}
+        <div class="state bad"><span>✕</span> This certificate has been revoked and is no longer valid.</div>
+        {% else %}
         <div class="state ok"><span>✓</span> This certificate is valid and was issued by the school below.</div>
+        {% endif %}
         <table>
           <tr><td>Certificate serial</td><td>{{ certificate.serial }}</td></tr>
           <tr><td>Student name</td><td>{{ certificate.student.name }}</td></tr>
@@ -46,6 +50,10 @@
           <tr><td>Activity</td><td>{{ certificate.title }}</td></tr>
           <tr><td>Issuing school</td><td>{{ certificate.school.name }}</td></tr>
           <tr><td>Issue year</td><td>{{ certificate.date|date:"Y" }}</td></tr>
+          {% if certificate.is_revoked %}
+          <tr><td>Status</td><td>Revoked{% if certificate.revoked_at %} · {{ certificate.revoked_at|date:"d M Y" }}{% endif %}</td></tr>
+          {% if certificate.revoke_reason %}<tr><td>Reason</td><td>{{ certificate.revoke_reason }}</td></tr>{% endif %}
+          {% endif %}
         </table>
       {% else %}
         <div class="state bad"><span>✕</span> No certificate matches that serial number.</div>

@@ -1,156 +1,298 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
-<div class="container mt-4">
+<style>
+  .up-shell{max-width:1280px;margin:0 auto;padding:4px 0 34px;}
+  .up-hero{position:relative;overflow:hidden;border-radius:16px;padding:24px 26px;color:#fff;
+    background:linear-gradient(125deg,#08212d 0%,#0b3b47 55%,#0f766e 100%);
+    box-shadow:0 16px 38px rgba(8,33,45,.16);margin-bottom:14px}
+  .up-hero:after{content:"";position:absolute;right:-90px;top:-150px;width:360px;height:360px;
+    border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 68%)}
+  .up-hero-inner{position:relative;z-index:1;display:flex;align-items:flex-start;
+    justify-content:space-between;gap:18px;flex-wrap:wrap}
+  .up-eyebrow{display:block;font-size:10px;font-weight:800;letter-spacing:.15em;
+    text-transform:uppercase;color:#9fd8d1;margin-bottom:6px}
+  .up-hero h1{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.15;letter-spacing:-.03em}
+  .up-hero p{margin:7px 0 0;max-width:650px;color:#c9e2e4;font-size:13px}
+  .up-hero-actions{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+  .up-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border:0;border-radius:9px;padding:9px 14px;background:#fff;color:#0f5f59;
+    font:800 12px/1 inherit;text-decoration:none;cursor:pointer;transition:.16s}
+  .up-btn:hover{background:#e6fffb;color:#08212d;transform:translateY(-1px)}
+  .up-btn.ghost{background:rgba(255,255,255,.10);color:#fff;border:1px solid rgba(255,255,255,.24)}
+  .up-btn.ghost:hover{background:rgba(255,255,255,.18);color:#fff}
+  .up-btn.small{padding:7px 10px;font-size:11px}
+  .up-btn.teal{background:#0f766e;color:#fff}
+  .up-btn.green{background:#15803d;color:#fff}
+  .up-btn.grey{background:#fff;color:#334155;border:1px solid #dbe4ec}
+  .up-btn.grey:hover{background:#f8fafc;color:#0f172a}
 
-    <!-- Header -->
-    <h2 class="text-center mb-1">
-        {{ request.user.schooladmin.school.name }} — Upload Summary
-    </h2>
-    {% if exam %}
-    <p class="text-center text-muted mb-3" style="font-size:11pt;">
-        <strong>Exam:</strong> {{ exam.name }}
-        {% if exam.term %} &nbsp;|&nbsp; <strong>Term:</strong> {{ exam.term }}{% endif %}
-        &nbsp;|&nbsp; <strong>Year:</strong> {{ exam.year }}
-        &nbsp;|&nbsp; <strong>Max Score:</strong> {{ exam.max_score }}
-    </p>
-    {% endif %}
+  .up-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
+    gap:10px;margin-bottom:14px}
+  @media(max-width:680px){.up-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .up-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:11px;padding:12px 14px;
+    box-shadow:0 1px 2px rgba(15,23,42,.035)}
+  .up-kpi span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.09em;
+    text-transform:uppercase;color:#64748b;margin-bottom:3px}
+  .up-kpi strong{font-size:21px;line-height:1.1;color:#172033;letter-spacing:-.02em}
+  .up-kpi small{display:block;color:#7b8aa0;font-size:10.5px;margin-top:3px}
+  .up-kpi.good strong{color:#15803d}.up-kpi.warn strong{color:#b45309}.up-kpi.info strong{color:#0f766e}
 
-    <!-- KPI strip -->
-    <div class="row text-center mb-4">
-        <div class="col-6 col-md-3">
-            <div class="card border-success shadow-sm py-3">
-                <div class="card-body p-1">
-                    <h3 class="text-success mb-0">{{ saved_count }}</h3>
-                    <small class="text-muted">New Records</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="card border-primary shadow-sm py-3">
-                <div class="card-body p-1">
-                    <h3 class="text-primary mb-0">{{ updated_count }}</h3>
-                    <small class="text-muted">Updated Records</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3 mt-2 mt-md-0">
-            <div class="card border-warning shadow-sm py-3">
-                <div class="card-body p-1">
-                    <h3 class="text-warning mb-0">{{ skipped_count }}</h3>
-                    <small class="text-muted">Skipped (over max)</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3 mt-2 mt-md-0">
-            <div class="card border-info shadow-sm py-3">
-                <div class="card-body p-1">
-                    <h3 class="text-info mb-0">{{ results|length }}</h3>
-                    <small class="text-muted">Students Processed</small>
-                </div>
-            </div>
-        </div>
+  .up-panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;
+    box-shadow:0 2px 12px rgba(15,23,42,.045);margin-bottom:14px;overflow:hidden}
+  .up-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;
+    flex-wrap:wrap;padding:17px 19px;border-bottom:1px solid #edf2f7}
+  .up-panel-head h2{margin:0;font-size:16px;letter-spacing:-.015em;color:#172033}
+  .up-panel-head p{margin:4px 0 0;color:#64748b;font-size:12px}
+  .up-panel-body{padding:17px 19px}
+  .up-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin-bottom:14px}
+  .up-meta div{background:#f8fafc;border:1px solid #edf2f7;border-radius:9px;padding:9px 11px;min-width:0}
+  .up-meta span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.08em;
+    text-transform:uppercase;color:#7b8aa0;margin-bottom:2px}
+  .up-meta b{display:block;font-size:12.5px;color:#334155;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap}
+  .up-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 9px;
+    font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+  .up-badge.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+  .up-badge.warn{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .up-badge.neutral{background:#f8fafc;color:#475569;border:1px solid #e2e8f0}
+
+  .up-table-wrap{overflow-x:auto}
+  table.up-table{width:100%;border-collapse:collapse;min-width:760px}
+  .up-table th,.up-table td{text-align:left;padding:9px 10px;border-bottom:1px solid #edf2f7;
+    font-size:12.5px;vertical-align:top}
+  .up-table th{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;
+    background:#f8fafc;font-weight:800;white-space:nowrap}
+  .up-table tbody tr:hover{background:#fbfdfe}
+  .up-table .num{text-align:right;font-variant-numeric:tabular-nums}
+  .up-file{display:inline-flex;align-items:center;gap:6px;max-width:240px;font-weight:700;color:#0f5f59}
+  .up-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .up-time{color:#64748b;font-size:11px;margin-top:2px}
+  .up-actions{display:flex;gap:5px;flex-wrap:wrap}
+  .up-empty{padding:30px 18px;text-align:center;color:#64748b}
+  .up-empty .big{font-size:31px;display:block;margin-bottom:6px}
+  .up-empty b{display:block;color:#334155;margin-bottom:3px}
+  .up-scroll{max-height:430px;overflow:auto;border:1px solid #edf2f7;border-radius:9px}
+  .up-scroll table{min-width:620px}
+  .up-issues{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:11px 13px;margin-top:12px}
+  .up-issues h3{margin:0 0 5px;font-size:12.5px;color:#92400e}
+  .up-issue-row{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:#7c5a14;
+    padding:3px 0;border-top:1px dashed #f3d58c}
+  .up-issue-row:first-of-type{border-top:0}
+  .up-issue-row b{color:#78350f}
+  .up-note{color:#64748b;font-size:11.5px;line-height:1.55;margin:7px 0 0}
+  @media(max-width:767px){
+    .up-shell{padding-bottom:24px}
+    .up-hero{padding:20px}
+    .up-panel-head,.up-panel-body{padding:14px}
+    .up-btn{width:100%}
+    .up-hero-actions{width:100%}
+  }
+</style>
+
+<div class="up-shell">
+  <section class="up-hero">
+    <div class="up-hero-inner">
+      <div>
+        <span class="up-eyebrow">Academic administration · Marks import audit</span>
+        <h1>Upload Summary</h1>
+        <p>See what was uploaded, who uploaded it, when it happened, and preview the parsed marks or the original workbook.</p>
+      </div>
+      <div class="up-hero-actions">
+        <a class="up-btn" href="{% url 'upload_marks' %}">⬆️ Upload marks</a>
+        <a class="up-btn ghost" href="{% url 'school_admin_dashboard' %}">← Dashboard</a>
+      </div>
     </div>
+  </section>
 
-    <!-- Export buttons -->
-    <div class="text-center mb-3">
-        <button onclick="downloadPDF()" class="btn btn-danger mr-2">📄 Export as PDF</button>
-        <button onclick="downloadExcel()" class="btn btn-success">📊 Export as Excel</button>
+  {% if messages %}
+    {% for message in messages %}
+    <div class="up-panel" style="padding:10px 14px;border-left:4px solid #0f766e;">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="up-kpis">
+    <div class="up-kpi info">
+      <span>Recent uploads</span>
+      <strong>{{ recent_uploads|length }}</strong>
+      <small>Latest 20 imports</small>
     </div>
+    <div class="up-kpi good">
+      <span>New records</span>
+      <strong>{{ saved_count|default:0 }}</strong>
+      <small>Saved in the current preview</small>
+    </div>
+    <div class="up-kpi warn">
+      <span>Issues</span>
+      <strong>{{ error_log|length }}</strong>
+      <small>Rows needing attention</small>
+    </div>
+    <div class="up-kpi">
+      <span>Students previewed</span>
+      <strong>{{ results|length }}</strong>
+      <small>{% if upload %}From this upload{% else %}From the current session{% endif %}</small>
+    </div>
+  </div>
 
-    <!-- Results table -->
-    <div class="table-responsive mb-5">
-        <table id="summaryTable" class="table table-bordered table-striped table-hover text-center">
-            <thead class="thead-dark">
-                <tr>
-                    <th>#</th>
-                    <th>Student</th>
-                    {% for subj in subject_headers %}
-                        <th>{{ subj }}</th>
-                        <th>PL</th>
-                    {% endfor %}
-                    <th>Total</th>
-                    <th>Points</th>
-                    <th>Grand PL</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for r in results %}
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-                    <td><strong>{{ r.student }}</strong></td>
-                    {% for subj in r.subjects %}
-                        <td>{{ subj.mark }}</td>
-                        <td>{{ subj.pl }}</td>
-                    {% endfor %}
-                    <td>{{ r.total_marks }}</td>
-                    <td><strong>{{ r.total_points }}</strong></td>
-                    <td><strong>{{ r.grand_pl }}</strong></td>
-                </tr>
-                {% endfor %}
-            </tbody>
+  {% if upload or results %}
+  <section class="up-panel" id="upload-preview">
+    <div class="up-panel-head">
+      <div>
+        <h2 id="up-session-title">{% if upload %}Upload preview{% else %}Current upload preview{% endif %}</h2>
+        <p>{% if upload %}The saved record and parsed marks for this import.{% else %}The parsed marks from the upload you just processed.{% endif %}</p>
+      </div>
+      <div class="up-actions">
+        {% if upload and upload.file %}
+        <a class="up-btn grey small" href="{% url 'upload_history_file' upload.pk %}" target="_blank" rel="noopener">📥 Open original file</a>
+        <a class="up-btn grey small" href="{% url 'upload_history_file' upload.pk %}?download=1">⬇ Download</a>
+        {% endif %}
+        {% if results %}
+        <button type="button" class="up-btn grey small" onclick="downloadExcel()">📊 Export CSV</button>
+        <button type="button" class="up-btn grey small" onclick="window.print()">🖨 Print</button>
+        {% endif %}
+      </div>
+    </div>
+    <div class="up-panel-body">
+      {% if upload %}
+      <div class="up-meta">
+        <div><span>Uploaded by</span><b>{{ upload.uploader_name }}</b></div>
+        <div><span>Uploaded at</span><b>{{ upload.created_at|date:"d M Y, H:i" }}</b></div>
+        <div><span>Exam</span><b>{{ upload.exam_name|default:upload.exam.name|default:"—" }}</b></div>
+        <div><span>Scope</span><b>{{ upload.scope_label|default:"Whole school" }}</b></div>
+        <div><span>File</span><b title="{{ upload.original_filename }}">{{ upload.original_filename|default:"—" }}</b></div>
+        <div><span>Issues</span><b>{{ upload.issue_count }}</b></div>
+      </div>
+      {% elif exam %}
+      <div class="up-meta">
+        <div><span>Uploaded by</span><b>{{ request.user.get_full_name|default:request.user.username }}</b></div>
+        <div><span>Exam</span><b>{{ exam.name }}</b></div>
+        {% if exam.term %}<div><span>Term</span><b>{{ exam.term }}</b></div>{% endif %}
+        <div><span>Year</span><b>{{ exam.year }}</b></div>
+        <div><span>Max score</span><b>{{ exam.max_score }}</b></div>
+      </div>
+      {% endif %}
+
+      {% if results %}
+      <div class="up-scroll">
+        <table id="summaryTable" class="up-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Student</th>
+              {% for subj in subject_headers %}<th class="num">{{ subj }}</th><th>PL</th>{% endfor %}
+              <th class="num">Total</th><th class="num">Points</th><th>Grand PL</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><strong>{{ r.student }}</strong></td>
+              {% for subj in r.subjects %}<td class="num">{{ subj.mark }}</td><td>{{ subj.pl }}</td>{% endfor %}
+              <td class="num">{{ r.total_marks }}</td>
+              <td class="num"><strong>{{ r.total_points }}</strong></td>
+              <td><strong>{{ r.grand_pl }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
         </table>
-    </div>
+      </div>
+      {% else %}
+      <div class="up-empty"><span class="big">📄</span><b>No parsed rows on this record</b>Open the original file below for the uploaded workbook.</div>
+      {% endif %}
 
-    <!-- Error / import log -->
-    {% if error_log %}
-    <h4 class="mb-3">
-        ⚠️ Import Log
-        <span class="badge badge-warning ml-2" style="font-size:10pt;">{{ error_log|length }} issue(s)</span>
-    </h4>
-    <div class="table-responsive mb-5">
-        <table class="table table-bordered table-sm text-center">
-            <thead class="thead-dark">
-                <tr>
-                    <th>Row</th>
-                    <th>Student</th>
-                    <th>Subject</th>
-                    <th>Mark</th>
-                    <th>Issue</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for entry in error_log %}
-                <tr class="{% if 'skipped' in entry.reason or 'not found' in entry.reason %}table-danger{% elif 'Duplicate' in entry.reason %}table-warning{% else %}table-secondary{% endif %}">
-                    <td>{{ entry.row }}</td>
-                    <td>{{ entry.student }}</td>
-                    <td>{{ entry.subject }}</td>
-                    <td>{{ entry.mark }}</td>
-                    <td style="text-align:left;">{{ entry.reason }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+      {% if error_log %}
+      <div class="up-issues">
+        <h3>⚠️ Import issues ({{ error_log|length }})</h3>
+        {% for entry in error_log %}
+        <div class="up-issue-row">
+          <span>Row {{ entry.row|default:"—" }}</span>
+          <b>{{ entry.student|default:"—" }}</b>
+          <span>{{ entry.subject|default:"—" }}</span>
+          <span>{{ entry.reason }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="up-note">✅ No import issues recorded for this upload.</p>
+      {% endif %}
     </div>
-    {% else %}
-    <div class="alert alert-success text-center">
-        ✅ No import errors — all rows processed cleanly.
-    </div>
-    {% endif %}
+  </section>
+  {% endif %}
 
-    <!-- Back button -->
-    <div class="mt-2 mb-5 text-center">
-        <a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary mr-2">← Dashboard</a>
-        <a href="{% url 'upload_marks' %}" class="btn btn-primary">⬆️ Upload Another File</a>
+  <section class="up-panel">
+    <div class="up-panel-head">
+      <div>
+        <h2>Recently uploaded</h2>
+        <p>Every marks import is recorded for system administration, even after the browser session closes.</p>
+      </div>
+      <span class="up-badge neutral">{{ recent_uploads|length }} record{{ recent_uploads|length|pluralize }}</span>
     </div>
+    <div class="up-table-wrap">
+      <table class="up-table">
+        <thead>
+          <tr>
+            <th>Uploaded</th><th>File</th><th>Exam / scope</th><th>By</th>
+            <th class="num">Students</th><th class="num">Saved</th><th class="num">Updated</th>
+            <th class="num">Issues</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in recent_uploads %}
+          <tr>
+            <td>
+              <strong>{{ u.created_at|date:"d M Y" }}</strong>
+              <div class="up-time">{{ u.created_at|date:"H:i" }}</div>
+            </td>
+            <td>
+              <span class="up-file" title="{{ u.original_filename }}">📄 <span>{{ u.original_filename|default:"—" }}</span></span>
+            </td>
+            <td>
+              <strong>{{ u.exam_name|default:u.exam.name|default:"—" }}</strong>
+              <div class="up-time">{{ u.scope_label|default:"Whole school" }}</div>
+            </td>
+            <td>{{ u.uploader_name }}</td>
+            <td class="num">{{ u.student_count }}</td>
+            <td class="num">{{ u.saved_count }}</td>
+            <td class="num">{{ u.updated_count }}</td>
+            <td class="num">{% if u.issue_count %}<span class="up-badge warn">{{ u.issue_count }}</span>{% else %}0{% endif %}</td>
+            <td>
+              <div class="up-actions">
+                <a class="up-btn teal small" href="?upload={{ u.pk }}#upload-preview">Preview</a>
+                {% if u.file %}<a class="up-btn grey small" href="{% url 'upload_history_file' u.pk %}" target="_blank" rel="noopener">File</a>{% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="9">
+              <div class="up-empty">
+                <span class="big">📥</span>
+                <b>No uploads recorded yet</b>
+                Upload an Excel marks sheet to see its full audit trail here.
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <script>
-function downloadPDF() {
-    window.print();
-}
 function downloadExcel() {
-    const table = document.getElementById('summaryTable');
-    if (!table) return;
-    let csv = [];
-    for (const row of table.rows) {
-        const cells = [...row.cells].map(c => '"' + c.innerText.replace(/"/g, '""') + '"');
-        csv.push(cells.join(','));
-    }
-    const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'upload_summary.csv';
-    a.click();
+  const table = document.getElementById('summaryTable');
+  if (!table) return;
+  let csv = [];
+  for (const row of table.rows) {
+    const cells = [...row.cells].map(c => '"' + c.innerText.replace(/"/g, '""') + '"');
+    csv.push(cells.join(','));
+  }
+  const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'upload_summary.csv';
+  a.click();
 }
 </script>
 {% endblock %}

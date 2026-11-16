@@ -118,6 +118,19 @@
 
     </div>
 
+    <!-- MODULE ACCESS -->
+    <div class="section">
+        <h3>🎯 Additional task / module access</h3>
+        <p style="margin:0 0 8px;color:#475569;">{{ module_access }}</p>
+        {% if task_labels %}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            {% for label in task_labels %}
+            <span style="background:#e0edff;color:#1d4ed8;border-radius:20px;padding:3px 10px;font-size:9pt;font-weight:700;">{{ label }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
     <!-- SUBJECTS -->
     <div class="section">
         <h3>📚 Subjects</h3>

@@ -27,6 +27,7 @@ from . import hr_feedback_views
 from . import password_reset_views
 from . import password_policy
 from . import portal_modules
+from . import election_portal
 from . import tuition_ct
 from . import audit_views
 from . import views_people
@@ -105,6 +106,13 @@ urlpatterns = [
     path("student/fees/", portal_views.student_fees, name="student_fees"),
     path("student/library/", portal_views.student_library, name="student_library"),
 
+    # ---- ROLE PORTAL ELECTIONS ----
+    path("portal/elections/", election_portal.portal_elections,
+         name="portal_elections"),
+    path("portal/elections/<int:election_id>/",
+         election_portal.portal_election_detail,
+         name="portal_election_detail"),
+
     # ---- MODULE LOCK / UPGRADE PAGE (Part 8) ----
     path("upgrade/<str:key>/", portal_modules.module_locked, name="module_locked"),
     path("teacher/mark-attendance/", views.mark_attendance, name="mark_attendance"),
@@ -159,12 +167,18 @@ urlpatterns = [
     path("elections/<int:election_id>/results/", views.election_results, name="election_results"),
     path("elections/<int:election_id>/", views.election_detail, name="election_detail"),
     path("elections/<int:election_id>/people/", views.election_people, name="election_people"),
+    path("elections/<int:election_id>/class-reps/", views.election_class_reps,
+         name="election_class_reps"),
+    path("elections/<int:election_id>/monitor/", views.election_monitor,
+         name="election_monitor"),
     path("elections/<int:election_id>/candidates/create/", views.create_candidate, name="create_candidate"),
     path("attendance/list/", views.attendance_list, name="attendance_list"),
     path("attendance/list/export/excel/", views.attendance_list_excel, name="attendance_list_excel"),
     path("attendance/list/export/pdf/", views.attendance_list_pdf, name="attendance_list_pdf"),
     path("attendance/report/", views.attendance_report, name="attendance_report"),
     path("results/summary/", views.upload_summary, name="upload_summary"),
+    path("results/summary/<int:pk>/file/", views.upload_history_file,
+         name="upload_history_file"),
     path("add-fee/", views.add_fee, name="add_fee"),
     path("send-message/", views.send_message, name="send_message"),
     path("notifications/", views.notifications, name="notifications"),
@@ -230,6 +244,7 @@ urlpatterns = [
     path('settings/', views.settings, name='settings'),
     path('settings/help-reachout/', save_help_reachout, name='save_help_reachout'),
     path('activity-log/', views.activity_log, name='activity_log'),
+    path('activity-log/live/', views.activity_log_live, name='activity_log_live'),
     path('audit/', audit_views.audit_overview, name='audit_overview'),
     path('audit/school/<int:school_id>/csv/', audit_views.audit_school_csv,
          name='audit_school_csv'),
@@ -404,6 +419,7 @@ urlpatterns = [
     path("subjects/delete/<int:id>/", views.delete_subject, name="delete_subject"),
     path("streams/delete/<int:id>/", views.delete_stream, name="delete_stream"),
     path("timetable/grid/", views.timetable_grid, name="timetable_grid"),
+    path("timetable/breaks/", views.edit_timetable_breaks, name="edit_timetable_breaks"),
     path("timetable/move/", views.move_timetable, name="move_timetable"),
     path("timetable/add/", views.add_timetable, name="add_timetable"),
     path("timetable/auto/", views.auto_schedule, name="auto_schedule"),

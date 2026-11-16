@@ -1,496 +1,411 @@
 {% extends "base.html" %}
 {% block content %}
-
 <style>
+  .am-shell{max-width:1240px;margin:0 auto;padding:4px 0 36px;}
+  .am-hero{position:relative;overflow:hidden;border-radius:16px;padding:24px 26px;color:#fff;
+    background:linear-gradient(125deg,#08212d 0%,#0b3b47 55%,#0f766e 100%);
+    box-shadow:0 16px 38px rgba(8,33,45,.16);margin-bottom:14px}
+  .am-hero:after{content:"";position:absolute;right:-100px;top:-145px;width:370px;height:370px;
+    border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 68%)}
+  .am-hero-inner{position:relative;z-index:1;display:flex;justify-content:space-between;
+    align-items:flex-start;gap:18px;flex-wrap:wrap}
+  .am-eyebrow{display:block;font-size:10px;font-weight:800;letter-spacing:.15em;
+    text-transform:uppercase;color:#9fd8d1;margin-bottom:6px}
+  .am-hero h1{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.15;letter-spacing:-.03em}
+  .am-hero p{margin:7px 0 0;max-width:640px;color:#c9e2e4;font-size:13px}
+  .am-hero-side{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .am-school-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.22);
+    border-radius:999px;padding:7px 12px;background:rgba(255,255,255,.08);
+    font-size:11px;font-weight:800;letter-spacing:.04em;max-width:320px}
+  .am-school-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .am-hero-link{color:#d7f5f0;text-decoration:none;font-size:11.5px;font-weight:700}
+  .am-hero-link:hover{color:#fff}
 
-.wrapper{
-    padding:20px;
-}
+  .am-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:10px;margin-bottom:12px}
+  .am-kpi{display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #e2e8f0;
+    border-radius:11px;padding:12px 14px;box-shadow:0 1px 2px rgba(15,23,42,.035);min-height:70px}
+  .am-kpi .ic{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;
+    justify-content:center;font-size:16px;flex-shrink:0;background:#f0fdfa;color:#0f766e}
+  .am-kpi span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.08em;
+    text-transform:uppercase;color:#64748b;margin-bottom:2px}
+  .am-kpi strong{display:block;font-size:21px;line-height:1.1;color:#172033;letter-spacing:-.02em}
+  .am-kpi small{display:block;font-size:10.5px;color:#7b8aa0;margin-top:2px}
 
-.page-title{
-    color:#1e3c72;
-    margin-bottom:20px;
-}
+  .am-role-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px;
+    padding:9px 11px;background:#fff;border:1px solid #e2e8f0;border-radius:10px}
+  .am-role-strip .lbl{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+    color:#7b8aa0;margin-right:3px}
+  .am-role-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #e2e8f0;
+    border-radius:999px;padding:4px 9px;background:#f8fafc;color:#475569;font-size:10.5px;font-weight:700}
+  .am-role-chip b{color:#0f5f59}
 
-/* SUMMARY CARDS — compact design system */
-.stats{
-    display:grid;
-    grid-template-columns:1fr;
-    gap:12px;
-    margin-bottom:16px;
-}
+  .am-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;border-bottom:1px solid #dfe7ee;
+    padding-bottom:10px}
+  .am-tab{border:1px solid #dbe4ec;background:#fff;color:#40516c;border-radius:9px;
+    padding:8px 12px;font:800 11.5px/1 inherit;cursor:pointer;transition:.16s}
+  .am-tab:hover{border-color:#0f766e;color:#0f5f59;background:#f0fdfa}
+  .am-tab.active{background:#0f766e;border-color:#0f766e;color:#fff;box-shadow:0 4px 12px rgba(15,118,110,.18)}
+  .am-tab .count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;
+    height:18px;border-radius:999px;padding:0 5px;margin-left:5px;background:rgba(15,118,110,.10);
+    color:#0f5f59;font-size:9px}
+  .am-tab.active .count{background:rgba(255,255,255,.18);color:#fff}
 
-@media(min-width:768px){
-    .stats{grid-template-columns:repeat(3,1fr);}
-}
+  .am-panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;
+    box-shadow:0 2px 12px rgba(15,23,42,.045);overflow:hidden}
+  .am-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;
+    flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid #edf2f7}
+  .am-panel-head h2{margin:0;font-size:16px;letter-spacing:-.015em;color:#172033}
+  .am-panel-head p{margin:4px 0 0;color:#64748b;font-size:12px;max-width:680px}
+  .am-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 18px;
+    background:#fbfdfe;border-bottom:1px solid #edf2f7}
+  .am-search{flex:1 1 260px;min-width:0;border:1px solid #cbd7e6;border-radius:9px;
+    padding:9px 11px;font:13px/1.4 inherit;color:#172033;background:#fff}
+  .am-search:focus{border-color:#0f766e;outline:0;box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+  .am-count{font-size:11px;color:#64748b;font-weight:700}
+  .am-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;
+    border-radius:8px;padding:8px 12px;font:800 11.5px/1 inherit;text-decoration:none;cursor:pointer}
+  .am-btn.danger{background:#fff1f2;color:#b91c1c;border:1px solid #fecdd3}
+  .am-btn.danger:hover{background:#dc2626;border-color:#dc2626;color:#fff}
+  .am-btn.ghost{background:#fff;color:#334155;border:1px solid #dbe4ec}
+  .am-btn.ghost:hover{background:#f8fafc}
+  .am-actions{display:flex;gap:5px;flex-wrap:wrap}
 
-.stat-card{
-    background:white;
-    padding:12px 14px;
-    border-radius:10px;
-    border:1px solid #e5e7eb;
-    box-shadow:0 1px 2px rgba(0,0,0,.05);
-}
+  .am-table-wrap{overflow-x:auto}
+  table.am-table{width:100%;border-collapse:collapse;min-width:760px}
+  .am-table th,.am-table td{text-align:left;padding:10px 12px;border-bottom:1px solid #edf2f7;
+    font-size:12.5px;vertical-align:middle}
+  .am-table th{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;
+    background:#f8fafc;font-weight:800;white-space:nowrap}
+  .am-table tbody tr:hover{background:#fbfdfe}
+  .am-user{display:flex;align-items:center;gap:9px;min-width:190px}
+  .am-avatar{width:30px;height:30px;border-radius:50%;background:#ecfdf5;color:#0f766e;
+    display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0}
+  .am-user b{display:block;font-size:12.5px;color:#172033;line-height:1.25}
+  .am-user small{display:block;font-size:10.5px;color:#8a98aa;margin-top:1px}
+  .am-role{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;
+    font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+  .am-role.admin{background:#eef2ff;color:#4338ca}
+  .am-role.teacher{background:#ecfdf5;color:#047857}
+  .am-role.student{background:#fffbeb;color:#b45309}
+  .am-role.parent{background:#f5f3ff;color:#6d28d9}
+  .am-role.user{background:#f1f5f9;color:#475569}
+  .am-status{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:#475569}
+  .am-status i{width:6px;height:6px;border-radius:50%;background:#94a3b8;display:inline-block}
+  .am-status.on{color:#047857}.am-status.on i{background:#10b981}
+  .am-muted{color:#8a98aa;font-size:11px}
+  .am-empty{padding:34px 16px;text-align:center;color:#64748b;font-size:12.5px}
+  .am-empty b{display:block;color:#334155;font-size:13px;margin-bottom:3px}
+  .am-tab-panel{display:none}.am-tab-panel.active{display:block}
+  .am-note{font-size:11.5px;color:#64748b;padding:11px 18px;background:#fbfdfe;
+    border-top:1px solid #edf2f7}
 
-.stat-card h3{
-    margin:0;
-    color:#6b7280;
-    font-size:10px;
-    text-transform:uppercase;
-    letter-spacing:.05em;
-    font-weight:600;
-}
-
-.stat-card p{
-    font-size:20px;
-    font-weight:bold;
-    margin:4px 0 0;
-    color:#111827;
-}
-
-/* TABS — compact */
-.tabs{
-    display:flex;
-    flex-wrap:wrap;
-    gap:8px;
-    margin-bottom:16px;
-}
-
-.tab-btn{
-    padding:8px 12px;
-    border:none;
-    cursor:pointer;
-    border-radius:6px;
-    background:#1e3c72;
-    color:white;
-    font-weight:600;
-    font-size:12px;
-}
-
-.tab-btn:hover{
-    background:#16305c;
-}
-
-.tab-content{
-    display:none;
-}
-
-.tab-content.active{
-    display:block;
-}
-
-/* CARD */
-.card{
-    background:white;
-    padding:20px;
-    border-radius:12px;
-    box-shadow:0 2px 10px rgba(0,0,0,.1);
-    overflow-x:auto;
-}
-
-/* SEARCH */
-.search-box{
-    width:100%;
-    padding:10px;
-    border:1px solid #ddd;
-    border-radius:8px;
-    margin-bottom:15px;
-}
-
-/* TABLE */
-table{
-    width:100%;
-    border-collapse:collapse;
-}
-
-th{
-    background:#1e3c72;
-    color:white;
-    padding:12px;
-    text-align:left;
-}
-
-td{
-    padding:12px;
-    border-bottom:1px solid #eee;
-}
-
-tbody tr:hover{
-    background:#f8fafc;
-}
-
-/* BADGES */
-.badge{
-    padding:5px 10px;
-    border-radius:20px;
-    color:white;
-    font-size:12px;
-    font-weight:bold;
-}
-
-.admin{ background:#2563eb; }
-.teacher{ background:#10b981; }
-.student{ background:#f59e0b; }
-.user{ background:#6b7280; }
-
-/* STATUS */
-.online{ color:#10b981; font-weight:bold; }
-.offline{ color:#ef4444; font-weight:bold; }
-
-/* BUTTONS */
-.btn{
-    padding:7px 12px;
-    border-radius:6px;
-    text-decoration:none;
-    color:white;
-    font-size:13px;
-    font-weight:bold;
-}
-
-.reset{
-    background:#ef4444;
-}
-
-.reset:hover{
-    background:#dc2626;
-}
-
+  .am-modal{display:none;position:fixed;inset:0;background:rgba(8,33,45,.56);z-index:1000;
+    align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(2px)}
+  .am-modal-box{background:#fff;border-radius:15px;padding:23px;width:100%;max-width:420px;
+    box-shadow:0 24px 70px rgba(4,17,45,.35)}
+  .am-modal-box h3{margin:0 0 4px;color:#172033;font-size:17px}
+  .am-modal-box .sub{margin:0 0 15px;color:#64748b;font-size:12px}
+  .am-field{display:block;font-size:11.5px;font-weight:800;color:#40516c;margin:10px 0 5px}
+  .am-input{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:9px 11px;
+    font:inherit;font-size:13px;color:#172033;background:#fff}
+  .am-input:focus{border-color:#0f766e;outline:0;box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+  .am-modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .am-msg{display:none;border-radius:8px;padding:9px 11px;margin-bottom:11px;font-size:12px}
+  @media(max-width:767px){
+    .am-shell{padding-bottom:24px}
+    .am-hero{padding:20px}
+    .am-hero-side{align-items:flex-start}
+    .am-panel-head,.am-toolbar{padding:13px}
+    .am-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .am-tab{flex:1 1 100%}
+  }
 </style>
 
-<div class="wrapper">
-
-    <h2 class="page-title">🔐 Account Management</h2>
-
-    <!-- SUMMARY -->
-    <div class="stats">
-
-        <div class="stat-card">
-            <h3>Total Users</h3>
-            <p>{{ users|length }}</p>
-        </div>
-
-        <div class="stat-card">
-            <h3>School</h3>
-            <p style="font-size:15px;">{{ request.user.school.name }}</p>
-        </div>
-
-        <div class="stat-card">
-            <h3>Recent Activities</h3>
-            <p>{{ logs|length }}</p>
-        </div>
-
+<div class="am-shell">
+  <section class="am-hero">
+    <div class="am-hero-inner">
+      <div>
+        <span class="am-eyebrow">System administration · Access &amp; identity</span>
+        <h1>Account Management</h1>
+        <p>Manage logins, roles and password recovery for your school. Access is limited to accounts that belong to this school.</p>
+      </div>
+      <div class="am-hero-side">
+        <span class="am-school-chip">🏫 <span>{{ school.name|default:request.user.school.name|default:"Your school" }}</span></span>
+        <a class="am-hero-link" href="{% url 'school_admin_dashboard' %}">← Back to dashboard</a>
+      </div>
     </div>
+  </section>
 
-    <!-- TABS -->
-    <div class="tabs">
-
-        <button class="tab-btn" onclick="showTab('accounts')">
-            👥 User Accounts
-        </button>
-
-        <button class="tab-btn" onclick="showTab('recovery')">
-            🔑 Password Recovery
-        </button>
-
-        <button class="tab-btn" onclick="showTab('logs')">
-            📋 Login Activity
-        </button>
-
+  <div class="am-kpis">
+    <div class="am-kpi">
+      <div class="ic">👥</div>
+      <div><span>Total accounts</span><strong>{{ users|length }}</strong><small>All roles in this school</small></div>
     </div>
+    <div class="am-kpi">
+      <div class="ic" style="background:#eef2ff;color:#4338ca;">🛡️</div>
+      <div><span>School admins</span><strong>{{ admin_count }}</strong><small>Full school access</small></div>
+    </div>
+    <div class="am-kpi">
+      <div class="ic">👩‍🏫</div>
+      <div><span>Teachers</span><strong>{{ teacher_count }}</strong><small>Teaching accounts and roster</small></div>
+    </div>
+    <div class="am-kpi">
+      <div class="ic" style="background:#f0f9ff;color:#0369a1;">✅</div>
+      <div><span>Signed in before</span><strong>{{ active_accounts }}</strong><small>Accounts with a login history</small></div>
+    </div>
+  </div>
 
-    <!-- USERS TAB -->
-    <div id="accounts" class="tab-content active">
+  {% if role_breakdown %}
+  <div class="am-role-strip">
+    <span class="lbl">Role mix</span>
+    {% for role in role_breakdown %}
+    <span class="am-role-chip">{{ role.label }} <b>{{ role.count }}</b></span>
+    {% endfor %}
+  </div>
+  {% endif %}
 
-        <div class="card">
+  <div class="am-tabs" role="tablist">
+    <button type="button" class="am-tab active" data-tab="accounts" onclick="showTab('accounts')" role="tab" aria-selected="true">
+      👥 User Accounts <span class="count">{{ users|length }}</span>
+    </button>
+    <button type="button" class="am-tab" data-tab="recovery" onclick="showTab('recovery')" role="tab" aria-selected="false">
+      🔑 Password Recovery
+    </button>
+    <button type="button" class="am-tab" data-tab="logs" onclick="showTab('logs')" role="tab" aria-selected="false">
+      📋 Login Activity <span class="count">{{ logs|length }}</span>
+    </button>
+  </div>
 
-            <input type="text"
-                   class="search-box"
-                   id="userSearch"
-                   placeholder="Search username or email...">
-
-            <table id="usersTable">
-
-                <thead>
-                    <tr>
-                        <th>User</th>
-                        <th>Email</th>
-                        <th>School</th>
-                        <th>Role</th>
-                        <th>Last Login</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    {% for user in users %}
-                    <tr>
-
-                        <td>{{ user.username }}</td>
-
-                        <td>{{ user.email|default:"-" }}</td>
-
-                        <td>{{ user.school_name|default:"-" }}</td>
-
-                        <td>
-                            <span class="badge {{ user.role|default:'user'|lower }}">
-                                {{ user.role_label|default:user.role|default:"User" }}
-                            </span>
-                        </td>
-
-                        <td>
-                            {{ user.last_login|default:"-" }}
-                        </td>
-
-                        <td>
-                            {% if user.last_login %}
-                                <span class="online">Active</span>
-                            {% else %}
-                                <span class="offline">No Login</span>
-                            {% endif %}
-                        </td>
-
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="6" style="text-align:center;">
-                            No users found for this school
-                        </td>
-                    </tr>
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
+  <div id="accounts" class="am-tab-panel active" role="tabpanel">
+    <div class="am-panel">
+      <div class="am-panel-head">
+        <div>
+          <h2>User accounts</h2>
+          <p>Canonical roles come from the user account, not legacy profile rows. Teachers without a login still appear so you can see the full roster.</p>
         </div>
-
+      </div>
+      <div class="am-toolbar">
+        <input type="search" class="am-search" id="userSearch" placeholder="Search username, email, role or school…" autocomplete="off">
+        <span class="am-count" id="userVisibleCount">{{ users|length }} account{{ users|length|pluralize }}</span>
+      </div>
+      <div class="am-table-wrap">
+        <table class="am-table" id="usersTable">
+          <thead>
+            <tr><th>User</th><th>Email</th><th>School</th><th>Role</th><th>Last login</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            {% for user in users %}
+            <tr data-user-row data-search="{{ user.username|lower }} {{ user.email|lower }} {{ user.role_label|lower }} {{ user.school_name|lower }}">
+              <td>
+                <div class="am-user">
+                  <span class="am-avatar">{{ user.username|slice:":2"|upper }}</span>
+                  <div><b>{{ user.username }}</b><small>{% if user.id %}Login account{% else %}Teacher roster{% endif %}</small></div>
+                </div>
+              </td>
+              <td>{{ user.email|default:"—" }}</td>
+              <td>{{ user.school_name|default:"—" }}</td>
+              <td><span class="am-role {{ user.role|default:'user'|lower }}">{{ user.role_label|default:user.role|default:"User" }}</span></td>
+              <td>{% if user.last_login %}{{ user.last_login|date:"d M Y, H:i" }}{% else %}<span class="am-muted">Never</span>{% endif %}</td>
+              <td>
+                {% if user.last_login %}
+                <span class="am-status on"><i></i>Signed in</span>
+                {% else %}
+                <span class="am-status"><i></i>{% if user.id %}Not yet{% else %}No login{% endif %}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="am-empty"><b>No accounts found</b>Add staff or teachers to create school logins.</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="am-note">🔒 CEO and global super-admin accounts are intentionally hidden from school Account Management.</div>
     </div>
+  </div>
 
-    <!-- PASSWORD RECOVERY -->
-    <div id="recovery" class="tab-content">
-
-        <div class="card">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>User</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    {% for user in users %}
-                    <tr>
-
-                        <td>{{ user.username }}</td>
-                        <td>{{ user.email|default:"-" }}</td>
-                        <td>{{ user.role|default:"User" }}</td>
-
-                        <td>
-                            {% if user.id %}
-                            <button type="button"
-                                    class="btn reset"
-                                    style="border:none;cursor:pointer;"
-                                    onclick="openResetModal({{ user.id }}, '{{ user.username|escapejs }}')">
-                               Reset Password
-                            </button>
-                            {% else %}
-                            <span style="color:#6b7280;font-size:13px;">N/A</span>
-                            {% endif %}
-                        </td>
-
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="4" style="text-align:center;">
-                            No users available
-                        </td>
-                    </tr>
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
+  <div id="recovery" class="am-tab-panel" role="tabpanel">
+    <div class="am-panel">
+      <div class="am-panel-head">
+        <div>
+          <h2>Password recovery</h2>
+          <p>Reset a school user’s password. The user is prompted to change it after signing in.</p>
         </div>
-
+      </div>
+      <div class="am-table-wrap">
+        <table class="am-table">
+          <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for user in users %}
+            <tr>
+              <td><b>{{ user.username }}</b></td>
+              <td>{{ user.email|default:"—" }}</td>
+              <td><span class="am-role {{ user.role|default:'user'|lower }}">{{ user.role_label|default:user.role|default:"User" }}</span></td>
+              <td>
+                {% if user.id %}
+                <button type="button" class="am-btn danger" onclick="openResetModal({{ user.id }}, '{{ user.username|escapejs }}')">🔑 Reset password</button>
+                {% else %}
+                <span class="am-muted">No login account</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4"><div class="am-empty"><b>No users available</b>Add a staff or teacher account first.</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
+  </div>
 
-    <!-- LOGIN LOGS -->
-    <div id="logs" class="tab-content">
-
-        <div class="card">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>User</th>
-                        <th>Action</th>
-                        <th>Details</th>
-                        <th>IP Address</th>
-                        <th>Date</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    {% for log in logs %}
-                    <tr>
-                        <td>{{ log.user.username }}</td>
-                        <td>{{ log.action_type|default:log.action }}</td>
-                        <td>{{ log.action_details|default:"-" }}</td>
-                        <td>{{ log.ip_address|default:"-" }}</td>
-                        <td>{{ log.timestamp }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="5" style="text-align:center;">
-                            No login activity found
-                        </td>
-                    </tr>
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
+  <div id="logs" class="am-tab-panel" role="tabpanel">
+    <div class="am-panel">
+      <div class="am-panel-head">
+        <div>
+          <h2>Login activity</h2>
+          <p>The latest 100 audit events recorded for this school.</p>
         </div>
-
+      </div>
+      <div class="am-table-wrap">
+        <table class="am-table">
+          <thead><tr><th>User</th><th>Action</th><th>Details</th><th>IP address</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for log in logs %}
+            <tr>
+              <td><b>{{ log.user.username|default:"System" }}</b></td>
+              <td>{{ log.action_type|default:log.action|default:"—" }}</td>
+              <td>{{ log.action_details|default:"—" }}</td>
+              <td>{{ log.ip_address|default:"—" }}</td>
+              <td>{% if log.timestamp %}{{ log.timestamp|date:"d M Y, H:i" }}{% else %}—{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5"><div class="am-empty"><b>No login activity yet</b>Activity appears here after users sign in.</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
-
+  </div>
 </div>
 
-<!-- RESET PASSWORD MODAL -->
-<div id="resetModal"
-     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
-
-    <div style="background:white;border-radius:12px;padding:25px;width:100%;max-width:400px;box-shadow:0 10px 40px rgba(0,0,0,.2);">
-
-        <h3 style="color:#1e3c72;margin-top:0;">
-            🔑 Reset Password for <span id="resetModalUsername"></span>
-        </h3>
-
-        <div id="resetModalMessage" style="display:none;padding:10px;border-radius:8px;margin-bottom:12px;font-size:14px;"></div>
-
-        <form id="resetPasswordForm">
-            {% csrf_token %}
-
-            <label style="display:block;margin-bottom:5px;font-weight:bold;">New Password</label>
-            <input type="password" id="newPassword" name="new_password"
-                   class="search-box" required minlength="6">
-
-            <label style="display:block;margin-bottom:5px;font-weight:bold;">Confirm Password</label>
-            <input type="password" id="confirmPassword" name="confirm_password"
-                   class="search-box" required minlength="6">
-
-            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
-                <button type="button" class="btn"
-                        style="background:#6b7280;border:none;cursor:pointer;"
-                        onclick="closeResetModal()">Cancel</button>
-                <button type="submit" class="btn reset"
-                        style="border:none;cursor:pointer;"
-                        id="resetSubmitBtn">Reset Password</button>
-            </div>
-        </form>
-
-    </div>
-
+<div id="resetModal" class="am-modal" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+  <div class="am-modal-box">
+    <h3 id="resetModalTitle">🔑 Reset password</h3>
+    <p class="sub">Set a new password for <strong id="resetModalUsername"></strong>.</p>
+    <div id="resetModalMessage" class="am-msg"></div>
+    <form id="resetPasswordForm">
+      {% csrf_token %}
+      <label class="am-field" for="newPassword">New password</label>
+      <input type="password" id="newPassword" name="new_password" class="am-input" required minlength="6" autocomplete="new-password">
+      <label class="am-field" for="confirmPassword">Confirm password</label>
+      <input type="password" id="confirmPassword" name="confirm_password" class="am-input" required minlength="6" autocomplete="new-password">
+      <div class="am-modal-actions">
+        <button type="button" class="am-btn ghost" onclick="closeResetModal()">Cancel</button>
+        <button type="submit" class="am-btn danger" id="resetSubmitBtn" style="background:#b91c1c;color:#fff;border-color:#b91c1c;">Reset password</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <script>
-
 function showTab(tabId){
-    document.querySelectorAll(".tab-content")
-        .forEach(t => t.classList.remove("active"));
-
-    document.getElementById(tabId)
-        .classList.add("active");
+  document.querySelectorAll(".am-tab-panel").forEach(function(panel){
+    panel.classList.toggle("active", panel.id === tabId);
+  });
+  document.querySelectorAll(".am-tab").forEach(function(btn){
+    var on = btn.getAttribute("data-tab") === tabId;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
 }
 
-/* ---------- RESET PASSWORD MODAL ---------- */
+(function () {
+  var search = document.getElementById("userSearch");
+  var rows = Array.prototype.slice.call(document.querySelectorAll("[data-user-row]"));
+  var count = document.getElementById("userVisibleCount");
+  if (!search) return;
+  search.addEventListener("input", function () {
+    var q = (search.value || "").trim().toLowerCase();
+    var visible = 0;
+    rows.forEach(function (row) {
+      var match = !q || (row.getAttribute("data-search") || "").indexOf(q) !== -1;
+      row.style.display = match ? "" : "none";
+      if (match) visible += 1;
+    });
+    if (count) count.textContent = visible + " account" + (visible === 1 ? "" : "s");
+  });
+})();
 
 let resetUserId = null;
 
 function openResetModal(userId, username){
-    resetUserId = userId;
-    document.getElementById("resetModalUsername").textContent = username;
-    document.getElementById("resetPasswordForm").reset();
-    hideResetMessage();
-    document.getElementById("resetModal").style.display = "flex";
+  resetUserId = userId;
+  document.getElementById("resetModalUsername").textContent = username;
+  document.getElementById("resetPasswordForm").reset();
+  hideResetMessage();
+  document.getElementById("resetModal").style.display = "flex";
+  var field = document.getElementById("newPassword");
+  if (field) field.focus();
 }
 
 function closeResetModal(){
-    document.getElementById("resetModal").style.display = "none";
-    resetUserId = null;
+  document.getElementById("resetModal").style.display = "none";
+  resetUserId = null;
 }
 
 function showResetMessage(text, ok){
-    const box = document.getElementById("resetModalMessage");
-    box.textContent = text;
-    box.style.display = "block";
-    box.style.background = ok ? "#d1fae5" : "#fee2e2";
-    box.style.color = ok ? "#065f46" : "#991b1b";
+  const box = document.getElementById("resetModalMessage");
+  box.textContent = text;
+  box.style.display = "block";
+  box.style.background = ok ? "#ecfdf5" : "#fef2f2";
+  box.style.color = ok ? "#065f46" : "#991b1b";
 }
-
 function hideResetMessage(){
-    document.getElementById("resetModalMessage").style.display = "none";
+  document.getElementById("resetModalMessage").style.display = "none";
 }
 
 document.getElementById("resetModal").addEventListener("click", function(e){
-    if (e.target === this) closeResetModal();
+  if (e.target === this) closeResetModal();
+});
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape") closeResetModal();
 });
 
 document.getElementById("resetPasswordForm").addEventListener("submit", async function(e){
-    e.preventDefault();
-
-    const newPassword = document.getElementById("newPassword").value;
-    const confirmPassword = document.getElementById("confirmPassword").value;
-
-    if (newPassword !== confirmPassword){
-        showResetMessage("Passwords do not match.", false);
-        return;
+  e.preventDefault();
+  const newPassword = document.getElementById("newPassword").value;
+  const confirmPassword = document.getElementById("confirmPassword").value;
+  if (newPassword !== confirmPassword){
+    showResetMessage("Passwords do not match.", false);
+    return;
+  }
+  const btn = document.getElementById("resetSubmitBtn");
+  btn.disabled = true;
+  btn.textContent = "Resetting…";
+  const csrfToken = this.querySelector("[name=csrfmiddlewaretoken]").value;
+  const formData = new FormData();
+  formData.append("new_password", newPassword);
+  formData.append("confirm_password", confirmPassword);
+  try {
+    const resp = await fetch(`/api/users/reset-password/${resetUserId}/`, {
+      method: "POST",
+      headers: { "X-CSRFToken": csrfToken },
+      body: formData
+    });
+    const data = await resp.json();
+    if (resp.ok && data.success){
+      showResetMessage(data.message || "Password reset successfully.", true);
+      document.getElementById("resetPasswordForm").reset();
+    } else {
+      showResetMessage(data.error || "Failed to reset password.", false);
     }
-
-    const btn = document.getElementById("resetSubmitBtn");
-    btn.disabled = true;
-    btn.textContent = "Resetting...";
-
-    const csrfToken = this.querySelector("[name=csrfmiddlewaretoken]").value;
-
-    const formData = new FormData();
-    formData.append("new_password", newPassword);
-    formData.append("confirm_password", confirmPassword);
-
-    try {
-        const resp = await fetch(`/api/users/reset-password/${resetUserId}/`, {
-            method: "POST",
-            headers: { "X-CSRFToken": csrfToken },
-            body: formData
-        });
-
-        const data = await resp.json();
-
-        if (resp.ok && data.success){
-            showResetMessage(data.message || "Password reset successfully.", true);
-            document.getElementById("resetPasswordForm").reset();
-        } else {
-            showResetMessage(data.error || "Failed to reset password.", false);
-        }
-    } catch (err){
-        showResetMessage("Network error. Please try again.", false);
-    } finally {
-        btn.disabled = false;
-        btn.textContent = "Reset Password";
-    }
+  } catch (err) {
+    showResetMessage("Network error. Please try again.", false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Reset password";
+  }
 });
-
 </script>
-
 {% endblock %}

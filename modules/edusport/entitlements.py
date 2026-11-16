@@ -97,10 +97,39 @@ class Entitlements:
     # -- features ---------------------------------------------------------
     @property
     def plan_features(self):
-        """What the plan alone allows, before tenant overrides."""
-        if self.plan and self.plan.features:
-            return set(self.plan.features)
-        return set(BASELINE_FEATURES)
+        """What the plan alone allows, before tenant overrides.
+
+        A school-linked tenant whose Control Tower module matrix is fully on
+        has full school rights, so its EduSport workspace is not held back by
+        the organisation's default trial plan. Explicit EduSport feature
+        switches (``organisation.feature_overrides``) still apply below.
+        """
+        cached = getattr(self, "_plan_features_cache", None)
+        if cached is not None:
+            return set(cached)
+        if self._school_has_full_rights():
+            features = set(FEATURES)
+        elif self.plan and self.plan.features:
+            features = set(self.plan.features)
+        else:
+            features = set(BASELINE_FEATURES)
+        self._plan_features_cache = frozenset(features)
+        return features
+
+    def _school_has_full_rights(self):
+        """Control Tower has granted this school every module."""
+        cached = getattr(self, "_school_full_rights", None)
+        if cached is not None:
+            return cached
+        full = False
+        if self.organisation.is_school_linked:
+            from results.models import SchoolFeatureAccess
+
+            school = self.organisation.school
+            access = SchoolFeatureAccess.objects.filter(school=school).first()
+            full = bool(access and access.has_full_module_access())
+        self._school_full_rights = full
+        return full
 
     @property
     def overrides(self):

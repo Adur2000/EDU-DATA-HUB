@@ -12,103 +12,139 @@
       <span class="text-muted">{{ election.start_date|date:"M j, Y H:i" }} — {{ election.end_date|date:"M j, Y H:i" }}</span>
     </div>
   </div>
-  <div>
+  <div class="d-flex flex-wrap gap-2">
     {% if election.status == "live" %}<span class="el-badge b-live" style="font-size:.85rem;padding:6px 16px;">Live — voting open</span>
     {% elif election.status == "upcoming" %}<span class="el-badge b-upcoming" style="font-size:.85rem;padding:6px 16px;"><i class="bi bi-clock"></i>Not yet open</span>
     {% else %}<span class="el-badge b-ended" style="font-size:.85rem;padding:6px 16px;"><i class="bi bi-check2-circle"></i>Voting closed</span>{% endif %}
-  </div>
-</div>
-
-{% if election.status == "live" and not has_voted %}
-<div class="alert alert-success d-flex align-items-center gap-2 py-2 px-3" style="font-size:.85rem;border-radius:12px;">
-  <i class="bi bi-shield-check" style="color:#16a34a;"></i>
-  Your vote is <strong class="mx-1">secret and recorded once</strong> — you can change it anytime before the election closes.
-</div>
-{% endif %}
-
-{% if has_voted %}
-<div class="el-winner mb-4" style="background:linear-gradient(135deg,#14532d,#15803d 60%,#22c55e);box-shadow:0 12px 34px rgba(34,197,94,.3);">
-  <div class="crown">✅</div>
-  <div>
-    <div class="w-name">You have voted!</div>
-    <div class="w-sub">
-      Your vote for <strong>{{ voted_candidate.name }}</strong> is recorded and locked.
-      {% if election.status == "live" %}You may still change it below until voting closes.{% endif %}
-    </div>
-  </div>
-  <div class="ms-auto d-none d-md-block">
-    <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-light" style="background:#fff;border:none;">
-      <i class="bi bi-bar-chart me-1"></i>Live Results
+    {% if election.election_type == "student" %}
+    <a href="{% url 'election_class_reps' election.id %}" class="el-btn el-btn-light">
+      <i class="bi bi-people me-1"></i>Class Reps
+    </a>
+    <a href="{% url 'election_monitor' election.id %}" class="el-btn el-btn-light">
+      <i class="bi bi-broadcast me-1"></i>Monitor
+    </a>
+    {% endif %}
+    <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-primary">
+      <i class="bi bi-bar-chart me-1"></i>Results
     </a>
   </div>
+</div>
+
+{% if has_voted %}
+<div class="alert alert-success d-flex align-items-center gap-2 py-2 px-3" style="font-size:.85rem;border-radius:12px;">
+  <i class="bi bi-check2-circle" style="color:#16a34a;"></i>
+  Your ballots are recorded. Each position has its own ballot — you can change any of them while voting is live.
 </div>
 {% endif %}
 
 <div class="row g-4">
   <div class="col-lg-8">
-    <form method="post" id="voteForm" onsubmit="return confirmVote();">
-      {% csrf_token %}
-      <div class="el-card">
-        <div class="el-card-header">
-          <i class="bi bi-people"></i> Candidates
-          <span class="badge bg-white text-primary ms-2" style="font-size:.76rem;">{{ candidates|length }}</span>
-        </div>
-        <div class="p-3">
-          {% if candidates %}
-          <div class="row g-3">
-            {% for candidate in candidates %}
-            <div class="col-md-6">
-              <label class="el-cand h-100 w-100 mb-0" for="cand{{ candidate.id }}">
-                <input type="radio" name="candidate_id" value="{{ candidate.id }}" id="cand{{ candidate.id }}" required
-                       {% if has_voted and voted_candidate.id == candidate.id %}checked{% endif %}>
-                <div>
-                  {% if candidate.position %}<div class="c-pos">{{ candidate.position }}</div>{% endif %}
-                  <div class="c-name">{{ candidate.name }}</div>
-                  {% if candidate.manifesto %}<div class="c-mani">{{ candidate.manifesto }}</div>{% endif %}
+    {% for position in positions %}
+    <div class="el-card mb-3">
+      <div class="el-card-header">
+        <i class="bi bi-award"></i> {{ position.name }}
+        <span class="badge bg-white text-primary ms-2" style="font-size:.72rem;">
+          {{ position.candidates|length }} candidate{{ position.candidates|length|pluralize }}
+        </span>
+        <span class="el-badge {% if position.class_only %}b-upcoming{% else %}b-type-student{% endif %}" style="font-size:.66rem;">
+          {% if position.class_only %}Class only · {{ position.eligible_class }}{% else %}Whole school{% endif %}
+        </span>
+        <span class="ms-auto" style="font-size:.72rem;opacity:.85;">
+          {{ position.total_votes }} ballot{{ position.total_votes|pluralize }}
+        </span>
+      </div>
+      {% if election.status == "live" and position.eligible %}
+      <form method="post" class="p-3" onsubmit="return confirmVote(this);">
+        {% csrf_token %}
+        <input type="hidden" name="position" value="{{ position.position }}">
+        <div class="row g-2">
+          {% for candidate in position.candidates %}
+          <div class="col-md-6">
+            <label class="el-cand h-100 w-100 mb-0" for="cand{{ candidate.id }}">
+              <input type="radio" name="candidate_id" value="{{ candidate.id }}"
+                     id="cand{{ candidate.id }}" required
+                     {% if candidate.selected %}checked{% endif %}>
+              <div>
+                <div class="c-name">{{ candidate.name }}</div>
+                {% if candidate.manifesto %}<div class="c-mani">{{ candidate.manifesto }}</div>{% endif %}
+                <div style="font-size:.72rem;color:#64748b;margin-top:5px;">
+                  {{ candidate.vote_count }} vote{{ candidate.vote_count|pluralize }} · {{ candidate.share }}%
+                  {% if candidate.is_winner and position.total_votes %}<span class="el-badge b-live ms-1">Leading</span>{% endif %}
                 </div>
-              </label>
-            </div>
-            {% endfor %}
+              </div>
+            </label>
           </div>
-          {% else %}
-          <div class="text-center py-5">
-            <div style="font-size:2.4rem;" class="mb-2">🤝</div>
-            <div class="fw-bold">No candidates yet</div>
-            <div class="text-muted" style="font-size:.85rem;">Add candidates to open this election for voting.</div>
-            <a href="{% url 'create_candidate' election.id %}" class="el-btn el-btn-primary mt-3"><i class="bi bi-person-plus"></i> Add Candidate</a>
+          {% empty %}
+          <div class="col-12 text-center py-4 text-muted" style="font-size:.84rem;">
+            No candidates nominated for this position.
           </div>
-          {% endif %}
+          {% endfor %}
         </div>
+        {% if position.candidates %}
+        <div class="mt-3">
+          <button type="submit" class="el-btn el-btn-primary" style="padding:8px 18px;">
+            <i class="bi bi-check2-circle me-1"></i>
+            {% if position.selected_candidate_id %}Update{% else %}Cast{% endif %} {{ position.name }} vote
+          </button>
+        </div>
+        {% endif %}
+      </form>
+      {% elif position.class_only %}
+      <div class="p-3" style="font-size:.8rem;color:#92400e;background:#fff7ed;">
+        This position is voted only by learners in <strong>{{ position.eligible_class }}</strong>. Manage the class ballot from the class representative's portal.
       </div>
-
-      {% if candidates and election.status == "live" %}
-      <div class="mt-4 d-flex gap-2">
-        <button type="submit" class="el-btn el-btn-success" style="padding:12px 26px;font-size:.95rem;">
-          <i class="bi bi-check2-circle me-1"></i>{% if has_voted %}Update My Vote{% else %}Cast My Vote{% endif %}
-        </button>
-        <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-ghost" style="padding:12px 22px;">
-          <i class="bi bi-bar-chart me-1"></i>View Results
-        </a>
+      <div class="p-3 pt-0">
+        {% for candidate in position.candidates %}
+        <div class="d-flex align-items-center gap-2 py-1" style="font-size:.8rem;">
+          <strong style="min-width:140px;">{{ candidate.name }}</strong>
+          <div style="flex:1;height:8px;background:#eef2f9;border-radius:4px;overflow:hidden;">
+            <div style="height:100%;background:#0f766e;width:{{ candidate.share }}%;"></div>
+          </div>
+          <span style="min-width:70px;text-align:right;">{{ candidate.vote_count }} · {{ candidate.share }}%</span>
+        </div>
+        {% endfor %}
       </div>
-      {% elif election.status == "ended" %}
-      <div class="mt-4">
-        <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-primary" style="padding:12px 26px;">
-          <i class="bi bi-trophy me-1"></i>View Final Results
-        </a>
+      {% else %}
+      <div class="p-3">
+        {% for candidate in position.candidates %}
+        <div class="d-flex align-items-center gap-2 py-1" style="font-size:.8rem;">
+          <strong style="min-width:140px;">{{ candidate.name }}</strong>
+          <div style="flex:1;height:8px;background:#eef2f9;border-radius:4px;overflow:hidden;">
+            <div style="height:100%;background:#0f766e;width:{{ candidate.share }}%;"></div>
+          </div>
+          <span style="min-width:70px;text-align:right;">{{ candidate.vote_count }} · {{ candidate.share }}%</span>
+        </div>
+        {% empty %}
+        <div class="text-muted" style="font-size:.82rem;">No candidates nominated for this position.</div>
+        {% endfor %}
       </div>
       {% endif %}
-    </form>
+    </div>
+    {% empty %}
+    <div class="el-card p-5 text-center">
+      <div style="font-size:2.4rem;" class="mb-2">🤝</div>
+      <div class="fw-bold">No candidates yet</div>
+      <div class="text-muted" style="font-size:.85rem;">Add candidates and assign positions to open this election for voting.</div>
+      <a href="{% url 'create_candidate' election.id %}" class="el-btn el-btn-primary mt-3">
+        <i class="bi bi-person-plus"></i> Add Candidate
+      </a>
+    </div>
+    {% endfor %}
   </div>
 
   <div class="col-lg-4">
     <div class="el-card p-4">
-      <h6 class="fw-bold mb-3" style="font-size:.9rem;"><i class="bi bi-info-circle me-1" style="color:#6366f1;"></i>Election Details</h6>
+      <h6 class="fw-bold mb-3" style="font-size:.9rem;"><i class="bi bi-info-circle me-1" style="color:#0f766e;"></i>Election Details</h6>
       <div class="mb-3">
         <div style="font-size:.72rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Registered Voters</div>
         <div style="font-size:1.3rem;font-weight:800;">{{ election.voter_count }}</div>
       </div>
       <div class="mb-3">
-        <div style="font-size:.72rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Votes Cast</div>
+        <div style="font-size:.72rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Voters Participated</div>
+        <div style="font-size:1.3rem;font-weight:800;">{{ election.distinct_voters }}</div>
+      </div>
+      <div class="mb-3">
+        <div style="font-size:.72rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Ballots Cast</div>
         <div style="font-size:1.3rem;font-weight:800;">{{ election.votes_cast }}</div>
       </div>
       <div class="mb-3">
@@ -120,10 +156,10 @@
           <strong style="font-size:.9rem;">{{ election.turnout_percent }}%</strong>
         </div>
       </div>
-      <div>
-        <div style="font-size:.72rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">One Voter, One Vote</div>
+      <div class="border-top pt-3">
+        <div style="font-size:.72rem;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">One ballot per position</div>
         <p style="font-size:.8rem;color:#475569;" class="mb-0 mt-1">
-          Each account can vote <strong>once</strong> per election. Votes can be changed while the election is live, but never after it closes.
+          Each voter can cast one ballot for every position. Learner ballots can also be cast by an assigned class representative or, when enabled, a parent.
         </p>
       </div>
     </div>
@@ -134,12 +170,12 @@
 
 {% block extra_js %}
 <script>
-function confirmVote() {
-  var chosen = document.querySelector('input[name="candidate_id"]:checked');
+function confirmVote(form) {
+  var chosen = form.querySelector('input[name="candidate_id"]:checked');
   if (!chosen) { alert("Please select a candidate to vote for."); return false; }
   var label = chosen.closest('.el-cand');
   var name = label ? label.querySelector('.c-name').textContent.trim() : "this candidate";
-  return confirm("Confirm your vote for " + name + "?\n\nYour vote is secret and can be changed until the election closes.");
+  return confirm("Confirm your vote for " + name + "?");
 }
 </script>
 {% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
+{% block content %}
+<div class="hr-layout">
+{% include "results/hr_includes/sub_sidebar.html" with active="imports" %}
+
+<main class="hr-main">
+<div class="hr-page">
+    <div class="hr-page-head">
+        <div>
+            <div class="hr-eyebrow">Data management</div>
+            <h1>Imports &amp; Exports</h1>
+            <p>
+                {{ request.user.school.name|default:"Your school" }} · Upload Excel templates,
+                add or update records safely, and keep every import limited to your school.
+            </p>
+        </div>
+        <div class="hr-page-actions">
+            <a href="{% url 'school_admin_dashboard' %}" class="hr-btn">← Back to dashboard</a>
+        </div>
+    </div>
+
+    {% for message in messages %}
+    <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="hr-panel" style="margin-bottom:15px;">
+        <div class="hr-panel-body">
+            <div style="display:flex;gap:12px;align-items:flex-start;">
+                <div class="hr-avatar blue" style="width:38px;height:38px;border-radius:10px;">i</div>
+                <div>
+                    <div class="hr-panel-title" style="margin-bottom:4px;">Use the template for each data type</div>
+                    <div class="hr-panel-sub" style="line-height:1.55;">
+                        Download the template, fill it in, then upload the `.xlsx` file below.
+                        Re-uploading updates existing rows instead of creating duplicates.
+                        Imports are matched and saved only against {{ request.user.school.name|default:"your school" }}.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="hr-grid equal">
+        {% for key, fmt in formats.items %}
+        <section class="hr-panel">
+            <div class="hr-panel-head">
+                <div>
+                    <div class="hr-panel-title">
+                        <span class="hr-avatar blue" style="width:28px;height:28px;font-size:10px;">{{ fmt.icon }}</span>
+                        {{ fmt.label }}
+                    </div>
+                    <div class="hr-panel-sub">{{ fmt.columns|length }} columns</div>
+                </div>
+                <a href="{% url 'data_import_template' key %}" class="hr-btn small">Download template</a>
+            </div>
+            <div class="hr-panel-body">
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:11px;">
+                    {% for col in fmt.columns %}
+                    <span class="hr-badge {% if col.required %}green{% else %}grey{% endif %}" title="{{ col.desc }}">
+                        {{ col.name }}{% if col.required %} *{% endif %}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% if fmt.notes %}
+                <div style="color:#778795;font-size:10px;line-height:1.5;margin-bottom:12px;">{{ fmt.notes }}</div>
+                {% endif %}
+                <form method="post" action="{% url 'data_import' %}" enctype="multipart/form-data" class="hr-form" style="margin-bottom:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="data_type" value="{{ key }}">
+                    <div class="hr-field grow">
+                        <label>Excel file (.xlsx)</label>
+                        <input type="file" name="file" accept=".xlsx" required>
+                    </div>
+                    <button type="submit" class="hr-btn primary">Upload</button>
+                </form>
+            </div>
+        </section>
+        {% empty %}
+        <div class="hr-panel">
+            <div class="hr-empty" style="padding:45px 18px;">
+                <strong>No import formats available</strong>
+                Contact your system administrator.
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+</main>
+</div>
+{% endblock %}

@@ -1,30 +1,31 @@
-{% extends "base.html" %}
-{% block content %}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
+<style>
+  .ed-wrap{max-width:720px;margin:0 auto;}
+  .ed-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .ed-card h2{margin:0 0 4px;color:#0f172a;font-size:1.35rem;}
+  .ed-date{display:inline-flex;align-items:center;gap:7px;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:6px 11px;font-size:.8rem;font-weight:700;margin:10px 0 16px;}
+  .ed-desc{color:#334155;font-size:.92rem;line-height:1.65;white-space:pre-line;}
+  .ed-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid #eef2f7;}
+  .ed-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:8px;padding:8px 13px;font:inherit;font-size:.82rem;font-weight:700;text-decoration:none;cursor:pointer;}
+  .ed-btn.primary{background:#1d4ed8;color:#fff;}
+  .ed-btn.ghost{background:#fff;color:#0f172a;border-color:#cbd5e1;}
+  .ed-btn.danger{background:#dc2626;color:#fff;}
+</style>
 
-<h2>{{ event.title }}</h2>
+<div class="ed-wrap">
+  <div class="ed-card">
+    <h2>{{ event.title }}</h2>
+    <div class="ed-date">📅 {{ event.event_date|date:"l, j F Y" }}</div>
+    {% if event.description %}<p class="ed-desc">{{ event.description }}</p>{% else %}<p class="ed-desc" style="color:#94a3b8">No further details were added for this event.</p>{% endif %}
+    <div class="ed-actions">
+      <a class="ed-btn ghost" href="{% url 'school_calendar' %}">← Back to Calendar</a>
+      {% if can_manage_events or request.user.is_superuser or request.user.role == "admin" %}
+      <a class="ed-btn primary" href="{% url 'edit_event' event.id %}">✏️ Edit</a>
+      <a class="ed-btn danger" href="{% url 'delete_event' event.id %}">🗑️ Delete</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
 
-<p>{{ event.description }}</p>
-<p><b>Date:</b> {{ event.date }}</p>
-<p><b>Type:</b> {{ event.event_type }}</p>
-
-{% if request.user.role == "admin" %}
-
-<hr>
-
-<a href="{% url 'edit_event' event.id %}" style="padding:8px 12px; background:blue; color:white; text-decoration:none;">
-    ✏️ Edit
-</a>
-
-<form method="POST" action="{% url 'delete_event' event.id %}" style="display:inline;">
-    {% csrf_token %}
-    <button type="submit" style="padding:8px 12px; background:red; color:white; border:none;">
-        🗑️ Delete
-    </button>
-</form>
-
-{% endif %}
-
-<br><br>
-<a href="{% url 'school_calendar' %}">⬅ Back to Calendar</a>
-
-{% endblock %}
+{% endblock %}{% endblock %}

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Communication Center — Control Tower</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">  <style>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">  <style>
   {# Accent/status tokens come from css/control_tower.css — redeclaring them here pinned the page to the retired indigo/gold identity. #}
   body { background: #0b1120; color: #e2e8f0; }
   .ct-main { padding: 24px; max-width: 1280px; }
@@ -90,7 +90,7 @@
         <p class="sub">Every message from every school — reply directly from the Control Tower</p>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
-            {% include "partials/back_button.html" with theme="dark" fallback="/modules/communication/ceo/" %}
+            {% include "partials/back_button.html" with theme="light" fallback="/modules/communication/ceo/" %}
             <form method="GET" class="ct-search">
                 <select name="school_id" class="ct-select" onchange="this.form.submit()">
                     <option value="">All schools</option>
@@ -125,14 +125,14 @@
 
     <!-- Customer Care WhatsApp (drives the floating widget on the public
          website and inside the system; CT-only edit) -->
-    <div class="ct-panel" style="margin-bottom:22px;background:linear-gradient(160deg,rgba(30,41,59,.9),rgba(15,23,42,.9));border:1px solid rgba(52,211,153,.25);border-radius:14px;padding:16px 18px;">
+    <div class="ct-panel" style="margin-bottom:22px;border-left:3px solid #10b981;">
         <form method="post" action="{% url 'module_communication:wa_customer_care_settings' %}"
               style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;">
             {% csrf_token %}
             <div style="flex:1;min-width:260px;">
                 <div style="display:flex;align-items:center;gap:8px;">
                     <span style="font-size:18px;">🎧</span>
-                    <b style="color:#fff;font-size:14.5px;">Customer Care WhatsApp</b>
+                    <b style="font-size:14.5px;">Customer Care WhatsApp</b>
                     {% if wa_support_number %}
                     <a href="{{ wa_support_link }}" target="_blank" rel="noopener"
                        style="font-size:11px;font-weight:700;color:#6ee7b7;background:rgba(52,211,153,.12);
@@ -141,15 +141,15 @@
                     </a>
                     {% endif %}
                 </div>
-                <p style="margin:4px 0 8px;font-size:12px;color:#94a3b8;">
+                <p style="margin:4px 0 8px;font-size:12px;color:#64748b;">
                     Shown on the public website and every system page as the floating
-                    <b style="color:#c3cfe4;">Customer Care</b> button — clicking it opens WhatsApp chat with this number.
+                    <b>Customer Care</b> button — clicking it opens WhatsApp chat with this number.
                     {% if not help_contact.whatsapp_number %}<span style="color:#fbbf24;">Currently using the platform default.</span>{% endif %}
                 </p>
                 <input type="tel" name="whatsapp_number" class="ct-input"
                        value="{{ help_contact.whatsapp_number|default:'' }}"
                        placeholder="+254745300566"
-                       style="background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:9px 12px;font-size:13px;width:100%;max-width:340px;box-sizing:border-box;">
+                       style="width:100%;max-width:340px;box-sizing:border-box;">
             </div>
             <button type="submit" class="ct-btn gold" style="white-space:nowrap;">💾 Save Customer Care Number</button>
         </form>

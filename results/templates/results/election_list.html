@@ -116,6 +116,7 @@
               <span class="el-badge b-type-staff"><i class="bi bi-person-badge"></i>Staff</span>
             {% else %}
               <span class="el-badge b-type-student"><i class="bi bi-mortarboard"></i>Student</span>
+              {% if election.allow_parent_voting %}<span class="el-badge b-live ms-1" title="Parents may vote for their children">Parent vote</span>{% endif %}
             {% endif %}
           </td>
           <td>
@@ -148,6 +149,14 @@
               <a href="{% url 'create_candidate' election.id %}" class="el-btn el-btn-light" style="padding:5px 11px;font-size:.72rem;" title="Add candidate">
                 <i class="bi bi-person-plus"></i>
               </a>
+              {% if election.election_type == "student" %}
+              <a href="{% url 'election_class_reps' election.id %}" class="el-btn el-btn-light" style="padding:5px 11px;font-size:.72rem;" title="Class representatives">
+                <i class="bi bi-people"></i>
+              </a>
+              <a href="{% url 'election_monitor' election.id %}" class="el-btn el-btn-light" style="padding:5px 11px;font-size:.72rem;" title="Voting monitor">
+                <i class="bi bi-broadcast"></i>
+              </a>
+              {% endif %}
             </div>
           </td>
         </tr>

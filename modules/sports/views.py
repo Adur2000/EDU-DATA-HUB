@@ -1387,7 +1387,7 @@ def _certificate_for_request(request, certificate_id):
     return certificate
 
 
-def _certificate_context(certificate, request, pdf=False):
+def certificate_design_context(certificate, request, pdf=False):
     """Everything both designs need — printeable artwork included.
 
     ``pdf`` only changes how a school logo is referenced: xhtml2pdf needs a
@@ -1437,7 +1437,7 @@ def certificate_pdf(request, certificate_id):
         return access_denied(request, "permission")
     template = ("sports/pdf/certificate_excellence.html"
                 if certificate.template == "excellence" else "sports/pdf/certificate.html")
-    return _pdf_response(request, template, _certificate_context(certificate, request, pdf=True),
+    return _pdf_response(request, template, certificate_design_context(certificate, request, pdf=True),
                          f"{certificate.serial or 'certificate'}.pdf")
 
 
@@ -1471,7 +1471,7 @@ def certificate_sample(request):
         school=school,
         issued_by=request.user,
     )
-    context = _certificate_context(certificate, request)
+    context = certificate_design_context(certificate, request)
     context.update({"is_sample": True})
     return render(request, "sports/certificate_preview.html", context)
 
@@ -1481,7 +1481,7 @@ def certificate_preview(request, certificate_id):
     certificate = _certificate_for_request(request, certificate_id)
     if certificate is None:
         return access_denied(request, "permission")
-    return render(request, "sports/certificate_preview.html", _certificate_context(certificate, request))
+    return render(request, "sports/certificate_preview.html", certificate_design_context(certificate, request))
 
 
 @sports_access("can_access_sports")
@@ -1498,7 +1498,7 @@ def certificate_bulk_pdf(request):
         for certificate in certificates:
             template = ("sports/pdf/certificate_excellence.html"
                         if certificate.template == "excellence" else "sports/pdf/certificate.html")
-            html = render_to_string(template, _certificate_context(certificate, request, pdf=True), request=request)
+            html = render_to_string(template, certificate_design_context(certificate, request, pdf=True), request=request)
             pdf = io.BytesIO()
             pisa.CreatePDF(html, dest=pdf)
             archive.writestr(f"{certificate.serial or certificate.id}.pdf", pdf.getvalue())

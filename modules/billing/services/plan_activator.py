@@ -78,10 +78,13 @@ class PlanActivator:
         Returns the created ``PlanActivationLog``. Raises ``PlanLimitExceeded``
         when the school's usage cannot fit the plan (nothing is changed).
         """
-        from results.models import AuditLog, Notification
-        from results.plans import apply_plan_to_school
+        from results.models import AuditLog, Notification, TuitionEntitlement
+        from results.plans import apply_plan_to_school, validate_plan_for_school
 
         cls._validate_capacity(school, plan)
+        # A tuition-only customer and a full-school customer are different
+        # products. Refuse a cross-product activation before money is booked.
+        validate_plan_for_school(plan, school)
 
         with transaction.atomic():
             school = type(school).objects.select_for_update().get(pk=school.pk)
@@ -97,7 +100,11 @@ class PlanActivator:
             )
 
             start_date, end_date = cls._validity(school, plan, start_from_today)
-            apply_plan_to_school(plan, school, start_date=start_date, end_date=end_date)
+            updated_by = payment_attempt.initiated_by if payment_attempt else None
+            apply_plan_to_school(
+                plan, school, start_date=start_date, end_date=end_date,
+                updated_by=updated_by,
+            )
 
             amount = amount_paid
             if amount is None:
@@ -128,11 +135,29 @@ class PlanActivator:
                 object_id=str(log.pk),
             )
 
-            Notification.objects.create(
-                school=school,
-                message=(f"Your {plan.name} plan is now active until "
-                         f"{end_date.strftime('%d %b %Y')}. Thank you for staying with us!"),
-            )
+            if plan.audience == "tuition":
+                entitlement = TuitionEntitlement.objects.filter(school=school).first()
+                AuditLog.objects.create(
+                    user=updated_by, school=school,
+                    action=(f"Tuition Management activated: {plan.name} "
+                            f"({entitlement.get_plan_display() if entitlement else plan.tuition_tier}) "
+                            f"until {end_date:%d %b %Y}"),
+                    action_type="tuition_activation", module="tuition",
+                    model_name="TuitionEntitlement",
+                    object_id=str(entitlement.pk) if entitlement else "",
+                )
+                Notification.objects.create(
+                    school=school,
+                    message=(f"Your Tuition Management plan {plan.name} is active "
+                             f"until {end_date.strftime('%d %b %Y')}. The tuition "
+                             "room is now unlocked."),
+                )
+            else:
+                Notification.objects.create(
+                    school=school,
+                    message=(f"Your {plan.name} plan is now active until "
+                             f"{end_date.strftime('%d %b %Y')}. Thank you for staying with us!"),
+                )
 
             # Async email dispatch — queue rows only, never SMTP in-request.
             from ..tasks import queue_confirmation_emails

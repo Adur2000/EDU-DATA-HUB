@@ -106,6 +106,7 @@ body{background:#eef1f5;}
     <div class="td-actions">
       <span id="td-updated" class="td-updated">Connecting…</span>
       <button class="td-btn ghost" onclick="refreshFeed(true)">🔄 Refresh</button>
+      <a class="td-btn ghost" href="{% url 'module_transport:approximate_tracking' %}">⏱ Approximate tracker</a>
       <a class="td-btn ghost" href="{% url 'module_transport:dashboard' %}">← Transport</a>
     </div>
   </div>

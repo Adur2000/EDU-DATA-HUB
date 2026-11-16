@@ -273,6 +273,213 @@ def process_location(vehicle, lat, lng, speed_kmh=None, heading=None):
     return result
 
 
+def _scheduled_datetime(day, value):
+    """Combine a local date and ``RouteStop`` time into an aware datetime."""
+    if value is None:
+        return None
+    from datetime import datetime
+    from django.conf import settings
+
+    combined = datetime.combine(day, value)
+    if getattr(settings, "USE_TZ", False):
+        return timezone.make_aware(combined, timezone.get_current_timezone())
+    return combined
+
+
+def _effective_speed(route, distance_km):
+    """Route-average speed when a vehicle has no live speed reading."""
+    minutes = route.estimated_time_minutes or 0
+    if minutes and distance_km:
+        return max(MIN_SPEED_KMH, round((float(distance_km) / minutes) * 60, 1))
+    return 25.0
+
+
+def approximate_route_snapshot(route, *, vehicle=None, now=None, location=None):
+    """Schedule-based, no-GPS-required view of one route.
+
+    The school's stop timetable is the source of truth: ``morning_pickup``
+    drives the morning run and ``evening_dropoff`` the evening run. Between
+    two scheduled stops the bus position is linearly interpolated, so a
+    parent/teacher/student can still see an honest *approximate* position and
+    the expected time at the next/drop stop when no tracker is installed.
+
+    This deliberately never pretends to be GPS: ``approximate`` stays True
+    unless a fresh ``VehicleLocation`` is supplied.
+    """
+    now = now or timezone.now()
+    local_now = timezone.localtime(now) if timezone.is_aware(now) else now
+    day = local_now.date()
+    trip_type = active_trip_type(local_now)
+    stops = list(route.stops.all().order_by("stop_order", "id"))
+
+    entries = []
+    for stop in stops:
+        scheduled = stop.morning_pickup if trip_type == "morning" else stop.evening_dropoff
+        entries.append({
+            "stop": stop,
+            "at": _scheduled_datetime(day, scheduled),
+            "time_label": scheduled.strftime("%H:%M") if scheduled else None,
+        })
+
+    scheduled_entries = [entry for entry in entries if entry["at"] is not None]
+    result = {
+        "route": route,
+        "vehicle": vehicle or route.vehicles.first(),
+        "trip_type": trip_type,
+        "state": "no_schedule",
+        "status_label": "Schedule not set",
+        "approximate": True,
+        "next_stop": None,
+        "eta_min": None,
+        "eta_time": None,
+        "distance_remaining_km": None,
+        "speed_kmh": None,
+        "progress_pct": 0,
+        "marker": None,
+        "stops": [],
+    }
+    if not scheduled_entries:
+        result["stops"] = [
+            {
+                "id": entry["stop"].id,
+                "name": entry["stop"].stop_name,
+                "order": entry["stop"].stop_order,
+                "lat": float(entry["stop"].latitude) if entry["stop"].latitude is not None else None,
+                "lng": float(entry["stop"].longitude) if entry["stop"].longitude is not None else None,
+                "scheduled": None,
+                "passed": False,
+                "is_next": False,
+            }
+            for entry in entries
+        ]
+        return result
+
+    # The active scheduled window: last stop whose time has passed and the
+    # next stop still ahead. Times are local school time.
+    passed = [entry for entry in scheduled_entries if entry["at"] <= local_now]
+    ahead = [entry for entry in scheduled_entries if entry["at"] > local_now]
+    previous = passed[-1] if passed else None
+    upcoming = ahead[0] if ahead else None
+
+    if upcoming is None:
+        result["state"] = "completed"
+        result["status_label"] = "Completed"
+        result["progress_pct"] = 100
+    elif previous is None:
+        result["state"] = "scheduled"
+        result["status_label"] = "Scheduled"
+        result["progress_pct"] = 0
+    else:
+        result["state"] = "en_route"
+        result["status_label"] = "Approximate en route"
+
+    # Position between the two scheduled stops. A fresh GPS position wins
+    # over the approximation; a stale one does not.
+    marker = None
+    if location is not None and freshness_status(location.timestamp) == "fresh":
+        marker = (float(location.latitude), float(location.longitude))
+        result["approximate"] = False
+        result["status_label"] = "Live GPS"
+        speed = float(location.speed_kmh or 0)
+    else:
+        speed = 0
+
+    previous_stop = previous["stop"] if previous else None
+    next_stop = upcoming["stop"] if upcoming else None
+    if marker is None:
+        if previous_stop is not None and next_stop is not None:
+            if (previous_stop.latitude is not None and previous_stop.longitude is not None
+                    and next_stop.latitude is not None and next_stop.longitude is not None):
+                span = (upcoming["at"] - previous["at"]).total_seconds() or 1
+                fraction = min(1, max(0, (local_now - previous["at"]).total_seconds() / span))
+                marker = (
+                    float(previous_stop.latitude) + (
+                        float(next_stop.latitude) - float(previous_stop.latitude)) * fraction,
+                    float(previous_stop.longitude) + (
+                        float(next_stop.longitude) - float(previous_stop.longitude)) * fraction,
+                )
+        elif next_stop is not None and next_stop.latitude is not None and next_stop.longitude is not None:
+            marker = (float(next_stop.latitude), float(next_stop.longitude))
+        elif previous_stop is not None and previous_stop.latitude is not None and previous_stop.longitude is not None:
+            marker = (float(previous_stop.latitude), float(previous_stop.longitude))
+
+    route_distance = float(route.distance_km) if route.distance_km is not None else None
+    if not speed:
+        speed = _effective_speed(route, route_distance)
+
+    # Remaining distance is measured stop-to-stop when coordinates exist,
+    # otherwise it follows the scheduled progress along the route distance.
+    remaining_m = 0.0
+    if marker is not None:
+        points = [marker] + [
+            (float(entry["stop"].latitude), float(entry["stop"].longitude))
+            for entry in scheduled_entries
+            if entry["stop"].latitude is not None and entry["stop"].longitude is not None
+            and entry["at"] > local_now
+        ]
+        if len(points) > 1:
+            for first, second in zip(points, points[1:]):
+                remaining_m += haversine_m(first[0], first[1], second[0], second[1]) or 0
+    if remaining_m:
+        remaining_km = round(remaining_m / 1000.0, 2)
+    elif route_distance is not None:
+        remaining_km = round(route_distance * max(0.0, 1 - result["progress_pct"] / 100), 2)
+    else:
+        remaining_km = None
+
+    stop_rows = []
+    for entry in entries:
+        stop = entry["stop"]
+        stop_rows.append({
+            "id": stop.id,
+            "name": stop.stop_name,
+            "order": stop.stop_order,
+            "lat": float(stop.latitude) if stop.latitude is not None else None,
+            "lng": float(stop.longitude) if stop.longitude is not None else None,
+            "scheduled": entry["time_label"],
+            "minutes_to": (
+                round((entry["at"] - local_now).total_seconds() / 60)
+                if entry["at"] is not None else None
+            ),
+            "passed": bool(entry["at"] and entry["at"] <= local_now),
+            "is_next": bool(next_stop and stop.id == next_stop.id),
+        })
+
+    if upcoming is not None:
+        eta_min = max(0, round((upcoming["at"] - local_now).total_seconds() / 60))
+        result.update({
+            "next_stop": stop_rows[[row["id"] for row in stop_rows].index(next_stop.id)],
+            "eta_min": eta_min,
+            "eta_time": upcoming["at"].strftime("%H:%M"),
+        })
+    elif previous is not None:
+        result.update({
+            "next_stop": stop_rows[[row["id"] for row in stop_rows].index(previous_stop.id)],
+            "eta_min": 0,
+            "eta_time": previous["at"].strftime("%H:%M"),
+        })
+
+    # A progress percent based on time within the scheduled stop window.
+    if len(scheduled_entries) > 1:
+        start = scheduled_entries[0]["at"]
+        end = scheduled_entries[-1]["at"]
+        total = (end - start).total_seconds() or 1
+        result["progress_pct"] = round(
+            min(100, max(0, (local_now - start).total_seconds() / total * 100)),
+        )
+    elif result["state"] == "completed":
+        result["progress_pct"] = 100
+
+    result.update({
+        "eta_min": result["eta_min"],
+        "distance_remaining_km": remaining_km,
+        "speed_kmh": round(speed, 1),
+        "marker": marker,
+        "stops": stop_rows,
+    })
+    return result
+
+
 def stop_eta_list(vehicle, lat=None, lng=None, speed_kmh=None, timestamp=None):
     """ETA from the vehicle's current position to every stop on its route,
     in stop order. Stops without coordinates get eta=None.

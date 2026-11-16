@@ -764,9 +764,21 @@ class Certificate(OrganisationScoped):
     date = models.DateField(default=timezone.localdate)
     issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Revocation keeps the serial traceable: a revoked certificate still
+    # exists in the register and verifies as revoked instead of disappearing.
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="revoked_sports_certificates",
+    )
+    revoke_reason = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         ordering = ["-date", "-id"]
+
+    @property
+    def is_revoked(self):
+        return self.revoked_at is not None
 
     def __str__(self):
         return f"{self.student.name} · {self.title}"

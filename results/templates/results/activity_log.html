@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Activity Log — EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <style>
   .filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0;}
   .ct-table td{font-size:12.5px;}
@@ -17,6 +17,34 @@
   .pager{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap;}
   .pager .ct-btn{padding:5px 12px;font-size:12px;}
   .t-empty{text-align:center;color:#8ea0bd;padding:30px 0;}
+  .al-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px;border-bottom:1px solid #26364d;padding-bottom:10px;}
+  .al-tab{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:800;color:#9fb1ca;background:#111d2d;border:1px solid #26364d;}
+  .al-tab:hover{color:#fff;border-color:#3b82f6;}
+  .al-tab.active{color:#fff;background:#1d4ed8;border-color:#1d4ed8;}
+  .al-tab .live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.16);}
+  .live-note{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;color:#8ea0bd;margin:14px 0 0;}
+  .live-note .pulse{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.14);animation:livePulse 1.8s infinite;}
+  @keyframes livePulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .presence-person{display:flex;align-items:center;gap:9px;min-width:180px;}
+  .presence-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block;background:#64748b;}
+  .presence-dot.online{background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.15);}
+  .presence-dot.offline{background:#f87171;}
+  .presence-name{font-weight:800;color:#fff;line-height:1.25;}
+  .presence-sub{color:#8ea0bd;font-size:11px;}
+  .presence-state{font-weight:800;font-size:11.5px;color:#f87171;white-space:nowrap;}
+  .presence-state.online{color:#4ade80;}
+  .presence-time{display:block;color:#8ea0bd;font-size:10.5px;font-weight:500;margin-top:2px;}
+  .presence-module{font-weight:700;color:#dbeafe;}
+  .presence-modules{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;max-width:240px;}
+  .presence-chip{font-size:10px;color:#cbd5e1;background:#1e293b;border:1px solid #334155;padding:2px 7px;border-radius:20px;white-space:nowrap;}
+  .live-summary{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .live-role{font-size:11px;color:#cbd5e1;background:#111d2d;border:1px solid #26364d;border-radius:20px;padding:4px 10px;}
+  .live-role b{color:#fff;margin-right:4px;}
+  .live-updated{font-size:11px;color:#64748b;}
+  .live-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 16px;border-bottom:1px solid #26364d;}
+  .live-panel-head h2{margin:0;font-size:13px;color:#fff;}
+  .presence-empty{text-align:center;color:#8ea0bd;padding:30px 0;}
+  @media(max-width:900px){.ct-table.live-table{min-width:900px;}}
   @media(max-width:640px){.ct-tbl-wrap{overflow-x:auto;}}
 </style>
 </head>
@@ -31,14 +59,135 @@
     <div class="ct-topbar">
         <div>
             <h1>📜 Activity Log</h1>
-            <p class="sub">Every action across every school — a full audit trail for the Control Tower</p>
+            <p class="sub">{% if tab == 'live' %}Real-time view of who is using the platform, where they are working and how recently they were active{% else %}Every action across every school — a full audit trail for the Control Tower{% endif %}</p>
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
-            {% include "partials/back_button.html" with theme="dark" fallback="/activity-log/" %}
+            {% include "partials/back_button.html" with theme="light" fallback="/activity-log/" %}
             <a class="ct-btn ghost" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
         </div>
     </div>
+
+    <nav class="al-tabs" aria-label="Activity Log views">
+        <a class="al-tab {% if tab != 'live' %}active{% endif %}" href="{% url 'activity_log' %}?tab=audit">📜 Audit Trail</a>
+        <a class="al-tab {% if tab == 'live' %}active{% endif %}" href="{% url 'activity_log' %}?tab=live"><span class="live-dot" aria-hidden="true"></span>Real-time Tracking</a>
+    </nav>
+
+    {% if tab == 'live' %}
+    <div class="live-note"><span class="pulse" aria-hidden="true"></span> Live presence <span>·</span> A user is active when their browser has sent a heartbeat in the last 5 minutes <span>·</span> <span class="live-updated" id="liveUpdated">Updated {{ live.generated_at_clock }}</span></div>
+
+    <div class="ct-kpi-grid" style="margin-top:14px">
+        <div class="ct-kpi green"><div class="k-label">Online now</div><div class="k-value" id="liveOnline">{{ live.online_users }}</div></div>
+        <div class="ct-kpi cyan"><div class="k-label">Active in 24 hours</div><div class="k-value" id="liveToday">{{ live.active_today }}</div></div>
+        <div class="ct-kpi blue"><div class="k-label">Schools active</div><div class="k-value" id="liveSchools">{{ live.active_schools }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Active sessions</div><div class="k-value" id="liveSessions">{{ live.active_sessions }}</div></div>
+        <div class="ct-kpi red"><div class="k-label">Offline in window</div><div class="k-value" id="liveOffline">{{ live.offline_users }}</div></div>
+    </div>
+
+    <div class="live-summary" id="liveRoles">
+        {% for role in live.role_breakdown %}<span class="live-role"><b>{{ role.count }}</b>{{ role.label }}</span>{% endfor %}
+    </div>
+
+    <form method="GET" class="filter-bar" id="liveFilters" style="margin-top:14px">
+        <input type="hidden" name="tab" value="live">
+        <select name="school" class="ct-select">
+            <option value="">All schools</option>
+            {% for s in schools %}<option value="{{ s.id }}" {% if f_school == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+        </select>
+        <select name="role" class="ct-select">
+            <option value="">All roles</option>
+            {% for value, label in roles %}<option value="{{ value }}" {% if f_role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="status" class="ct-select">
+            <option value="">All statuses</option>
+            <option value="online" {% if f_status == 'online' %}selected{% endif %}>Active now</option>
+            <option value="offline" {% if f_status == 'offline' %}selected{% endif %}>Offline</option>
+        </select>
+        <input type="text" name="q" class="ct-input" placeholder="🔍 Search person, username or email…" value="{{ f_q }}">
+        <button type="submit" class="ct-btn gold">Filter</button>
+        {% if f_school or f_role or f_status or f_q %}<a href="{% url 'activity_log' %}?tab=live" class="ct-btn ghost">Clear</a>{% endif %}
+    </form>
+
+    <div class="ct-panel" style="padding:0;overflow:hidden;">
+        <div class="live-panel-head">
+            <h2><span class="presence-dot online" style="margin-right:7px;vertical-align:middle"></span>Live user activity</h2>
+            <span class="live-updated">Auto-refreshes every 10 seconds</span>
+        </div>
+        <div class="ct-tbl-wrap">
+            <table class="ct-table ct-tbl live-table">
+                <thead><tr><th>Person</th><th>School</th><th>Role</th><th>Status</th><th>Current module</th><th>Modules touched</th><th>Sessions / IP</th></tr></thead>
+                <tbody id="liveRows">
+                    {% for row in live.rows %}
+                    <tr>
+                        <td><div class="presence-person"><span class="presence-dot {{ row.status }}"></span><div><div class="presence-name">{{ row.name }}</div><div class="presence-sub">@{{ row.username }}</div></div></div></td>
+                        <td>{{ row.school }}</td>
+                        <td>{{ row.role_label }}</td>
+                        <td><span class="presence-state {{ row.status }}">{{ row.is_online|yesno:"Active now,Offline" }}</span><span class="presence-time">{% if row.is_online %}Live heartbeat{% else %}{{ row.last_active_display }} · {{ row.last_active_clock }}{% endif %}</span></td>
+                        <td><span class="presence-module">{{ row.module_label }}</span>{% if row.path %}<div class="presence-sub">{{ row.path }}</div>{% endif %}</td>
+                        <td><div class="presence-modules">{% for module in row.modules_touched|slice:":4" %}<span class="presence-chip">{{ module }}</span>{% endfor %}{% if row.modules_count > 4 %}<span class="presence-chip">+{{ row.modules_count|add:"-4" }}</span>{% endif %}{% if not row.modules_touched %}<span class="presence-sub">No module recorded</span>{% endif %}</div></td>
+                        <td><b style="color:#fff">{{ row.session_count }}</b><div class="presence-sub">{{ row.ip_address|default:"—" }}</div></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="presence-empty">No user sessions match this view yet. Presence appears as soon as signed-in users load a page.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+      var endpoint = "{% url 'activity_log_live' %}";
+      var form = document.getElementById('liveFilters');
+      var body = document.getElementById('liveRows');
+      if (!form || !body) { return; }
+      function esc(value) {
+        return String(value == null ? '' : value)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+      function render(data) {
+        document.getElementById('liveOnline').textContent = data.online_users;
+        document.getElementById('liveToday').textContent = data.active_today;
+        document.getElementById('liveSchools').textContent = data.active_schools;
+        document.getElementById('liveSessions').textContent = data.active_sessions;
+        document.getElementById('liveOffline').textContent = data.offline_users;
+        document.getElementById('liveUpdated').textContent = 'Updated ' + data.generated_at_clock;
+        document.getElementById('liveRoles').innerHTML = (data.role_breakdown || []).map(function (role) {
+          return '<span class="live-role"><b>' + role.count + '</b>' + esc(role.label) + '</span>';
+        }).join('');
+        if (!data.rows.length) {
+          body.innerHTML = '<tr><td colspan="7" class="presence-empty">No user sessions match this view yet. Presence appears as soon as signed-in users load a page.</td></tr>';
+          return;
+        }
+        body.innerHTML = data.rows.map(function (row) {
+          var modules = row.modules_touched.slice(0, 4).map(function (module) {
+            return '<span class="presence-chip">' + esc(module) + '</span>';
+          }).join('');
+          if (row.modules_count > 4) { modules += '<span class="presence-chip">+' + (row.modules_count - 4) + '</span>'; }
+          if (!row.modules_touched.length) { modules = '<span class="presence-sub">No module recorded</span>'; }
+          var state = row.is_online ? 'Active now' : 'Offline';
+          var time = row.is_online ? 'Live heartbeat' : (row.last_active_display + ' · ' + row.last_active_clock);
+          return '<tr><td><div class="presence-person"><span class="presence-dot ' + row.status + '"></span><div><div class="presence-name">' + esc(row.name) + '</div><div class="presence-sub">@' + esc(row.username) + '</div></div></div></td>'
+            + '<td>' + esc(row.school) + '</td><td>' + esc(row.role_label) + '</td>'
+            + '<td><span class="presence-state ' + row.status + '">' + state + '</span><span class="presence-time">' + esc(time) + '</span></td>'
+            + '<td><span class="presence-module">' + esc(row.module_label) + '</span>' + (row.path ? '<div class="presence-sub">' + esc(row.path) + '</div>' : '') + '</td>'
+            + '<td><div class="presence-modules">' + modules + '</div></td>'
+            + '<td><b style="color:#fff">' + row.session_count + '</b><div class="presence-sub">' + esc(row.ip_address || '—') + '</div></td></tr>';
+        }).join('');
+      }
+      function refresh() {
+        var params = new URLSearchParams(new FormData(form));
+        fetch(endpoint + '?' + params.toString(), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+          .then(function (response) { if (!response.ok) { throw new Error('refresh failed'); } return response.json(); })
+          .then(render).catch(function () {});
+      }
+      form.addEventListener('change', refresh);
+      window.setInterval(refresh, 10000);
+      refresh();
+    })();
+    </script>
+    {% else %}
 
     <!-- KPIs -->
     <div class="ct-kpi-grid">
@@ -124,6 +273,7 @@
         <a class="ct-btn" href="?page={{ logs.next_page_number }}{% if f_type %}&type={{ f_type }}{% endif %}{% if f_school %}&school={{ f_school }}{% endif %}{% if f_q %}&q={{ f_q }}{% endif %}">Next →</a>
         {% endif %}
     </div>
+    {% endif %}
     {% endif %}
 
 </main>

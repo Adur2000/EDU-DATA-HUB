@@ -3,6 +3,7 @@ Tuition Room — complete view set.
 All views scoped to request.user.school.
 """
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
@@ -38,6 +39,49 @@ from .models import (
 
 def _school(user):
     return getattr(user, 'school', None)
+
+
+def _teacher_accounts_for_linking(school, current_tutor=None):
+    """Teacher logins in this school that can still be linked to a tutor.
+
+    A login can own at most one ``TuitionRoomTeacher`` profile (the FK is
+    one-to-one), so accounts already linked to another tutor are excluded.
+    The tutor currently being edited is left in the queryset so their own
+    link stays selected instead of disappearing from the dropdown.
+    """
+    if school is None:
+        return []
+    User = get_user_model()
+    taken = TuitionRoomTeacher.objects.filter(
+        school=school, user__isnull=False)
+    if current_tutor is not None:
+        taken = taken.exclude(pk=current_tutor.pk)
+    return (User.objects.filter(school=school, role='teacher')
+            .exclude(pk__in=taken.values('user_id'))
+            .order_by('first_name', 'last_name', 'username'))
+
+
+def _link_tutor_login(tutor, account):
+    """Attach a teacher login and make the Tutor Portal usable immediately.
+
+    A link with every section flag off is technically linked but the portal
+    still refuses entry, which is the confusing half-fixed state teachers hit.
+    Newly linked tutors therefore get the normal teaching sections. Existing
+    access choices are never overwritten.
+    """
+    tutor.user = account
+    tutor.save(update_fields=['user'])
+    access, _ = TuitionTeacherAccess.objects.get_or_create(teacher=tutor)
+    section_fields = (
+        'can_subjects', 'can_sessions', 'can_students', 'can_assessment',
+        'can_timetable', 'can_attendance', 'can_analytics',
+    )
+    if not any(getattr(access, field) for field in section_fields
+               + ('can_teachers', 'can_finance', 'can_admin')):
+        for field in section_fields:
+            setattr(access, field, True)
+        access.save(update_fields=list(section_fields))
+    return access
 
 
 def _get_school_obj(model, pk, school, field='school'):
@@ -309,20 +353,45 @@ def tuition_teachers(request):
         email  = request.POST.get('email', '').strip()
         days   = int(request.POST.get('days_available') or 0)
         s_ids  = request.POST.getlist('subject_ids')
+        account_id = request.POST.get('login_user')
         if name:
+            account = None
+            if account_id:
+                account = get_user_model().objects.filter(
+                    pk=account_id, school=school, role='teacher').first()
+                if account is None:
+                    messages.error(request, 'Choose a teacher login from this school.')
+                    return redirect('tuition_teachers')
+                if TuitionRoomTeacher.objects.filter(
+                        school=school, user=account).exists():
+                    messages.error(
+                        request, f'{account.get_full_name() or account.username} '
+                        'is already linked to another tutor profile.')
+                    return redirect('tuition_teachers')
             t = TuitionRoomTeacher.objects.create(
                 school=school, name=name, phone=phone, email=email, days_available=days)
             if s_ids:
                 t.subjects.set(TuitionRoomSubject.objects.filter(pk__in=s_ids, school=school))
-            TuitionTeacherAccess.objects.get_or_create(teacher=t)
-            messages.success(request, f'Teacher "{name}" added.')
+            if account is not None:
+                _link_tutor_login(t, account)
+                messages.success(
+                    request,
+                    f'Teacher "{name}" added and linked to '
+                    f'{account.get_full_name() or account.username}.',
+                )
+            else:
+                TuitionTeacherAccess.objects.get_or_create(teacher=t)
+                messages.success(request, f'Teacher "{name}" added.')
         return redirect('tuition_teachers')
 
     fn  = request.GET.get('name', '').strip()
     fs  = request.GET.get('subject', '').strip()
-    qs  = TuitionRoomTeacher.objects.filter(school=school).prefetch_related('subjects')
+    qs  = TuitionRoomTeacher.objects.filter(school=school).select_related(
+        'user').prefetch_related('subjects')
     if fn: qs = qs.filter(name__icontains=fn)
     if fs: qs = qs.filter(subjects__pk=fs)
+    edit_teacher = _edit_target(
+        TuitionRoomTeacher, request.GET.get('edit'), school, 'subjects')
 
     return render(request, 'results/tuition/teachers.html', {
         'section':        'teachers',
@@ -330,8 +399,9 @@ def tuition_teachers(request):
         'subjects':       TuitionRoomSubject.objects.filter(school=school),
         'filter_name':    fn,
         'filter_subject': fs,
-        'edit_teacher':   _edit_target(
-            TuitionRoomTeacher, request.GET.get('edit'), school, 'subjects'),
+        'edit_teacher':   edit_teacher,
+        'teacher_accounts': _teacher_accounts_for_linking(
+            school, current_tutor=edit_teacher),
         'school':         school,
     })
 
@@ -392,6 +462,23 @@ def tuition_teacher_edit(request, pk):
     except (TypeError, ValueError):
         days = 0
 
+    login_posted = 'login_user' in request.POST
+    account_id = request.POST.get('login_user')
+    account = None
+    if account_id:
+        account = get_user_model().objects.filter(
+            pk=account_id, school=school, role='teacher').first()
+        if account is None:
+            messages.error(request, 'Choose a teacher login from this school.')
+            return redirect('tuition_teachers')
+        clash = TuitionRoomTeacher.objects.filter(
+            school=school, user=account).exclude(pk=teacher.pk).exists()
+        if clash:
+            messages.error(
+                request, f'{account.get_full_name() or account.username} '
+                'is already linked to another tutor profile.')
+            return redirect('tuition_teachers')
+
     teacher.name = name
     teacher.phone = request.POST.get('phone', '').strip()
     teacher.email = request.POST.get('email', '').strip()
@@ -399,7 +486,21 @@ def tuition_teacher_edit(request, pk):
     teacher.save()
     teacher.subjects.set(TuitionRoomSubject.objects.filter(
         pk__in=request.POST.getlist('subject_ids'), school=school))
-    messages.success(request, f'Teacher "{name}" updated.')
+    if account_id:
+        _link_tutor_login(teacher, account)
+        messages.success(
+            request,
+            f'Teacher "{name}" updated and linked to '
+            f'{account.get_full_name() or account.username}.',
+        )
+    else:
+        # An explicit empty selection unlinks the login while keeping the tutor
+        # profile, sessions and history intact. Older forms that omit the field
+        # entirely leave an existing link untouched.
+        if login_posted and teacher.user_id:
+            teacher.user = None
+            teacher.save(update_fields=['user'])
+        messages.success(request, f'Teacher "{name}" updated.')
     return redirect('tuition_teachers')
 
 

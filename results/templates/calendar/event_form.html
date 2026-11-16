@@ -1,44 +1,46 @@
-{% extends "base.html" %}
-{% block content %}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
+<style>
+  .ef-wrap{max-width:680px;margin:0 auto;}
+  .ef-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .ef-card h2{margin:0 0 4px;color:#0f172a;font-size:1.25rem;}
+  .ef-card .sub{margin:0 0 18px;color:#64748b;font-size:.84rem;}
+  .ef-field{margin-bottom:14px;}
+  .ef-field label{display:block;font-size:.76rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#64748b;margin-bottom:5px;}
+  .ef-field input,.ef-field textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:.9rem;color:#0f172a;background:#fff;}
+  .ef-field input:focus,.ef-field textarea:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12);}
+  .ef-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;}
+  .ef-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:8px;padding:9px 15px;font:inherit;font-size:.84rem;font-weight:700;text-decoration:none;cursor:pointer;}
+  .ef-btn.primary{background:#1d4ed8;color:#fff;}
+  .ef-btn.ghost{background:#fff;color:#0f172a;border-color:#cbd5e1;}
+</style>
 
-<div style="max-width:600px; margin:20px auto; padding:20px; background:#fff; border-radius:10px;">
-
-    <h2 style="margin-bottom:15px;">Add / Edit School Event</h2>
-
-    <form method="POST">
-        {% csrf_token %}
-
-        <label>Event Title</label>
-        <input type="text" name="title" class="form-control" required>
-
-        <br>
-
-        <label>Description</label>
-        <textarea name="description" class="form-control"></textarea>
-
-        <br>
-
-        <label>Date</label>
-        <input type="date" name="date" class="form-control" required>
-
-        <br>
-
-        <label>Event Type</label>
-        <select name="event_type" class="form-control">
-            <option value="exam">Exam</option>
-            <option value="sports">Sports</option>
-            <option value="festival">Festival</option>
-            <option value="meeting">Meeting</option>
-            <option value="holiday">Holiday</option>
-        </select>
-
-        <br>
-
-        <button type="submit" style="padding:10px 20px; background:#2d89ef; color:#fff; border:none; border-radius:5px;">
-            Save Event
-        </button>
+<div class="ef-wrap">
+  <div class="ef-card">
+    <h2>{% if event %}✏️ Edit school event{% else %}➕ Add school event{% endif %}</h2>
+    <p class="sub">This event appears on the school calendar for administrators, teachers and staff.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="ef-field">
+        <label for="event-title">Event title</label>
+        <input id="event-title" type="text" name="title" required maxlength="255"
+               value="{% if form_data.title %}{{ form_data.title }}{% elif event %}{{ event.title }}{% endif %}" placeholder="e.g. Term 2 closing day">
+      </div>
+      <div class="ef-field">
+        <label for="event-description">Description</label>
+        <textarea id="event-description" name="description" rows="4" placeholder="Optional details for staff and learners">{% if form_data.description %}{{ form_data.description }}{% elif event %}{{ event.description }}{% endif %}</textarea>
+      </div>
+      <div class="ef-field">
+        <label for="event-date">Date</label>
+        <input id="event-date" type="date" name="date" required
+               value="{% if form_data.date %}{{ form_data.date }}{% elif event %}{{ event.event_date|date:'Y-m-d' }}{% endif %}">
+      </div>
+      <div class="ef-actions">
+        <button class="ef-btn primary" type="submit">{% if event %}Save changes{% else %}Add event{% endif %}</button>
+        <a class="ef-btn ghost" href="{% url 'school_calendar' %}">Cancel</a>
+      </div>
     </form>
-
+  </div>
 </div>
 
-{% endblock %}
+{% endblock %}{% endblock %}

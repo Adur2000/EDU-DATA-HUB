@@ -7,18 +7,19 @@ from django.urls import reverse
 from django.utils import timezone
 
 from modules.sports.models import (
-    EquipmentCheckout, EquipmentItem, Facility, FacilityBooking, Match, SportTeam,
-    Tournament,
+    Certificate, EquipmentCheckout, EquipmentItem, Facility, FacilityBooking, Match,
+    SportTeam, Tournament,
 )
 from results.models import (
     School,
     SchoolFeatureAccess,
     SchoolSubscription,
+    Student,
     Teacher,
     TeacherPermission,
 )
 
-from .entitlements import entitlements_for
+from .entitlements import FEATURES, entitlements_for
 from .models import (
     OrganisationPlan,
     SportsOrganisation,
@@ -640,6 +641,34 @@ class PlatformConsoleTests(EduSportTestCase):
 
 
 class EntitlementTests(EduSportTestCase):
+    def test_full_school_module_access_unlocks_every_edusport_feature(self):
+        """A 29/29 Control Tower school keeps its full Sports & Clubs rights
+        even while the linked EduSport tenant is still on the Starter trial."""
+        access, _ = SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        for field in access._meta.fields:
+            if field.get_internal_type() == "BooleanField":
+                setattr(access, field.name, True)
+        access.save()
+
+        entitlements = entitlements_for(self.org)
+        for feature in FEATURES:
+            self.assertTrue(entitlements.can(feature), feature)
+
+        self.client.force_login(self.admin)
+        self._activate()
+        response = self.client.get(reverse("edusport:workspace"))
+        body = response.content.decode()
+        for label in ("Athletes", "Tournaments &amp; standings", "Certification Centre"):
+            self.assertNotIn(f'data-lock-label="{label}"', body, label)
+
+    def test_partial_school_access_keeps_the_plan_ceiling(self):
+        access, _ = SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        access.finance = False
+        access.save()
+        entitlements = entitlements_for(self.org)
+        self.assertFalse(entitlements.can("finance"))
+        self.assertFalse(entitlements.can("certificates"))
+
     def test_baseline_plan_features(self):
         entitlements = entitlements_for(self.org)
         self.assertTrue(entitlements.can("teams"))
@@ -952,6 +981,137 @@ class FeatureSwitchTests(EduSportTestCase):
         self.client.post(self.url, {"action": "set_features", "feature": []})
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(reverse("module_sports:teams")).status_code, 200)
+
+
+class CertificationCentreTests(EduSportTestCase):
+    """The EduSport certification desk must issue, edit, verify and revoke."""
+
+    def setUp(self):
+        super().setUp()
+        self.org.feature_overrides = {"certificates": True}
+        self.org.save(update_fields=["feature_overrides"])
+        self.client.force_login(self.staff)
+        session = self.client.session
+        session["edusport_organisation"] = self.org.pk
+        session.save()
+        self.student = Student.objects.create(
+            school=self.school, student_id="CERT-001", name="Amina Wanjiku",
+        )
+        self.url = f"{reverse('edusport:workspace')}?panel=certificates"
+
+    def test_panel_renders_issue_edit_preview_verify_and_register(self):
+        certificate = Certificate.objects.create(
+            school=self.school, student=self.student,
+            certificate_type="participation", category="sports",
+            title="Athletics Day", detail="100m finalist",
+        )
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Generate and issue certificates", body)
+        self.assertIn("Verification desk", body)
+        self.assertIn(certificate.serial, body)
+        self.assertIn("data-cert-edit", body)
+        self.assertIn("data-cert-revoke", body)
+        self.assertIn('data-cert-tab-target="cert-preview"', body)
+        self.assertIn('data-cert-tab-target="cert-register"', body)
+        self.assertIn("Certificate design preview", body)
+        self.assertIn("cert-preview-stage", body)
+        self.assertNotIn("data-cert-sample", body)
+        # A linked school must never show the "link this organisation" warning,
+        # and its learners must be selectable in the issue form.
+        self.assertNotIn("Link this organisation to a school", body)
+        self.assertIn(self.student.name, body)
+
+    def test_issue_certificate_to_selected_learners(self):
+        response = self.client.post(self.url, {
+            "panel": "certificates", "action": "issue_certificate",
+            "category": "sports", "certificate_type": "achievement",
+            "title": "Regional Finals", "date": "2026-10-12",
+            "student_ids": [self.student.pk], "template": "excellence",
+            "detail": "Winners", "signatory": "Principal",
+        })
+        self.assertEqual(response.status_code, 302)
+        certificate = Certificate.objects.get(student=self.student, title="Regional Finals")
+        self.assertEqual(certificate.issued_by, self.staff)
+        self.assertTrue(certificate.serial.startswith("EDH-SPT-"))
+        self.assertTrue(SportsOrganisationAuditLog.objects.filter(
+            organisation=self.org, action="certificate.issued",
+        ).exists())
+
+    def test_school_admin_gets_the_write_controls(self):
+        self.client.force_login(self.admin)
+        self._activate()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Generate and issue certificates")
+        self.assertContains(response, "data-cert-edit")
+        response = self.client.post(self.url, {
+            "panel": "certificates", "action": "issue_certificate",
+            "category": "sports", "certificate_type": "participation",
+            "title": "School Games", "date": "2026-10-12",
+            "student_ids": [self.student.pk], "template": "institutional",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Certificate.objects.filter(
+            student=self.student, title="School Games", issued_by=self.admin,
+        ).exists())
+
+    def test_edit_keeps_certificate_tenant_scoped(self):
+        certificate = Certificate.objects.create(
+            school=self.school, student=self.student,
+            certificate_type="participation", title="Old title",
+        )
+        self.client.post(self.url, {
+            "panel": "certificates", "action": "update_certificate",
+            "certificate_id": certificate.pk, "category": "sports",
+            "certificate_type": "excellence", "title": "New title",
+            "detail": "Top scorer", "date": "2026-09-01",
+            "template": "institutional", "signatory": "Coach",
+        })
+        certificate.refresh_from_db()
+        self.assertEqual(certificate.title, "New title")
+        self.assertEqual(certificate.certificate_type, "excellence")
+        self.assertTrue(SportsOrganisationAuditLog.objects.filter(
+            organisation=self.org, action="certificate.updated",
+        ).exists())
+
+        other_school, _, _ = self._second_school()
+        outsider = Certificate.objects.create(
+            school=other_school, student=Student.objects.create(
+                school=other_school, student_id="OTHER-1", name="Other Learner",
+            ), certificate_type="participation", title="Other tenant",
+        )
+        self.client.post(self.url, {
+            "panel": "certificates", "action": "update_certificate",
+            "certificate_id": outsider.pk, "title": "Hijacked",
+        })
+        outsider.refresh_from_db()
+        self.assertEqual(outsider.title, "Other tenant")
+
+    def test_revoke_changes_public_verification_and_can_be_restored(self):
+        certificate = Certificate.objects.create(
+            school=self.school, student=self.student,
+            certificate_type="participation", title="Athletics Day",
+        )
+        self.client.post(self.url, {
+            "panel": "certificates", "action": "revoke_certificate",
+            "certificate_id": certificate.pk, "reason": "Issued in error",
+        })
+        certificate.refresh_from_db()
+        self.assertIsNotNone(certificate.revoked_at)
+        self.assertEqual(certificate.revoke_reason, "Issued in error")
+        verify = self.client.get(reverse(
+            "module_sports:verify_certificate", args=[certificate.serial],
+        ))
+        self.assertContains(verify, "revoked")
+
+        self.client.post(self.url, {
+            "panel": "certificates", "action": "restore_certificate",
+            "certificate_id": certificate.pk,
+        })
+        certificate.refresh_from_db()
+        self.assertIsNone(certificate.revoked_at)
 
 
 class ControlTowerAdminLoginTests(EduSportTestCase):

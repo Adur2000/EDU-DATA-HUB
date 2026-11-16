@@ -47,6 +47,7 @@ from .models import (
 from .services import (
     accept_invitation,
     activate_school,
+    activate_subscription,
     bootstrap_organisation,
     create_invitation,
     create_org_admin,
@@ -693,23 +694,18 @@ def platform_org(request, org_id):
         elif action == "set_plan":
             plan = OrganisationPlan.objects.filter(slug=request.POST.get("plan")).first()
             cycle = request.POST.get("billing_cycle", "monthly")
-            subscription, _ = SportsOrganisationSubscription.objects.get_or_create(
-                organisation=organisation,
-            )
-            before = subscription.plan.slug if subscription.plan else ""
-            subscription.plan = plan
-            subscription.billing_cycle = cycle if cycle in ("monthly", "annual") else "monthly"
-            subscription.status = "active"
-            subscription.current_period_start = timezone.localdate()
-            subscription.current_period_end = timezone.localdate() + timedelta(
-                days=365 if subscription.billing_cycle == "annual" else 30)
-            subscription.trial_ends_at = None
-            subscription.save()
-            record_audit(organisation, request.user, "subscription.plan_changed",
-                         target=subscription, request=request,
-                         detail={"before": before, "after": plan.slug if plan else "none",
-                                 "cycle": subscription.billing_cycle})
-            messages.success(request, "Plan updated.")
+            if plan is None:
+                messages.error(request, "Choose a valid EduSport plan.")
+            else:
+                activate_subscription(
+                    organisation, plan, cycle, actor=request.user, request=request,
+                    amount_paid=request.POST.get("amount_paid") or None,
+                    reference=request.POST.get("payment_reference", ""),
+                )
+                messages.success(
+                    request,
+                    f"{plan.name} activated — the organisation's plan features "
+                    "are unlocked immediately.")
 
         elif action in ("set_features", "reset_features"):
             entitlements = entitlements_for(organisation)

@@ -53,6 +53,7 @@ class PlanSyncService:
                 plan, sub.school,
                 start_date=sub.start_date,
                 end_date=sub.end_date,
+                updated_by=edited_by,
             )
             synced += 1
 

@@ -275,6 +275,16 @@ tr:hover td{background:#f4f7fc;}
                     {% endfor %}
                 </select>
             </div>
+            <div class="form-row">
+                <label>🎯 Additional task / module access</label>
+                <select name="task">
+                    <option value="">Keep current access</option>
+                    {% for value, label in task_choices %}
+                        {% if value %}<option value="{{ value }}">{{ label }}</option>{% endif %}
+                    {% endfor %}
+                </select>
+                <div class="file-hint">Choosing a task adds its modules. Existing access is never removed.</div>
+            </div>
             <div class="form-grid">
                 <div class="form-row">
                     <label>Email</label>

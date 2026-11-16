@@ -1,38 +1,78 @@
 {% comment %}
-Shared HR & Payroll sub-sidebar — ONE include for every HR/payroll page
-(hr dashboard, pay runs, run detail, run edit, reports, suggestions &
-feedback, workflow settings). `active` is set by each page via `with`.
-
-Grouping: PAYROLL · HR & STAFF · ATTENDANCE · DATA MANAGEMENT.
-Every row is a block-level link (styled once in css/hr_shell.css), so the
-nav can never flatten into a horizontal run of inline links.
+Shared HR & Payroll sub-sidebar. One include for every HR/payroll page
+(dashboard, pay runs, run detail, run edit, reports, feedback, workflow).
+`active` is set by each page via `with`.
 {% endcomment %}
-<aside class="hr-sub-sidebar">
-    <div class="hr-sub-brand">🔄 Payroll</div>
-    <nav>
+<aside class="hr-sub-sidebar" aria-label="People and payroll navigation">
+    <div class="hr-sub-brand">
+        <span class="hr-sub-logo" aria-hidden="true">P</span>
+        <span class="hr-sub-brand-copy">
+            <strong>People &amp; Payroll</strong>
+            <small>{{ request.user.school.name|default:"School workspace" }}</small>
+        </span>
+    </div>
+
+    <nav class="hr-sub-nav-list">
         <div class="hr-sub-group">Payroll</div>
-        <a href="{% url 'payroll_runs' %}" class="hr-sub-nav {% if active == 'payroll' %}hr-active{% endif %}">💰 Payroll</a>
-        <a href="{% url 'payroll_runs' %}" class="hr-sub-nav {% if active == 'pay_runs' %}hr-active{% endif %}">📋 Pay Runs</a>
-        <a href="{% url 'hr_dashboard' %}#tab-contracts" class="hr-sub-nav {% if active == 'earnings' %}hr-active{% endif %}">📈 Earnings &amp; Deductions</a>
-        <a href="{% url 'hr_dashboard' %}#benefits" class="hr-sub-nav {% if active == 'benefits' %}hr-active{% endif %}">🎁 Benefits</a>
-        <a href="{% url 'hr_dashboard' %}#statutory" class="hr-sub-nav {% if active == 'statutory' %}hr-active{% endif %}">🧾 Statutory Deductions</a>
+        <a href="{% url 'payroll_runs' %}" class="hr-sub-nav {% if active == 'payroll' or active == 'pay_runs' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">◈</span> Payroll Centre
+        </a>
+        <a href="{% url 'payroll_reports' %}" class="hr-sub-nav {% if active == 'reports' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">▥</span> Payroll Reports
+        </a>
+        <a href="{% url 'hr_dashboard' %}#tab-contracts" class="hr-sub-nav {% if active == 'earnings' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">↗</span> Earnings &amp; Deductions
+        </a>
+        <a href="{% url 'hr_dashboard' %}#benefits" class="hr-sub-nav {% if active == 'benefits' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">◇</span> Benefits
+        </a>
+        <a href="{% url 'hr_dashboard' %}#statutory" class="hr-sub-nav {% if active == 'statutory' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">§</span> Statutory Deductions
+        </a>
 
         <div class="hr-sub-group">HR &amp; Staff</div>
-        <a href="{% url 'hr_dashboard' %}" class="hr-sub-nav {% if active == 'dashboard' %}hr-active{% endif %}">🏠 HR Dashboard</a>
-        <a href="{% url 'staff_management' %}" class="hr-sub-nav {% if active == 'employees' %}hr-active{% endif %}">👥 Employees</a>
-        <a href="{% url 'hr_performance_reviews' %}" class="hr-sub-nav {% if active == 'reviews' %}hr-active{% endif %}">⭐ Performance Reviews</a>
-        <a href="{% url 'hr_dashboard' %}#departments" class="hr-sub-nav {% if active == 'departments' %}hr-active{% endif %}">🏢 Departments</a>
-        <a href="{% url 'hr_dashboard' %}#tab-leaves" class="hr-sub-nav {% if active == 'leave' %}hr-active{% endif %}">🏖 Leave Management</a>
-        <a href="{% url 'hr_dashboard' %}#advances" class="hr-sub-nav {% if active == 'advances' %}hr-active{% endif %}">💸 Salary Advances</a>
-        <a href="{% url 'hr_feedback_inbox' %}" class="hr-sub-nav {% if active == 'feedback' %}hr-active{% endif %}">💬 Suggestions &amp; Feedback</a>
-        <a href="{% url 'hr_feedback_settings' %}" class="hr-sub-nav {% if active == 'settings' %}hr-active{% endif %}">⚙️ Workflow Settings</a>
+        <a href="{% url 'hr_dashboard' %}" class="hr-sub-nav {% if active == 'dashboard' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">⌂</span> HR Dashboard
+        </a>
+        <a href="{% url 'staff_management' %}" class="hr-sub-nav {% if active == 'employees' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">◎</span> Employees
+        </a>
+        <a href="{% url 'hr_performance_reviews' %}" class="hr-sub-nav {% if active == 'reviews' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">★</span> Performance Reviews
+        </a>
+        <a href="{% url 'hr_dashboard' %}#departments" class="hr-sub-nav {% if active == 'departments' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">▦</span> Departments
+        </a>
+        <a href="{% url 'hr_dashboard' %}#tab-leaves" class="hr-sub-nav {% if active == 'leave' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">◷</span> Leave Management
+        </a>
+        <a href="{% url 'hr_dashboard' %}#advances" class="hr-sub-nav {% if active == 'advances' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">≈</span> Salary Advances
+        </a>
+        <a href="{% url 'hr_feedback_inbox' %}" class="hr-sub-nav {% if active == 'feedback' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">◌</span> Suggestions &amp; Feedback
+        </a>
+        <a href="{% url 'hr_feedback_settings' %}" class="hr-sub-nav {% if active == 'settings' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">⚙</span> Workflow Settings
+        </a>
 
         <div class="hr-sub-group">Attendance</div>
-        <a href="{% url 'hr_dashboard' %}#biometric" class="hr-sub-nav {% if active == 'biometric' %}hr-active{% endif %}">🖐 Biometric Attendance</a>
+        <a href="{% url 'hr_dashboard' %}#biometric" class="hr-sub-nav {% if active == 'biometric' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">◉</span> Biometric Attendance
+        </a>
 
         <div class="hr-sub-group">Data Management</div>
-        <a href="{% url 'data_import' %}" class="hr-sub-nav {% if active == 'imports' %}hr-active{% endif %}">⬆️⬇️ Imports / Exports</a>
+        <a href="{% url 'data_import' %}" class="hr-sub-nav {% if active == 'imports' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">⇅</span> Imports / Exports
+        </a>
 
-        <a href="{% url 'school_admin_dashboard' %}" class="hr-sub-nav hr-back">⇐ Go Back</a>
+        <a href="{% url 'school_admin_dashboard' %}" class="hr-sub-nav hr-back">
+            <span class="hr-nav-glyph" aria-hidden="true">←</span> Back to dashboard
+        </a>
     </nav>
+
+    <div class="hr-sub-foot">
+        <strong>School-scoped workspace</strong>
+        <span>Staff, payroll and performance data are limited to your school.</span>
+    </div>
 </aside>

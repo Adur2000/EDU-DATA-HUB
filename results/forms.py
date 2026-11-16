@@ -8,7 +8,7 @@ from .models import (
     Fee, Message, LearningMaterial, Term,
     SubscriptionPlan, TuitionEntitlement, StaffRecord, StaffPermission,
 )
-from .task_presets import TASK_CHOICES, apply_task_permissions
+from .task_presets import TASK_CHOICES
 
 from django.contrib.auth import get_user_model
 
@@ -105,8 +105,8 @@ class CustomUserCreationForm(UserCreationForm):
                 teacher.full_name = display_name
                 teacher.user = user
                 teacher.save()
-                perm, _ = TeacherPermission.objects.get_or_create(teacher=teacher)
-                apply_task_permissions(perm, task)
+                from .task_presets import apply_task_to_teacher
+                apply_task_to_teacher(teacher, task)
             elif school and role.lower() == "staff":
                 record = StaffRecord.objects.filter(
                     school=school, user=user).first()
@@ -122,8 +122,8 @@ class CustomUserCreationForm(UserCreationForm):
                     record.email = user.email or None
                     record.phone = self.cleaned_data.get("phone") or None
                     record.save(update_fields=["name", "email", "phone"])
-                perm, _ = StaffPermission.objects.get_or_create(staff=record)
-                apply_task_permissions(perm, task)
+                from .task_presets import apply_task_to_staff
+                apply_task_to_staff(record, task)
 
         return user
 
@@ -177,7 +177,8 @@ class TuitionClientCreationForm(UserCreationForm):
             (str(p.pk), f"{p.name} — KES {p.price:,.0f} / "
                         f"{p.get_billing_cycle_display().lower()}")
             for p in SubscriptionPlan.objects.filter(
-                is_active=True).order_by("sort_order", "pk")
+                is_active=True, audience="tuition"
+            ).order_by("sort_order", "pk")
         ]
         self.fields["plan_id"].initial = (
             self.fields["plan_id"].choices[0][0]
@@ -491,13 +492,15 @@ class StudentForm(forms.ModelForm):
 class ElectionForm(forms.ModelForm):
     class Meta:
         model = Election
-        fields = ["title", "election_type", "school", "start_date", "end_date"]
+        fields = ["title", "election_type", "school", "start_date", "end_date",
+                  "allow_parent_voting"]
         widgets = {
             "title": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Head Prefect Elections 2026"}),
             "election_type": forms.Select(attrs={"class": "form-control"}),
             "school": forms.Select(attrs={"class": "form-control"}),
             "start_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
             "end_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
+            "allow_parent_voting": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
 
@@ -531,6 +534,20 @@ class CandidateForm(forms.ModelForm):
         required=False,
         widget=forms.Select(attrs={"class": "form-control"}),
     )
+    scope = forms.ChoiceField(
+        choices=Candidate.SCOPE_CHOICES,
+        required=False,
+        initial=Candidate.SCOPE_SCHOOL,
+        label="Voted by",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+    eligible_class = forms.ModelChoiceField(
+        queryset=SchoolClass.objects.none(),
+        required=False,
+        label="Class allowed to vote",
+        empty_label="— Select class —",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
 
     class Meta:
         model = Candidate
@@ -539,6 +556,68 @@ class CandidateForm(forms.ModelForm):
             "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Candidate full name"}),
             "manifesto": forms.Textarea(attrs={"class": "form-control", "rows": 4, "placeholder": "What does this candidate stand for?"}),
         }
+
+    def __init__(self, *args, school=None, election=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.school = school
+        self.election = election
+        if school is not None:
+            self.fields["eligible_class"].queryset = SchoolClass.objects.filter(
+                school=school,
+            ).order_by("name")
+        if election is not None and election.election_type == "staff":
+            self.fields.pop("scope", None)
+            self.fields.pop("eligible_class", None)
+
+    def clean(self):
+        cleaned = super().clean()
+        scope = cleaned.get("scope") or Candidate.SCOPE_SCHOOL
+        eligible_class = cleaned.get("eligible_class")
+        position = (cleaned.get("position") or "").strip()
+
+        if self.election is not None and self.election.election_type == "staff":
+            cleaned["scope"] = Candidate.SCOPE_SCHOOL
+            cleaned["eligible_class"] = None
+            return cleaned
+
+        if scope == Candidate.SCOPE_CLASS:
+            if not position:
+                self.add_error(
+                    "position",
+                    "Choose the position this class will vote for.",
+                )
+            if eligible_class is None:
+                self.add_error(
+                    "eligible_class",
+                    "Choose the class that is allowed to vote for this position.",
+                )
+            elif self.school is not None and eligible_class.school_id != self.school.id:
+                self.add_error("eligible_class", "Choose a class from this school.")
+        else:
+            cleaned["eligible_class"] = None
+            eligible_class = None
+
+        if position and self.election is not None:
+            existing = Candidate.objects.filter(
+                election=self.election, position=position,
+            )
+            if scope == Candidate.SCOPE_CLASS:
+                # The same position name may be used by several classes (for
+                # example, each class electing its own representative), but a
+                # whole-school position with that name would be ambiguous.
+                existing = existing.filter(scope=Candidate.SCOPE_SCHOOL)
+            else:
+                existing = existing.exclude(scope=Candidate.SCOPE_SCHOOL)
+            if self.instance.pk:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                self.add_error(
+                    "scope",
+                    f"{position} is already set up for a different voting audience. "
+                    "Use the same audience for every candidate in this position.",
+                )
+        cleaned["scope"] = scope
+        return cleaned
 
 from django import forms
 from .models import Fee, Student

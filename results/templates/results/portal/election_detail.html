@@ -1,0 +1,237 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<style>
+  .pe-hero{background:linear-gradient(135deg,#0b2b39,#0f766e);border-radius:16px;padding:22px 24px;color:#fff;margin-bottom:14px;box-shadow:0 10px 30px rgba(11,43,57,.22);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+  .pe-hero h1{margin:0;font-size:1.3rem;font-weight:800;letter-spacing:-.02em;}
+  .pe-hero p{margin:5px 0 0;font-size:.82rem;opacity:.88;}
+  .pe-hero .pe-status{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:7px 13px;font-size:.72rem;font-weight:800;white-space:nowrap;}
+  .pe-chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;}
+  .pe-live{background:#dcfce7;color:#15803d;}
+  .pe-upcoming{background:#fef3c7;color:#92400e;}
+  .pe-ended{background:#e2e8f0;color:#475569;}
+  .pe-note{background:#f0fdfa;border:1px solid #ccfbf1;border-radius:12px;padding:10px 13px;color:#115e59;font-size:.78rem;margin-bottom:14px;}
+  .pe-note.warn{background:#fff7ed;border-color:#fed7aa;color:#9a3412;}
+  .pe-picker{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:13px 15px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  .pe-picker h3{margin:0 0 8px;font-size:.82rem;font-weight:800;color:#172033;}
+  .pe-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;}
+  .pe-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid #e2e8f0;border-radius:999px;background:#fff;color:#475569;text-decoration:none;font-size:.75rem;font-weight:700;}
+  .pe-tab.active{background:#0f766e;border-color:#0f766e;color:#fff;}
+  .pe-selectrow{display:flex;gap:8px;flex-wrap:wrap;align-items:end;}
+  .pe-selectrow label{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:#64748b;font-weight:800;display:block;margin-bottom:4px;}
+  .pe-selectrow select{min-height:38px;border:1px solid #cbd5e1;border-radius:9px;padding:0 10px;background:#fff;font-size:.82rem;color:#172033;min-width:220px;max-width:100%;}
+  .pe-btn{border:0;border-radius:9px;background:#0f766e;color:#fff;padding:9px 16px;font-size:.8rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+  .pe-btn:hover{background:#115e59;color:#fff;}
+  .pe-btn.light{background:#fff;color:#334155;border:1px solid #cbd5e1;}
+  .pe-position{background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:12px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  .pe-pos-head{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#f8fafc;border-bottom:1px solid #eef2f7;font-size:.86rem;font-weight:800;color:#172033;}
+  .pe-pos-head .count{margin-left:auto;font-size:.7rem;color:#64748b;font-weight:700;}
+  .pe-cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;padding:12px;}
+  .pe-cand{display:flex;gap:9px;border:1.5px solid #e2e8f0;border-radius:11px;padding:10px 11px;cursor:pointer;background:#fff;transition:.14s;}
+  .pe-cand:hover{border-color:#5eead4;background:#f0fdfa;}
+  .pe-cand input{accent-color:#0f766e;width:18px;height:18px;margin-top:2px;flex:none;}
+  .pe-cand strong{display:block;font-size:.86rem;color:#172033;}
+  .pe-cand small{display:block;color:#64748b;font-size:.74rem;line-height:1.4;margin-top:2px;}
+  .pe-cand .score{display:block;color:#0f766e;font-size:.7rem;font-weight:800;margin-top:4px;}
+  .pe-cand.is-selected{border-color:#0f766e;background:#f0fdfa;}
+  .pe-pos-foot{padding:0 12px 12px;}
+  .pe-result{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #f1f5f9;font-size:.78rem;}
+  .pe-result:first-child{border-top:0;}
+  .pe-result .bar{flex:1;height:7px;background:#eef2f9;border-radius:999px;overflow:hidden;}
+  .pe-result .bar i{display:block;height:100%;background:#0f766e;border-radius:999px;}
+  .pe-empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:32px 20px;text-align:center;color:#64748b;font-size:.84rem;}
+  .pe-aud{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;background:#e0f2fe;color:#075985;}
+  .pe-aud.class{background:#fef3c7;color:#92400e;}
+  .pe-voted{display:flex;align-items:center;gap:9px;margin:12px;padding:11px 13px;border:1px solid #99f6e4;background:#f0fdfa;border-radius:11px;color:#115e59;font-size:.82rem;font-weight:700;}
+  .pe-voted .tick{width:24px;height:24px;border-radius:50%;background:#0f766e;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-size:.78rem;}
+  .pe-locked{font-size:.78rem;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;margin:12px;padding:9px 11px;}
+  .pe-modal-back{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1080;display:flex;align-items:center;justify-content:center;padding:18px;}
+  .pe-modal{background:#fff;border-radius:16px;max-width:420px;width:100%;box-shadow:0 24px 70px rgba(15,23,42,.35);overflow:hidden;}
+  .pe-modal-head{background:#0f766e;color:#fff;padding:15px 18px;font-weight:800;font-size:.95rem;display:flex;align-items:center;gap:8px;}
+  .pe-modal-body{padding:18px;color:#334155;font-size:.85rem;line-height:1.55;}
+  .pe-modal-body strong{color:#0f172a;}
+  .pe-modal-foot{padding:0 18px 18px;text-align:right;}
+  @media(max-width:600px){
+    .pe-cands{grid-template-columns:1fr;}
+    .pe-hero{padding:18px;}
+    .pe-selectrow > div,.pe-selectrow select{width:100%;min-width:0;}
+  }
+</style>
+
+<div class="pe-hero">
+  <div>
+    <h1>{{ election.title }}</h1>
+    <p>{{ election.school.name }} · {% if election.election_type == "staff" %}Staff election{% else %}Student election{% endif %} · {{ election.start_date|date:"M j, H:i" }} — {{ election.end_date|date:"M j, H:i" }}</p>
+  </div>
+  <div class="pe-status">
+    {% if election.status == "live" %}<span>🟢</span> Voting live
+    {% elif election.status == "upcoming" %}<span>🕐</span> Upcoming
+    {% else %}<span>✅</span> Results{% endif %}
+  </div>
+</div>
+
+{% if not can_vote and blocked_reason %}
+<div class="pe-note warn">{{ blocked_reason }}</div>
+{% endif %}
+{% if is_parent_portal and election.allow_parent_voting and can_vote %}
+<div class="pe-note">You are voting on behalf of the selected child. Each child receives one ballot per position.</div>
+{% endif %}
+
+{% if is_teacher_portal and election.election_type == "student" %}
+<div class="pe-picker">
+  <h3>Class register</h3>
+  <div class="pe-tabs">
+    {% for rep in rep_classes %}
+    <a class="pe-tab {% if selected_class and selected_class.id == rep.school_class_id %}active{% endif %}"
+       href="?class={{ rep.school_class_id }}">{{ rep.school_class }}</a>
+    {% endfor %}
+  </div>
+  {% if selected_class %}
+  <form method="get" class="pe-selectrow">
+    <input type="hidden" name="class" value="{{ selected_class.id }}">
+    <div>
+      <label for="peStudent">Select learner</label>
+      <select name="student" id="peStudent">
+        <option value="">— Choose a learner —</option>
+        {% for learner in class_students %}
+        <option value="{{ learner.id }}" {% if selected_student and selected_student.id == learner.id %}selected{% endif %}>
+          {{ learner.name }}{% if learner.student_id %} · {{ learner.student_id }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="pe-btn" type="submit">Open ballot</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if is_parent_portal %}
+<div class="pe-picker">
+  <h3>Select child</h3>
+  <div class="pe-tabs">
+    {% for child in children %}
+    <a class="pe-tab {% if selected_child and selected_child.id == child.id %}active{% endif %}"
+       href="?child={{ child.id }}">{{ child.name }}{% if child.student_class %} · {{ child.student_class }}{% endif %}</a>
+    {% endfor %}
+  </div>
+  {% if not election.allow_parent_voting %}
+  <div style="font-size:.76rem;color:#9a3412;">
+    Viewing only — the school has not enabled parent voting for this election.
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% for position in positions %}
+<div class="pe-position">
+  <div class="pe-pos-head">
+    <span>🏅</span> {{ position.name }}
+    <span class="pe-aud {% if position.class_only %}class{% endif %}">
+      {% if position.class_only %}Class only{% else %}Whole school{% endif %}
+    </span>
+    <span class="count">{{ position.total_votes }} ballot{{ position.total_votes|pluralize }}</span>
+  </div>
+  {% if can_vote and not position.eligible %}
+  <div class="pe-locked">
+    This position is open only to learners in <strong>{{ position.eligible_class }}</strong>.
+  </div>
+  {% endif %}
+  {% if can_vote and position.eligible and position.selected_candidate_id %}
+  <div class="pe-voted">
+    <span class="tick">✓</span>
+    <span>Your vote for <strong>{{ position.name }}</strong> is recorded: {{ position.selected_candidate.name }}. Each position accepts one ballot.</span>
+  </div>
+  {% elif can_vote and position.eligible %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="position" value="{{ position.position }}">
+    {% if selected_child %}<input type="hidden" name="child_id" value="{{ selected_child.id }}">{% endif %}
+    {% if selected_class %}<input type="hidden" name="class_id" value="{{ selected_class.id }}">{% endif %}
+    {% if selected_student %}<input type="hidden" name="student_id" value="{{ selected_student.id }}">{% endif %}
+    <div class="pe-cands">
+      {% for candidate in position.candidates %}
+      <label class="pe-cand" for="pc{{ candidate.id }}">
+        <input type="radio" name="candidate_id" value="{{ candidate.id }}" id="pc{{ candidate.id }}" required>
+        <span>
+          <strong>{{ candidate.name }}</strong>
+          {% if candidate.manifesto %}<small>{{ candidate.manifesto|truncatechars:120 }}</small>{% endif %}
+          <span class="score">{{ candidate.vote_count }} vote{{ candidate.vote_count|pluralize }} · {{ candidate.share }}%</span>
+        </span>
+      </label>
+      {% empty %}
+      <div class="pe-empty">No candidates nominated for this position.</div>
+      {% endfor %}
+    </div>
+    {% if position.candidates %}
+    <div class="pe-pos-foot">
+      <button class="pe-btn" type="submit">Cast vote for {{ position.name }}</button>
+    </div>
+    {% endif %}
+  </form>
+  {% endif %}
+  {% if not can_vote or not position.eligible or position.selected_candidate_id %}
+  <div class="pe-cands" style="grid-template-columns:1fr;">
+    {% for candidate in position.candidates %}
+    <div class="pe-result">
+      <strong style="min-width:130px;">{{ candidate.name }}</strong>
+      <span class="bar"><i style="width:{{ candidate.share }}%;"></i></span>
+      <span style="min-width:82px;text-align:right;">{{ candidate.vote_count }} · {{ candidate.share }}%</span>
+      {% if candidate.is_winner and position.total_votes %}<span class="pe-chip pe-live">Leading</span>{% endif %}
+    </div>
+    {% empty %}
+    <div class="pe-empty">No candidates nominated for this position.</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% empty %}
+<div class="pe-empty">
+  <strong>No positions have candidates yet.</strong>
+  <div style="margin-top:5px;">The school is still setting up this election.</div>
+</div>
+{% endfor %}
+
+<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
+  <a class="pe-btn light" href="{{ back_url }}">← Back to Elections</a>
+  <a class="pe-btn light" href="{% url 'portal_elections' %}">All elections</a>
+</div>
+
+{% if already_voted %}
+<div class="pe-modal-back" id="alreadyVotedModal" role="dialog" aria-modal="true" aria-labelledby="alreadyVotedTitle">
+  <div class="pe-modal">
+    <div class="pe-modal-head" id="alreadyVotedTitle">
+      🔒 Vote already recorded
+    </div>
+    <div class="pe-modal-body">
+      You have already voted for <strong>{{ already_voted }}</strong>.
+      Each position accepts only one ballot per voter, so your first vote has been kept.
+    </div>
+    <div class="pe-modal-foot">
+      <button type="button" class="pe-btn" id="alreadyVotedClose">Understood</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var modal = document.getElementById('alreadyVotedModal');
+  var close = document.getElementById('alreadyVotedClose');
+  if (!modal || !close) return;
+  function hide() {
+    modal.style.display = 'none';
+    if (window.history.replaceState) {
+      var url = new URL(window.location.href);
+      url.searchParams.delete('already_voted');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }
+  close.addEventListener('click', hide);
+  modal.addEventListener('click', function (event) {
+    if (event.target === modal) hide();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') hide();
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

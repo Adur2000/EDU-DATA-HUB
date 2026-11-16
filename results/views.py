@@ -1,6 +1,6 @@
 
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import FileResponse, HttpResponse, HttpResponseForbidden
 from django.http import Http404, JsonResponse
 from .importers import IMPORT_FORMATS, import_workbook, make_template
 from django.shortcuts import render, redirect, get_object_or_404
@@ -31,6 +31,7 @@ from .models import (
     Fee,
     AuditLog,
     Election,
+    ElectionClassRepresentative,
     Candidate,
     Vote,
     SchoolSubscription,
@@ -48,6 +49,7 @@ from .models import (
     StaffDepartment,
     StaffRecord,
     resolve_staff_user)
+from .models import ResultUpload
 from collections import Counter
 import io
 from .forms import ElectionForm
@@ -848,6 +850,16 @@ def _sidebar_perms(user):
     # never self-grant it via a crafted POST), but teachers must still SEE the
     # grant: the dashboard Lesson Plans button reads sidebar_perms.curriculum.
     perms["curriculum"] = bool(getattr(perm, "can_access_curriculum", False))
+
+    # The school must ALSO hold the module from the Control Tower. This is
+    # what keeps a per-teacher grant from bypassing a school-wide module
+    # switch, and it is the same matrix admins see on their own sidebar.
+    access = _school_feature_access(user)
+    if access is not None:
+        for key in list(perms):
+            feature = _KEY_TO_FEATURE.get(key)
+            if feature and not getattr(access, feature, True):
+                perms[key] = False
     return perms
 
 
@@ -1891,6 +1903,7 @@ from .models import (
     Fee,
     AuditLog,
     Election,
+    ElectionClassRepresentative,
     Candidate,
     Vote,
     SchoolSubscription,
@@ -4696,6 +4709,7 @@ def upload_marks(request):
             exam_id = stored["exam_id"]
             class_id = stored.get("class_id", "")
             stream_id = stored.get("stream_id", "")
+            original_filename = stored.get("filename") or "marks_upload.xlsx"
         else:
             file = request.FILES.get("marks_file")
             exam_id = request.POST.get("exam_id", "").strip()
@@ -4711,6 +4725,7 @@ def upload_marks(request):
                 return redirect("upload_marks")
 
             file_bytes = file.read()
+            original_filename = file.name or "marks_upload.xlsx"
 
         # Optional class scope: when provided, student-name matching is
         # restricted to this class (tenant-safe), so identical names in
@@ -4735,6 +4750,14 @@ def upload_marks(request):
                 messages.error(request, "Selected stream is invalid.")
                 return redirect("upload_marks")
 
+        # Snapshot of the import scope for the persistent upload history.
+        if scope_class is not None:
+            scope_label = f"Class: {scope_class.name}"
+        elif scope_stream is not None:
+            scope_label = f"Stream: {scope_stream.name}"
+        else:
+            scope_label = "Whole school"
+
         # =====================================================
         # RESOLVE EXAM
         # =====================================================
@@ -4752,6 +4775,7 @@ def upload_marks(request):
             if existing_count > 0:
                 request.session["pending_upload"] = {
                     "file_bytes": base64.b64encode(file_bytes).decode("utf-8"),
+                    "filename": original_filename,
                     "exam_id": exam_id,
                     "class_id": class_id,
                     "stream_id": stream_id,
@@ -5085,8 +5109,43 @@ def upload_marks(request):
                 )
 
             # =====================================================
-            # SUMMARY PAGE
+            # PERSISTENT UPLOAD RECORD + SUMMARY PAGE
             # =====================================================
+            # The session only survives this browser session; system
+            # administration needs to see who uploaded what, when, with the
+            # original workbook available for preview/download afterwards.
+            upload_record = None
+            try:
+                import os as _os
+                from django.core.files.base import ContentFile
+
+                upload_record = ResultUpload.objects.create(
+                    school=school,
+                    exam=exam,
+                    exam_name=exam.name,
+                    uploaded_by=request.user,
+                    original_filename=_os.path.basename(original_filename),
+                    file=ContentFile(
+                        file_bytes,
+                        name=_os.path.basename(original_filename) or "marks_upload.xlsx",
+                    ),
+                    scope_label=scope_label,
+                    subject_headers=list(subject_headers),
+                    results=processed,
+                    error_log=error_log,
+                    saved_count=saved_count,
+                    updated_count=updated_count,
+                    skipped_count=skipped_count,
+                )
+            except Exception:
+                # A storage failure must never hide the marks that were just
+                # saved; the summary still renders from the in-memory result.
+                upload_record = None
+
+            recent_uploads = ResultUpload.objects.filter(
+                school=school
+            ).select_related("uploaded_by", "exam")[:20]
+
             return render(
                 request,
                 "results/upload_summary.html",
@@ -5098,6 +5157,8 @@ def upload_marks(request):
                     "skipped_count": skipped_count,
                     "error_log": error_log,
                     "exam": exam,
+                    "upload": upload_record,
+                    "recent_uploads": recent_uploads,
                 }
             )
 
@@ -6206,89 +6267,95 @@ def election_list(request):
 
 
 @login_required
+@require_perm("can_manage_elections")
 def election_detail(request, election_id):
-    # CEO or superuser can see any election
+    """Admin/staff ballot. Every position is a separate ballot."""
+    from .election_services import ballot_positions, cast_from_request
+
+    if request.user.role in ("student", "parent"):
+        return redirect("portal_election_detail", election_id=election_id)
+
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
         school = _election_school(request.user)
         election = get_object_or_404(Election, id=election_id, school=school)
-
-    candidates = election.candidates.all().order_by("position", "name")
-
-    # Has this user already voted?
-    existing = Vote.objects.filter(
-        election=election, voter=request.user
-    ).select_related("candidate").first()
-    has_voted = existing is not None
-    voted_candidate = existing.candidate if existing else None
 
     if request.method == "POST":
         if election.status != "live":
             messages.error(request, "Voting is closed for this election.")
             return redirect("election_results", election_id=election.id)
-        candidate_id = request.POST.get("candidate_id")
-        candidate = get_object_or_404(Candidate, id=candidate_id, election=election)
-        Vote.objects.update_or_create(
-            election=election,
-            voter=request.user,
-            defaults={"candidate": candidate}
+        vote, error = cast_from_request(
+            request, election, voter=request.user, cast_by=request.user,
         )
-        messages.success(request, f"Your vote for {candidate.name} has been recorded.")
-        return redirect("election_results", election_id=election.id)
+        if error:
+            messages.error(request, error)
+        else:
+            messages.success(
+                request,
+                f"Your vote for {vote.candidate.name} ({vote.position}) has been recorded.",
+            )
+        return redirect("election_detail", election_id=election.id)
 
+    positions = ballot_positions(election, voter=request.user)
+    has_voted = any(row["selected_candidate_id"] for row in positions)
     return render(request, "results/election_detail.html", {
         "election": election,
-        "candidates": candidates,
+        "positions": positions,
+        "candidates": election.candidates.all().order_by("position", "name"),
         "has_voted": has_voted,
-        "voted_candidate": voted_candidate,
     })
 
 
 @login_required
+@require_perm("can_manage_elections")
 def election_results(request, election_id):
-    # CEO or superuser can see any election
+    """Position-by-position tally for the admin tallying centre."""
+    from .election_services import standings
+
+    if request.user.role in ("student", "parent"):
+        return redirect("portal_election_detail", election_id=election_id)
+
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
         school = _election_school(request.user)
         election = get_object_or_404(Election, id=election_id, school=school)
 
-    candidates = election.candidates.all().order_by("position", "name")
+    positions = standings(election)
+    candidates = [c for row in positions for c in row["candidates"]]
+    winners = [c for row in positions for c in row["winners"]]
 
     registered_voters = election.voter_count
     total_votes = election.votes_cast
-    abstained = max(registered_voters - total_votes, 0)
+    distinct_voters = election.distinct_voters
+    abstained = max(registered_voters - distinct_voters, 0)
     turnout = election.turnout_percent
-
-    max_votes = max([c.votes.count() for c in candidates], default=0)
 
     palette = ["#6366f1", "#22d3ee", "#f59e0b", "#10b981", "#f43f5e", "#8b5cf6", "#0ea5e9", "#84cc16"]
     candidate_data = []
     chart_labels, chart_counts, chart_pcts = [], [], []
     for i, candidate in enumerate(candidates):
-        count = candidate.votes.count()
-        percentage = (count / total_votes * 100) if total_votes > 0 else 0
         candidate_data.append({
             "name": candidate.name,
-            "position": candidate.position,
-            "count": count,
-            "percentage": percentage,
-            "is_winner": (count == max_votes and max_votes > 0),
+            "position": candidate.position_label,
+            "count": candidate.vote_count,
+            "percentage": candidate.share,
+            "is_winner": candidate.is_winner,
             "color": palette[i % len(palette)],
         })
         chart_labels.append(candidate.name)
-        chart_counts.append(count)
-        chart_pcts.append(round(percentage, 1))
-
-    winners = [c for c in candidate_data if c["is_winner"]]
+        chart_counts.append(candidate.vote_count)
+        chart_pcts.append(round(candidate.share, 1))
 
     context = {
         "election": election,
+        "positions": positions,
         "candidates": candidate_data,
         "winners": winners,
         "registered_voters": registered_voters,
         "total_votes": total_votes,
+        "distinct_voters": distinct_voters,
         "abstained": abstained,
         "turnout": turnout,
         "chart_labels": json.dumps(chart_labels),
@@ -6299,6 +6366,7 @@ def election_results(request, election_id):
 
 
 @login_required
+@require_perm("can_manage_elections")
 def create_candidate(request, election_id):
     # CEO or superuser can add candidates to any election
     if request.user.role == "ceo" or request.user.is_superuser:
@@ -6348,7 +6416,7 @@ def create_candidate(request, election_id):
             # which is also filled here; the column is NOT NULL so
             # validation needs it populated.
             post["name"] = picked_name
-        form = CandidateForm(post)
+        form = CandidateForm(post, school=school, election=election)
 
         if form.is_valid():
             if person is None and not (form.cleaned_data.get("name") or "").strip():
@@ -6357,6 +6425,13 @@ def create_candidate(request, election_id):
             else:
                 candidate = form.save(commit=False)
                 candidate.election = election
+                candidate.scope = form.cleaned_data.get(
+                    "scope", Candidate.SCOPE_SCHOOL,
+                )
+                candidate.eligible_class = (
+                    form.cleaned_data.get("eligible_class")
+                    if candidate.scope == Candidate.SCOPE_CLASS else None
+                )
                 if isinstance(person, Student):
                     candidate.student = person
                     candidate.teacher = None
@@ -6376,10 +6451,16 @@ def create_candidate(request, election_id):
                 elif person is not None:
                     candidate.name = str(person)
                 candidate.save()
+                audience = (
+                    f" for {candidate.eligible_class} only"
+                    if candidate.scope == Candidate.SCOPE_CLASS
+                    else " for the whole school"
+                )
                 messages.success(
                     request,
                     f"Candidate {candidate.name} added"
-                    + (f" as {candidate.position}." if candidate.position else "."),
+                    + (f" as {candidate.position}" if candidate.position else "")
+                    + audience + ".",
                 )
                 return redirect("create_candidate", election_id=election.id)
         elif not person and not (form.data.get("name") or "").strip():
@@ -6387,7 +6468,7 @@ def create_candidate(request, election_id):
             # message with actionable guidance.
             form.add_error("name", "Pick a candidate from the list or type a name.")
     else:
-        form = CandidateForm()
+        form = CandidateForm(school=school, election=election)
 
     return render(request, "results/create_candidate.html", {
         "form": form,
@@ -6514,6 +6595,7 @@ def _staff_roster(school):
 
 
 @login_required
+@require_perm("can_manage_elections")
 def election_people(request, election_id):
     """JSON feed of eligible candidates for an election.
 
@@ -6553,6 +6635,7 @@ def election_people(request, election_id):
 
 
 @login_required
+@require_perm("can_manage_elections")
 def create_election(request):
     if request.method == "POST":
         form = ElectionForm(request.POST)
@@ -6581,6 +6664,13 @@ def create_election(request):
                 return render(request, "results/create_election.html", {"form": form})
 
             election.save()
+            if election.election_type == "student":
+                messages.success(
+                    request,
+                    f"Election “{election.title}” created — assign one class "
+                    "representative teacher per class.",
+                )
+                return redirect("election_class_reps", election_id=election.id)
             messages.success(
                 request, f"Election “{election.title}” created — now add candidates.")
             return redirect("create_candidate", election_id=election.id)
@@ -6589,6 +6679,155 @@ def create_election(request):
         form.fields["school"].required = False
 
     return render(request, "results/create_election.html", {"form": form})
+
+
+@login_required
+@require_perm("can_manage_elections")
+def election_class_reps(request, election_id):
+    """Assign exactly one representative teacher to every class.
+
+    The school admin reaches this immediately after creating a student
+    election. The assigned teacher gets that class's ballot in their portal,
+    so learners without devices can still vote under supervision.
+    """
+    school = _election_school(request.user)
+    if request.user.role == "ceo" or request.user.is_superuser:
+        election = get_object_or_404(Election, id=election_id)
+    else:
+        election = get_object_or_404(Election, id=election_id, school=school)
+    if election.election_type != "student":
+        return redirect("create_candidate", election_id=election.id)
+
+    school = election.school
+    classes = list(
+        SchoolClass.objects.filter(school=school)
+        .annotate(student_count=Count("student"))
+        .select_related("stream")
+        .order_by("name", "stream__name")
+    )
+    teachers = list(
+        Teacher.objects.filter(school=school).select_related("user").order_by("full_name")
+    )
+    for teacher in teachers:
+        teacher.display_name = _teacher_label(teacher)
+    existing = {
+        row.school_class_id: row.teacher_id
+        for row in ElectionClassRepresentative.objects.filter(election=election)
+    }
+
+    if request.method == "POST":
+        selected, missing = {}, []
+        for klass in classes:
+            raw = (request.POST.get(f"teacher_{klass.id}") or "").strip()
+            if not raw:
+                missing.append(str(klass))
+                continue
+            teacher = next((t for t in teachers if str(t.id) == raw), None)
+            if teacher is None:
+                missing.append(str(klass))
+                continue
+            selected[klass.id] = teacher
+
+        if missing:
+            messages.error(
+                request,
+                "Choose one teacher for every class before continuing: "
+                + ", ".join(missing[:6])
+                + ("…" if len(missing) > 6 else ""),
+            )
+        else:
+            for klass in classes:
+                ElectionClassRepresentative.objects.update_or_create(
+                    election=election, school_class=klass,
+                    defaults={"teacher": selected[klass.id]},
+                )
+            election.allow_parent_voting = (
+                request.POST.get("allow_parent_voting") == "on"
+            )
+            election.save(update_fields=["allow_parent_voting"])
+            messages.success(
+                request,
+                "Class representatives saved. Each teacher can now run "
+                "their class's ballot from the Elections page in their portal.",
+            )
+            return redirect("create_candidate", election_id=election.id)
+
+    context = {
+        "election": election,
+        "classes": classes,
+        "class_rows": [
+            {"klass": klass, "teacher_id": existing.get(klass.id)}
+            for klass in classes
+        ],
+        "teachers": teachers,
+        "existing": existing,
+    }
+    return render(request, "results/election_class_reps.html", context)
+
+
+@login_required
+@require_perm("can_manage_elections")
+def election_monitor(request, election_id):
+    """Live oversight of teacher-assisted student voting, by class."""
+    school = _election_school(request.user)
+    if request.user.role == "ceo" or request.user.is_superuser:
+        election = get_object_or_404(Election, id=election_id)
+    else:
+        election = get_object_or_404(Election, id=election_id, school=school)
+    if election.election_type != "student":
+        return redirect("election_results", election_id=election.id)
+
+    school = election.school
+    classes = list(
+        SchoolClass.objects.filter(school=school)
+        .annotate(student_count=Count("student"))
+        .select_related("stream")
+        .order_by("name", "stream__name")
+    )
+    reps = {
+        row.school_class_id: row
+        for row in ElectionClassRepresentative.objects.filter(
+            election=election,
+        ).select_related("teacher__user", "school_class")
+    }
+    student_votes = Vote.objects.filter(
+        election=election, student__isnull=False,
+    )
+    rows = []
+    for klass in classes:
+        class_votes = student_votes.filter(student__student_class=klass)
+        teacher = reps.get(klass.id).teacher if reps.get(klass.id) else None
+        rows.append({
+            "school_class": klass,
+            "teacher": teacher,
+            "teacher_name": _teacher_label(teacher) if teacher else "Not assigned",
+            "students": klass.student_count,
+            "students_voted": class_votes.values("student_id").distinct().count(),
+            "ballots": class_votes.count(),
+            "teacher_assisted": class_votes.filter(
+                cast_by__role__in=("teacher", "staff"),
+            ).count(),
+            "last_vote": class_votes.order_by("-timestamp").values_list(
+                "timestamp", flat=True,
+            ).first(),
+        })
+
+    recent_votes = list(
+        student_votes.select_related("student", "candidate", "cast_by")
+        .order_by("-timestamp")[:100]
+    )
+    context = {
+        "election": election,
+        "rows": rows,
+        "recent_votes": recent_votes,
+        "students_voted": student_votes.values("student_id").distinct().count(),
+        "eligible_students": sum(row.student_count for row in classes),
+        "total_ballots": student_votes.count(),
+        "teacher_assisted": student_votes.filter(
+            cast_by__role__in=("teacher", "staff"),
+        ).count(),
+    }
+    return render(request, "results/election_monitor.html", context)
 
 
 @login_required
@@ -6626,14 +6865,78 @@ def attendance_report(request):
 @login_required
 @require_perm("can_upload_summary")
 def upload_summary(request):
-    # You can store processed results in session after upload
-    results = request.session.get("upload_results", [])
-    subject_headers = request.session.get("subject_headers", [])
+    """Upload Summary — current/recent marks imports with an audit preview.
+
+    After the POST the upload view renders this template with the parsed
+    rows. On a later GET the same page shows the latest upload by default,
+    and ``?upload=<id>`` opens any previous import from the same school.
+    """
+    school = get_school(request.user)
+    recent_uploads = ResultUpload.objects.filter(
+        school=school
+    ).select_related("uploaded_by", "exam")[:20]
+
+    upload = None
+    upload_id = request.GET.get("upload")
+    if upload_id:
+        upload = ResultUpload.objects.filter(
+            school=school, pk=upload_id
+        ).select_related("uploaded_by", "exam").first()
+    elif not request.session.get("upload_results"):
+        # Make the most recent import visible without an extra click.
+        upload = recent_uploads[0] if recent_uploads else None
+
+    if upload is not None:
+        results = upload.results or []
+        subject_headers = upload.subject_headers or []
+        error_log = upload.error_log or []
+        saved_count = upload.saved_count
+        updated_count = upload.updated_count
+        skipped_count = upload.skipped_count
+        exam = upload.exam
+    else:
+        # Backwards-compatible session preview (e.g. an upload processed
+        # before this audit record existed).
+        results = request.session.get("upload_results", [])
+        subject_headers = request.session.get("subject_headers", [])
+        error_log = request.session.get("upload_error_log", [])
+        saved_count = request.session.get("upload_saved_count", 0)
+        updated_count = request.session.get("upload_updated_count", 0)
+        skipped_count = request.session.get("upload_skipped_count", 0)
+        exam = None
 
     return render(request, "results/upload_summary.html", {
         "results": results,
-        "subject_headers": subject_headers
+        "subject_headers": subject_headers,
+        "error_log": error_log,
+        "saved_count": saved_count,
+        "updated_count": updated_count,
+        "skipped_count": skipped_count,
+        "exam": exam,
+        "upload": upload,
+        "recent_uploads": recent_uploads,
     })
+
+
+@login_required
+@require_perm("can_upload_summary")
+def upload_history_file(request, pk):
+    """Serve an archived upload to its own school only.
+
+    The general /media/ route is session-protected but not tenant-aware, so
+    a marks workbook must never be linked by raw media URL.
+    """
+    school = get_school(request.user)
+    upload = get_object_or_404(ResultUpload, pk=pk, school=school)
+    if not upload.file:
+        raise Http404("No file stored for this upload")
+    filename = upload.original_filename or upload.file.name.rsplit("/", 1)[-1]
+    return FileResponse(
+        upload.file.open("rb"),
+        as_attachment=request.GET.get("download") == "1",
+        filename=filename,
+    )
+
 
 from decimal import Decimal
 from django.contrib import messages
@@ -14947,12 +15250,25 @@ def account_management(request):
         })
 
     # --- TEACHERS
+    # A teacher with a login is already in the system-user list. Avoid showing
+    # the same person twice while still including roster-only teachers who
+    # have no account yet.
+    seen_user_ids = {entry["id"] for entry in all_users if entry["id"]}
+    seen_emails = {
+        (entry["email"] or "").strip().lower()
+        for entry in all_users if entry["email"]
+    }
     for t in teachers_qs:
+        if t.user_id and t.user_id in seen_user_ids:
+            continue
+        if t.email and t.email.strip().lower() in seen_emails:
+            continue
         all_users.append({
             "id": None,
             "username": t.full_name,
             "email": t.email,
             "role": "Teacher",
+            "role_label": _ROLE_LABELS.get("Teacher", "Teacher"),
             "school_name": t.school.name if t.school else "-",
             "last_login": None,
         })
@@ -14964,19 +15280,40 @@ def account_management(request):
         school=school
     ).order_by("-timestamp")[:100]
 
+    # Compact page metrics and role chips for the redesigned admin page.
+    # Counts use the canonical role labels already built above, so they match
+    # the table exactly (including teacher-only roster rows).
+    role_totals = Counter(
+        entry.get("role_label") or "User" for entry in all_users
+    )
+    role_breakdown = [
+        {"label": label, "count": count}
+        for label, count in role_totals.most_common()
+    ]
+    active_accounts = sum(1 for entry in all_users if entry["last_login"])
+
     return render(request, "results/account_management.html", {
         "users": all_users,
         "logs": logs,
+        "school": school,
+        "role_breakdown": role_breakdown,
+        "active_accounts": active_accounts,
+        "admin_count": role_totals.get("School Admin", 0),
+        "teacher_count": role_totals.get("Teacher", 0),
+        "student_count": role_totals.get("Student", 0),
+        "parent_count": role_totals.get("Parent", 0),
     })
 
 
 @login_required
 def data_import(request):
-    """Handle an uploaded Excel file for one data type (school onboarding)."""
+    """School-scoped import centre and Excel upload handler."""
     if not (request.user.is_superuser or getattr(request.user, "role", None) == "admin"):
         return redirect("dashboard")
     if request.method != "POST":
-        return redirect("dashboard")
+        return render(request, "results/hr_data_import.html", {
+            "formats": IMPORT_FORMATS,
+        })
 
     data_type = request.POST.get("data_type", "")
     file_obj = request.FILES.get("file")
@@ -15484,6 +15821,31 @@ def complete_maintenance(request, pk):
 
 # ═══════════════════════════════════════════════════════════════════════
 # MODULE 1 — HR & PAYROLL VIEWS
+#
+# How the module is wired, end to end:
+#
+#   1. Staff registry (`StaffRecord`) is the single source of people. It is
+#      school-scoped and is kept in sync with school teachers, so a teacher
+#      added elsewhere appears here without a second data-entry step.
+#   2. A `Contract` holds the employment terms and the contractual basic
+#      salary. Contracts drive the payroll snapshot and the leave/HR tables.
+#   3. `PayrollRun` is a monthly batch (for example "2026 May"). Creating a
+#      run snapshots every staff member's active-contract basic salary into
+#      a `PayrollRecord`; allowances, statutory deductions and loans are then
+#      entered per record (the system stores what HR enters; it does not
+#      calculate Kenyan PAYE/NHIF/NSSF rates itself).
+#   4. `PayrollRecord.calculate_and_save()` is the only place gross,
+#      deductions and net are derived: gross = basic + allowances,
+#      deductions = NHIF + NSSF + PAYE + SACCO + other, net = gross - deductions.
+#   5. Closing a run locks its records. Payslips are read-only snapshots;
+#      marking a record paid sets `is_paid`/`paid_at` and drives the paid vs
+#      pending counters on the dashboard and reports.
+#   6. Around payroll sit leave requests (approval can mark attendance and
+#      warn about timetable cover), salary advances (pending → approved →
+#      repaid), departments, performance reviews and biometric scans.
+#
+# All money is school-scoped. Every view here is guarded by `can_manage_hr`
+# except payslip_view, which also lets an employee read only their own slip.
 # ═══════════════════════════════════════════════════════════════════════
 
 @login_required
@@ -15515,11 +15877,21 @@ def hr_dashboard(request):
 
     now = timezone.now()
     # One aggregate instead of loading every record of the month into Python.
-    payroll_this_month = (
-        PayrollRecord.objects.filter(
-            school=school, month=now.month, year=now.year)
-        .aggregate(t=Sum("net_salary"))["t"] or Decimal("0")
+    payroll_month_qs = PayrollRecord.objects.filter(
+        school=school, month=now.month, year=now.year,
     )
+    payroll_month_totals = payroll_month_qs.aggregate(
+        net=Sum("net_salary"),
+        gross=Sum("gross_salary"),
+        deductions=Sum("total_deductions"),
+    )
+    payroll_this_month = payroll_month_totals["net"] or Decimal("0")
+    payroll_month_count = payroll_month_qs.count()
+    payroll_month_paid = payroll_month_qs.filter(is_paid=True).count()
+    payroll_month_pending = max(payroll_month_count - payroll_month_paid, 0)
+    payroll_paid_pct = round(
+        payroll_month_paid / payroll_month_count * 100, 1,
+    ) if payroll_month_count else 0
 
     # Staff users — those with a contract or Teacher/SchoolAdmin in this school
     from .models import User as _User, StaffRecord, sync_teachers_to_staff
@@ -15574,6 +15946,84 @@ def hr_dashboard(request):
         StaffDepartment,
     )
 
+    advances = list(
+        SalaryAdvance.objects.filter(school=school)
+        .select_related("user").order_by("-requested_at", "-id")[:50]
+    )
+    pending_advances = [row for row in advances if row.status == "pending"]
+    approved_advances = [row for row in advances if row.status == "approved"]
+    pending_advance_total = sum(
+        (row.amount for row in pending_advances), Decimal("0"),
+    )
+
+    departments = list(
+        StaffDepartment.objects.filter(school=school)
+        .select_related("head").order_by("name")
+    )
+    role_labels = dict(staff_records.model.ROLE_CHOICES)
+    role_breakdown = [
+        {
+            "label": role_labels.get(row["role"], row["role"] or "Unassigned"),
+            "count": row["count"],
+        }
+        for row in staff_records.values("role").annotate(
+            count=Count("id"),
+        ).order_by("-count", "role")[:6]
+    ]
+    role_total = sum(row["count"] for row in role_breakdown) or 1
+    for row in role_breakdown:
+        row["pct"] = round(row["count"] / role_total * 100)
+
+    department_breakdown = [
+        {
+            "label": row["department"] or "Unassigned",
+            "count": row["count"],
+        }
+        for row in contracts_qs.filter(is_active=True).values("department")
+        .annotate(count=Count("id")).order_by("-count", "department")[:6]
+    ]
+    department_total = sum(row["count"] for row in department_breakdown) or 1
+    for row in department_breakdown:
+        row["pct"] = round(row["count"] / department_total * 100)
+    pending_leave_list = [
+        row for row in leave_requests if row.status == "pending"
+    ][:5]
+    latest_run = PayrollRun.objects.filter(school=school).order_by(
+        "-start_date", "-id",
+    ).first()
+    payroll_run_open_count = PayrollRun.objects.filter(
+        school=school, is_closed=False).count()
+    payroll_run_closed_count = PayrollRun.objects.filter(
+        school=school, is_closed=True).count()
+
+    # Figures for the "Current payroll run" card and the run register. These
+    # are derived from the linked payslips so the dashboard never disagrees
+    # with the run detail page.
+    latest_run_record_count = 0
+    latest_run_paid_count = 0
+    latest_run_pending_count = 0
+    latest_run_net = Decimal("0")
+    latest_run_gross = Decimal("0")
+    latest_run_paid_pct = 0
+    if latest_run is not None:
+        latest_run_qs = PayrollRecord.objects.filter(
+            school=school, payroll_run=latest_run,
+        )
+        latest_run_totals = latest_run_qs.aggregate(
+            net=Sum("net_salary"), gross=Sum("gross_salary"),
+        )
+        latest_run_net = latest_run_totals["net"] or Decimal("0")
+        latest_run_gross = latest_run_totals["gross"] or Decimal("0")
+        latest_run_record_count = latest_run_qs.count()
+        latest_run_paid_count = latest_run_qs.filter(is_paid=True).count()
+        latest_run_pending_count = max(
+            latest_run_record_count - latest_run_paid_count, 0,
+        )
+        if latest_run_record_count:
+            latest_run_paid_pct = round(
+                latest_run_paid_count / latest_run_record_count * 100, 1,
+            )
+
     return render(request, "results/hr_dashboard.html", {
         "contracts":          contracts,
         "contracts_total":    contracts_total,
@@ -15587,14 +16037,43 @@ def hr_dashboard(request):
         "pending_leaves":     pending_leaves,
         "staff_records":      staff_records,
         "payroll_this_month": payroll_this_month,
+        "payroll_month_gross": payroll_month_totals["gross"] or Decimal("0"),
+        "payroll_month_deductions": (
+            payroll_month_totals["deductions"] or Decimal("0")
+        ),
+        "payroll_month_count": payroll_month_count,
+        "payroll_month_paid": payroll_month_paid,
+        "payroll_month_pending": payroll_month_pending,
+        "payroll_paid_pct":   payroll_paid_pct,
         "staff_users":        staff_users,
         "months":             months,
+        "current_month_name": cal.month_name[now.month],
         "current_year":       now.year,
         # Advanced sidebar additions
         "payroll_runs":       PayrollRun.objects.filter(school=school),
-        "advances":           SalaryAdvance.objects.filter(school=school).select_related("user"),
-        "departments":        StaffDepartment.objects.filter(school=school).select_related("head"),
-        "biometric_scans":    BiometricScan.objects.filter(school=school).select_related("user")[:50],
+        "payroll_run_count":  payroll_run_open_count + payroll_run_closed_count,
+        "payroll_run_open_count": payroll_run_open_count,
+        "payroll_run_closed_count": payroll_run_closed_count,
+        "latest_run":         latest_run,
+        "latest_run_record_count": latest_run_record_count,
+        "latest_run_paid_count": latest_run_paid_count,
+        "latest_run_pending_count": latest_run_pending_count,
+        "latest_run_net":     latest_run_net,
+        "latest_run_gross":   latest_run_gross,
+        "latest_run_paid_pct": latest_run_paid_pct,
+        "advances":           advances,
+        "pending_advances":   pending_advances[:5],
+        "pending_advance_count": len(pending_advances),
+        "pending_advance_total": pending_advance_total,
+        "approved_advance_count": len(approved_advances),
+        "departments":        departments,
+        "department_count":   len(departments),
+        "role_breakdown":     role_breakdown,
+        "department_breakdown": department_breakdown,
+        "pending_leave_list": pending_leave_list,
+        "biometric_scans":    BiometricScan.objects.filter(
+            school=school,
+        ).select_related("user")[:50],
         "staff_user_choices": staff_user_choices,
         "payroll_run_form_open": request.GET.get("new_run") == "1",
         "feedback_stats": feedback_stats,
@@ -15852,14 +16331,47 @@ def reject_leave(request, pk):
 def payroll_runs(request):
     """Payroll Management home: payroll run batches (advanced sidebar UI)."""
     import calendar as cal
+    from .models import StaffRecord
+
     school = get_school(request.user)
-    runs = PayrollRun.objects.filter(school=school).prefetch_related(
-        "records__user"
+    runs = list(
+        PayrollRun.objects.filter(school=school)
+        .annotate(
+            staff_count=Count("records", distinct=True),
+            net_total=Sum("records__net_salary"),
+            paid_count=Count(
+                "records",
+                filter=Q(records__is_paid=True),
+                distinct=True,
+            ),
+        )
+        .order_by("-start_date", "-id")
     )
-    month = timezone.now().month
+    for run in runs:
+        run.paid_pct = round(
+            run.paid_count / run.staff_count * 100, 1,
+        ) if run.staff_count else 0
+        run.pending_count = max(run.staff_count - run.paid_count, 0)
+    payroll_qs = PayrollRecord.objects.filter(school=school)
+    payroll_totals = payroll_qs.aggregate(
+        net=Sum("net_salary"), gross=Sum("gross_salary"),
+    )
+    payroll_count = payroll_qs.count()
+    paid_count = payroll_qs.filter(is_paid=True).count()
+    open_runs = sum(1 for run in runs if not run.is_closed)
+
     return render(request, "results/payroll_runs.html", {
         "payrolls": runs,
-        "payrolls_count": runs.count(),
+        "payrolls_count": len(runs),
+        "open_runs": open_runs,
+        "closed_runs": len(runs) - open_runs,
+        "current_run": runs[0] if runs else None,
+        "payroll_records_count": payroll_count,
+        "payroll_paid_count": paid_count,
+        "payroll_pending_count": max(payroll_count - paid_count, 0),
+        "payroll_net_total": payroll_totals["net"] or Decimal("0"),
+        "payroll_gross_total": payroll_totals["gross"] or Decimal("0"),
+        "staff_total": StaffRecord.objects.filter(school=school).count(),
         "months": [(i, cal.month_name[i]) for i in range(1, 13)],
         "current_year": timezone.now().year,
     })
@@ -15868,7 +16380,12 @@ def payroll_runs(request):
 @login_required
 @require_perm("can_manage_hr")
 def payroll_run_create(request):
-    """Create a payroll run and snapshot every active contract into it."""
+    """Create a payroll run and snapshot every active contract into it.
+
+    Only the basic salary is copied at this point. HR then opens each record
+    to add allowances and deductions and let the model calculate gross/net —
+    creating a run must never invent statutory amounts.
+    """
     from django.db import transaction
     if request.method != "POST":
         return redirect("payroll_runs")
@@ -15936,8 +16453,14 @@ def payroll_run_detail(request, pk):
         gross=Sum("gross_salary"), net=Sum("net_salary"),
         deductions=Sum("total_deductions"),
     )
+    records_count = records.count()
+    paid_count = records.filter(is_paid=True).count()
     return render(request, "results/payroll_run_detail.html", {
         "run": run, "records": records,
+        "records_count": records_count,
+        "paid_count": paid_count,
+        "pending_count": max(records_count - paid_count, 0),
+        "paid_pct": round(paid_count / records_count * 100, 1) if records_count else 0,
         "records_gross_total": totals["gross"] or Decimal("0"),
         "records_net_total": totals["net"] or Decimal("0"),
         "records_deductions_total": totals["deductions"] or Decimal("0"),
@@ -16185,6 +16708,13 @@ def payroll_reports(request):
 @login_required
 @require_perm("can_manage_hr")
 def generate_payroll(request):
+    """Create or update one staff member's payslip for a month.
+
+    This is the manual entry path used when HR needs to add allowances,
+    statutory deductions, loans or notes. Closed payroll runs reject edits;
+    after saving, `calculate_and_save()` recomputes gross/net so the stored
+    totals can never drift from the line items.
+    """
     if request.method != "POST":
         return redirect("hr_dashboard")
     from .models import StaffRecord, resolve_staff_user
@@ -16262,7 +16792,9 @@ def payslip_view(request, pk):
             return redirect("teacher_dashboard")
         return redirect("login")
     from .models import StaffRecord
-    sr = StaffRecord.objects.filter(user=record.user).select_related("teacher").first()
+    sr = StaffRecord.objects.filter(
+        user=record.user, school=record.school,
+    ).select_related("teacher").first()
     record.payroll_number = sr.payroll_number if sr else None
     record.tsc_number = sr.teacher.tsc_number if sr and sr.teacher_id else None
     return render(request, "results/payslip.html", {
@@ -16887,6 +17419,7 @@ def staff_management(request):
 
 
 @login_required
+@require_perm("can_manage_staff")
 def edit_staff(request, pk):
     from .models import StaffRecord
 

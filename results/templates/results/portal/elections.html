@@ -1,0 +1,82 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<style>
+  .pe-hero{background:linear-gradient(135deg,#0b2b39,#0f766e);border-radius:16px;padding:22px 24px;color:#fff;margin-bottom:16px;box-shadow:0 10px 30px rgba(11,43,57,.22);}
+  .pe-hero h1{margin:0;font-size:1.35rem;font-weight:800;letter-spacing:-.02em;}
+  .pe-hero p{margin:5px 0 0;font-size:.86rem;opacity:.88;}
+  .pe-sec{margin-bottom:22px;}
+  .pe-sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .pe-sec-head h2{margin:0;font-size:1rem;font-weight:800;color:#172033;}
+  .pe-sec-head p{margin:2px 0 0;font-size:.76rem;color:#64748b;}
+  .pe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
+  .pe-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 22px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;transition:.16s;}
+  .pe-card:hover{border-color:#99d5cf;box-shadow:0 10px 28px rgba(15,118,110,.12);transform:translateY(-2px);}
+  .pe-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .pe-card h3{margin:0;font-size:1rem;font-weight:800;color:#172033;}
+  .pe-chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;}
+  .pe-live{background:#dcfce7;color:#15803d;}
+  .pe-upcoming{background:#fef3c7;color:#92400e;}
+  .pe-ended{background:#e2e8f0;color:#475569;}
+  .pe-meta{display:flex;flex-wrap:wrap;gap:10px;font-size:.74rem;color:#64748b;}
+  .pe-meta b{color:#334155;}
+  .pe-cta{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #eef2f7;padding-top:10px;font-size:.78rem;font-weight:800;color:#0f766e;}
+  .pe-empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:36px 20px;text-align:center;color:#64748b;}
+  .pe-empty .ic{font-size:2rem;margin-bottom:8px;}
+  .pe-note{background:#f0fdfa;border:1px solid #ccfbf1;border-radius:12px;padding:10px 13px;color:#115e59;font-size:.78rem;margin-bottom:16px;}
+</style>
+
+<div class="pe-hero">
+  <h1>🗳️ Elections</h1>
+  <p>{{ page_subtitle }} · {{ role_label }} portal</p>
+</div>
+
+{% if role_label == "Parent" %}
+<div class="pe-note">
+  You can always view student elections and results. Casting a ballot for your child is available only when the school enables parent voting for that election.
+</div>
+{% endif %}
+
+{% for section in sections %}
+<section class="pe-sec">
+  <div class="pe-sec-head">
+    <div>
+      <h2>{{ section.title }}</h2>
+      <p>{{ section.subtitle }}</p>
+    </div>
+    <span class="pe-chip pe-ended">{{ section.elections|length }} election{{ section.elections|length|pluralize }}</span>
+  </div>
+  <div class="pe-grid">
+    {% for row in section.elections %}
+    {% with election=row.election %}
+    <a class="pe-card" href="{% url 'portal_election_detail' election.id %}">
+      <div class="pe-card-top">
+        <h3>{{ election.title }}</h3>
+        {% if election.status == "live" %}<span class="pe-chip pe-live">Live</span>
+        {% elif election.status == "upcoming" %}<span class="pe-chip pe-upcoming">Upcoming</span>
+        {% else %}<span class="pe-chip pe-ended">Ended</span>{% endif %}
+      </div>
+      <div class="pe-meta">
+        <span><b>Type</b> · Student</span>
+        <span><b>Positions</b> · {{ row.position_count }}</span>
+        <span><b>Turnout</b> · {{ election.turnout_percent }}%</span>
+      </div>
+      <div class="pe-meta">
+        <span>{{ election.start_date|date:"M j, H:i" }} — {{ election.end_date|date:"M j, H:i" }}</span>
+      </div>
+      <div class="pe-cta">
+        <span>{% if row.kind == "class" %}Run class ballot{% else %}View election{% endif %}</span>
+        <span>→</span>
+      </div>
+    </a>
+    {% endwith %}
+    {% endfor %}
+  </div>
+</section>
+{% empty %}
+<div class="pe-empty">
+  <div class="ic">🗳️</div>
+  <strong>No elections available right now</strong>
+  <p style="margin-top:6px;font-size:.82rem;">When your school opens a student or staff election it will appear here.</p>
+</div>
+{% endfor %}
+{% endblock %}

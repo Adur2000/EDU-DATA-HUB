@@ -20,6 +20,7 @@ from .models import (
     SchoolFeatureAccess,
     Student,
     Teacher,
+    TuitionEntitlement,
 )
 
 CYCLE_DAYS = {"monthly": 30, "quarterly": 90, "term": 120, "yearly": 365}
@@ -66,6 +67,33 @@ DEFAULT_PLANS = [
         description="Everything unlocked: all modules, unlimited capacity and "
                     "a dedicated manager.",
         modules=CORE_MODULES + EXTENDED_MODULES),
+    # Tuition Management-only products. These plans deliberately include only
+    # the tuition module; a tuition-only tenant must never receive the full
+    # school platform just because it paid for the tuition room.
+    dict(
+        plan_type="tuition_basic", name="Tuition Basic", price=4500,
+        billing_cycle="term", trial_days=14, max_students=0, max_teachers=0,
+        support_level="basic", sort_order=5, audience="tuition",
+        tuition_tier="basic",
+        description="Standalone tuition centre: tuition room, students, tutors, "
+                    "sessions and receipts.",
+        modules=["tuition"]),
+    dict(
+        plan_type="tuition_standard", name="Tuition Standard", price=8500,
+        billing_cycle="term", trial_days=14, max_students=0, max_teachers=0,
+        support_level="priority", sort_order=6, audience="tuition",
+        tuition_tier="standard",
+        description="Growing tuition centre with the complete tuition workflow "
+                    "and priority support.",
+        modules=["tuition"]),
+    dict(
+        plan_type="tuition_premium", name="Tuition Premium", price=12500,
+        billing_cycle="term", trial_days=14, max_students=0, max_teachers=0,
+        support_level="dedicated", sort_order=7, audience="tuition",
+        tuition_tier="premium",
+        description="Multi-branch tuition business: the full tuition suite with "
+                    "a dedicated manager.",
+        modules=["tuition"]),
 ]
 
 
@@ -87,6 +115,59 @@ def plan_for_school(school):
     return SubscriptionPlan.objects.filter(plan_type=sub.plan_type).first(), sub
 
 
+def expected_audience_for_school(school):
+    """The only plan family a tenant may be placed on."""
+    return "tuition" if getattr(school, "tenant_mode", "full_school") == "tuition_only" else "school"
+
+
+def validate_plan_for_school(plan, school):
+    """Raise ValueError when a plan belongs to the wrong product.
+
+    This is the money-side guardrail: a full-school plan must never be used to
+    open a tuition-only tenant, and a tuition plan must never replace a
+    school's whole platform subscription.
+    """
+    expected = expected_audience_for_school(school)
+    actual = getattr(plan, "audience", "school") or "school"
+    if actual != expected:
+        if expected == "tuition":
+            raise ValueError(
+                "This is a full-school plan. Choose a Tuition Management-only "
+                "plan for this customer."
+            )
+        raise ValueError(
+            "This is a Tuition Management-only plan. Choose a full-school plan "
+            "for this customer."
+        )
+
+
+def sync_tuition_entitlement(plan, school, start_date, end_date, updated_by=None):
+    """Keep a paid tuition plan and its product entitlement in lock-step.
+
+    ``TuitionEntitlement`` is the authoritative gate for the tuition room, so
+    activation/renewal must write it in the same transaction as the platform
+    subscription. This is what makes a tuition payment unlock the portal
+    without a second manual step in Control Tower.
+    """
+    if getattr(plan, "audience", "school") != "tuition":
+        return None
+    status = "trial" if plan.plan_type == "trial" else "active"
+    tier = getattr(plan, "tuition_tier", None) or "standard"
+    entitlement, _ = TuitionEntitlement.objects.update_or_create(
+        school=school,
+        defaults={
+            "status": status,
+            "plan": tier,
+            "start_date": start_date,
+            "end_date": end_date,
+            "notes": (f"Auto-activated by {plan.name} · "
+                      f"{start_date:%d %b %Y} to {end_date:%d %b %Y}"),
+            "updated_by": updated_by,
+        },
+    )
+    return entitlement
+
+
 def plan_limit_reached(school, kind="students"):
     """True when the school's current plan caps this kind and the cap is hit."""
     plan, sub = plan_for_school(school)
@@ -101,7 +182,8 @@ def plan_limit_reached(school, kind="students"):
     return False
 
 
-def apply_plan_to_school(plan, school, start_date=None, end_date=None):
+def apply_plan_to_school(plan, school, start_date=None, end_date=None,
+                         updated_by=None):
     """Assign a plan to a school and apply it across the system.
 
     - Creates/updates the SchoolSubscription (start/end from billing cycle).
@@ -110,6 +192,10 @@ def apply_plan_to_school(plan, school, start_date=None, end_date=None):
     - Applies the plan's module preset to the feature-access matrix, which is
       what gates every school user's sidebar and reports.
     """
+    # Money guardrail: every caller, including future ones, must match the
+    # plan family to the tenant product before anything is activated.
+    validate_plan_for_school(plan, school)
+
     start = start_date or date.today()
     end = end_date or start + timedelta(
         days=CYCLE_DAYS.get(plan.billing_cycle, 120))
@@ -143,6 +229,11 @@ def apply_plan_to_school(plan, school, start_date=None, end_date=None):
         if not isinstance(fld, BooleanField):
             continue
         setattr(access, fld.name, fld.name in plan.modules)
+    if getattr(plan, "audience", "school") == "tuition":
+        # The product entitlement is the gate for a tuition-only tenant; the
+        # module flag alone is not enough when an explicit row exists.
+        access.tuition = True
     access.save()
 
+    sync_tuition_entitlement(plan, school, start, end, updated_by=updated_by)
     return sub

@@ -12,6 +12,9 @@
     </div>
   </div>
   <div class="d-flex gap-2">
+    {% if not is_staff_election %}
+    <a href="{% url 'election_class_reps' election.id %}" class="el-btn el-btn-light"><i class="bi bi-people me-1"></i>Class reps</a>
+    {% endif %}
     <a href="{% url 'election_detail' election.id %}" class="el-btn el-btn-light"><i class="bi bi-box-arrow-in-right me-1"></i>Ballot</a>
     <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-light"><i class="bi bi-bar-chart me-1"></i>Results</a>
     <a href="{% url 'election_list' %}" class="el-btn el-btn-light"><i class="bi bi-arrow-left me-1"></i>Back</a>
@@ -92,6 +95,22 @@
             <div class="form-text" style="font-size:.72rem;">e.g. Head Prefect, Deputy, Class Rep, Sports Captain, Treasurer</div>
             {% if form.position.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.position.errors }}</div>{% endif %}
           </div>
+          {% if not is_staff_election %}
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Voted by *</label>
+            {{ form.scope }}
+            <div class="form-text" style="font-size:.72rem;">
+              Whole school positions appear on every learner's ballot. Class-only positions appear only for the selected class.
+            </div>
+            {% if form.scope.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.scope.errors }}</div>{% endif %}
+          </div>
+          <div class="col-md-6" id="eligibleClassWrap">
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Class allowed to vote *</label>
+            {{ form.eligible_class }}
+            <div class="form-text" style="font-size:.72rem;">Only learners in this class can vote for this position. Use the same class for every candidate in the position.</div>
+            {% if form.eligible_class.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.eligible_class.errors }}</div>{% endif %}
+          </div>
+          {% endif %}
           <div class="col-md-6">
             <label class="form-label fw-semibold" style="font-size:.8rem;">Candidate Name</label>
             {{ form.name }}
@@ -122,17 +141,18 @@
       <div class="table-responsive">
         <table class="table el-table mb-0">
           <thead>
-            <tr><th>Candidate</th><th>Position</th><th>Manifesto</th></tr>
+            <tr><th>Candidate</th><th>Position</th><th>Voted by</th><th>Manifesto</th></tr>
           </thead>
           <tbody>
             {% for c in election.candidates.all %}
             <tr>
               <td><strong style="font-size:.82rem;">{{ c.name }}</strong></td>
               <td>{% if c.position %}<span class="el-badge b-count">{{ c.position }}</span>{% else %}—{% endif %}</td>
+              <td><span class="el-badge {% if c.scope == 'class' %}b-upcoming{% else %}b-type-student{% endif %}" style="font-size:.66rem;">{{ c.audience_label }}</span></td>
               <td style="font-size:.76rem;color:#64748b;">{{ c.manifesto|default:"—"|truncatechars:80 }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="3" class="text-center py-4 text-muted" style="font-size:.82rem;">No candidates yet — nominate the first one above.</td></tr>
+            <tr><td colspan="4" class="text-center py-4 text-muted" style="font-size:.82rem;">No candidates yet — nominate the first one above.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -180,6 +200,22 @@
 
 {% block extra_js %}
 <script>
+// Show the class picker only for class-only positions.
+(function () {
+  var scope = document.getElementById('id_scope');
+  var wrap = document.getElementById('eligibleClassWrap');
+  var classSelect = document.getElementById('id_eligible_class');
+  if (!scope || !wrap || !classSelect) return;
+  function sync() {
+    var isClass = scope.value === 'class';
+    wrap.style.display = isClass ? '' : 'none';
+    classSelect.required = isClass;
+    if (!isClass) classSelect.value = '';
+  }
+  scope.addEventListener('change', sync);
+  sync();
+})();
+
 // Student elections: class/stream filters reload the picker via the JSON feed.
 (function () {
   var classSel = document.getElementById('classFilter');

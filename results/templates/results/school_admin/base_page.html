@@ -22,24 +22,6 @@ Extends base.html so the global nav/theme helpers (toggleTheme) load.
             <h2>EduData Hub</h2>
         </div>
 
-        {% if subscription %}
-        <div class="side-sub side-sub-{{ subscription.status }}" id="subChip"
-             data-end="{{ subscription.end_date_iso }}">
-            <div class="side-sub-plan">💳 {{ subscription.plan_label }}</div>
-            <div class="side-sub-count" id="subCount">
-                {% if subscription.is_valid %}⏳ {{ subscription.days_left }} day{{ subscription.days_left|pluralize }} left
-                {% else %}⛔ Subscription expired{% endif %}
-            </div>
-            {% if subscription.end_date %}
-            <div class="side-sub-end">ends {{ subscription.end_date|date:"d M Y" }}</div>
-            {% endif %}
-        </div>
-        {% else %}
-        <div class="side-sub side-sub-muted">
-            <div class="side-sub-plan">💳 No subscription set</div>
-        </div>
-        {% endif %}
-
         <ul class="sidebar-menu">
             <li><a href="{% url 'school_admin_dashboard' %}">🏠 Dashboard</a></li>
             {% if sidebar_perms.staff %}<li><a href="{% url 'teachers_and_staff' %}">👥 Teachers and Staff</a></li>{% endif %}
@@ -48,6 +30,7 @@ Extends base.html so the global nav/theme helpers (toggleTheme) load.
             <li class="nav-divider" role="separator"></li>
             <li><a href="{% url 'admin_teacher_workload' %}">📊 Teacher Workload</a></li>
             <li><a href="{% url 'admin_weekly_attendance' %}">📅 Weekly Attendance</a></li>
+            <li><a href="{% url 'school_calendar' %}">🗓 School Calendar</a></li>
             <li><a href="{% url 'admin_staff_permissions' %}">🔐 Staff Permissions</a></li>
             <li><a href="{% url 'admin_activity_log' %}">📜 Activity Log</a></li>
             <li><a href="{% url 'module_communication:news_home' %}">📰 News Centre</a></li>
@@ -92,25 +75,6 @@ function toggleMobileSidebar(force) {
     document.querySelectorAll('.sidebar-menu a').forEach(function (a) {
         if (a.getAttribute('href') === here) a.classList.add('active');
     });
-})();
-/* Live subscription countdown */
-(function () {
-    var chip = document.getElementById('subChip');
-    var out = document.getElementById('subCount');
-    if (!chip || !out || !chip.getAttribute('data-end')) return;
-    var end = new Date(chip.getAttribute('data-end') + 'T23:59:59');
-    if (isNaN(end.getTime())) return;
-    function pad(n) { return (n < 10 ? '0' : '') + n; }
-    function tick() {
-        var diff = end.getTime() - Date.now();
-        if (diff <= 0) { out.textContent = '⛔ Subscription expired'; return; }
-        var d = Math.floor(diff / 86400000);
-        var h = Math.floor(diff % 86400000 / 3600000);
-        var m = Math.floor(diff % 3600000 / 60000);
-        var s = Math.floor(diff % 60000 / 1000);
-        out.textContent = '⏳ ' + d + ' day' + (d === 1 ? '' : 's') + ' left · ' + pad(h) + ':' + pad(m) + ':' + pad(s);
-    }
-    tick(); setInterval(tick, 1000);
 })();
 </script>
 {% endblock %}

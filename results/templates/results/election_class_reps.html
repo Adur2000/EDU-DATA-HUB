@@ -1,0 +1,125 @@
+{% extends "results/election_base.html" %}
+{% block page_title %} — Class Representatives{% endblock %}
+{% block brand_sub %}Class Representatives · {{ election.title }}{% endblock %}
+
+{% block content %}
+<div class="el-page-head">
+  <div>
+    <h1>👩‍🏫 Class Representatives</h1>
+    <div class="sub">
+      {{ election.title }} · Assign one teacher to every class so each class's
+      student ballot can be run from that teacher's portal.
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'election_monitor' election.id %}" class="el-btn el-btn-light">
+      <i class="bi bi-broadcast me-1"></i>Voting Monitor
+    </a>
+    <a href="{% url 'election_list' %}" class="el-btn el-btn-light">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <form method="post" class="el-card">
+      {% csrf_token %}
+      <div class="el-card-header"><i class="bi bi-people"></i> One teacher per class</div>
+      <div class="table-responsive">
+        <table class="table el-table mb-0">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Learners</th>
+              <th style="min-width:240px;">Representative teacher</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in class_rows %}
+            {% with klass=row.klass %}
+            <tr>
+              <td>
+                <strong style="font-size:.85rem;">{{ klass }}</strong>
+                {% if klass.stream %}<div style="font-size:.72rem;color:#64748b;">{{ klass.stream.name }}</div>{% endif %}
+              </td>
+              <td><span class="el-badge b-count">{{ klass.student_count }}</span></td>
+              <td>
+                <select name="teacher_{{ klass.id }}" class="form-select" required
+                        style="font-size:.8rem;min-height:36px;">
+                  <option value="">— Select teacher —</option>
+                  {% for teacher in teachers %}
+                  <option value="{{ teacher.id }}"
+                    {% if row.teacher_id == teacher.id %}selected{% endif %}>
+                    {{ teacher.display_name }}
+                    {% if teacher.tsc_number %}· TSC {{ teacher.tsc_number }}{% endif %}
+                  </option>
+                  {% endfor %}
+                </select>
+              </td>
+            </tr>
+            {% endwith %}
+            {% empty %}
+            <tr>
+              <td colspan="3" class="text-center py-5 text-muted">
+                No classes have been created for this school yet.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="p-3 border-top" style="border-color:#eef2f9 !important;">
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="allow_parent_voting"
+                 id="allowParentVoting" {% if election.allow_parent_voting %}checked{% endif %}>
+          <label class="form-check-label ms-1" for="allowParentVoting"
+                 style="font-size:.82rem;font-weight:700;">
+            Allow parents to vote for their children
+          </label>
+          <div class="form-text" style="font-size:.72rem;">
+            Parent voting can be enabled or disabled here without affecting teacher-led class voting.
+          </div>
+        </div>
+        {% if classes and teachers %}
+        <button type="submit" class="el-btn el-btn-primary" style="padding:10px 22px;">
+          <i class="bi bi-check2-circle me-1"></i>Save representatives
+        </button>
+        <span style="font-size:.74rem;color:#64748b;margin-left:10px;">
+          All classes need a teacher before this step can be completed.
+        </span>
+        {% elif not teachers %}
+        <div class="alert alert-warning mb-0" style="font-size:.8rem;">
+          Add at least one teacher before assigning class representatives.
+        </div>
+        {% else %}
+        <div class="alert alert-warning mb-0" style="font-size:.8rem;">
+          Create classes first, then assign their representative teachers.
+        </div>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="el-card p-3">
+      <h6 class="fw-bold mb-2" style="font-size:.85rem;">
+        <i class="bi bi-info-circle me-1" style="color:#6366f1;"></i>How class voting works
+      </h6>
+      <ul class="mb-0" style="font-size:.78rem;color:#475569;line-height:1.9;padding-left:1.05rem;">
+        <li>Each class has exactly one responsible teacher.</li>
+        <li>The teacher opens <b>Elections</b> in the Teacher Portal.</li>
+        <li>They select a learner in their class, then vote position by position.</li>
+        <li>Every learner can receive one ballot per position, whoever casts it.</li>
+        <li>School Admin sees class progress and teacher-assisted ballots in the monitoring centre.</li>
+      </ul>
+    </div>
+    <div class="el-card p-3 mt-3" style="background:linear-gradient(135deg,#0b2b39,#0f766e);color:#fff;border:none;">
+      <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-shield-check me-1"></i>One learner, one ballot</h6>
+      <p class="mb-0" style="font-size:.76rem;opacity:.9;">
+        Class representatives can only see learners in the class assigned to them. A learner cannot vote twice for the same position — even if a parent and teacher both try to help.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

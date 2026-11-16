@@ -11,6 +11,12 @@
 {% if is_sample %}
 <div class="sp-notice info">👁️ <div><strong>Design preview.</strong> Nothing has been issued — the serial shown is a placeholder. Choose students and issue when you are happy with the design.</div></div>
 {% endif %}
+{% if not is_sample and certificate.is_revoked %}
+<div class="sp-notice" style="background:#fbe9e7;border:1px solid #f3c9c3;color:#8f2318;padding:12px 14px;border-radius:8px;margin-bottom:12px">
+  <strong>This certificate is revoked{% if certificate.revoked_at %} ({{ certificate.revoked_at|date:"d M Y" }}){% endif %}.</strong>
+  Public verification now shows it as not valid.{% if certificate.revoke_reason %} Reason: {{ certificate.revoke_reason }}{% endif %}
+</div>
+{% endif %}
 
 <div class="sport-card" style="background:#eef3f8;padding:18px">
   {% include "sports/certificate_design.html" %}

@@ -56,6 +56,17 @@
             {{ form.end_date }}
             {% if form.end_date.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.end_date.errors }}</div>{% endif %}
           </div>
+          <div class="col-12">
+            <div class="form-check p-3" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+              {{ form.allow_parent_voting }}
+              <label class="form-check-label ms-1" for="id_allow_parent_voting" style="font-size:.82rem;font-weight:700;">
+                Allow parents to vote for their children
+              </label>
+              <div class="form-text" style="font-size:.72rem;">
+                Parents can always view a student election. This switch only enables casting a ballot from the Parent Portal; teachers assigned as class representatives can still run the class ballot.
+              </div>
+            </div>
+          </div>
         </div>
         <div class="mt-3 d-flex gap-2">
           <button type="submit" class="el-btn el-btn-primary" style="padding:10px 24px;">
@@ -72,9 +83,10 @@
       <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-lightbulb me-1" style="color:#f59e0b;"></i>How it works</h6>
       <ul class="mb-0" style="font-size:.78rem;color:#475569;line-height:1.9;padding-left:1.05rem;">
         <li><b>1. Create</b> — name the election and set the voting window.</li>
-        <li><b>2. Nominate</b> — pick candidates from the student or staff list and assign positions.</li>
-        <li><b>3. Vote</b> — voters pick their candidate while the election is live.</li>
-        <li><b>4. Results</b> — live analytics, turnout and the winner are published automatically.</li>
+        <li><b>2. Class reps</b> — for student elections, assign one teacher to every class.</li>
+        <li><b>3. Nominate</b> — pick candidates from the student or staff list and assign positions.</li>
+        <li><b>4. Vote</b> — learners can self-vote; class representatives can cast a learner's ballot from their portal.</li>
+        <li><b>5. Results</b> — position-by-position standings, turnout and monitoring update live.</li>
       </ul>
     </div>
     <div class="el-card p-3 mt-3" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border:none;">

@@ -95,17 +95,21 @@ class HrShellIntegrityTests(TestCase):
                       "Imports / Exports"):
             self.assertIn(label, body, f"sidebar label missing: {label}")
 
-    def test_school_code_shows_below_the_sidebar_logo(self):
-        """Each tenant's own school code sits directly under the logo, above
-        the menu (so it is always visible without scrolling)."""
-        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+    def test_school_code_lives_in_payment_settings(self):
+        """School identity and subscription moved out of the sidebar and into
+        Payment Settings, keeping the navigation rail focused on navigation."""
+        dashboard = self.client.get(
+            reverse("school_admin_dashboard")).content.decode()
+        self.assertNotIn('id="sideCreds"', dashboard)
+        self.assertNotIn('id="subChip"', dashboard)
+
+        body = self.client.get(
+            reverse("module_documentation:payment_settings")).content.decode()
         self.assertIn("School code", body)
-        logo_at = body.index("logo-section")
-        code_at = body.index("School code")
-        menu_at = body.index("sidebar-menu")
-        self.assertLess(logo_at, code_at)
-        self.assertLess(code_at, menu_at)
-        self.assertIn("SHA", body[code_at:])
+        self.assertIn("Secret key", body)
+        self.assertIn("SHA", body)
+        self.assertIn('id="subChip"', body)
+        self.assertIn('id="sideCreds"', body)
 
     def test_tuition_shell_has_logout_and_editable_profile(self):
         """The Tuition Room shell carries its own Logout button and a

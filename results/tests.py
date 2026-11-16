@@ -117,6 +117,73 @@ class SchoolAdminSidebarClassesSubmenuTests(TestCase):
                           f"{tab} tab missing from Academic Hub")
 
 
+class SchoolAdminSidebarOrderTests(TestCase):
+    """The School Admin sidebar follows the agreed operational order and
+    keeps Settings in the fixed footer at the absolute bottom."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Ordered Academy", code="ORD")
+        self.user = User.objects.create_user(
+            username="ordered_admin", email="oa@s.test", password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_grouped_order_and_fixed_settings_footer(self):
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        menu_start = body.index('<ul class="sidebar-menu">')
+        menu_end = body.index('<div class="side-footer">', menu_start)
+        menu = body[menu_start:menu_end]
+
+        groups = [
+            "Academic &amp; Admissions",
+            "Finance &amp; Administration",
+            "Operations &amp; Welfare",
+            "Engagement &amp; Community",
+            "System &amp; Support",
+            "Upcoming Features",
+        ]
+        group_positions = [menu.index(label) for label in groups]
+        self.assertEqual(group_positions, sorted(group_positions))
+
+        links = [
+            "Admissions",
+            "Teachers and Staff",
+            "Academic Hub",
+            "Attendance Overview",
+            "Timetable Dashboard",
+            "Curriculum &amp; Planning",
+            "Upload Templates",
+            "Accountant Dashboard",
+            "Tuition Management",
+            "Payroll &amp; HR",
+            "Account Management",
+            "ERP &amp; Operations",
+            "Library Management",
+            "Transport &amp; Fleet",
+            "Accommodation",
+            "Discipline &amp; Behavior",
+            "Health &amp; Medical",
+            "EduSport",
+            "Communication &amp; Alerts",
+            "News Centre",
+            "Calendar",
+            "Alumni &amp; Fundraising",
+            "Upload Documents",
+            "Help &amp; Documentation",
+            "Settings",
+            "Boardroom &amp; Meetings",
+        ]
+        positions = [menu.index(label) for label in links]
+        self.assertEqual(positions, sorted(positions))
+        self.assertGreater(
+            menu.rindex("Boardroom &amp; Meetings"),
+            menu.rindex("Settings"),
+        )
+        self.assertNotIn("1. ", menu)
+        self.assertNotIn("2. ", menu)
+
+
 class StudentReportCardTests(TestCase):
     """The report generation section must produce a full academic report card
     built from real exam data, using the system's CBC grading scale."""
@@ -2225,6 +2292,19 @@ class AccountManagementPrivacyTests(TestCase):
         self.assertLess(idx_admin, body.find("School Admin", idx_admin))
         self.assertLess(idx_teacher, body.find("Teacher", idx_teacher))
 
+    def test_roster_only_teacher_has_role_label_and_page_renders(self):
+        from .models import Teacher
+        Teacher.objects.create(
+            school=self.school, full_name="Roster Only Teacher",
+            email="roster@p.test",
+        )
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("account_management"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Roster Only Teacher", body)
+        self.assertIn("No login", body)
+
     def test_ceo_still_visible_in_control_tower(self):
         from .views import _ROLE_LABELS
         self.assertEqual(_ROLE_LABELS["admin"], "School Admin")
@@ -3629,6 +3709,352 @@ class ElectionTests(TestCase):
         self.assertIn('name="school"', body)
 
 
+class ElectionPortalTests(TestCase):
+    """Portal elections: self-service ballots, class reps and parent access."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from modules.payments.models import StudentParentLink
+        from results.models import (
+            Candidate, Election, ElectionClassRepresentative,
+        )
+        self.now = timezone.now()
+        self.td = timedelta
+        self.school = School.objects.create(name="Portal Election School", code="PES")
+        self.other = School.objects.create(name="Elsewhere", code="ELS")
+
+        self.admin = User.objects.create_user(
+            username="ep_admin", email="epa@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+
+        self.teacher_user = User.objects.create_user(
+            username="ep_teacher", email="ept@s.test", password="x",
+            role="teacher", first_name="Test", last_name="Teacher")
+        self.teacher_user.school = self.school
+        self.teacher_user.save()
+        self.teacher = Teacher.objects.create(
+            school=self.school, full_name="Test Teacher",
+            email="teacher@pes.test", user=self.teacher_user)
+
+        self.class_a = SchoolClass.objects.create(name="Grade 6A", school=self.school)
+        self.class_b = SchoolClass.objects.create(name="Grade 6B", school=self.school)
+        self.learner_a = Student.objects.create(
+            school=self.school, name="Alice Learner", student_id="PES001",
+            student_class=self.class_a)
+        self.learner_b = Student.objects.create(
+            school=self.school, name="Brian Learner", student_id="PES002",
+            student_class=self.class_b)
+
+        self.student_user = User.objects.create_user(
+            username="PES001", email="alice@pes.test", password="x", role="student")
+        self.student_user.school = self.school
+        self.student_user.save()
+        self.learner_a.user = self.student_user
+        self.learner_a.save()
+
+        self.parent_user = User.objects.create_user(
+            username="parent_pes", email="parent@pes.test", password="x", role="parent")
+        self.parent_user.school = self.school
+        self.parent_user.save()
+        StudentParentLink.objects.create(
+            student=self.learner_a, parent=self.parent_user)
+
+        self.student_election = Election.objects.create(
+            title="Student Council 2026", election_type="student", school=self.school,
+            start_date=self.now - self.td(hours=1),
+            end_date=self.now + self.td(days=2),
+            allow_parent_voting=False,
+        )
+        self.staff_election = Election.objects.create(
+            title="Staff Council 2026", election_type="staff", school=self.school,
+            start_date=self.now - self.td(hours=1),
+            end_date=self.now + self.td(days=2),
+        )
+        self.head_a = Candidate.objects.create(
+            election=self.student_election, name="Alice Head", position="Head Prefect")
+        self.head_b = Candidate.objects.create(
+            election=self.student_election, name="Brian Head", position="Head Prefect")
+        self.sports_a = Candidate.objects.create(
+            election=self.student_election, name="Sports One", position="Sports Captain")
+        self.sports_b = Candidate.objects.create(
+            election=self.student_election, name="Sports Two", position="Sports Captain")
+        self.staff_chair = Candidate.objects.create(
+            election=self.staff_election, name="Chair One", position="Chairperson")
+        self.staff_welfare = Candidate.objects.create(
+            election=self.staff_election, name="Welfare One", position="Welfare Officer")
+
+        ElectionClassRepresentative.objects.create(
+            election=self.student_election, school_class=self.class_a,
+            teacher=self.teacher)
+
+    def _login(self, user):
+        self.client.force_login(user)
+
+    def test_student_portal_lists_only_student_elections(self):
+        self._login(self.student_user)
+        body = self.client.get(reverse("portal_elections")).content.decode()
+        self.assertIn("Student Council 2026", body)
+        self.assertNotIn("Staff Council 2026", body)
+        self.assertIn(reverse("portal_elections"), body)
+
+    def test_teacher_and_parent_portals_expose_elections_button(self):
+        for user, page in (
+            (self.teacher_user, "teacher_dashboard"),
+            (self.parent_user, "parent_dashboard"),
+        ):
+            self._login(user)
+            body = self.client.get(reverse(page)).content.decode()
+            self.assertIn(reverse("portal_elections"), body, page)
+            self.assertIn("Elections", body, page)
+
+    def test_teacher_landing_separates_staff_and_class_ballots(self):
+        self._login(self.teacher_user)
+        body = self.client.get(reverse("portal_elections")).content.decode()
+        self.assertIn("Staff elections", body)
+        self.assertIn("My class voting", body)
+        self.assertIn("Staff Council 2026", body)
+        self.assertIn("Student Council 2026", body)
+
+    def test_student_can_vote_once_per_position(self):
+        from results.models import Vote
+        self._login(self.student_user)
+        url = reverse("portal_election_detail", args=[self.student_election.id])
+        self.client.post(url, {"position": "Head Prefect", "candidate_id": self.head_a.id})
+        vote = Vote.objects.get(
+            election=self.student_election, student=self.learner_a,
+            position="Head Prefect")
+        self.assertEqual(vote.candidate, self.head_a)
+        self.assertIsNone(vote.voter)
+        # A second attempt is rejected, not treated as a vote change, and the
+        # page opens a clear "already voted" alert.
+        resp = self.client.post(
+            url, {"position": "Head Prefect", "candidate_id": self.head_b.id},
+            follow=True,
+        )
+        body = resp.content.decode()
+        self.assertIn("Vote already recorded", body)
+        self.assertIn("You have already voted for", body)
+        self.assertEqual(Vote.objects.filter(
+            election=self.student_election, student=self.learner_a,
+            position="Head Prefect").count(), 1)
+        self.assertEqual(Vote.objects.get(
+            election=self.student_election, student=self.learner_a,
+            position="Head Prefect").candidate, self.head_a)
+        self.client.post(url, {"position": "Sports Captain", "candidate_id": self.sports_a.id})
+        self.assertEqual(Vote.objects.filter(
+            election=self.student_election, student=self.learner_a).count(), 2)
+
+    def test_class_only_position_is_limited_to_selected_class(self):
+        from results.models import Candidate, Vote
+        class_a_rep = Candidate.objects.create(
+            election=self.student_election, name="Alice Class Rep",
+            position="Class Representative", scope="class",
+            eligible_class=self.class_a,
+        )
+        class_b_rep = Candidate.objects.create(
+            election=self.student_election, name="Brian Class Rep",
+            position="Class Representative", scope="class",
+            eligible_class=self.class_b,
+        )
+        self._login(self.student_user)
+        url = reverse("portal_election_detail", args=[self.student_election.id])
+        body = self.client.get(url).content.decode()
+        self.assertIn("Class Representative · Grade 6A", body)
+        self.assertIn("Class Representative · Grade 6B", body)
+        self.assertIn("open only to learners in", body)
+        self.client.post(url, {
+            "position": "Class Representative",
+            "candidate_id": class_b_rep.id,
+        })
+        self.assertFalse(Vote.objects.filter(
+            election=self.student_election, student=self.learner_a,
+            position="Class Representative", eligible_class=self.class_b,
+        ).exists())
+        self.client.post(url, {
+            "position": "Class Representative",
+            "candidate_id": class_a_rep.id,
+        })
+        vote = Vote.objects.get(
+            election=self.student_election, student=self.learner_a,
+            position="Class Representative", eligible_class=self.class_a)
+        self.assertEqual(vote.candidate, class_a_rep)
+
+    def test_teacher_rep_cannot_vote_another_class_position(self):
+        from results.models import Candidate, Vote
+        class_b_rep = Candidate.objects.create(
+            election=self.student_election, name="Brian Class Rep",
+            position="Class Representative", scope="class",
+            eligible_class=self.class_b,
+        )
+        self._login(self.teacher_user)
+        url = reverse("portal_election_detail", args=[self.student_election.id])
+        self.client.post(url, {
+            "class_id": self.class_a.id,
+            "student_id": self.learner_a.id,
+            "position": "Class Representative",
+            "candidate_id": class_b_rep.id,
+        })
+        self.assertFalse(Vote.objects.filter(
+            election=self.student_election, student=self.learner_a).exists())
+
+    def test_admin_can_create_class_only_position(self):
+        from results.models import Candidate
+        self._login(self.admin)
+        resp = self.client.post(
+            reverse("create_candidate", args=[self.student_election.id]),
+            {
+                "name": "Alice Class Rep",
+                "position": "Class Representative",
+                "scope": "class",
+                "eligible_class": self.class_a.id,
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        candidate = Candidate.objects.get(
+            election=self.student_election, name="Alice Class Rep")
+        self.assertEqual(candidate.scope, Candidate.SCOPE_CLASS)
+        self.assertEqual(candidate.eligible_class, self.class_a)
+        # The same position can run in another class.
+        resp = self.client.post(
+            reverse("create_candidate", args=[self.student_election.id]),
+            {
+                "name": "Brian Class Rep",
+                "position": "Class Representative",
+                "scope": "class",
+                "eligible_class": self.class_b.id,
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        # A whole-school candidate with the same position is rejected, because
+        # the audience for one position must stay consistent.
+        resp = self.client.post(
+            reverse("create_candidate", args=[self.student_election.id]),
+            {"name": "Mixed Audience", "position": "Class Representative", "scope": "school"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Candidate.objects.filter(
+            election=self.student_election, name="Mixed Audience").exists())
+
+    def test_parent_cannot_vote_until_school_enables_it(self):
+        from results.models import Vote
+        self._login(self.parent_user)
+        url = reverse("portal_election_detail", args=[self.student_election.id])
+        self.client.post(url, {
+            "child_id": self.learner_a.id,
+            "position": "Head Prefect",
+            "candidate_id": self.head_a.id,
+        })
+        self.assertFalse(Vote.objects.filter(
+            election=self.student_election, student=self.learner_a).exists())
+
+        self.student_election.allow_parent_voting = True
+        self.student_election.save(update_fields=["allow_parent_voting"])
+        self.client.post(url, {
+            "child_id": self.learner_a.id,
+            "position": "Head Prefect",
+            "candidate_id": self.head_a.id,
+        })
+        vote = Vote.objects.get(
+            election=self.student_election, student=self.learner_a,
+            position="Head Prefect")
+        self.assertEqual(vote.cast_by, self.parent_user)
+
+    def test_teacher_rep_can_vote_for_assigned_class_only(self):
+        from results.models import Vote
+        self._login(self.teacher_user)
+        url = reverse("portal_election_detail", args=[self.student_election.id])
+        self.client.post(url, {
+            "class_id": self.class_a.id,
+            "student_id": self.learner_a.id,
+            "position": "Head Prefect",
+            "candidate_id": self.head_a.id,
+        })
+        self.assertTrue(Vote.objects.filter(
+            election=self.student_election, student=self.learner_a,
+            position="Head Prefect").exists())
+        self.client.post(url, {
+            "class_id": self.class_a.id,
+            "student_id": self.learner_b.id,
+            "position": "Head Prefect",
+            "candidate_id": self.head_b.id,
+        })
+        self.assertFalse(Vote.objects.filter(
+            election=self.student_election, student=self.learner_b).exists())
+
+    def test_teacher_can_view_ended_election_without_template_errors(self):
+        self.staff_election.end_date = self.now - self.td(hours=1)
+        self.staff_election.save(update_fields=["end_date"])
+        self._login(self.teacher_user)
+        resp = self.client.get(
+            reverse("portal_election_detail", args=[self.staff_election.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Voting has closed", body)
+        self.assertIn("Chair One", body)
+
+    def test_teacher_can_vote_in_staff_election_positions(self):
+        from results.models import Vote
+        self._login(self.teacher_user)
+        url = reverse("portal_election_detail", args=[self.staff_election.id])
+        self.client.post(url, {"position": "Chairperson", "candidate_id": self.staff_chair.id})
+        self.client.post(url, {"position": "Welfare Officer", "candidate_id": self.staff_welfare.id})
+        votes = Vote.objects.filter(
+            election=self.staff_election, voter=self.teacher_user)
+        self.assertEqual(votes.count(), 2)
+
+    def test_admin_monitor_shows_teacher_assisted_ballots(self):
+        from results.models import Vote
+        Vote.objects.create(
+            election=self.student_election, candidate=self.head_a,
+            position="Head Prefect", student=self.learner_a,
+            cast_by=self.teacher_user)
+        self._login(self.admin)
+        body = self.client.get(reverse(
+            "election_monitor", args=[self.student_election.id])).content.decode()
+        self.assertIn("Student Voting Monitor", body)
+        self.assertIn("Alice Learner", body)
+        self.assertIn("Test Teacher", body)
+        self.assertIn("Teacher-Assisted", body)
+
+    def test_class_rep_page_requires_every_class(self):
+        from results.models import ElectionClassRepresentative
+        Teacher.objects.create(school=self.school, full_name="Registry Only")
+        self._login(self.admin)
+        url = reverse("election_class_reps", args=[self.student_election.id])
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Registry Only", resp.content.decode())
+        self.client.post(url, {
+            f"teacher_{self.class_a.id}": self.teacher.id,
+            "allow_parent_voting": "on",
+        })
+        self.assertFalse(ElectionClassRepresentative.objects.filter(
+            election=self.student_election, school_class=self.class_b).exists())
+        self.client.post(url, {
+            f"teacher_{self.class_a.id}": self.teacher.id,
+            f"teacher_{self.class_b.id}": self.teacher.id,
+            "allow_parent_voting": "on",
+        })
+        self.assertEqual(ElectionClassRepresentative.objects.filter(
+            election=self.student_election).count(), 2)
+        self.student_election.refresh_from_db()
+        self.assertTrue(self.student_election.allow_parent_voting)
+
+    def test_results_are_grouped_by_position(self):
+        from results.models import Vote
+        Vote.objects.create(
+            election=self.student_election, candidate=self.head_a,
+            position="Head Prefect", student=self.learner_a)
+        self._login(self.admin)
+        body = self.client.get(reverse(
+            "election_results", args=[self.student_election.id])).content.decode()
+        self.assertIn("Head Prefect", body)
+        self.assertIn("Sports Captain", body)
+        self.assertIn("Leading by position", body)
+
+
 class StudentPhotoTests(TestCase):
     """Student photo feature: upload via add/edit forms, render in the
     students dashboard table, and graceful fallback when absent."""
@@ -3864,6 +4290,66 @@ class PayrollRunsTests(TestCase):
         run = PayrollRun.objects.get(name="Secret Run")
         resp = self.client.get(reverse("payroll_run_detail", args=[run.pk]))
         self.assertEqual(resp.status_code, 404)
+
+    def test_hr_dashboard_and_payroll_are_school_scoped(self):
+        from results.models import LeaveRequest, PayrollRun, School as S
+        other = S.objects.create(name="Other Payroll Academy", code="OPA")
+        PayrollRun.objects.create(
+            school=other, name="Foreign Secret Run",
+            start_date=date(2026, 1, 1), end_date=date(2026, 1, 31),
+        )
+        foreign_user = User.objects.create_user(
+            username="foreign_pay", email="fp@opa.test", password="x")
+        LeaveRequest.objects.create(
+            user=foreign_user, school=other, leave_type="annual",
+            start_date=date(2026, 2, 1), end_date=date(2026, 2, 2),
+            days_count=2, reason="Foreign secret leave",
+        )
+        body = self.client.get(reverse("hr_dashboard")).content.decode()
+        self.assertNotIn("Foreign Secret Run", body)
+        self.assertNotIn("Foreign secret leave", body)
+
+    def test_payslip_does_not_read_another_schools_staff_metadata(self):
+        from results.models import School as S, StaffRecord
+        other = S.objects.create(name="Metadata Academy", code="MDA")
+        foreign_user = User.objects.create_user(
+            username="foreign_meta", email="fm@mda.test", password="x")
+        StaffRecord.objects.create(
+            school=other, name="Foreign Metadata", user=foreign_user,
+            payroll_number="SECRET-PAYROLL-999",
+        )
+        record = PayrollRecord.objects.create(
+            user=foreign_user, school=self.school, month=8, year=2026,
+            basic_salary=50000, net_salary=45000,
+        )
+        body = self.client.get(
+            reverse("payslip_view", args=[record.pk])).content.decode()
+        self.assertNotIn("SECRET-PAYROLL-999", body)
+
+    def test_data_import_centre_renders_with_school_templates(self):
+        resp = self.client.get(reverse("data_import"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Imports &amp; Exports", body)
+        self.assertIn("Students", body)
+        self.assertIn("Download template", body)
+        self.assertIn(reverse("data_import_template", args=["students"]), body)
+
+    def test_edit_staff_requires_staff_management_permission(self):
+        from results.models import StaffRecord
+        plain = User.objects.create_user(
+            username="plain_staff", email="plain@pa.test", password="x",
+            role="staff", school=self.school,
+        )
+        before = self.staff.name
+        self.client.force_login(plain)
+        resp = self.client.post(
+            reverse("edit_staff", args=[self.staff.pk]),
+            {"name": "Hijacked Name", "role": self.staff.role},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.name, before)
 
     def test_salary_advance_workflow(self):
         resp = self.client.post(reverse("salary_advance_add"), {

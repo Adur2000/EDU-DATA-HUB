@@ -383,7 +383,7 @@
       </section>
 
       <section class="sd-card" id="transport">
-        <div class="sd-head"><h3>My Transport</h3></div>
+        <div class="sd-head"><h3>My Transport</h3><a href="{% url 'module_transport:approximate_tracking' %}">Track bus &amp; ETA</a></div>
         {% if d.transport %}
           <p class="sd-line">
             {{ d.transport.route.route_name|default:"School route" }}

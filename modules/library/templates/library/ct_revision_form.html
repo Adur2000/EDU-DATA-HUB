@@ -36,7 +36,7 @@
                 <input class="ct-input" style="width:100%;" type="text" name="title"
                        maxlength="255" required value="{{ values.title }}"
                        placeholder="e.g. Mathematics Paper 1 — KCSE 2023">
-                {% if errors.title %}<small style="color:#f87171;">{{ errors.title }}</small>{% endif %}
+                {% if errors.title %}<small style="color:#b91c1c;">{{ errors.title }}</small>{% endif %}
             </div>
 
             <div>
@@ -53,7 +53,7 @@
                 <small style="color:var(--ct-muted);">
                     Classes and grades registered across all schools in the system.
                 </small>
-                {% if errors.class_name %}<small style="color:#f87171;">{{ errors.class_name }}</small>{% endif %}
+                {% if errors.class_name %}<small style="color:#b91c1c;">{{ errors.class_name }}</small>{% endif %}
             </div>
 
             <div>
@@ -64,7 +64,7 @@
                 <datalist id="subject-options">
                     {% for s in subject_options %}<option value="{{ s }}">{% endfor %}
                 </datalist>
-                {% if errors.subject_name %}<small style="color:#f87171;">{{ errors.subject_name }}</small>{% endif %}
+                {% if errors.subject_name %}<small style="color:#b91c1c;">{{ errors.subject_name }}</small>{% endif %}
             </div>
 
             <div>
@@ -74,7 +74,7 @@
                     <option value="{{ value }}" {% if values.material_type == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
-                {% if errors.material_type %}<small style="color:#f87171;">{{ errors.material_type }}</small>{% endif %}
+                {% if errors.material_type %}<small style="color:#b91c1c;">{{ errors.material_type }}</small>{% endif %}
             </div>
 
             <div>
@@ -85,7 +85,7 @@
                 <datalist id="exam-options">
                     {% for e in exam_options %}<option value="{{ e }}">{% endfor %}
                 </datalist>
-                {% if errors.examination_name %}<small style="color:#f87171;">{{ errors.examination_name }}</small>{% endif %}
+                {% if errors.examination_name %}<small style="color:#b91c1c;">{{ errors.examination_name }}</small>{% endif %}
             </div>
 
             <div>
@@ -93,7 +93,7 @@
                 <input class="ct-input" style="width:100%;" type="number" name="examination_year"
                        min="1900" max="2100" value="{{ values.examination_year }}"
                        placeholder="e.g. 2023">
-                {% if errors.examination_year %}<small style="color:#f87171;">{{ errors.examination_year }}</small>{% endif %}
+                {% if errors.examination_year %}<small style="color:#b91c1c;">{{ errors.examination_year }}</small>{% endif %}
             </div>
 
             <div>
@@ -140,7 +140,7 @@
                     {% if material %}Current file: <b>{{ material.original_filename|default:material.file.name }}</b> —
                     choose a new file only to replace it.{% endif %}
                 </small>
-                {% if errors.file %}<small style="color:#f87171;display:block;">{{ errors.file }}</small>{% endif %}
+                {% if errors.file %}<small style="color:#b91c1c;display:block;">{{ errors.file }}</small>{% endif %}
             </div>
 
             <div style="grid-column:1/-1;">

@@ -2,614 +2,885 @@
 {% load static %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
 {% block content %}
-<style>
-body{background:#f0f2f5;}
-.wrap{max-width:1500px;margin:24px auto;padding:0 16px 40px;}
-
-/* ── Hero ── */
-.hr-hero{background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);border-radius:12px;padding:16px 20px;margin-bottom:14px;color:#fff;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;box-shadow:0 4px 18px rgba(59,130,246,.25);}
-.hr-hero h2{margin:0;font-size:1.15rem;font-weight:800;}
-.hr-hero .sub{opacity:.85;font-size:.75rem;margin-top:3px;}
-.hr-hero .acts{display:flex;gap:7px;flex-wrap:wrap;}
-
-/* ── Compact KPI tiles (tuition-style gradients, reduced size) ── */
-.hr-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin-bottom:14px;}
-.hr-kpi{position:relative;border-radius:10px;padding:10px 12px;color:#fff;overflow:hidden;min-height:74px;display:flex;flex-direction:column;justify-content:space-between;}
-.hr-kpi .ic{position:absolute;right:8px;top:7px;font-size:1.1rem;opacity:.35;}
-.hr-kpi .n{font-size:1.2rem;font-weight:800;line-height:1.1;letter-spacing:-.01em;}
-.hr-kpi .l{font-size:.62rem;text-transform:uppercase;letter-spacing:.06em;opacity:.9;margin-top:3px;font-weight:600;}
-.hr-kpi .hint{font-size:.6rem;opacity:.8;text-transform:none;letter-spacing:0;margin-top:2px;}
-.hr-kpi.k1{background:linear-gradient(135deg,#1d4ed8,#3b82f6);}
-.hr-kpi.k2{background:linear-gradient(135deg,#15803d,#22c55e);}
-.hr-kpi.k3{background:linear-gradient(135deg,#b45309,#f59e0b);cursor:pointer;}
-.hr-kpi.k4{background:linear-gradient(135deg,#12305a,#155eef);}
-.hr-kpi.k5{background:linear-gradient(135deg,#0f766e,#14b8a6);cursor:pointer;}
-
-/* ── Section chips ── */
-.hr-jumps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
-.hr-jumps a{background:#fff;border:1px solid #e2e8f0;color:#334155;font-size:.72rem;font-weight:700;padding:5px 11px;border-radius:999px;text-decoration:none;transition:.15s;}
-.hr-jumps a:hover{background:#1e3a8a;border-color:#1e3a8a;color:#fff;}
-
-.hr-layout{display:flex;align-items:flex-start;}
-.hr-sub-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;min-height:calc(100vh - 60px);}
-.hr-sub-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
-.hr-sub-group{padding:12px 16px 6px;color:#94a3b8;font-weight:700;font-size:9.5pt;text-transform:uppercase;letter-spacing:.04em;}
-.hr-sub-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
-.hr-sub-nav:hover{background:#1e293b;color:#fff;}
-.hr-sub-nav.hr-active{background:#0e9f6e;color:#fff;font-weight:700;border-left-color:#34d399;}
-.hr-sub-nav.hr-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
-.hr-body{flex:1;padding:18px 20px;min-width:0;}
-.panel{scroll-margin-top:70px;}
-.panel-anchor{display:none;}
-
-/* ── Cards: smaller, tighter ── */
-.card{background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(15,23,42,.08);padding:13px 14px;margin-bottom:14px;border:1px solid #eef2f7;}
-.card-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:9px;}
-.card-head .t{display:flex;align-items:center;gap:7px;font-size:.82rem;font-weight:800;color:#1a3a4a;text-transform:uppercase;letter-spacing:.04em;}
-.card-head .t .dot{width:7px;height:7px;border-radius:50%;background:#3b82f6;}
-.card-note{font-size:.68rem;color:#64748b;margin:-4px 0 8px;}
-.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;}
-
-.btn{padding:6px 12px;border:none;border-radius:6px;cursor:pointer;font-size:.72rem;text-decoration:none;display:inline-block;white-space:nowrap;font-weight:600;}
-.btn-primary{background:#185a9d;color:#fff;}.btn-primary:hover{background:#15487d;}
-.btn-success{background:#22863a;color:#fff;}.btn-success:hover{background:#1a6b2e;}
-.btn-danger{background:#dc3545;color:#fff;}.btn-danger:hover{background:#b02a37;}
-.btn-warning{background:#e6a817;color:#fff;}.btn-warning:hover{background:#c9930f;}
-.btn-secondary{background:#6c757d;color:#fff;}.btn-secondary:hover{background:#5a6268;}
-.btn-info{background:#0dcaf0;color:#000;}.btn-info:hover{background:#0aaccc;}
-.btn-sm{padding:3px 8px;font-size:.66rem;}
-
-/* ── Compact tables ── */
-.tbl-wrap{overflow-x:auto;border:1px solid #eef2f7;border-radius:8px;}
-table{width:100%;border-collapse:collapse;font-size:.76rem;}
-th{background:#1a3a4a;color:#fff;padding:7px 8px;white-space:nowrap;text-align:left;font-weight:700;font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;}
-td{padding:6px 8px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:middle;}
-tr:last-child td{border-bottom:none;}
-tr:nth-child(even) td{background:#fafbfc;}
-tr:hover td{background:#eef4fd;}
-.tbl-foot{font-size:.66rem;color:#64748b;padding:6px 2px 0;}
-.badge{border-radius:999px;padding:2px 8px;font-size:.62rem;font-weight:700;display:inline-block;}
-.b-pending{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
-.b-approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
-.b-rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
-.b-active{background:#cce5ff;color:#004085;border:1px solid #b8daff;}
-.b-paid{background:#d4edda;color:#155724;}.b-unpaid{background:#fff3cd;color:#856404;}
-
-/* ── Inline mini-forms (advance / department / import) ── */
-.mini-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:9px 10px;}
-.mini-form .fld{display:flex;flex-direction:column;gap:3px;}
-.mini-form label{font-size:.63rem;color:#556;font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
-.mini-form input,.mini-form select{padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:.74rem;background:#fff;}
-.mini-form input[type="text"],.mini-form input[type="number"]{box-sizing:border-box;}
-.mini-form .grow{flex:1;min-width:150px;}
-.mini-form .grow input{width:100%;}
-
-/* ── Banner ── */
-.banner{background:#fff8e6;border:1px solid #ffc107;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:.72rem;color:#856404;}
-
-.modal-bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;}
-.modal-bd.open{display:flex;}
-.modal-box{background:#fff;border-radius:12px;padding:20px;width:100%;max-width:560px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
-.modal-box h4{margin:0 0 12px;font-size:.95rem;}
-.form-row{margin-bottom:10px;}
-.form-row label{display:block;font-size:.7rem;color:#555;font-weight:600;margin-bottom:3px;}
-.form-row input,.form-row select,.form-row textarea{width:100%;padding:7px 9px;border:1px solid #ccc;border-radius:6px;font-size:.78rem;box-sizing:border-box;}
-.form-row textarea{min-height:64px;resize:vertical;}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
-.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;}
-.alert{padding:9px 14px;border-radius:8px;margin-bottom:10px;font-weight:600;font-size:.78rem;}
-.alert-success{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
-.alert-error{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
-.alert-warning{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
-
-@media (max-width:900px){
-  .hr-layout{flex-direction:column;}
-  .hr-sub-sidebar{width:100%;min-height:0;}
-  .hr-kpis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));}
-  .mini-form{flex-direction:column;align-items:stretch;}
-}
-</style>
-
 <div class="hr-layout">
 {% include "results/hr_includes/sub_sidebar.html" with active="dashboard" %}
 
-<div class="hr-body">
-<div class="wrap" style="max-width:none;margin:0;padding:0 0 40px;">
+<main class="hr-body">
+<div class="hr-page">
 
-<div class="hr-hero">
-  <div>
-    <h2>👥 HR &amp; Payroll</h2>
-    <div class="sub">Contracts · Leave · Payroll · Advances · Departments · Performance Reviews · Suggestions &amp; Feedback</div>
-  </div>
-  <div class="acts">
-    <a class="btn" href="{% url 'payroll_runs' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">💰 Pay Runs</a>
-    <a class="btn" href="{% url 'hr_performance_reviews' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">⭐ Performance Reviews</a>
-    <a class="btn" href="{% url 'hr_feedback_inbox' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">💬 Suggestions{% if feedback_stats and feedback_stats.new %} ({{ feedback_stats.new }}){% endif %}</a>
-    <a class="btn" href="{% url 'hr_feedback_settings' %}" style="background:#fff;color:#1e3a8a;">⚙️ Workflow</a>
-  </div>
-</div>
-
-{% for message in messages %}
-<div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
-{% endfor %}
-
-<!-- Compact KPIs -->
-<div class="hr-kpis">
-  <div class="hr-kpi k1"><span class="ic">👥</span><div class="n">{{ total_staff }}</div><div class="l">Total Staff</div></div>
-  <div class="hr-kpi k2"><span class="ic">📄</span><div class="n">{{ active_contracts }}</div><div class="l">Active Contracts</div></div>
-  <div class="hr-kpi k3" {% if pending_leaves %}onclick="document.getElementById('tab-leaves').scrollIntoView({behavior:'smooth'});" title="Review pending leave requests"{% endif %}><span class="ic">🏖</span><div class="n">{{ pending_leaves }}</div><div class="l">Pending Leave</div>{% if pending_leaves %}<div class="hint">awaiting approval ↓</div>{% endif %}</div>
-  <div class="hr-kpi k4"><span class="ic">💰</span><div class="n">KES {{ payroll_this_month|floatformat:0 }}</div><div class="l">Payroll This Month</div></div>
-  {% if feedback_stats %}
-  <div class="hr-kpi k5" onclick="location.href='{% url 'hr_feedback_inbox' %}'" title="Open the Suggestions & Feedback inbox"><span class="ic">💬</span><div class="n">{{ feedback_stats.new }}</div><div class="l">New Suggestions</div>{% if feedback_stats.unassigned %}<div class="hint">{{ feedback_stats.unassigned }} unassigned</div>{% endif %}</div>
-  {% endif %}
-</div>
-
-<!-- Section jump chips -->
-<div class="hr-jumps">
-  <a href="#tab-contracts">📄 Contracts</a>
-  <a href="#tab-leaves">🏖 Leave</a>
-  <a href="#tab-payroll">💰 Payroll</a>
-  <a href="#advances">💸 Advances</a>
-  <a href="#departments">🏢 Departments</a>
-  <a href="#biometric">🖐 Biometric</a>
-</div>
-
-<!-- Contracts -->
-<div id="tab-contracts" class="panel">
-<div class="card">
-  <div class="card-head">
-    <span class="t"><span class="dot"></span>Staff Contracts</span>
-    <button class="btn btn-success" onclick="openModal('addContractModal')">+ Add Contract</button>
-  </div>
-  <div class="tbl-wrap">
-  <table>
-    <thead><tr>
-      <th>#</th><th>Staff Member</th><th>TSC No.</th><th>Payroll No.</th><th>Job Title</th><th>Department</th>
-      <th>Type</th><th>Basic Salary</th><th>Start Date</th><th>End Date</th><th>Status</th>
-    </tr></thead>
-    <tbody>
-    {% for c in contracts %}
-    <tr>
-      <td>{{ forloop.counter }}</td>
-      <td style="font-weight:600;">{{ c.user.get_full_name|default:c.user.username }}</td>
-      <td>{{ c.tsc_number|default:"—" }}</td>
-      <td>{{ c.payroll_number|default:"—" }}</td>
-      <td>{{ c.job_title|default:"—" }}</td>
-      <td>{{ c.department|default:"—" }}</td>
-      <td>{{ c.get_contract_type_display }}</td>
-      <td>KES {{ c.basic_salary|floatformat:0 }}</td>
-      <td>{{ c.start_date }}</td>
-      <td>{{ c.end_date|default:"—" }}</td>
-      <td>{% if c.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge b-rejected">Ended</span>{% endif %}</td>
-    </tr>
-    {% empty %}
-    <tr><td colspan="11" style="padding:24px;color:#888;">No contracts yet. Add the first contract above.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% if contracts_total > contracts|length %}
-  <div class="tbl-foot">Showing the {{ contracts|length }} most recent of {{ contracts_total }} contracts.</div>
-  {% endif %}
-</div>
-</div>
-
-<!-- Leave Requests -->
-<div id="tab-leaves" class="panel">
-<div class="card">
-  <div class="card-head">
-    <span class="t"><span class="dot" style="background:#f59e0b;"></span>Leave Requests</span>
-    <button class="btn btn-primary" onclick="openModal('addLeaveModal')">+ New Leave Request</button>
-  </div>
-  {% if pending_leaves %}
-  <div class="banner">⏳ <strong>{{ pending_leaves }}</strong> leave request{{ pending_leaves|pluralize }} {{ pending_leaves|pluralize:"is,are" }} waiting for your approval below (teachers apply from their own dashboard).</div>
-  {% endif %}
-  <div class="tbl-wrap">
-  <table>
-    <thead><tr>
-      <th>#</th><th>Staff</th><th>TSC No.</th><th>Payroll No.</th><th>Type</th><th>From</th><th>To</th>
-      <th>Days</th><th>Reason</th><th>Status</th><th>Actions</th>
-    </tr></thead>
-    <tbody>
-    {% for lr in leave_requests %}
-    <tr>
-      <td>{{ forloop.counter }}</td>
-      <td style="font-weight:600;">{{ lr.user.get_full_name|default:lr.user.username }}</td>
-      <td>{{ lr.tsc_number|default:"—" }}</td>
-      <td>{{ lr.payroll_number|default:"—" }}</td>
-      <td>{{ lr.get_leave_type_display }}</td>
-      <td>{{ lr.start_date }}</td>
-      <td>{{ lr.end_date }}</td>
-      <td>{{ lr.days_count }}</td>
-      <td style="max-width:180px;">{{ lr.reason|truncatechars:60 }}</td>
-      <td>
-        {% if lr.status == "pending" %}<span class="badge b-pending">⏳ Pending</span>
-        {% elif lr.status == "approved" %}<span class="badge b-approved">✅ Approved</span>
-        {% elif lr.status == "rejected" %}<span class="badge b-rejected">✖ Rejected</span>
-        {% else %}<span class="badge" style="background:#eee;color:#666;">Cancelled</span>{% endif %}
-      </td>
-      <td>
-        {% if lr.status == "pending" %}
-        <form method="post" action="{% url 'approve_leave' lr.id %}" style="display:inline;">
-          {% csrf_token %}<button class="btn btn-success btn-sm">✔</button>
-        </form>
-        <button class="btn btn-danger btn-sm" onclick="openRejectLeave({{ lr.id }})">✖</button>
-        {% endif %}
-      </td>
-    </tr>
-    {% empty %}
-    <tr><td colspan="11" style="padding:24px;color:#888;">No leave requests yet.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% if leave_total > leave_requests|length %}
-  <div class="tbl-foot">Showing the {{ leave_requests|length }} most recent of {{ leave_total }} leave requests.</div>
-  {% endif %}
-</div>
-</div>
-
-<!-- Payroll -->
-<div id="tab-payroll" class="panel">
-<div class="card">
-  <div class="card-head">
-    <span class="t"><span class="dot" style="background:#22c55e;"></span>Payroll Records</span>
-    <span style="display:flex;gap:6px;">
-      <a class="btn btn-secondary" href="{% url 'payroll_reports' %}">📊 Reports</a>
-      <button class="btn btn-success" onclick="openModal('addPayrollModal')">+ Generate Payslip</button>
-    </span>
-  </div>
-  <div class="tbl-wrap">
-  <table>
-    <thead><tr>
-      <th>#</th><th>Staff</th><th>TSC No.</th><th>Payroll No.</th><th>Period</th><th>Gross</th>
-      <th>Deductions</th><th>Net Pay</th><th>Status</th><th>Actions</th>
-    </tr></thead>
-    <tbody>
-    {% for pr in payroll_records %}
-    <tr>
-      <td>{{ forloop.counter }}</td>
-      <td style="font-weight:600;">{{ pr.user.get_full_name|default:pr.user.username }}</td>
-      <td>{{ pr.tsc_number|default:"—" }}</td>
-      <td>{{ pr.payroll_number|default:"—" }}</td>
-      <td>{{ pr.month }}/{{ pr.year }}</td>
-      <td>KES {{ pr.gross_salary|floatformat:0 }}</td>
-      <td>KES {{ pr.total_deductions|floatformat:0 }}</td>
-      <td><strong>KES {{ pr.net_salary|floatformat:0 }}</strong></td>
-      <td>{% if pr.is_paid %}<span class="badge b-paid">✅ Paid</span>{% else %}<span class="badge b-unpaid">⏳ Pending</span>{% endif %}</td>
-      <td>
-        <a href="{% url 'payslip_view' pr.id %}" class="btn btn-info btn-sm" target="_blank">📄</a>
-        {% if not pr.is_paid %}
-        <form method="post" action="{% url 'mark_payroll_paid' pr.id %}" style="display:inline;">
-          {% csrf_token %}<button class="btn btn-success btn-sm">Mark Paid</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% empty %}
-    <tr><td colspan="10" style="padding:24px;color:#888;">No payroll records yet.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% if payroll_total > payroll_records|length %}
-  <div class="tbl-foot">Showing the {{ payroll_records|length }} most recent of {{ payroll_total }} payroll records.</div>
-  {% endif %}
-</div>
-</div>
-
-<!-- Salary Advances -->
-<div id="advances" class="panel">
-<div class="card">
-  <div class="card-head"><span class="t"><span class="dot" style="background:#155eef;"></span>💸 Salary Advances</span></div>
-  <form method="post" action="{% url 'salary_advance_add' %}" class="mini-form">
-    {% csrf_token %}
-    <div class="fld"><label>Staff</label>
-      <select name="staff_id" required>
-        <option value="">— Select staff —</option>
-        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
-      </select>
+    <div class="hr-page-head">
+        <div>
+            <div class="hr-eyebrow">People operations</div>
+            <h1>HR &amp; Payroll Command Centre</h1>
+            <p>
+                {{ request.user.school.name|default:"Your school" }} · Workforce, contracts,
+                leave, payroll and staff services in one place.
+            </p>
+        </div>
+        <div class="hr-page-actions">
+            <span class="hr-date-chip">◷ {{ current_month_name }} {{ current_year }}</span>
+            <a href="{% url 'payroll_runs' %}" class="hr-btn primary">Run payroll</a>
+            <a href="{% url 'staff_management' %}" class="hr-btn">Employees</a>
+            <a href="{% url 'payroll_reports' %}" class="hr-btn">Reports</a>
+            <a href="{% url 'hr_performance_reviews' %}" class="hr-btn">Reviews</a>
+        </div>
     </div>
-    <div class="fld"><label>Amount (KES)</label><input name="amount" type="number" step="0.01" min="1" required style="width:130px;"></div>
-    <div class="fld"><label>Installments</label><input name="installments" type="number" min="1" value="1" style="width:80px;"></div>
-    <div class="fld grow"><label>Reason</label><input name="reason" placeholder="Optional"></div>
-    <button type="submit" class="btn btn-success">+ Record Advance</button>
-  </form>
-  <div class="tbl-wrap">
-  <table>
-    <thead><tr><th>Staff</th><th>Amount</th><th>Installments</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>
-    {% for adv in advances %}
-    <tr>
-      <td style="font-weight:600;">{{ adv.user.get_full_name|default:adv.user.username }}</td>
-      <td>KES {{ adv.amount|floatformat:0 }}</td>
-      <td>{{ adv.installments }}</td>
-      <td>{{ adv.reason|truncatechars:50|default:"—" }}</td>
-      <td>
-        {% if adv.status == "pending" %}<span class="badge b-pending">Pending</span>
-        {% elif adv.status == "approved" %}<span class="badge b-approved">Approved</span>
-        {% elif adv.status == "repaid" %}<span class="badge b-paid">Repaid</span>
-        {% else %}<span class="badge b-rejected">Rejected</span>{% endif %}
-      </td>
-      <td>
-        {% if adv.status == "pending" %}
-        <form method="post" action="{% url 'salary_advance_decide' adv.id %}" style="display:inline;">{% csrf_token %}
-          <input type="hidden" name="decision" value="approved"><button class="btn btn-success btn-sm">✔</button>
-        </form>
-        <form method="post" action="{% url 'salary_advance_decide' adv.id %}" style="display:inline;">{% csrf_token %}
-          <input type="hidden" name="decision" value="rejected"><button class="btn btn-danger btn-sm">✖</button>
-        </form>
-        {% elif adv.status == "approved" %}
-        <form method="post" action="{% url 'salary_advance_decide' adv.id %}" style="display:inline;">{% csrf_token %}
-          <input type="hidden" name="decision" value="repaid"><button class="btn btn-info btn-sm">Mark Repaid</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% empty %}
-    <tr><td colspan="6" style="padding:22px;color:#888;">No salary advances recorded.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-</div>
-</div>
 
-<!-- Departments -->
-<div id="departments" class="panel">
-<div class="card">
-  <div class="card-head"><span class="t"><span class="dot" style="background:#0ea5e9;"></span>🏢 Departments</span></div>
-  <form method="post" action="{% url 'department_add' %}" class="mini-form">
-    {% csrf_token %}
-    <div class="fld"><label>Department Name</label><input name="name" required placeholder="e.g. Science"></div>
-    <div class="fld"><label>Head of Department</label>
-      <select name="head_id">
-        <option value="">— Optional —</option>
-        {% for u in staff_user_choices %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
-      </select>
+    {% for message in messages %}
+    <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="hr-kpi-grid five hr-dash-kpis">
+        <div class="hr-kpi-card teal">
+            <div class="hr-kpi-top">
+                <span class="hr-kpi-icon">▤</span>
+                <span class="hr-kpi-hint">{{ payroll_run_open_count }} open · {{ payroll_run_closed_count }} closed</span>
+            </div>
+            <div class="hr-kpi-value">{{ payroll_run_count }}</div>
+            <div class="hr-kpi-label">Payroll runs</div>
+        </div>
+        <div class="hr-kpi-card blue">
+            <div class="hr-kpi-top">
+                <span class="hr-kpi-icon">◫</span>
+                <span class="hr-kpi-hint">{{ contracts_total }} on file</span>
+            </div>
+            <div class="hr-kpi-value">{{ active_contracts }}</div>
+            <div class="hr-kpi-label">Active contracts</div>
+        </div>
+        <div class="hr-kpi-card teal">
+            <div class="hr-kpi-top">
+                <span class="hr-kpi-icon">👥</span>
+                <span class="hr-kpi-hint">{{ active_contracts }} covered</span>
+            </div>
+            <div class="hr-kpi-value">{{ total_staff }}</div>
+            <div class="hr-kpi-label">On payroll</div>
+        </div>
+        <div class="hr-kpi-card ink">
+            <div class="hr-kpi-top">
+                <span class="hr-kpi-icon">KES</span>
+                <span class="hr-kpi-hint">{{ payroll_month_count }} payslip{{ payroll_month_count|pluralize }}</span>
+            </div>
+            <div class="hr-kpi-value hr-kpi-money"><small>KES</small>{{ payroll_this_month|floatformat:0 }}</div>
+            <div class="hr-kpi-label">Net payroll</div>
+        </div>
+        <div class="hr-kpi-card amber">
+            <div class="hr-kpi-top">
+                <span class="hr-kpi-icon">◷</span>
+                <span class="hr-kpi-hint">{{ payroll_month_paid }} paid</span>
+            </div>
+            <div class="hr-kpi-value">{{ payroll_month_pending }}</div>
+            <div class="hr-kpi-label">Pending payslips</div>
+        </div>
     </div>
-    <div class="fld grow"><label>Description</label><input name="description" placeholder="Optional"></div>
-    <button type="submit" class="btn btn-success">+ Add Department</button>
-  </form>
-  <div class="tbl-wrap">
-  <table>
-    <thead><tr><th>Department</th><th>Head</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>
-    {% for dep in departments %}
-    <tr>
-      <td style="font-weight:600;">{{ dep.name }}</td>
-      <td>{{ dep.head.get_full_name|default:dep.head.username|default:"—" }}</td>
-      <td>{{ dep.description|truncatechars:60|default:"—" }}</td>
-      <td>{% if dep.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge" style="background:#eee;color:#666;">Off</span>{% endif %}</td>
-      <td>
-        <form method="post" action="{% url 'department_delete' dep.id %}" style="display:inline;" onsubmit="return confirm('Delete department &quot;{{ dep.name|escapejs }}&quot;?');">
-          {% csrf_token %}<button class="btn btn-danger btn-sm">Delete</button>
-        </form>
-      </td>
-    </tr>
-    {% empty %}
-    <tr><td colspan="5" style="padding:22px;color:#888;">No departments yet.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
+
+    <div class="hr-dash-split">
+        <div class="hr-dash-column">
+            <section class="hr-panel hr-run-panel">
+                <div class="hr-panel-head">
+                    <div>
+                        <div class="hr-panel-title"><span class="dot"></span> Current payroll run</div>
+                        <div class="hr-panel-sub">{{ current_month_name }} {{ current_year }} payroll cycle</div>
+                    </div>
+                    <a href="{% url 'payroll_runs' %}" class="hr-panel-link">Open run centre →</a>
+                </div>
+                <div class="hr-panel-body">
+                    {% if latest_run %}
+                    <div class="hr-run-title-row">
+                        <div>
+                            <h2 class="hr-run-title">{{ latest_run.name }}</h2>
+                            <div class="hr-run-period">
+                                <span class="hr-badge {% if latest_run.is_closed %}grey{% else %}green{% endif %}">{% if latest_run.is_closed %}Closed{% else %}Open{% endif %}</span>
+                                {{ latest_run.start_date|date:"M j, Y" }} – {{ latest_run.end_date|date:"M j, Y" }}
+                            </div>
+                        </div>
+                        <a href="{% url 'payroll_run_detail' latest_run.pk %}" class="hr-panel-link">View run →</a>
+                    </div>
+
+                    <div class="hr-run-steps" aria-label="Payroll run progress">
+                        <div class="hr-run-step done">
+                            <span class="hr-step-dot">✓</span>
+                            <b>Created</b>
+                            <small>{{ latest_run.start_date|date:"M j" }}</small>
+                        </div>
+                        <div class="hr-run-step {% if latest_run_record_count %}done{% else %}active{% endif %}">
+                            <span class="hr-step-dot">{% if latest_run_record_count %}✓{% else %}2{% endif %}</span>
+                            <b>Review payslips</b>
+                            <small>{{ latest_run_record_count }} payslip{{ latest_run_record_count|pluralize }}</small>
+                        </div>
+                        <div class="hr-run-step {% if latest_run_record_count and latest_run_paid_count == latest_run_record_count %}done{% elif latest_run_paid_count %}active{% endif %}">
+                            <span class="hr-step-dot">3</span>
+                            <b>Mark paid</b>
+                            <small>{{ latest_run_paid_count }} of {{ latest_run_record_count }}</small>
+                        </div>
+                        <div class="hr-run-step {% if latest_run.is_closed %}done{% else %}active{% endif %}">
+                            <span class="hr-step-dot">4</span>
+                            <b>Close</b>
+                            <small>{% if latest_run.is_closed %}Locked{% else %}Open{% endif %}</small>
+                        </div>
+                    </div>
+
+                    <div class="hr-run-stats">
+                        <div class="hr-run-stat">
+                            <span>Net payroll in this run</span>
+                            <strong>KES {{ latest_run_net|floatformat:0 }}</strong>
+                        </div>
+                        <div class="hr-run-stat">
+                            <span>Payslips</span>
+                            <strong>{{ latest_run_record_count }}</strong>
+                        </div>
+                        <div class="hr-run-stat">
+                            <span>Paid</span>
+                            <strong>{{ latest_run_paid_count }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="hr-run-progress">
+                        <div class="hr-progress"><span style="width:{{ latest_run_paid_pct }}%;"></span></div>
+                        <div class="hr-progress-meta">
+                            <span>{{ latest_run_paid_pct }}% paid · {{ latest_run_pending_count }} still pending</span>
+                            <span>Gross KES {{ latest_run_gross|floatformat:0 }}</span>
+                        </div>
+                    </div>
+
+                    <div class="hr-run-actions">
+                        <a href="{% url 'payroll_run_detail' latest_run.pk %}" class="hr-btn primary small">Review payslips</a>
+                        <a href="{% url 'payroll_run_edit' latest_run.pk %}" class="hr-btn small">Edit dates</a>
+                        <a href="{% url 'payroll_reports' %}" class="hr-btn small">Reports</a>
+                    </div>
+                    {% else %}
+                    <div class="hr-empty hr-run-empty">
+                        <strong>No payroll run yet</strong>
+                        Create a run to snapshot active contracts and generate payslips.
+                        <div class="hr-run-actions" style="justify-content:center;margin-top:12px;">
+                            <a href="{% url 'payroll_runs' %}" class="hr-btn primary small">Create payroll run</a>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="hr-panel hr-register-panel">
+                <div class="hr-panel-head">
+                    <div>
+                        <div class="hr-panel-title"><span class="dot" style="background:#3f7d6a;box-shadow:0 0 0 4px #e8f0e9;"></span> Payroll run register</div>
+                        <div class="hr-panel-sub">Create, review, close and audit every payroll cycle</div>
+                    </div>
+                    <a href="{% url 'payroll_runs' %}" class="hr-panel-link">All runs →</a>
+                </div>
+                <div class="hr-table-wrap">
+                    <table class="hr-table hr-register-table">
+                        <thead><tr><th>Name</th><th>Starting date</th><th>Ending date</th><th>Staff</th><th>Net pay</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                            {% if latest_run %}
+                            <tr>
+                                <td class="strong">{{ latest_run.name }} <span class="hr-badge blue">Latest run</span></td>
+                                <td>{{ latest_run.start_date|date:"Y-m-d" }}</td>
+                                <td>{{ latest_run.end_date|date:"Y-m-d" }}</td>
+                                <td>{{ latest_run_record_count }}</td>
+                                <td class="strong">KES {{ latest_run_net|floatformat:0 }}</td>
+                                <td>{% if latest_run.is_closed %}<span class="hr-badge grey">Closed</span>{% else %}<span class="hr-badge green">Open</span>{% endif %}</td>
+                                <td><a href="{% url 'payroll_run_detail' latest_run.pk %}" class="hr-btn small">Open</a></td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7"><div class="hr-empty"><strong>No runs recorded</strong>Your first payroll run will appear here.</div></td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="hr-panel hr-latest-panel">
+                <div class="hr-panel-head">
+                    <div>
+                        <div class="hr-panel-title"><span class="dot" style="background:#0f766e;"></span> Latest payslips</div>
+                        <div class="hr-panel-sub">Most recent payroll records for your school</div>
+                    </div>
+                    <a href="#tab-payroll" class="hr-panel-link">All payroll records →</a>
+                </div>
+                <div class="hr-table-wrap">
+                    <table class="hr-table">
+                        <thead><tr><th>Staff</th><th>Period</th><th>Net pay</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                            {% for pr in payroll_records|slice:":5" %}
+                            <tr>
+                                <td class="strong">{{ pr.user.get_full_name|default:pr.user.username }}</td>
+                                <td>{{ pr.month }}/{{ pr.year }}</td>
+                                <td class="strong">KES {{ pr.net_salary|floatformat:0 }}</td>
+                                <td>{% if pr.is_paid %}<span class="hr-badge green">Paid</span>{% else %}<span class="hr-badge amber">Pending</span>{% endif %}</td>
+                                <td><a href="{% url 'payslip_view' pr.id %}" class="hr-btn small" target="_blank">Payslip</a></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5"><div class="hr-empty"><strong>No payslips yet</strong>Generate the first payslip to see it here.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <aside class="hr-dash-side">
+            <section class="hr-panel hr-glance-panel">
+                <div class="hr-panel-head">
+                    <div>
+                        <div class="hr-panel-title"><span class="dot" style="background:#3f7d6a;box-shadow:0 0 0 4px #e8f0e9;"></span> Payroll at a glance</div>
+                        <div class="hr-panel-sub">{{ current_month_name }} {{ current_year }}</div>
+                    </div>
+                    <a href="{% url 'payroll_reports' %}" class="hr-panel-link">Monthly report →</a>
+                </div>
+                <div class="hr-panel-body">
+                    <div class="hr-glance-label">Gross payroll this month</div>
+                    <div class="hr-money"><small>KES</small>{{ payroll_month_gross|floatformat:0 }}</div>
+                    <div class="hr-glance-row">
+                        <span>Payslips marked paid</span>
+                        <b>{{ payroll_month_paid }} / {{ payroll_month_count }}</b>
+                    </div>
+                    <div class="hr-progress"><span style="width:{{ payroll_paid_pct }}%;"></span></div>
+                    <div class="hr-glance-row">
+                        <span>Run control status</span>
+                        <b>{{ payroll_run_open_count }} open · {{ payroll_run_closed_count }} closed</b>
+                    </div>
+                    <div class="hr-glance-row">
+                        <span>Net payroll</span>
+                        <b>KES {{ payroll_this_month|floatformat:0 }}</b>
+                    </div>
+                    <div class="hr-glance-row">
+                        <span>Deductions</span>
+                        <b>KES {{ payroll_month_deductions|floatformat:0 }}</b>
+                    </div>
+                </div>
+            </section>
+
+            <section class="hr-panel hr-attention-panel">
+                <div class="hr-panel-head">
+                    <div>
+                        <div class="hr-panel-title"><span class="dot" style="background:#b45309;box-shadow:0 0 0 4px #fff7e6;"></span> Needs attention</div>
+                        <div class="hr-panel-sub">Items that can hold up this payroll</div>
+                    </div>
+                    <span class="hr-badge amber">{{ pending_leaves }} leave</span>
+                </div>
+                <div class="hr-panel-body hr-attention-list">
+                    <a class="hr-attention-item warn" href="#tab-leaves">
+                        <span class="hr-attn-ic">⚠</span>
+                        <span><b>{{ pending_leaves }} leave request{{ pending_leaves|pluralize }} waiting</b><small>Approve or reject before closing the run.</small></span>
+                        <span class="hr-attn-arrow">→</span>
+                    </a>
+                    <a class="hr-attention-item info" href="#advances">
+                        <span class="hr-attn-ic">≈</span>
+                        <span><b>{{ pending_advance_count }} salary advance{{ pending_advance_count|pluralize }} pending</b><small>KES {{ pending_advance_total|floatformat:0 }} requested.</small></span>
+                        <span class="hr-attn-arrow">→</span>
+                    </a>
+                    <a class="hr-attention-item {% if latest_run and latest_run.is_closed %}ok{% else %}info{% endif %}" href="{% if latest_run %}{% url 'payroll_run_detail' latest_run.pk %}{% else %}{% url 'payroll_runs' %}{% endif %}">
+                        <span class="hr-attn-ic">◎</span>
+                        <span><b>{% if latest_run %}Run is {% if latest_run.is_closed %}closed{% else %}open{% endif %}{% else %}No payroll run yet{% endif %}</b><small>{% if latest_run %}Closing it locks every payslip in the run.{% else %}Create the first run for this school.{% endif %}</small></span>
+                        <span class="hr-attn-arrow">→</span>
+                    </a>
+                    <a class="hr-attention-item info" href="#statutory">
+                        <span class="hr-attn-ic">⚖</span>
+                        <span><b>Statutory deductions</b><small>PAYE, NHIF and NSSF are entered by hand. Confirm them before closing.</small></span>
+                        <span class="hr-attn-arrow">→</span>
+                    </a>
+                </div>
+            </section>
+
+            <section class="hr-panel hr-calc-panel">
+                <div class="hr-panel-head">
+                    <div>
+                        <div class="hr-panel-title"><span class="dot" style="background:#3f7d6a;"></span> How payroll is calculated</div>
+                    </div>
+                </div>
+                <div class="hr-panel-body">
+                    <div class="hr-formula">
+                        <div><span>Gross</span><b>basic + house + transport + medical + other allowances</b></div>
+                        <div><span>Deductions</span><b>NHIF + NSSF + PAYE + SACCO loan + other</b></div>
+                        <div><span>Net</span><b>gross − deductions</b></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="hr-panel hr-queue-panel">
+                <div class="hr-panel-head">
+                    <div>
+                        <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Work queue</div>
+                        <div class="hr-panel-sub">Jump straight to the work</div>
+                    </div>
+                </div>
+                <div class="hr-panel-body hr-workqueue">
+                    <a href="#tab-leaves"><span class="hr-workqueue-ic">◷</span><span><b>Leave management</b><small>{{ pending_leaves }} waiting for approval</small></span><span>→</span></a>
+                    <a href="#advances"><span class="hr-workqueue-ic">≈</span><span><b>Salary advances</b><small>{{ pending_advance_count }} pending · {{ approved_advance_count }} approved</small></span><span>→</span></a>
+                    <a href="{% url 'hr_performance_reviews' %}"><span class="hr-workqueue-ic">☆</span><span><b>Performance reviews</b><small>Open the review workspace</small></span><span>→</span></a>
+                    <a href="{% url 'hr_feedback_inbox' %}"><span class="hr-workqueue-ic">✉</span><span><b>Suggestions &amp; feedback</b><small>{% if feedback_stats %}{{ feedback_stats.new|default:0 }} new item{{ feedback_stats.new|default:0|pluralize }}{% else %}Open the HR inbox{% endif %}</small></span><span>→</span></a>
+                </div>
+            </section>
+        </aside>
+    </div>
+
+    <div class="hr-grid equal">
+        <section class="hr-panel">
+            <div class="hr-panel-head">
+                <div>
+                    <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Workforce mix</div>
+                    <div class="hr-panel-sub">Staff by role</div>
+                </div>
+                <a href="{% url 'staff_management' %}" class="hr-panel-link">View all →</a>
+            </div>
+            <div class="hr-panel-body">
+                {% if role_breakdown %}
+                <div class="hr-breakdown">
+                    {% for row in role_breakdown %}
+                    <div class="hr-breakdown-row">
+                        <span class="hr-breakdown-label">{{ row.label }}</span>
+                        <span class="hr-progress"><span style="width:{{ row.pct }}%;"></span></span>
+                        <span class="hr-breakdown-count">{{ row.count }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="hr-empty">
+                    <strong>No staff yet</strong>
+                    Add staff or sync teachers to see the workforce mix.
+                </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="hr-panel">
+            <div class="hr-panel-head">
+                <div>
+                    <div class="hr-panel-title"><span class="dot" style="background:#6d28d9;box-shadow:0 0 0 4px #f3edff;"></span> Department coverage</div>
+                    <div class="hr-panel-sub">Active contracts by department</div>
+                </div>
+                <a href="#departments" class="hr-panel-link">Manage →</a>
+            </div>
+            <div class="hr-panel-body">
+                {% if department_breakdown %}
+                <div class="hr-breakdown">
+                    {% for row in department_breakdown %}
+                    <div class="hr-breakdown-row">
+                        <span class="hr-breakdown-label">{{ row.label }}</span>
+                        <span class="hr-progress blue"><span style="width:{{ row.pct }}%;"></span></span>
+                        <span class="hr-breakdown-count">{{ row.count }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="hr-empty">
+                    <strong>No department data</strong>
+                    Add contracts with departments to build this view.
+                </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <section class="hr-panel hr-approval-panel" style="margin-bottom:15px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#b45309;box-shadow:0 0 0 4px #fff7e6;"></span> Leave approvals</div>
+                <div class="hr-panel-sub">Decide requests without leaving the dashboard</div>
+            </div>
+            <a href="#tab-leaves" class="hr-panel-link">All leave requests →</a>
+        </div>
+        <div class="hr-approval-body">
+            <div class="hr-list hr-approval-list">
+                {% for lr in pending_leave_list %}
+                <div class="hr-list-item">
+                    <div class="hr-avatar amber">{{ lr.user.first_name|first|default:"S" }}</div>
+                    <div class="hr-list-copy">
+                        <strong>{{ lr.user.get_full_name|default:lr.user.username }}</strong>
+                        <small>{{ lr.get_leave_type_display }} · {{ lr.start_date|date:"M j" }}–{{ lr.end_date|date:"M j" }} · {{ lr.days_count }} day{{ lr.days_count|pluralize }}</small>
+                    </div>
+                    <div class="hr-list-actions">
+                        <form method="post" action="{% url 'approve_leave' lr.id %}">{% csrf_token %}<button class="hr-btn small primary" title="Approve leave">✓</button></form>
+                        <button type="button" class="hr-btn small danger" title="Reject leave" onclick="openRejectLeave('{% url 'reject_leave' lr.id %}')">✕</button>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="hr-empty"><strong>No leave waiting</strong>All leave requests have been reviewed.</div>
+                {% endfor %}
+            </div>
+            <div class="hr-advance-mini">
+                <div class="hr-panel-sub" style="margin:0;color:#526477;font-weight:800;">Salary advances</div>
+                <div class="hr-advance-mini-value">{{ pending_advance_count }}</div>
+                <div class="hr-advance-mini-copy">pending · KES {{ pending_advance_total|floatformat:0 }}</div>
+                <a href="#advances" class="hr-btn small">Review advances</a>
+            </div>
+        </div>
+    </section>
+
+    <div class="hr-section-nav">
+        <a href="#tab-contracts">Contracts</a>
+        <a href="#tab-leaves">Leave</a>
+        <a href="#tab-payroll">Payroll records</a>
+        <a href="#advances">Salary advances</a>
+        <a href="#departments">Departments</a>
+        <a href="#biometric">Biometric attendance</a>
+    </div>
+
+    <!-- Contracts -->
+    <section id="tab-contracts" class="hr-panel hr-anchor" style="margin-bottom:15px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot"></span> Staff contracts</div>
+                <div class="hr-panel-sub">{{ contracts_total }} contract{{ contracts_total|pluralize }} on record</div>
+            </div>
+            <button type="button" class="hr-btn primary" onclick="openModal('addContractModal')">+ Add contract</button>
+        </div>
+        <div class="hr-table-wrap">
+            <table class="hr-table">
+                <thead>
+                    <tr>
+                        <th>#</th><th>Staff member</th><th>TSC no.</th><th>Payroll no.</th><th>Job title</th>
+                        <th>Department</th><th>Type</th><th>Basic salary</th><th>Start date</th><th>End date</th><th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in contracts %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td class="strong">{{ c.user.get_full_name|default:c.user.username }}</td>
+                        <td>{{ c.tsc_number|default:"—" }}</td>
+                        <td>{{ c.payroll_number|default:"—" }}</td>
+                        <td>{{ c.job_title|default:"—" }}</td>
+                        <td>{{ c.department|default:"—" }}</td>
+                        <td>{{ c.get_contract_type_display }}</td>
+                        <td>KES {{ c.basic_salary|floatformat:0 }}</td>
+                        <td>{{ c.start_date|date:"M j, Y" }}</td>
+                        <td>{{ c.end_date|date:"M j, Y"|default:"—" }}</td>
+                        <td>{% if c.is_active %}<span class="hr-badge green">Active</span>{% else %}<span class="hr-badge rose">Ended</span>{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="11"><div class="hr-empty"><strong>No contracts yet</strong>Add the first staff contract above.</div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if contracts_total > contracts|length %}
+        <div class="hr-table-foot">Showing the {{ contracts|length }} most recent of {{ contracts_total }} contracts.</div>
+        {% endif %}
+    </section>
+
+    <!-- Leave -->
+    <section id="tab-leaves" class="hr-panel hr-anchor" style="margin-bottom:15px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#b45309;box-shadow:0 0 0 4px #fff7e6;"></span> Leave requests</div>
+                <div class="hr-panel-sub">{{ leave_total }} request{{ leave_total|pluralize }} on record · {{ pending_leaves }} pending</div>
+            </div>
+            <button type="button" class="hr-btn" onclick="openModal('addLeaveModal')">+ New leave request</button>
+        </div>
+        <div class="hr-table-wrap">
+            <table class="hr-table">
+                <thead>
+                    <tr><th>#</th><th>Staff</th><th>TSC no.</th><th>Payroll no.</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for lr in leave_requests %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td class="strong">{{ lr.user.get_full_name|default:lr.user.username }}</td>
+                        <td>{{ lr.tsc_number|default:"—" }}</td>
+                        <td>{{ lr.payroll_number|default:"—" }}</td>
+                        <td>{{ lr.get_leave_type_display }}</td>
+                        <td>{{ lr.start_date|date:"M j, Y" }}</td>
+                        <td>{{ lr.end_date|date:"M j, Y" }}</td>
+                        <td>{{ lr.days_count }}</td>
+                        <td style="max-width:180px;">{{ lr.reason|truncatechars:60 }}</td>
+                        <td>
+                            {% if lr.status == "pending" %}<span class="hr-badge amber">Pending</span>
+                            {% elif lr.status == "approved" %}<span class="hr-badge green">Approved</span>
+                            {% elif lr.status == "rejected" %}<span class="hr-badge rose">Rejected</span>
+                            {% else %}<span class="hr-badge grey">Cancelled</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if lr.status == "pending" %}
+                            <div class="actions-cell">
+                                <form method="post" action="{% url 'approve_leave' lr.id %}">{% csrf_token %}<button class="hr-btn small primary">✓</button></form>
+                                <button type="button" class="hr-btn small danger" onclick="openRejectLeave('{% url 'reject_leave' lr.id %}')">✕</button>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="11"><div class="hr-empty"><strong>No leave requests</strong>Teacher and staff leave will appear here.</div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if leave_total > leave_requests|length %}
+        <div class="hr-table-foot">Showing the {{ leave_requests|length }} most recent of {{ leave_total }} leave requests.</div>
+        {% endif %}
+    </section>
+
+    <!-- Payroll records -->
+    <div id="benefits" class="hr-anchor"></div>
+    <div id="statutory" class="hr-anchor"></div>
+    <section id="tab-payroll" class="hr-panel hr-anchor" style="margin-bottom:15px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#0f766e;"></span> Payroll records</div>
+                <div class="hr-panel-sub">{{ payroll_total }} record{{ payroll_total|pluralize }} · earnings, benefits and statutory deductions</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a class="hr-btn small" href="{% url 'payroll_reports' %}">Reports</a>
+                <button type="button" class="hr-btn primary" onclick="openModal('addPayrollModal')">+ Generate payslip</button>
+            </div>
+        </div>
+        <div class="hr-table-wrap">
+            <table class="hr-table">
+                <thead>
+                    <tr><th>#</th><th>Staff</th><th>TSC no.</th><th>Payroll no.</th><th>Period</th><th>Gross</th><th>Deductions</th><th>Net pay</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for pr in payroll_records %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td class="strong">{{ pr.user.get_full_name|default:pr.user.username }}</td>
+                        <td>{{ pr.tsc_number|default:"—" }}</td>
+                        <td>{{ pr.payroll_number|default:"—" }}</td>
+                        <td>{{ pr.month }}/{{ pr.year }}</td>
+                        <td>KES {{ pr.gross_salary|floatformat:0 }}</td>
+                        <td>KES {{ pr.total_deductions|floatformat:0 }}</td>
+                        <td class="strong">KES {{ pr.net_salary|floatformat:0 }}</td>
+                        <td>{% if pr.is_paid %}<span class="hr-badge green">Paid</span>{% else %}<span class="hr-badge amber">Pending</span>{% endif %}</td>
+                        <td>
+                            <div class="actions-cell">
+                                <a href="{% url 'payslip_view' pr.id %}" class="hr-btn small" target="_blank">Payslip</a>
+                                {% if not pr.is_paid %}
+                                <form method="post" action="{% url 'mark_payroll_paid' pr.id %}">
+                                    {% csrf_token %}<button class="hr-btn small primary">Mark paid</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10"><div class="hr-empty"><strong>No payroll records</strong>Generate a payslip or create a payroll run.</div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if payroll_total > payroll_records|length %}
+        <div class="hr-table-foot">Showing the {{ payroll_records|length }} most recent of {{ payroll_total }} payroll records.</div>
+        {% endif %}
+    </section>
+
+    <div class="hr-grid equal">
+        <!-- Salary advances -->
+        <section id="advances" class="hr-panel hr-anchor">
+            <div class="hr-panel-head">
+                <div>
+                    <div class="hr-panel-title"><span class="dot" style="background:#6d28d9;box-shadow:0 0 0 4px #f3edff;"></span> Salary advances</div>
+                    <div class="hr-panel-sub">{{ pending_advance_count }} pending · {{ approved_advance_count }} approved</div>
+                </div>
+            </div>
+            <div class="hr-panel-body">
+                <form method="post" action="{% url 'salary_advance_add' %}" class="hr-form">
+                    {% csrf_token %}
+                    <div class="hr-field">
+                        <label>Staff</label>
+                        <select name="staff_id" required>
+                            <option value="">Select staff</option>
+                            {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="hr-field" style="max-width:115px;">
+                        <label>Amount (KES)</label>
+                        <input name="amount" type="number" step="0.01" min="1" required>
+                    </div>
+                    <div class="hr-field" style="max-width:90px;">
+                        <label>Instalments</label>
+                        <input name="installments" type="number" min="1" value="1">
+                    </div>
+                    <div class="hr-field grow">
+                        <label>Reason</label>
+                        <input name="reason" placeholder="Optional">
+                    </div>
+                    <button type="submit" class="hr-btn primary">Record</button>
+                </form>
+                <div class="hr-table-wrap">
+                    <table class="hr-table">
+                        <thead><tr><th>Staff</th><th>Amount</th><th>Inst.</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            {% for adv in advances %}
+                            <tr>
+                                <td class="strong">{{ adv.user.get_full_name|default:adv.user.username }}</td>
+                                <td>KES {{ adv.amount|floatformat:0 }}</td>
+                                <td>{{ adv.installments }}</td>
+                                <td>
+                                    {% if adv.status == "pending" %}<span class="hr-badge amber">Pending</span>
+                                    {% elif adv.status == "approved" %}<span class="hr-badge green">Approved</span>
+                                    {% elif adv.status == "repaid" %}<span class="hr-badge blue">Repaid</span>
+                                    {% else %}<span class="hr-badge rose">Rejected</span>{% endif %}
+                                </td>
+                                <td>
+                                    <div class="actions-cell">
+                                        {% if adv.status == "pending" %}
+                                        <form method="post" action="{% url 'salary_advance_decide' adv.id %}">{% csrf_token %}<input type="hidden" name="decision" value="approved"><button class="hr-btn small primary">✓</button></form>
+                                        <form method="post" action="{% url 'salary_advance_decide' adv.id %}">{% csrf_token %}<input type="hidden" name="decision" value="rejected"><button class="hr-btn small danger">✕</button></form>
+                                        {% elif adv.status == "approved" %}
+                                        <form method="post" action="{% url 'salary_advance_decide' adv.id %}">{% csrf_token %}<input type="hidden" name="decision" value="repaid"><button class="hr-btn small">Repaid</button></form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5"><div class="hr-empty"><strong>No advances</strong>Record a staff salary advance above.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Departments -->
+        <section id="departments" class="hr-panel hr-anchor">
+            <div class="hr-panel-head">
+                <div>
+                    <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Departments</div>
+                    <div class="hr-panel-sub">{{ department_count }} department{{ department_count|pluralize }}</div>
+                </div>
+            </div>
+            <div class="hr-panel-body">
+                <form method="post" action="{% url 'department_add' %}" class="hr-form">
+                    {% csrf_token %}
+                    <div class="hr-field grow">
+                        <label>Department name</label>
+                        <input name="name" required placeholder="e.g. Science">
+                    </div>
+                    <div class="hr-field">
+                        <label>Head</label>
+                        <select name="head_id">
+                            <option value="">Optional</option>
+                            {% for u in staff_user_choices %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="hr-field grow">
+                        <label>Description</label>
+                        <input name="description" placeholder="Optional">
+                    </div>
+                    <button type="submit" class="hr-btn primary">Add</button>
+                </form>
+                <div class="hr-table-wrap">
+                    <table class="hr-table">
+                        <thead><tr><th>Department</th><th>Head</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            {% for dep in departments %}
+                            <tr>
+                                <td>
+                                    <div class="strong">{{ dep.name }}</div>
+                                    {% if dep.description %}<div style="color:#8a98a5;font-size:9.5px;margin-top:2px;">{{ dep.description|truncatechars:42 }}</div>{% endif %}
+                                </td>
+                                <td>{% if dep.head %}{{ dep.head.get_full_name|default:dep.head.username }}{% else %}—{% endif %}</td>
+                                <td>{% if dep.is_active %}<span class="hr-badge green">Active</span>{% else %}<span class="hr-badge grey">Off</span>{% endif %}</td>
+                                <td>
+                                    <form method="post" action="{% url 'department_delete' dep.id %}" onsubmit="return confirm('Delete department &quot;{{ dep.name|escapejs }}&quot;?');">
+                                        {% csrf_token %}<button class="hr-btn small danger">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4"><div class="hr-empty"><strong>No departments</strong>Create your first department above.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Biometric -->
+    <section id="biometric" class="hr-panel hr-anchor" style="margin-top:15px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#be123c;box-shadow:0 0 0 4px #fff1f2;"></span> Biometric attendance</div>
+                <div class="hr-panel-sub">Import staff clock-in and clock-out scans</div>
+            </div>
+        </div>
+        <div class="hr-panel-body">
+            <form method="post" action="{% url 'biometric_import' %}" enctype="multipart/form-data" class="hr-form">
+                {% csrf_token %}
+                <div class="hr-field grow">
+                    <label>CSV file · staff_email, direction, scanned_at</label>
+                    <input type="file" name="csv_file" accept=".csv" required>
+                </div>
+                <button type="submit" class="hr-btn primary">Import scans</button>
+            </form>
+            <div class="hr-table-wrap">
+                <table class="hr-table">
+                    <thead><tr><th>Staff</th><th>Direction</th><th>Scanned at</th><th>Device</th></tr></thead>
+                    <tbody>
+                        {% for scan in biometric_scans %}
+                        <tr>
+                            <td class="strong">{{ scan.user.get_full_name|default:scan.user.username }}</td>
+                            <td>{% if scan.direction == "in" %}<span class="hr-badge green">Check-in</span>{% else %}<span class="hr-badge amber">Check-out</span>{% endif %}</td>
+                            <td>{{ scan.scanned_at|date:"M j, Y H:i" }}</td>
+                            <td>{{ scan.device_id|default:"—" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4"><div class="hr-empty"><strong>No scans imported</strong>Upload a biometric CSV to populate attendance.</div></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <div style="margin-top:18px;">
+        <a href="{% url 'school_admin_dashboard' %}" class="hr-btn">← Back to dashboard</a>
+    </div>
 </div>
+</main>
 </div>
 
-<!-- Biometric Attendance -->
-<div id="biometric" class="panel">
-<div class="card">
-  <div class="card-head"><span class="t"><span class="dot" style="background:#f43f5e;"></span>🖐 Biometric Attendance</span></div>
-  <form method="post" action="{% url 'biometric_import' %}" enctype="multipart/form-data" class="mini-form">
-    {% csrf_token %}
-    <div class="fld"><label>Import CSV (staff_email, direction, scanned_at)</label><input type="file" name="csv_file" accept=".csv" required></div>
-    <button type="submit" class="btn btn-primary">⬆ Import Scans</button>
-  </form>
-  <div class="tbl-wrap">
-  <table>
-    <thead><tr><th>Staff</th><th>Direction</th><th>Scanned At</th><th>Device</th></tr></thead>
-    <tbody>
-    {% for scan in biometric_scans %}
-    <tr>
-      <td style="font-weight:600;">{{ scan.user.get_full_name|default:scan.user.username }}</td>
-      <td>{% if scan.direction == "in" %}<span class="badge b-approved">Check-in</span>{% else %}<span class="badge b-pending">Check-out</span>{% endif %}</td>
-      <td>{{ scan.scanned_at|date:"M d, Y H:i" }}</td>
-      <td>{{ scan.device_id|default:"—" }}</td>
-    </tr>
-    {% empty %}
-    <tr><td colspan="4" style="padding:22px;color:#888;">No biometric scans imported yet.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-</div>
-</div>
-
-<a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
-</div>
-</div>
-</div>
-
-<!-- Add Contract Modal -->
+<!-- Add contract -->
 <div class="modal-bd" id="addContractModal">
 <div class="modal-box">
-  <h4 style="color:#1a3a4a;">📄 Add Staff Contract</h4>
-  <form method="post" action="{% url 'add_contract' %}">
-    {% csrf_token %}
-    <div class="form-row"><label>Staff Member *</label>
-      <select name="staff_id" required>
-        <option value="">— Select staff —</option>
-        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
-      </select>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>Contract Type</label>
-        <select name="contract_type">
-          <option value="permanent">Permanent</option><option value="temporary">Temporary</option>
-          <option value="contract">Fixed-Term</option><option value="probation">Probation</option>
-          <option value="volunteer">Volunteer</option>
-        </select>
-      </div>
-      <div class="form-row"><label>Basic Salary (KES) *</label><input name="basic_salary" type="number" step="0.01" required value="0"></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>Start Date *</label><input name="start_date" type="date" required></div>
-      <div class="form-row"><label>End Date</label><input name="end_date" type="date"></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>Job Title</label><input name="job_title"></div>
-      <div class="form-row"><label>Department</label><input name="department"></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>KRA PIN</label><input name="kra_pin"></div>
-      <div class="form-row"><label>NHIF No.</label><input name="nhif_number"></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>NSSF No.</label><input name="nssf_number"></div>
-      <div class="form-row"><label>Bank Account</label><input name="bank_account"></div>
-    </div>
-    <div class="form-row"><label>Bank Name</label><input name="bank_name"></div>
-    <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-secondary" onclick="closeModal('addContractModal')">Cancel</button>
-      <button type="submit" class="btn btn-success">Save Contract</button>
-    </div>
-  </form>
+    <h4>Add staff contract</h4>
+    <form method="post" action="{% url 'add_contract' %}">
+        {% csrf_token %}
+        <div class="form-row"><label>Staff member *</label>
+            <select name="staff_id" required>
+                <option value="">Select staff</option>
+                {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>Contract type</label>
+                <select name="contract_type">
+                    <option value="permanent">Permanent</option><option value="temporary">Temporary</option>
+                    <option value="contract">Fixed-term</option><option value="probation">Probation</option>
+                    <option value="volunteer">Volunteer</option>
+                </select>
+            </div>
+            <div class="form-row"><label>Basic salary (KES) *</label><input name="basic_salary" type="number" step="0.01" required value="0"></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>Start date *</label><input name="start_date" type="date" required></div>
+            <div class="form-row"><label>End date</label><input name="end_date" type="date"></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>Job title</label><input name="job_title"></div>
+            <div class="form-row"><label>Department</label><input name="department"></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>KRA PIN</label><input name="kra_pin"></div>
+            <div class="form-row"><label>NHIF no.</label><input name="nhif_number"></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>NSSF no.</label><input name="nssf_number"></div>
+            <div class="form-row"><label>Bank account</label><input name="bank_account"></div>
+        </div>
+        <div class="form-row"><label>Bank name</label><input name="bank_name"></div>
+        <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
+        <div class="modal-actions">
+            <button type="button" class="hr-btn" onclick="closeModal('addContractModal')">Cancel</button>
+            <button type="submit" class="hr-btn primary">Save contract</button>
+        </div>
+    </form>
 </div>
 </div>
 
-<!-- Add Leave Modal -->
+<!-- Add leave -->
 <div class="modal-bd" id="addLeaveModal">
 <div class="modal-box">
-  <h4 style="color:#1a3a4a;">🏖️ New Leave Request</h4>
-  <form method="post" action="{% url 'add_leave_request' %}">
-    {% csrf_token %}
-    <div class="form-row"><label>Staff Member *</label>
-      <select name="staff_id" required>
-        <option value="">— Select staff —</option>
-        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
-      </select>
-    </div>
-    <div class="form-row"><label>Leave Type *</label>
-      <select name="leave_type" required>
-        <option value="annual">Annual Leave</option>
-        <option value="sick">Sick Leave</option>
-        <option value="study">Study Leave</option>
-        <option value="compassionate">Compassionate Leave</option>
-        <option value="maternity">Maternity Leave</option>
-        <option value="paternity">Paternity Leave</option>
-        <option value="unpaid">Unpaid Leave</option>
-      </select>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>Start Date *</label><input name="start_date" type="date" required></div>
-      <div class="form-row"><label>End Date *</label><input name="end_date" type="date" required></div>
-    </div>
-    <div class="form-row"><label>Reason *</label><textarea name="reason" required placeholder="Reason for leave…"></textarea></div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-secondary" onclick="closeModal('addLeaveModal')">Cancel</button>
-      <button type="submit" class="btn btn-primary">Submit Request</button>
-    </div>
-  </form>
+    <h4>New leave request</h4>
+    <form method="post" action="{% url 'add_leave_request' %}">
+        {% csrf_token %}
+        <div class="form-row"><label>Staff member *</label>
+            <select name="staff_id" required>
+                <option value="">Select staff</option>
+                {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-row"><label>Leave type *</label>
+            <select name="leave_type" required>
+                <option value="annual">Annual leave</option><option value="sick">Sick leave</option>
+                <option value="study">Study leave</option><option value="compassionate">Compassionate leave</option>
+                <option value="maternity">Maternity leave</option><option value="paternity">Paternity leave</option>
+                <option value="unpaid">Unpaid leave</option>
+            </select>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>Start date *</label><input name="start_date" type="date" required></div>
+            <div class="form-row"><label>End date *</label><input name="end_date" type="date" required></div>
+        </div>
+        <div class="form-row"><label>Reason *</label><textarea name="reason" required placeholder="Reason for leave"></textarea></div>
+        <div class="modal-actions">
+            <button type="button" class="hr-btn" onclick="closeModal('addLeaveModal')">Cancel</button>
+            <button type="submit" class="hr-btn primary">Submit request</button>
+        </div>
+    </form>
 </div>
 </div>
 
-<!-- Generate Payroll Modal -->
+<!-- Generate payslip -->
 <div class="modal-bd" id="addPayrollModal">
 <div class="modal-box">
-  <h4 style="color:#1a3a4a;">💰 Generate Payslip</h4>
-  <form method="post" action="{% url 'generate_payroll' %}">
-    {% csrf_token %}
-    <div class="form-row"><label>Staff Member *</label>
-      <select name="staff_id" required>
-        <option value="">— Select staff —</option>
-        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
-      </select>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>Month *</label>
-        <select name="month" required>
-          {% for i in months %}<option value="{{ i.0 }}">{{ i.1 }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="form-row"><label>Year *</label><input name="year" type="number" value="{{ current_year }}" min="2020" required></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>Basic Salary (KES)</label><input name="basic_salary" type="number" step="0.01" value="0"></div>
-      <div class="form-row"><label>House Allowance</label><input name="house_allowance" type="number" step="0.01" value="0"></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>Transport Allow.</label><input name="transport_allow" type="number" step="0.01" value="0"></div>
-      <div class="form-row"><label>Medical Allow.</label><input name="medical_allowance" type="number" step="0.01" value="0"></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>NHIF</label><input name="nhif" type="number" step="0.01" value="0"></div>
-      <div class="form-row"><label>NSSF</label><input name="nssf" type="number" step="0.01" value="0"></div>
-    </div>
-    <div class="form-grid">
-      <div class="form-row"><label>PAYE</label><input name="paye" type="number" step="0.01" value="0"></div>
-      <div class="form-row"><label>SACCO / Loan</label><input name="sacco_loan" type="number" step="0.01" value="0"></div>
-    </div>
-    <div class="form-row"><label>Other Deductions</label><input name="other_deductions" type="number" step="0.01" value="0"></div>
-    <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-secondary" onclick="closeModal('addPayrollModal')">Cancel</button>
-      <button type="submit" class="btn btn-success">Generate</button>
-    </div>
-  </form>
+    <h4>Generate payslip</h4>
+    <form method="post" action="{% url 'generate_payroll' %}">
+        {% csrf_token %}
+        <div class="form-row"><label>Staff member *</label>
+            <select name="staff_id" required>
+                <option value="">Select staff</option>
+                {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>Month *</label>
+                <select name="month" required>{% for i in months %}<option value="{{ i.0 }}">{{ i.1 }}</option>{% endfor %}</select>
+            </div>
+            <div class="form-row"><label>Year *</label><input name="year" type="number" value="{{ current_year }}" min="2020" required></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>Basic salary (KES)</label><input name="basic_salary" type="number" step="0.01" value="0"></div>
+            <div class="form-row"><label>House allowance</label><input name="house_allowance" type="number" step="0.01" value="0"></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>Transport allowance</label><input name="transport_allow" type="number" step="0.01" value="0"></div>
+            <div class="form-row"><label>Medical allowance</label><input name="medical_allowance" type="number" step="0.01" value="0"></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>NHIF</label><input name="nhif" type="number" step="0.01" value="0"></div>
+            <div class="form-row"><label>NSSF</label><input name="nssf" type="number" step="0.01" value="0"></div>
+        </div>
+        <div class="form-grid">
+            <div class="form-row"><label>PAYE</label><input name="paye" type="number" step="0.01" value="0"></div>
+            <div class="form-row"><label>SACCO / loan</label><input name="sacco_loan" type="number" step="0.01" value="0"></div>
+        </div>
+        <div class="form-row"><label>Other deductions</label><input name="other_deductions" type="number" step="0.01" value="0"></div>
+        <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
+        <div class="modal-actions">
+            <button type="button" class="hr-btn" onclick="closeModal('addPayrollModal')">Cancel</button>
+            <button type="submit" class="hr-btn primary">Generate payslip</button>
+        </div>
+    </form>
 </div>
 </div>
 
-<!-- Reject Leave Modal -->
+<!-- Reject leave -->
 <div class="modal-bd" id="rejectLeaveModal">
 <div class="modal-box">
-  <h4 style="color:#dc3545;">✖ Reject Leave Request</h4>
-  <form method="post" id="rejectLeaveForm">
-    {% csrf_token %}
-    <div class="form-row"><label>Rejection Reason *</label>
-      <textarea name="rejection_reason" required placeholder="Reason for rejecting this leave…"></textarea>
-    </div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-secondary" onclick="closeModal('rejectLeaveModal')">Cancel</button>
-      <button type="submit" class="btn btn-danger">Reject</button>
-    </div>
-  </form>
+    <h4>Reject leave request</h4>
+    <form method="post" id="rejectLeaveForm">
+        {% csrf_token %}
+        <div class="form-row"><label>Rejection reason *</label><textarea name="rejection_reason" required placeholder="Explain why this request is being rejected"></textarea></div>
+        <div class="modal-actions">
+            <button type="button" class="hr-btn" onclick="closeModal('rejectLeaveModal')">Cancel</button>
+            <button type="submit" class="hr-btn danger">Reject request</button>
+        </div>
+    </form>
 </div>
 </div>
 
 <script>
-function showTab(name,btn){
-  // Anchor-jump panel reveal: all panels stay in the DOM; the requested one
-  // is scrolled into view. Sidebar links target these anchors.
-  const el = document.getElementById('tab-'+name);
-  if (el) el.scrollIntoView({behavior:'smooth'});
-}
-function openModal(id){document.getElementById(id).classList.add('open');}
-function closeModal(id){document.getElementById(id).classList.remove('open');}
-document.querySelectorAll('.modal-bd').forEach(m=>{
-  m.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');});
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-bd').forEach(function(m){
+    m.addEventListener('click', function(e){ if (e.target === this) this.classList.remove('open'); });
 });
-function openRejectLeave(pk){
-  document.getElementById('rejectLeaveForm').action='/hr/leave/'+pk+'/reject/';
-  openModal('rejectLeaveModal');
+function openRejectLeave(url){
+    document.getElementById('rejectLeaveForm').action = url;
+    openModal('rejectLeaveModal');
 }
-// Highlight the jump chip for the section in view (matches sub-sidebar anchors).
-(function(){
-  var ids=['tab-contracts','tab-leaves','tab-payroll','advances','departments','biometric'];
-  function mark(){
-    var best=null,bestTop=1e9;
-    ids.forEach(function(id){
-      var el=document.getElementById(id); if(!el)return;
-      var top=Math.abs(el.getBoundingClientRect().top-90);
-      if(top<bestTop){bestTop=top;best=id;}
-    });
-    document.querySelectorAll('.hr-jumps a').forEach(function(a){
-      a.style.background=(a.getAttribute('href')==='#'+best)?'#1e3a8a':'';
-      a.style.color=(a.getAttribute('href')==='#'+best)?'#fff':'';
-      a.style.borderColor=(a.getAttribute('href')==='#'+best)?'#1e3a8a':'';
-    });
-  }
-  window.addEventListener('scroll',mark,{passive:true}); mark();
-})();
 </script>
 {% endblock %}

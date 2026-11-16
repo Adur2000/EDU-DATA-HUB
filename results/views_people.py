@@ -20,6 +20,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .models import LearningMaterial, Result, Teacher
+from .task_presets import matched_task_labels, module_access_summary
 from .views import get_school
 
 
@@ -88,6 +89,7 @@ def teacher_detail(request, teacher_id):
             school=teacher.school, uploaded_by__email=teacher.email
         )
 
+    permission = getattr(teacher, "teacherpermission", None)
     context = {
         "teacher": teacher,
         "school": teacher.school,
@@ -96,5 +98,7 @@ def teacher_detail(request, teacher_id):
         "total_results": results.count(),
         "total_materials": materials.count(),
         "subjects": teacher.subjects.all(),
+        "module_access": module_access_summary(permission),
+        "task_labels": matched_task_labels(permission),
     }
     return render(request, "results/teacher_detail.html", context)

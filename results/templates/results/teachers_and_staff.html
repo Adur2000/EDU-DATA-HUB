@@ -216,6 +216,7 @@ tr:hover td{background:#f5f8fd;}
                                             data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
                                             data-payroll="{{ s.payroll_number|default:'—' }}"
                                             data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
+                                            data-modules="{{ s.module_access|default:'No additional module access' }}"
                                             onclick="openManage(this)">👤 {{ s.name }}</button>
                                     <div class="meta">
                                         {% if s.email %}📧 {{ s.email }}{% endif %}
@@ -352,6 +353,7 @@ tr:hover td{background:#f5f8fd;}
         <div class="summary-line"><span>TSC No.</span><span id="mTsc">—</span></div>
         <div class="summary-line"><span>Payroll No.</span><span id="mPayroll">—</span></div>
         <div class="summary-line"><span>Login Username</span><span id="mLogin">—</span></div>
+        <div class="summary-line"><span>🎯 Module access</span><span id="mModules">—</span></div>
         <div class="manage-btns">
             <button type="button" class="btn btn-primary" onclick="openEdit()">✏️ Edit</button>
             <button type="button" class="btn btn-danger" onclick="openDelete()">🗑️ Delete</button>
@@ -377,6 +379,16 @@ tr:hover td{background:#f5f8fd;}
                         <option value="{{ value }}">{{ label }}</option>
                     {% endfor %}
                 </select>
+            </div>
+            <div class="form-row">
+                <label>🎯 Additional task / module access</label>
+                <select name="task">
+                    <option value="">Keep current access</option>
+                    {% for value, label in task_choices %}
+                        {% if value %}<option value="{{ value }}">{{ label }}</option>{% endif %}
+                    {% endfor %}
+                </select>
+                <div class="file-hint">Choosing a task adds its modules to this person's dashboard. It never removes access they already have.</div>
             </div>
             <div class="form-grid">
                 <div class="form-row">
@@ -479,6 +491,7 @@ function openManage(btn){
     document.getElementById('mTsc').textContent = btn.dataset.tsc;
     document.getElementById('mPayroll').textContent = btn.dataset.payroll;
     document.getElementById('mLogin').textContent = btn.dataset.login || 'No login yet';
+    document.getElementById('mModules').textContent = btn.dataset.modules || 'No additional module access';
     document.getElementById('eUsername').value = btn.dataset.login || '';
     document.getElementById('dName').textContent = btn.dataset.name;
 

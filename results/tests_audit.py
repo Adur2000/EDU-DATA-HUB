@@ -2,10 +2,15 @@
 Unified audit tests: middleware stream, explicit events, Control Tower pages,
 permission-change signals.
 """
+from datetime import timedelta
+
 from django.test import TestCase, Client
 from django.urls import reverse
+from django.utils import timezone
 
-from results.models import AuditLog, School, User, ModulePermission, SchoolFeatureAccess
+from results.models import (
+    ActiveSession, AuditLog, School, User, ModulePermission, SchoolFeatureAccess,
+)
 
 
 class AuditTestDataMixin:
@@ -164,6 +169,72 @@ class ControlTowerAuditPagesTests(AuditTestDataMixin, TestCase):
         self.client.force_login(self.teacher)
         resp = self.client.get("/audit/")
         self.assertEqual(resp.status_code, 302)  # bounced to activity_log
+
+    def test_real_time_tracking_separates_online_and_offline_users(self):
+        online = User.objects.create_user(
+            username="live_online", password="pass12345", role="teacher",
+            school=self.school,
+        )
+        offline = User.objects.create_user(
+            username="live_offline", password="pass12345", role="admin",
+            school=self.school,
+        )
+        ActiveSession.objects.create(
+            user=online, session_key="live-online", module="documents",
+            path="/documents/",
+        )
+        stale = ActiveSession.objects.create(
+            user=offline, session_key="live-offline", module="transport",
+            path="/modules/transport/",
+        )
+        ActiveSession.objects.filter(pk=stale.pk).update(
+            last_activity=timezone.now() - timedelta(minutes=18),
+        )
+
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("activity_log"), {"tab": "live"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Real-time Tracking", body)
+        self.assertIn("Online now", body)
+        self.assertIn("live_online", body)
+        self.assertIn("live_offline", body)
+        self.assertIn("Upload Documents", body)
+        self.assertIn("Transport &amp; Fleet", body)
+        self.assertIn("Offline", body)
+
+    def test_real_time_tracking_json_refreshes_presence(self):
+        session = ActiveSession.objects.create(
+            user=self.teacher, session_key="live-json", module="documents",
+            path="/documents/",
+        )
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("activity_log_live"), {"q": "audit_teacher"})
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertTrue(payload["rows"])
+        self.assertEqual(payload["rows"][0]["username"], "audit_teacher")
+        self.assertTrue(payload["rows"][0]["is_online"])
+        self.assertGreaterEqual(payload["online_users"], 1)
+        self.assertEqual(payload["rows"][0]["module_label"], "Upload Documents")
+
+        filtered = self.client.get(reverse("activity_log_live"), {
+            "school": self.school.pk, "role": "teacher", "status": "online",
+        }).json()
+        self.assertEqual(filtered["total_rows"], 1)
+        self.assertEqual(filtered["rows"][0]["school"], "Audit Academy")
+        offline = self.client.get(reverse("activity_log_live"), {
+            "q": "audit_teacher", "status": "offline",
+        }).json()
+        self.assertEqual(offline["total_rows"], 0)
+
+        session.refresh_from_db()
+        self.assertTrue(session.is_online)
+
+    def test_live_tracking_is_control_tower_only(self):
+        self.client.force_login(self.teacher)
+        resp = self.client.get(reverse("activity_log_live"))
+        self.assertEqual(resp.status_code, 302)
 
     def test_overview_renders_with_kpis(self):
         self.client.force_login(self.ceo)

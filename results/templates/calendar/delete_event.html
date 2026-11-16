@@ -1,0 +1,28 @@
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
+<style>
+  .dx-wrap{max-width:540px;margin:0 auto;}
+  .dx-card{background:#fff;border:1px solid #fecaca;border-radius:14px;padding:22px;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .dx-card h2{margin:0 0 8px;color:#991b1b;font-size:1.25rem;}
+  .dx-card p{color:#475569;font-size:.9rem;line-height:1.6;}
+  .dx-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;}
+  .dx-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:8px;padding:9px 14px;font:inherit;font-size:.84rem;font-weight:700;text-decoration:none;cursor:pointer;}
+  .dx-btn.danger{background:#dc2626;color:#fff;}
+  .dx-btn.ghost{background:#fff;color:#0f172a;border-color:#cbd5e1;}
+</style>
+
+<div class="dx-wrap">
+  <div class="dx-card">
+    <h2>Delete school event?</h2>
+    <p><strong>{{ event.title }}</strong> on {{ event.event_date|date:"j F Y" }} will be removed from the school calendar. This cannot be undone.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="dx-actions">
+        <button class="dx-btn danger" type="submit">Delete event</button>
+        <a class="dx-btn ghost" href="{% url 'event_detail' event.id %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}{% endblock %}

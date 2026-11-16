@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Templates — Control Tower · EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <style>
   .tpl-banner{display:flex;align-items:flex-start;gap:10px;background:rgba(245,185,66,.12);
     border:1px solid rgba(245,185,66,.45);color:#f5d68a;border-radius:12px;
@@ -31,7 +31,7 @@
   .tpl-dl{margin-top:auto;}
 </style>
 </head>
-<body>
+<body class="ct-body">
 {% include "partials/ct_sidebar.html" with active="templates" %}
 
 <main class="ct-main">

@@ -242,12 +242,12 @@ class SportsModuleTests(TestCase):
         self.assertContains(resp, "Founders Day")
         self.assertNotContains(resp, "Rivals")
 
-    def test_legacy_calendar_redirects_to_unified(self):
+    def test_school_calendar_renders_school_events(self):
         resp = self.client.get("/calendar/")
-        self.assertEqual(resp.status_code, 302)
-        self.assertIn("/modules/sports/events/", resp.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "School Calendar")
 
-    def test_admin_sidebar_links_to_unified_calendar(self):
+    def test_admin_sidebar_links_to_school_calendar(self):
         from datetime import timedelta as _td
         from results.models import SchoolSubscription
         SchoolSubscription.objects.get_or_create(school=self.school, defaults={
@@ -257,9 +257,11 @@ class SportsModuleTests(TestCase):
         resp = self.client.get(reverse("dashboard"))
         body = resp.content.decode()
         self.assertContains(resp, "Calendar")
-        # The old module calendar page is retired: the sidebar opens the EduSport panel.
+        # The school-admin Calendar opens the school's own events calendar, not
+        # the Sports & Clubs page or the EduSport panel.
+        self.assertIn(f'href="{reverse("school_calendar")}"', body)
         self.assertNotIn('href="/modules/sports/events/"', body)
-        self.assertIn("panel=calendar", body)
+        self.assertNotIn("panel=calendar", body)
 
     # ---------------- Regression: student IDs unique per school -------------
     def test_student_id_unique_per_school(self):

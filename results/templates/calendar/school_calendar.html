@@ -1,46 +1,79 @@
-{% extends "base.html" %}
-{% block content %}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
 
-<h2>📅 School Calendar</h2>
+<style>
+  .sc-wrap{max-width:1180px;margin:0 auto;}
+  .sc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:16px;}
+  .sc-head h2{margin:0;color:#0f172a;font-size:1.35rem;letter-spacing:-.01em;}
+  .sc-head p{margin:5px 0 0;color:#64748b;font-size:.86rem;}
+  .sc-add{display:inline-flex;align-items:center;gap:7px;background:#1d4ed8;color:#fff;text-decoration:none;
+    border-radius:9px;padding:9px 14px;font-size:.84rem;font-weight:700;}
+  .sc-add:hover{background:#1e40af;}
+  .sc-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start;}
+  .sc-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  #calendar{min-height:620px;}
+  .sc-upcoming h3{margin:0 0 4px;color:#0f172a;font-size:.95rem;}
+  .sc-upcoming p{margin:0 0 10px;color:#64748b;font-size:.78rem;}
+  .sc-event{display:block;text-decoration:none;color:inherit;padding:10px 0;border-bottom:1px solid #eef2f7;}
+  .sc-event:last-child{border-bottom:0;}
+  .sc-event b{display:block;color:#0f172a;font-size:.84rem;}
+  .sc-event span{display:block;color:#64748b;font-size:.75rem;margin-top:2px;}
+  .sc-event:hover b{color:#1d4ed8;}
+  .sc-empty{color:#94a3b8;text-align:center;padding:20px 0;font-size:.82rem;}
+  .fc .fc-toolbar-title{font-size:1.05rem;color:#0f172a;}
+  .fc .fc-button-primary{background:#1d4ed8;border-color:#1d4ed8;}
+  .fc .fc-button-primary:hover{background:#1e40af;border-color:#1e40af;}
+  @media(max-width:900px){.sc-grid{grid-template-columns:1fr;}#calendar{min-height:520px;}}
+</style>
 
-{% if request.user.role == "admin" %}
-<div style="margin-bottom:10px;">
-    <a href="{% url 'add_event' %}" style="padding:10px 15px; background:green; color:white; text-decoration:none; border-radius:5px;">
-        ➕ Add Event
-    </a>
+<div class="sc-wrap">
+  <div class="sc-head">
+    <div>
+      <h2>📅 School Calendar</h2>
+      <p>School events, exams, meetings, holidays and activities in one calendar.</p>
+    </div>
+    {% if can_manage_events %}<a class="sc-add" href="{% url 'add_event' %}">＋ Add event</a>{% endif %}
+  </div>
+
+  <div class="sc-grid">
+    <div class="sc-card">
+      <div id="calendar"></div>
+    </div>
+    <aside class="sc-card sc-upcoming">
+      <h3>Upcoming events</h3>
+      <p>Dates shared with the whole school.</p>
+      {% for event in events|slice:":12" %}
+      <a class="sc-event" href="{% url 'event_detail' event.id %}">
+        <b>{{ event.title }}</b>
+        <span>{{ event.event_date|date:"d M Y" }}{% if event.description %} · {{ event.description|truncatechars:60 }}{% endif %}</span>
+      </a>
+      {% empty %}
+      <div class="sc-empty">No school events have been added yet.</div>
+      {% endfor %}
+    </aside>
+  </div>
 </div>
-{% endif %}
 
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css" rel="stylesheet">
-
-<div id="calendar" style="background:#fff; padding:10px; border-radius:10px; min-height:600px;"></div>
-
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-
     var calendarEl = document.getElementById('calendar');
-
+    if (!calendarEl || !window.FullCalendar) { return; }
     var calendar = new FullCalendar.Calendar(calendarEl, {
-
         initialView: 'dayGridMonth',
-
+        height: 'auto',
         events: {
-            url: '/calendar/events/',
+            url: "{% url 'calendar_events' %}",
             method: 'GET'
         },
-
-        height: 'auto',
-
-        eventClick: function(info) {
-            window.location.href = "/calendar/" + info.event.id + "/";
+        eventClick: function (info) {
+            info.jsEvent.preventDefault();
+            window.location.href = '/calendar/' + info.event.id + '/';
         }
-
     });
-
     calendar.render();
 });
 </script>
 
-{% endblock %}
+{% endblock %}{% endblock %}

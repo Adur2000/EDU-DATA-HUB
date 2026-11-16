@@ -9,6 +9,7 @@ Scoping goes through :func:`scoped`, which filters by the tenant organisation an
 (where the tenant is school-linked) the school. Nothing here trusts an id from
 the query string without re-checking it against that scope.
 """
+from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
@@ -686,26 +687,142 @@ def reports_panel(request, organisation, entitlements):
 
 @register("certificates", "Certification Centre", "🏅", "Performance")
 def certificates_panel(request, organisation, entitlements):
-    certificates = (scoped(Certificate, organisation).select_related("student")
-                    .order_by("-date")[:30])
-    rows = [
-        _row(item.student.name,
-             f"{item.get_certificate_type_display()} · {item.title}",
-             value=item.serial,
-             badge=item.date.strftime("%d %b %Y"))
-        for item in certificates
-    ]
-    return base(
+    """Full certification desk: issue, edit, preview, verify, revoke, trace."""
+    from results.models import Student
+
+    from .permissions import may_write
+
+    school = school_of(organisation)
+    all_certificates = scoped(Certificate, organisation).select_related(
+        "student", "issued_by", "revoked_by",
+    )
+    query = (request.GET.get("q") or "").strip()
+    category = (request.GET.get("category") or "").strip()
+    cert_type = (request.GET.get("type") or "").strip()
+    status = (request.GET.get("status") or "").strip()
+
+    certificates = all_certificates.order_by("-date", "-id")
+    if query:
+        certificates = certificates.filter(
+            Q(student__name__icontains=query)
+            | Q(title__icontains=query)
+            | Q(serial__icontains=query)
+            | Q(detail__icontains=query)
+        )
+    if category in dict(Certificate.CATEGORY_CHOICES):
+        certificates = certificates.filter(category=category)
+    if cert_type in dict(Certificate.CERT_TYPE_CHOICES):
+        certificates = certificates.filter(certificate_type=cert_type)
+    if status == "active":
+        certificates = certificates.filter(revoked_at__isnull=True)
+    elif status == "revoked":
+        certificates = certificates.filter(revoked_at__isnull=False)
+    else:
+        status = ""
+
+    page_obj = Paginator(certificates, 20).get_page(request.GET.get("page"))
+    active = all_certificates.filter(revoked_at__isnull=True)
+    students = (Student.objects.filter(school=school).order_by("name")
+                if school is not None else Student.objects.none())
+
+    activities = []
+    if school is not None:
+        for team in scoped(SportTeam, organisation).order_by("name")[:80]:
+            activities.append({"label": f"Team · {team.name}",
+                               "value": team.name, "category": "sports"})
+        for tournament in scoped(Tournament, organisation).order_by("name")[:50]:
+            activities.append({"label": f"Tournament · {tournament.name}",
+                               "value": tournament.name, "category": "sports"})
+        for event in scoped(CoCurricularEvent, organisation).order_by("-start_date")[:50]:
+            activities.append({"label": f"Event · {event.title}",
+                               "value": event.title, "category": "sports"})
+        for club in scoped(Club, organisation).order_by("name")[:50]:
+            activities.append({"label": f"Club · {club.name}",
+                               "value": club.name, "category": "clubs"})
+
+    from modules.sports.access import is_platform_staff
+
+    can_write = may_write(
+        getattr(request, "edusport_membership", None),
+        is_platform_staff(request.user)
+        or getattr(request, "_edusport_school_member", False),
+    )
+    recent_trail = organisation.audit_logs.filter(
+        action__startswith="certificate.",
+    ).select_related("actor")[:8]
+
+    # A real sample rendered by the same design engine as issued certificates,
+    # but inside the EduSport shell. The panel never sends people to the old
+    # Sports & Clubs preview page.
+    from types import SimpleNamespace
+
+    from modules.sports.views import certificate_design_context
+
+    sample_student = students.first()
+    preview_template = request.GET.get("preview_template", "institutional")
+    if preview_template not in dict(Certificate.TEMPLATE_CHOICES):
+        preview_template = "institutional"
+    preview_type = request.GET.get("preview_type", "participation")
+    if preview_type not in dict(Certificate.CERT_TYPE_CHOICES):
+        preview_type = "participation"
+    preview_category = request.GET.get("preview_category", "sports")
+    if preview_category not in dict(Certificate.CATEGORY_CHOICES):
+        preview_category = "sports"
+    sample_certificate = SimpleNamespace(
+        serial="EDH-SPT-2026-000000",
+        title=request.GET.get("preview_title") or "Inter-House Athletics 2026",
+        detail="Champion · 4x100m relay",
+        citation="",
+        signatory="",
+        template=preview_template,
+        date=timezone.localdate(),
+        category=preview_category,
+        certificate_type=preview_type,
+        heading_top="SPORTS" if preview_category != "clubs" else "CLUBS & SOCIETIES",
+        heading_main=Certificate.HEADING_WORDS.get(preview_type, "ACHIEVEMENT"),
+        is_participation=preview_type == "participation",
+        student=SimpleNamespace(name=sample_student.name if sample_student else "Amina Wanjiku"),
+        school=school,
+        issued_by=request.user,
+    )
+    preview_context = certificate_design_context(sample_certificate, request)
+
+    panel = base(
         request, organisation, entitlements,
         key="certificates", label="Certification Centre", icon="🏅", kicker="Performance",
         title="Certification Centre",
-        subtitle="Issue, verify and bulk-export certificates for this organisation.",
-        kpis=(_kpi("Issued", scoped(Certificate, organisation).count()),
-              _kpi("This year", scoped(Certificate, organisation).filter(
-                  date__year=timezone.localdate().year).count(), "green")),
-        sections=({"title": "Recent certificates", "rows": rows,
-                   "empty": "No certificates issued yet."},),
+        subtitle="Issue, edit, preview, verify, revoke and trace every certificate from one desk.",
+        kpis=(_kpi("Issued", active.count()),
+              _kpi("This year", active.filter(
+                  date__year=timezone.localdate().year).count(), "green"),
+              _kpi("Learners", active.values("student_id").distinct().count(), "blue"),
+              _kpi("Revoked", all_certificates.filter(revoked_at__isnull=False).count(),
+                   "red")),
+        template="edusport/panels/certificates.html",
     )
+    panel.update({
+        "certificate_page": page_obj,
+        "certificate_total": certificates.count(),
+        "students": students,
+        "activities": activities,
+        "cert_type_choices": Certificate.CERT_TYPE_CHOICES,
+        "template_choices": Certificate.TEMPLATE_CHOICES,
+        "category_choices": Certificate.CATEGORY_CHOICES,
+        "query": query,
+        "selected_category": category,
+        "selected_type": cert_type,
+        "selected_status": status,
+        "can_write": can_write,
+        "has_school": school is not None,
+        "today": timezone.localdate(),
+        "certificate_trail": recent_trail,
+        "preview": preview_context,
+        "sample_url": reverse("module_sports:certificate_sample"),
+        "verify_url_template": reverse(
+            "module_sports:verify_certificate", args=["__SERIAL__"],
+        ),
+    })
+    return panel
 
 
 # =========================================================

@@ -1,6 +1,19 @@
 {% extends "edusport/base_edusport.html" %}
 
 {% block es_content %}
+<style>
+  /* Control Tower launch of the EduSport console: same deep-teal executive
+     palette as the rest of the Control Tower, without changing EduSport's
+     own school-facing theme elsewhere. */
+  .es-scope{
+    --es-navy:#0b2b39; --es-navy-700:#0f766e; --es-navy-500:#0f766e;
+    --es-blue:#0f766e; --es-blue-700:#115e59; --es-blue-soft:#f0fdfa;
+    --es-emerald:#0f766e; --es-emerald-700:#115e59; --es-emerald-soft:#f0fdfa;
+    --es-bg:#f3f6fa; --es-surface:#ffffff; --es-surface-2:#f8fafc;
+    --es-line:#e2e8f0; --es-line-strong:#cbd5e1;
+    --es-ink:#0f172a; --es-body:#334155; --es-muted:#64748b;
+  }
+</style>
 <div class="es-head">
   <div>
     <p class="es-kicker">Control Tower</p>

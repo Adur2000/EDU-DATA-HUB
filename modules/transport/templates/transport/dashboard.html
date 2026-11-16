@@ -91,6 +91,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
     <a class="btn btn-primary" href="{% url 'module_transport:tracking_dashboard' %}">🛰 Live Tracking</a>
+    <a class="btn btn-info" href="{% url 'module_transport:approximate_tracking' %}">⏱ Approximate Tracker</a>
     {% if driver_profile %}
     <a class="btn btn-info" href="{% url 'module_transport:driver_tracking' %}">📍 Track My Bus</a>
     {% endif %}
@@ -214,7 +215,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       </td>
       <td><span class="badge b-{{ v.status }}">{{ v.get_status_display }}</span></td>
       <td>
-        <button class="btn btn-warning btn-sm" onclick="openEditVehicle({{ v.id }},'{{ v.registration_number }}','{{ v.make }}','{{ v.model }}','{{ v.year|default:'' }}','{{ v.color }}',{{ v.capacity }},'{{ v.fuel_type }}','{{ v.status }}','{{ v.odometer_km }}')">Edit</button>
+        <button class="btn btn-warning btn-sm" onclick="openEditVehicle({{ v.id }},'{{ v.registration_number }}','{{ v.make }}','{{ v.model }}','{{ v.year|default:'' }}','{{ v.color }}',{{ v.capacity }},'{{ v.fuel_type }}','{{ v.status }}','{{ v.odometer_km }}','{{ v.assigned_route_id|default:'' }}')">Edit</button>
         <form method="post" action="{% url 'module_transport:vehicle_delete' v.id %}" style="display:inline;" onsubmit="return confirm('Delete vehicle {{ v.registration_number }}?')">
           {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
         </form>
@@ -824,6 +825,13 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
         <option value="grounded">Grounded</option><option value="retired">Retired</option>
       </select>
     </div>
+    <div class="form-row"><label>Assigned Route</label>
+      <select name="assigned_route">
+        <option value="">— No route assigned —</option>
+        {% for r in routes %}<option value="{{ r.id }}">{{ r.route_name }}</option>{% endfor %}
+      </select>
+      <div style="font-size:8.5pt;color:#888;margin-top:3px;">Assign the route now so the live map and stop ETAs work from the first trip.</div>
+    </div>
     <div class="form-row-2">
       <div class="form-row"><label>Insurance Expiry</label><input name="insurance_expiry" type="date"></div>
       <div class="form-row"><label>NTSA Inspection Expiry</label><input name="ntsa_inspection_expiry" type="date"></div>
@@ -872,6 +880,12 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
           <option value="grounded">Grounded</option><option value="retired">Retired</option>
         </select>
       </div>
+    </div>
+    <div class="form-row"><label>Assigned Route</label>
+      <select name="assigned_route" id="ev_route">
+        <option value="">— No route assigned —</option>
+        {% for r in routes %}<option value="{{ r.id }}">{{ r.route_name }}</option>{% endfor %}
+      </select>
     </div>
     <div class="form-row"><label>Odometer (km)</label><input name="odometer_km" id="ev_odo" type="number" step="0.1"></div>
     <div class="form-row-2">
@@ -1363,7 +1377,7 @@ function filterTable(tableId, q) {
 }
 
 // ── Edit Vehicle ──────────────────────────────────────────────
-function openEditVehicle(id, reg, make, model, year, color, cap, fuel, status, odo) {
+function openEditVehicle(id, reg, make, model, year, color, cap, fuel, status, odo, routeId) {
   document.getElementById('editVehicleForm').action = `/modules/transport/vehicles/${id}/edit/`;
   document.getElementById('ev_reg').value = reg;
   document.getElementById('ev_make').value = make;
@@ -1374,6 +1388,7 @@ function openEditVehicle(id, reg, make, model, year, color, cap, fuel, status, o
   document.getElementById('ev_odo').value = odo;
   document.getElementById('ev_fuel').value = fuel;
   document.getElementById('ev_status').value = status;
+  document.getElementById('ev_route').value = routeId || '';
   openModal('editVehicleModal');
 }
 

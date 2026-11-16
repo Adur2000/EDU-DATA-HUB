@@ -23,6 +23,50 @@ class TaskPresetDefinitionTests(TestCase):
 
 
 class TaskPresetTests(TestCase):
+    def test_teacher_edit_shows_and_applies_additional_task(self):
+        from .models import Teacher
+
+        teacher = Teacher.objects.create(
+            school=self.school, full_name="Edit Teacher", email="edit@task.test",
+        )
+        TeacherPermission.objects.get_or_create(teacher=teacher)
+        response = self.client.get(reverse("edit_teacher", args=[teacher.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Additional task / module access")
+
+        response = self.client.post(reverse("edit_teacher", args=[teacher.id]), {
+            "full_name": "Edit Teacher", "email": "edit@task.test",
+            "tsc_number": "", "password": "", "subjects": [],
+            "task": "hr",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(TeacherPermission.objects.get(teacher=teacher).can_manage_hr)
+        self.assertTrue(
+            StaffPermission.objects.get(staff=teacher.staff_record).can_manage_hr
+        )
+
+    def test_staff_edit_applies_task_and_view_shows_module_access(self):
+        record = StaffRecord.objects.create(
+            school=self.school, name="Transport Staff", role="Support Staff",
+            email="transport@task.test",
+        )
+        StaffPermission.objects.get_or_create(staff=record)
+        response = self.client.post(reverse("edit_staff", args=[record.pk]), {
+            "name": record.name, "role": record.role,
+            "email": record.email, "phone": "", "national_id": "",
+            "payroll_number": "", "task": "transport",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            StaffPermission.objects.get(staff=record).can_access_transport
+        )
+
+        response = self.client.get(reverse("teachers_and_staff"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Transport &amp; Fleet")
+        self.assertContains(response, "Additional task / module access")
+
+
     def setUp(self):
         self.school = School.objects.create(name="Task Academy", code="TASK1")
         SchoolSubscription.objects.update_or_create(
@@ -50,10 +94,28 @@ class TaskPresetTests(TestCase):
         self.assertTrue(perm.can_upload_marks)
         self.assertTrue(perm.can_manage_exams)
         self.assertTrue(perm.can_manage_classes)
+        self.assertTrue(perm.can_access_curriculum)
         # The granted task is visible as portal navigation.
         labels = [i["label"] for i in portal_nav("teacher", teacher.user)]
         self.assertIn("Academic Hub", labels)
         self.assertIn("Marks Entry", labels)
+
+        # The academic task also unlocks Lesson Plans on the teacher portal.
+        teacher.user.must_change_password = False
+        teacher.user.save(update_fields=["must_change_password"])
+        self.client.force_login(teacher.user)
+        response = self.client.get(reverse("teacher_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        dashboard = response.content.decode()
+        self.assertNotIn("Lesson Plans 🔒", dashboard)
+        self.assertIn(reverse("module_curriculum:teacher_dashboard"), dashboard)
+
+        # A Control Tower switch still wins over a per-teacher grant.
+        from .models import SchoolFeatureAccess
+        SchoolFeatureAccess.objects.update_or_create(
+            school=self.school, defaults={"curriculum": False})
+        dashboard = self.client.get(reverse("teacher_dashboard")).content.decode()
+        self.assertIn("Lesson Plans 🔒", dashboard)
 
     def test_sports_teacher_task_grants_sports(self):
         self.client.post(reverse("add_teacher"), {

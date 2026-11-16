@@ -246,6 +246,38 @@ class OrchestratorCallbackTests(BillingTestBase):
         self.assertEqual(attempt.retry_count, 1)
         self.assertIsNotNone(attempt.next_retry_at)
 
+    def test_tuition_payment_unlocks_the_tuition_room_automatically(self):
+        """A paid tuition-only invoice activates the plan and writes the
+        product entitlement without a second manual Control Tower step."""
+        from modules.billing.services.payment_orchestrator import PaymentOrchestrator
+        from results.models import (SchoolFeatureAccess, TuitionEntitlement)
+
+        plan = SubscriptionPlan.objects.create(
+            name="Tuition Callback Plan", plan_type="tuition_callback",
+            price=Decimal("4500"), billing_cycle="term",
+            audience="tuition", tuition_tier="basic",
+            modules=["tuition"], is_active=True)
+        school = School.objects.create(
+            name="Paid Tuition Centre", tenant_mode="tuition_only")
+        invoice = SubscriptionInvoice.create_for(school=school, plan=plan)
+        attempt = PaymentAttempt.objects.create(
+            school=school, invoice=invoice, amount=invoice.amount,
+            status="pending", payment_method="mpesa_stk", provider="daraja",
+            idempotency_key="cb-tuition-1", provider_reference="ws_CO_TUITION_1")
+
+        PaymentOrchestrator.handle_callback(
+            "daraja", self._callback_payload(attempt))
+
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, "paid")
+        entitlement = TuitionEntitlement.objects.get(school=school)
+        self.assertEqual(entitlement.status, "active")
+        self.assertEqual(entitlement.plan, "basic")
+        self.assertTrue(entitlement.allows_access())
+        access = SchoolFeatureAccess.objects.get(school=school)
+        self.assertTrue(access.tuition)
+        self.assertFalse(access.students)
+
     def test_unmatched_reference_goes_to_pending_queue(self):
         from modules.billing.services.payment_orchestrator import PaymentOrchestrator
 
@@ -975,15 +1007,25 @@ class PlanEditorSyncTests(BillingTestBase):
         self.assertEqual(mid["school"].pk, self.school.pk)
         self.assertEqual(mid["invoice"].pk, invoice.pk)
 
-    def test_duplicate_price_same_cycle_fails_closed(self):
-        """Two active plans sharing price+billing_cycle would make PlanDetector
-        Layer 2 ambiguous — the save must be refused."""
+    def test_duplicate_price_fails_closed(self):
+        """Two active plans sharing a paid price would make PlanDetector
+        Layer 2 ambiguous — even across cycles, the save must be refused."""
         resp = self._post(plan_type="scaleup", name="Scale Up",
                           price="15000")  # same as the active custom plan
         self.assertEqual(resp.status_code, 302)
         self.assertFalse(
             SubscriptionPlan.objects.filter(plan_type="scaleup").exists(),
             "duplicate price+cycle save must not create the plan")
+
+        # A payment carries no billing cycle, so the same amount is still
+        # ambiguous on a different cycle and must also be refused.
+        cross_cycle = self._post(
+            plan_type="scaleup2", name="Scale Up Monthly",
+            price="15000", billing_cycle="monthly")
+        self.assertEqual(cross_cycle.status_code, 302)
+        self.assertFalse(
+            SubscriptionPlan.objects.filter(plan_type="scaleup2").exists(),
+            "duplicate price on another cycle must not create the plan")
 
         # Positive control: the same save with a unique price succeeds, so
         # the block above was specifically the price-uniqueness guard.

@@ -11,7 +11,7 @@ from .portal import portal_nav
 from .models import (
     School, SchoolClass, Subject, Student, Teacher, Exam, Result, Stream,
     Attendance, TeacherAttendance, LearningMaterial, MarkEntry, MarkEntryBatch,
-    ResultPublication, SchoolFeatureAccess, SchoolSubscription,
+    ResultPublication, SchoolEvent, SchoolFeatureAccess, SchoolSubscription,
 )
 
 User = get_user_model()
@@ -39,6 +39,89 @@ def make_teacher(school, user=None, name="Jane Doe", email=None):
         t.user = user
         t.save()
     return t
+
+
+class SchoolCalendarTests(TestCase):
+    """The Calendar sidebar entry must open the school calendar, not EduSport."""
+
+    def setUp(self):
+        self.school = make_school("CAL01", "Calendar Academy")
+        self.admin = make_admin(self.school)
+        self.teacher_user = make_teacher_user(self.school, username="cal_teacher")
+        self.teacher = make_teacher(
+            self.school, user=self.teacher_user, name="Calendar Teacher",
+        )
+        self.event = SchoolEvent.objects.create(
+            school=self.school, title="Term 2 Closing Day",
+            description="School closes at noon",
+            event_date=timezone.now(), created_by=self.admin,
+        )
+
+    def test_school_admin_sidebar_points_at_school_calendar(self):
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        self.assertIn(f'href="{reverse("school_calendar")}"', body)
+        self.assertNotIn("panel=calendar", body)
+
+    def test_school_calendar_renders_events_for_admin_and_teacher(self):
+        for user in (self.admin, self.teacher_user):
+            self.client.force_login(user)
+            response = self.client.get(reverse("school_calendar"))
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "School Calendar")
+            self.assertContains(response, self.event.title)
+
+    def test_calendar_feed_is_scoped_to_the_school(self):
+        other = make_school("CAL02", "Other Academy")
+        SchoolEvent.objects.create(
+            school=other, title="Other School Event", event_date=timezone.now(),
+        )
+        self.client.force_login(self.teacher_user)
+        payload = self.client.get(reverse("calendar_events")).json()
+        titles = {row["title"] for row in payload}
+        self.assertIn(self.event.title, titles)
+        self.assertNotIn("Other School Event", titles)
+
+    def test_admin_opens_add_event_form(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("add_event"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Add school event")
+        self.assertContains(response, 'name="title"')
+
+    def test_admin_sees_validation_errors_when_add_form_is_invalid(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("add_event"), {
+            "title": "", "date": "not-a-date",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Add school event")
+
+    def test_admin_can_add_and_teacher_sees_the_school_event(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("add_event"), {
+            "title": "Sports Day", "description": "Track and field",
+            "date": "2026-12-04",
+        })
+        self.assertRedirects(response, reverse("school_calendar"))
+        event = SchoolEvent.objects.get(school=self.school, title="Sports Day")
+        self.assertEqual(timezone.localtime(event.event_date).date(), date(2026, 12, 4))
+
+        self.client.force_login(self.teacher_user)
+        self.assertContains(
+            self.client.get(reverse("school_calendar")), "Sports Day",
+        )
+        denied = self.client.post(reverse("add_event"), {
+            "title": "Teacher Event", "date": "2026-12-05",
+        })
+        self.assertRedirects(denied, reverse("school_calendar"))
+        self.assertFalse(SchoolEvent.objects.filter(title="Teacher Event").exists())
+
+    def test_teacher_portal_nav_includes_school_calendar(self):
+        labels = [item["label"] for item in portal_nav("teacher", self.teacher_user)]
+        self.assertIn("School Calendar", labels)
+        staff_nav = portal_nav("staff", self.teacher_user)
+        self.assertIn("School Calendar", [item["label"] for item in staff_nav])
 
 
 class Part1AddTeacherTests(TestCase):
@@ -358,6 +441,15 @@ class SidebarPersistenceTests(TestCase):
         # Active-state marker script present on every page
         self.assertIn("markActive", body, f"{url}: active-state script missing")
         return body
+
+    def test_legacy_dashboard_redirects_to_portal(self):
+        """Teachers opening /dashboard/ must land on the portal, never the
+        removed legacy Teacher Panel."""
+        r = self.client.get(reverse("dashboard"))
+        self.assertRedirects(r, reverse("teacher_dashboard"))
+        body = self.client.get(reverse("dashboard"), follow=True).content.decode()
+        self.assertNotIn("Quick Result Actions", body)
+        self.assertNotIn("Teacher Panel", body)
 
     def test_portal_pages_keep_sidebar(self):
         for name in (

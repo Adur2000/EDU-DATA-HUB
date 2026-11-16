@@ -1,86 +1,116 @@
 {% extends "base.html" %}
 {% load static %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
-{% comment %}Single payroll run: every staff payslip in the batch.{% endcomment %}
 {% block content %}
-<style>
-  body{background:#f0f2f5;}
-  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
-  .hr-sub-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
-  .hr-sub-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
-  .hr-sub-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
-  .hr-sub-nav:hover{background:#1e293b;color:#fff;}
-  .hr-sub-nav.hr-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
-  .hr-main{flex:1;padding:22px;min-width:0;}
-  .hr-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:20px;margin-bottom:16px;}
-  .pay-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
-  .pay-table thead th{background:#f9fafb;color:#374151;text-transform:uppercase;font-size:8.5pt;font-weight:700;text-align:left;padding:11px 14px;border-bottom:1px solid #e5e7eb;}
-  .pay-table td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#111827;}
-  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;font-size:9.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}
-  .btn-view{background:#2563eb;color:#fff;border-radius:7px;padding:5px 12px;font-size:8.5pt;font-weight:600;text-decoration:none;display:inline-block;}
-  .btn-view:hover{background:#1d4ed8;color:#fff;}
-  .pill{padding:3px 12px;border-radius:999px;font-size:8.5pt;font-weight:700;}
-  .pill-paid{background:#d1fae5;color:#065f46;} .pill-unpaid{background:#fef3c7;color:#92400e;}
-  .empty{padding:30px;text-align:center;color:#94a3b8;}
-  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;}
-  .kpi{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;}
-  .kpi .n{font-size:16pt;font-weight:800;color:#0f172a;} .kpi .l{font-size:8.5pt;color:#64748b;text-transform:uppercase;}
-</style>
-
 <div class="hr-layout">
-    {% include "results/hr_includes/sub_sidebar.html" with active="pay_runs" %}
+{% include "results/hr_includes/sub_sidebar.html" with active="payroll" %}
 
-    <main class="hr-main">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
-            <h2 style="margin:0;font-size:17pt;color:#0f172a;">🧾 {{ run.name }}
-                {% if run.is_closed %}<span class="pill pill-unpaid" style="background:#fee2e2;color:#b91c1c;">Closed</span>{% endif %}
-            </h2>
-            <div style="display:flex;gap:8px;">
-                {% if not run.is_closed %}
-                <form method="post" action="{% url 'payroll_run_close' run.id %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn-ghost" onclick="return confirm('Close this run? Records become read-only.');">🔒 Close Run</button>
-                </form>
-                {% else %}
-                <form method="post" action="{% url 'payroll_run_close' run.id %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn-ghost">🔓 Re-open</button>
-                </form>
-                {% endif %}
-                <a href="{% url 'payroll_runs' %}" class="btn-ghost">← All Payrolls</a>
+<main class="hr-main">
+<div class="hr-page">
+    <div class="hr-page-head">
+        <div>
+            <div class="hr-eyebrow">Payroll run</div>
+            <h1>{{ run.name }}
+                {% if run.is_closed %}<span class="pill-yes" style="font-size:9px;vertical-align:middle;">Closed</span>{% else %}<span class="hr-badge green" style="vertical-align:middle;">Open</span>{% endif %}
+            </h1>
+            <p>{{ run.start_date|date:"F j, Y" }} – {{ run.end_date|date:"F j, Y" }} · {{ request.user.school.name }}</p>
+        </div>
+        <div class="hr-page-actions">
+            {% if not run.is_closed %}
+            <form method="post" action="{% url 'payroll_run_close' run.id %}">
+                {% csrf_token %}
+                <button type="submit" class="hr-btn" onclick="return confirm('Close this run? Records become read-only.');">Close run</button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'payroll_run_close' run.id %}">
+                {% csrf_token %}
+                <button type="submit" class="hr-btn">Re-open run</button>
+            </form>
+            {% endif %}
+            <a href="{% url 'payroll_runs' %}" class="hr-btn primary">← All payroll runs</a>
+        </div>
+    </div>
+
+    <div class="hr-kpi-grid five">
+        <div class="hr-kpi-card teal">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">◎</span><span class="hr-kpi-hint">Batch size</span></div>
+            <div class="hr-kpi-value">{{ records_count }}</div>
+            <div class="hr-kpi-label">Payslips</div>
+        </div>
+        <div class="hr-kpi-card ink">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">KES</span><span class="hr-kpi-hint">Gross</span></div>
+            <div class="hr-kpi-value">{{ records_gross_total|floatformat:0 }}</div>
+            <div class="hr-kpi-label">Gross payroll</div>
+        </div>
+        <div class="hr-kpi-card amber">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">−</span><span class="hr-kpi-hint">Deductions</span></div>
+            <div class="hr-kpi-value">{{ records_deductions_total|floatformat:0 }}</div>
+            <div class="hr-kpi-label">Total deductions</div>
+        </div>
+        <div class="hr-kpi-card blue">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">KES</span><span class="hr-kpi-hint">Take-home</span></div>
+            <div class="hr-kpi-value">{{ records_net_total|floatformat:0 }}</div>
+            <div class="hr-kpi-label">Net payroll</div>
+        </div>
+        <div class="hr-kpi-card violet">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">✓</span><span class="hr-kpi-hint">{{ pending_count }} pending</span></div>
+            <div class="hr-kpi-value">{{ paid_count }}</div>
+            <div class="hr-kpi-label">Paid payslips</div>
+        </div>
+    </div>
+
+    <section class="hr-panel" style="margin-bottom:15px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot"></span> Payment progress</div>
+                <div class="hr-panel-sub">{{ paid_pct }}% of this run has been marked paid</div>
             </div>
         </div>
-
-        <div class="kpi-row">
-            <div class="kpi"><div class="n">{{ run.start_date|date:"Y-m-d" }}</div><div class="l">Start</div></div>
-            <div class="kpi"><div class="n">{{ run.end_date|date:"Y-m-d" }}</div><div class="l">End</div></div>
-            <div class="kpi"><div class="n">{{ records|length }}</div><div class="l">Payslips</div></div>
-            <div class="kpi"><div class="n">KES {{ records_net_total|floatformat:0 }}</div><div class="l">Net Total</div></div>
+        <div class="hr-panel-body">
+            <div class="hr-progress"><span style="width:{{ paid_pct }}%;"></span></div>
+            <div class="hr-progress-meta">
+                <span>{{ paid_pct }}% complete</span>
+                <span>{{ paid_count }} paid · {{ pending_count }} remaining</span>
+            </div>
         </div>
+    </section>
 
-        <div class="hr-card">
-            {% if records %}
+    <section class="hr-panel">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Staff payslips</div>
+                <div class="hr-panel-sub">Every record in {{ run.name }}</div>
+            </div>
+            <span class="hr-badge grey">{{ records_count }} payslip{{ records_count|pluralize }}</span>
+        </div>
+        {% if records %}
+        <div class="hr-table-wrap">
             <table class="pay-table">
                 <thead><tr>
-                    <th>Staff</th><th>Gross</th><th>Deductions</th><th>Net Pay</th><th>Status</th><th>Payslip</th>
+                    <th>Staff</th><th>Gross</th><th>Deductions</th><th>Net pay</th><th>Status</th><th>Payslip</th>
                 </tr></thead>
                 <tbody>
                     {% for pr in records %}
                     <tr>
-                        <td style="font-weight:600;">{{ pr.user.get_full_name|default:pr.user.username }}</td>
+                        <td class="strong">{{ pr.user.get_full_name|default:pr.user.username }}</td>
                         <td>KES {{ pr.gross_salary|floatformat:0 }}</td>
                         <td>KES {{ pr.total_deductions|floatformat:0 }}</td>
-                        <td><strong>KES {{ pr.net_salary|floatformat:0 }}</strong></td>
-                        <td>{% if pr.is_paid %}<span class="pill pill-paid">Paid</span>{% else %}<span class="pill pill-unpaid">Pending</span>{% endif %}</td>
-                        <td><a href="{% url 'payslip_view' pr.id %}" class="btn-view" target="_blank">📄 Payslip</a></td>
+                        <td class="strong">KES {{ pr.net_salary|floatformat:0 }}</td>
+                        <td>{% if pr.is_paid %}<span class="pill-paid">Paid</span>{% else %}<span class="pill-unpaid">Pending</span>{% endif %}</td>
+                        <td><a href="{% url 'payslip_view' pr.id %}" class="btn-view" target="_blank">Payslip</a></td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
-            {% else %}
-            <div class="empty">No payslips in this run.</div>
-            {% endif %}
         </div>
-    </main>
+        {% else %}
+        <div class="hr-empty" style="padding:36px 16px;">
+            <strong>No payslips in this run</strong>
+            This run was created before any active contracts were available.
+        </div>
+        {% endif %}
+    </section>
+</div>
+</main>
 </div>
 {% endblock %}

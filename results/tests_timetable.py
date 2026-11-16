@@ -1,0 +1,195 @@
+"""Timetable grid rendering: weekly break columns and full ten-period days."""
+
+from datetime import date, datetime, time, timedelta
+from io import BytesIO
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from pypdf import PdfReader
+
+from .models import (
+    School, SchoolClass, Stream, Subject, Teacher, TimeSlot, Timetable,
+    TimetableBreak,
+)
+
+User = get_user_model()
+
+
+class TimetableBreakColumnsTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Timetable Academy", code="TTB01")
+        self.admin = User.objects.create_user(
+            username="tt_admin", password="pass12345",
+            role="admin", school=self.school,
+        )
+        first = datetime.combine(date.today(), time(8, 0))
+        for index in range(10):
+            TimeSlot.objects.create(
+                school=self.school,
+                day="Monday",
+                start_time=(first + timedelta(minutes=45 * index)).time(),
+                end_time=(first + timedelta(minutes=45 * (index + 1))).time(),
+            )
+        self.client.force_login(self.admin)
+
+    def test_ten_periods_and_all_weekly_breaks_render(self):
+        response = self.client.get(reverse("timetable_grid"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+
+        self.assertIn('data-periods="10"', html)
+        self.assertEqual(html.count('<th class="period-head"'), 10)
+
+        for key, label in (
+            ("tea", "TEA BREAK"),
+            ("large", "LARGE BREAK"),
+            ("games", "GAMES BREAK"),
+            ("remedial", "REMEDIAL"),
+        ):
+            self.assertContains(response, label)
+            self.assertIn(f'data-break="{key}"', html)
+            # A single body cell spans all five weekdays, so the coloured
+            # break band runs continuously from Monday to Friday.
+            self.assertEqual(html.count(f'class="break-cell break-{key}"'), 1)
+
+        self.assertEqual(html.count('rowspan="5"'), 4)
+        self.assertContains(response, "Edit break times")
+
+    def test_breaks_stay_in_reading_order(self):
+        html = self.client.get(reverse("timetable_grid")).content.decode()
+        self.assertLess(html.index('data-break="tea"'), html.index('data-break="large"'))
+        self.assertLess(html.index('data-break="large"'), html.index('data-break="games"'))
+        self.assertLess(html.index('data-break="games"'), html.index('data-break="remedial"'))
+
+    def test_school_admin_can_edit_break_times_and_hide_remedial(self):
+        response = self.client.post(reverse("edit_timetable_breaks"), {
+            "active_tea": "on",
+            "start_tea": "10:05",
+            "end_tea": "10:25",
+            "active_large": "on",
+            "start_large": "12:40",
+            "end_large": "13:20",
+            "active_games": "on",
+            "start_games": "15:10",
+            "end_games": "15:40",
+            "start_remedial": "16:10",
+            "end_remedial": "16:55",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("?breaks=saved", response.url)
+
+        tea = TimetableBreak.objects.get(school=self.school, kind="tea")
+        self.assertEqual(tea.start_time.strftime("%H:%M"), "10:05")
+        self.assertEqual(tea.end_time.strftime("%H:%M"), "10:25")
+        self.assertTrue(tea.is_active)
+        self.assertFalse(
+            TimetableBreak.objects.get(school=self.school, kind="remedial").is_active
+        )
+
+        html = self.client.get(reverse("timetable_grid")).content.decode()
+        self.assertIn("10:05", html)
+        self.assertIn('data-break="tea"', html)
+        self.assertNotIn('data-break="remedial"', html)
+
+    def test_invalid_break_times_are_rejected(self):
+        response = self.client.post(reverse("edit_timetable_breaks"), {
+            "active_tea": "on",
+            "start_tea": "10:30",
+            "end_tea": "10:00",
+            "active_large": "on",
+            "start_large": "12:40",
+            "end_large": "13:20",
+            "active_games": "on",
+            "start_games": "15:10",
+            "end_games": "15:40",
+            "start_remedial": "16:10",
+            "end_remedial": "16:55",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(TimetableBreak.objects.filter(school=self.school).exists())
+
+    def test_teacher_cannot_edit_break_times(self):
+        teacher = User.objects.create_user(
+            username="tt_teacher", password="pass12345",
+            role="teacher", school=self.school,
+        )
+        self.client.force_login(teacher)
+        response = self.client.post(reverse("edit_timetable_breaks"), {
+            "active_tea": "on",
+            "start_tea": "10:05",
+            "end_tea": "10:25",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(TimetableBreak.objects.filter(school=self.school).exists())
+
+
+def pdf_text(content):
+    reader = PdfReader(BytesIO(content))
+    return " ".join(
+        " ".join((page.extract_text() or "").split())
+        for page in reader.pages
+    )
+
+
+class TimetableDownloadTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Download Academy", code="TTD01")
+        self.admin = User.objects.create_user(
+            username="tt_download_admin", password="pass12345",
+            role="admin", school=self.school,
+        )
+        stream = Stream.objects.create(school=self.school, name="East")
+        self.class_a = SchoolClass.objects.create(
+            school=self.school, name="Grade 9A", stream=stream,
+        )
+        self.class_b = SchoolClass.objects.create(
+            school=self.school, name="Grade 9B", stream=stream,
+        )
+        self.subject_a = Subject.objects.create(school=self.school, name="Mathematics A")
+        self.subject_b = Subject.objects.create(school=self.school, name="Physics B")
+        self.teacher_a = Teacher.objects.create(school=self.school, full_name="Teacher Alpha")
+        self.teacher_b = Teacher.objects.create(school=self.school, full_name="Teacher Beta")
+        self.slot = TimeSlot.objects.create(
+            school=self.school, day="Monday",
+            start_time=time(8, 0), end_time=time(8, 40),
+        )
+        Timetable.objects.create(
+            school=self.school, class_obj=self.class_a, stream=stream,
+            subject=self.subject_a, teacher=self.teacher_a, timeslot=self.slot,
+        )
+        Timetable.objects.create(
+            school=self.school, class_obj=self.class_b, stream=stream,
+            subject=self.subject_b, teacher=self.teacher_b, timeslot=self.slot,
+        )
+        TimetableBreak.objects.create(
+            school=self.school, kind="tea",
+            start_time=time(9, 30), end_time=time(9, 50),
+        )
+        self.client.force_login(self.admin)
+
+    def test_master_pdf_contains_every_lesson_in_a_shared_slot_and_breaks(self):
+        response = self.client.get(reverse("download_master_timetable"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+
+        text = pdf_text(response.content)
+        for expected in (
+            "Mathematics A", "Physics B",
+            "Teacher Alpha", "Teacher Beta",
+            "TEA BREAK", "LARGE BREAK", "GAMES BREAK", "REMEDIAL",
+        ):
+            self.assertIn(expected, text)
+
+    def test_teacher_pdf_contains_their_lessons_and_breaks_only(self):
+        response = self.client.get(
+            reverse("download_teacher_timetable"),
+            {"teacher": self.teacher_a.id},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+
+        text = pdf_text(response.content)
+        self.assertIn("Mathematics A", text)
+        self.assertIn("TEA BREAK", text)
+        self.assertNotIn("Physics B", text)

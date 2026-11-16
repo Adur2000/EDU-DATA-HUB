@@ -1,86 +1,155 @@
 {% extends "base.html" %}
 {% load static %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
-{% comment %}
-Payroll Management home — advanced sidebar interface.
-Lists every PayrollRun for the school with View / Edit / Delete actions,
-a live count badge, and Run Payroll / Reports header buttons.
-{% endcomment %}
 {% block content %}
-<style>
-  body{background:#f0f2f5;}
-  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
-  .hr-sub-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
-  .hr-sub-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
-  .hr-sub-group{padding:12px 16px 6px;color:#94a3b8;font-weight:700;font-size:9.5pt;text-transform:uppercase;letter-spacing:.04em;}
-  .hr-sub-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
-  .hr-sub-nav:hover{background:#1e293b;color:#fff;}
-  .hr-sub-nav.hr-active{background:#0e9f6e;color:#fff;font-weight:700;border-left-color:#34d399;}
-  .hr-sub-nav.hr-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
-  .hr-main{flex:1;padding:22px;min-width:0;}
-  .hr-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px;}
-  .hr-hdr h2{margin:0;font-size:17pt;color:#0f172a;display:flex;align-items:center;gap:8px;}
-  .count-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:999px;background:#2563eb;color:#fff;font-size:10pt;font-weight:700;padding:0 7px;}
-  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:9px 16px;font-size:9.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
-  .btn-ghost:hover{background:#f8fafc;}
-  .hr-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:0;overflow:hidden;}
-  .pay-table{width:100%;border-collapse:collapse;font-size:10pt;}
-  .pay-table thead th{background:#f9fafb;color:#374151;text-transform:uppercase;font-size:8.5pt;letter-spacing:.05em;font-weight:700;text-align:left;padding:14px 20px;border-bottom:1px solid #e5e7eb;}
-  .pay-table td{padding:14px 20px;border-bottom:1px solid #f1f5f9;color:#111827;vertical-align:middle;}
-  .pay-table tr:last-child td{border-bottom:none;}
-  .pay-table tr:hover td{background:#f8fafc;}
-  .actions-cell{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
-  .btn-view{background:#2563eb;color:#fff;border:1px solid #2563eb;border-radius:7px;padding:6px 13px;font-size:8.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;}
-  .btn-view:hover{background:#1d4ed8;color:#fff;}
-  .btn-edit{background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:7px;padding:6px 13px;font-size:8.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;}
-  .btn-edit:hover{background:#f9fafb;}
-  .btn-del{background:#fff;color:#dc2626;border:1px solid #d1d5db;border-radius:7px;padding:6px 13px;font-size:8.5pt;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}
-  .btn-del:hover{background:#fef2f2;}
-  .pill-yes{background:#fee2e2;color:#b91c1c;padding:3px 12px;border-radius:999px;font-size:8.5pt;font-weight:700;}
-  .pill-no{background:#e2e8f0;color:#475569;padding:3px 12px;border-radius:999px;font-size:8.5pt;font-weight:700;}
-  .empty{padding:40px;text-align:center;color:#94a3b8;}
-  .modal-bd{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1050;align-items:flex-start;justify-content:center;padding:60px 16px;}
-  .modal-bd.open{display:flex;}
-  .modal-box{background:#fff;border-radius:12px;padding:24px;width:100%;max-width:480px;box-shadow:0 20px 50px rgba(0,0,0,.3);}
-  .modal-box h4{margin:0 0 16px;color:#0f172a;font-size:13pt;}
-  .form-row{margin-bottom:12px;}
-  .form-row label{display:block;font-size:9pt;color:#475569;font-weight:600;margin-bottom:4px;}
-  .form-row input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;box-sizing:border-box;}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-  .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
-  .btn-primary{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:9px 18px;font-weight:600;cursor:pointer;font-size:9.5pt;}
-  .btn-primary:hover{background:#1d4ed8;}
-  .btn-secondary{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:9px 16px;font-size:9.5pt;cursor:pointer;}
-  .alert{padding:10px 16px;border-radius:8px;margin-bottom:14px;font-weight:600;font-size:9.5pt;}
-  .alert-success{background:#d1fae5;color:#065f46;}
-  .alert-error{background:#fee2e2;color:#991b1b;}
-  .alert-warning{background:#fef3c7;color:#92400e;}
-</style>
-
 <div class="hr-layout">
-    {% include "results/hr_includes/sub_sidebar.html" with active="payroll" %}
+{% include "results/hr_includes/sub_sidebar.html" with active="payroll" %}
 
-    <main class="hr-main">
-        <div class="hr-hdr">
-            <h2>☰ Payrolls <span class="count-badge">{{ payrolls_count }}</span></h2>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn-ghost" onclick="document.getElementById('runPayrollModal').classList.add('open')">＋ Run Payroll</button>
-                <a href="{% url 'payroll_reports' %}" class="btn-ghost">📄 Reports</a>
+<main class="hr-main">
+<div class="hr-page">
+
+    <div class="hr-page-head">
+        <div>
+            <div class="hr-eyebrow">Payroll operations</div>
+            <h1>Payroll Centre <span class="count-badge">{{ payrolls_count }}</span></h1>
+            <p>
+                {{ request.user.school.name|default:"Your school" }} · Create payroll runs,
+                track payment progress and keep every payslip in one auditable place.
+            </p>
+        </div>
+        <div class="hr-page-actions">
+            <span class="hr-date-chip">◷ {{ current_year }}</span>
+            <button type="button" class="hr-btn primary" onclick="document.getElementById('runPayrollModal').classList.add('open')">+ Run payroll</button>
+            <a href="{% url 'payroll_reports' %}" class="hr-btn">Reports</a>
+            <a href="{% url 'hr_dashboard' %}" class="hr-btn">HR dashboard</a>
+        </div>
+    </div>
+
+    {% for message in messages %}
+    <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="hr-kpi-grid five">
+        <div class="hr-kpi-card teal">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">▤</span><span class="hr-kpi-hint">{{ closed_runs }} closed</span></div>
+            <div class="hr-kpi-value">{{ payrolls_count }}</div>
+            <div class="hr-kpi-label">Payroll runs</div>
+        </div>
+        <div class="hr-kpi-card blue">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">◷</span><span class="hr-kpi-hint">Active cycles</span></div>
+            <div class="hr-kpi-value">{{ open_runs }}</div>
+            <div class="hr-kpi-label">Open runs</div>
+        </div>
+        <div class="hr-kpi-card violet">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">◎</span><span class="hr-kpi-hint">On payroll</span></div>
+            <div class="hr-kpi-value">{{ staff_total }}</div>
+            <div class="hr-kpi-label">Staff covered</div>
+        </div>
+        <div class="hr-kpi-card ink">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">KES</span><span class="hr-kpi-hint">{{ payroll_records_count }} payslips</span></div>
+            <div class="hr-kpi-value">{{ payroll_net_total|floatformat:0 }}</div>
+            <div class="hr-kpi-label">Net payroll</div>
+        </div>
+        <div class="hr-kpi-card amber">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">!</span><span class="hr-kpi-hint">{{ payroll_paid_count }} paid</span></div>
+            <div class="hr-kpi-value">{{ payroll_pending_count }}</div>
+            <div class="hr-kpi-label">Pending payslips</div>
+        </div>
+    </div>
+
+    {% if current_run %}
+    <div class="hr-grid spotlight">
+        <section class="hr-panel">
+            <div class="hr-panel-head">
+                <div>
+                    <div class="hr-panel-title"><span class="dot"></span> Current payroll run</div>
+                    <div class="hr-panel-sub">{{ current_run.name }} · {{ current_run.start_date|date:"M j" }} – {{ current_run.end_date|date:"M j, Y" }}</div>
+                </div>
+                {% if current_run.is_closed %}<span class="pill-yes">Closed</span>{% else %}<span class="hr-badge green">Open</span>{% endif %}
             </div>
+            <div class="hr-panel-body">
+                <div class="hr-money-row">
+                    <div>
+                        <div class="hr-money"><small>KES</small>{{ current_run.net_total|default:0|floatformat:0 }}</div>
+                        <div class="hr-money-label">Net payroll in this run</div>
+                    </div>
+                    <div class="hr-money-meta">
+                        <div>
+                            <strong>{{ current_run.staff_count }}</strong>
+                            <span>Payslips</span>
+                        </div>
+                        <div>
+                            <strong>{{ current_run.paid_count }}</strong>
+                            <span>Paid</span>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top:17px;">
+                    <div class="hr-progress"><span style="width:{{ current_run.paid_pct }}%;"></span></div>
+                    <div class="hr-progress-meta">
+                        <span>{{ current_run.paid_pct }}% payment progress</span>
+                        <span>{{ current_run.pending_count }} remaining</span>
+                    </div>
+                </div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:16px;">
+                    <a href="{% url 'payroll_run_detail' current_run.id %}" class="hr-btn primary">Open run</a>
+                    {% if not current_run.is_closed %}
+                    <a href="{% url 'payroll_run_edit' current_run.id %}" class="hr-btn">Edit dates</a>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="hr-panel">
+            <div class="hr-panel-head">
+                <div>
+                    <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Payroll at a glance</div>
+                    <div class="hr-panel-sub">All runs for this school</div>
+                </div>
+            </div>
+            <div class="hr-panel-body">
+                <div class="hr-mini-stats" style="grid-template-columns:1fr;margin-top:0;">
+                    <div class="hr-mini-stat">
+                        <strong>KES {{ payroll_gross_total|floatformat:0 }}</strong>
+                        <span>Gross payroll across all runs</span>
+                    </div>
+                    <div class="hr-mini-stat">
+                        <strong>{{ payroll_paid_count }} / {{ payroll_records_count }}</strong>
+                        <span>Payslips marked paid</span>
+                    </div>
+                    <div class="hr-mini-stat">
+                        <strong>{{ open_runs }} open · {{ closed_runs }} closed</strong>
+                        <span>Run control status</span>
+                    </div>
+                </div>
+                <div style="margin-top:14px;">
+                    <a href="{% url 'payroll_reports' %}" class="hr-btn" style="width:100%;">View monthly payroll report</a>
+                </div>
+            </div>
+        </section>
+    </div>
+    {% endif %}
+
+    <section class="hr-panel">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#0f766e;"></span> Payroll run register</div>
+                <div class="hr-panel-sub">Create, review, close and audit each payroll cycle</div>
+            </div>
+            <span class="hr-badge grey">{{ payrolls_count }} run{{ payrolls_count|pluralize }}</span>
         </div>
 
-        {% for message in messages %}
-        <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
-        {% endfor %}
-
-        <div class="hr-card">
-            {% if payrolls %}
+        {% if payrolls %}
+        <div class="hr-table-wrap">
             <table class="pay-table">
                 <thead>
                     <tr>
                         <th>Name</th>
                         <th>Starting Date</th>
                         <th>Ending Date</th>
+                        <th>Staff</th>
+                        <th>Net payroll</th>
+                        <th>Paid</th>
                         <th>Closed</th>
                         <th>Actions</th>
                     </tr>
@@ -88,18 +157,29 @@ a live count badge, and Run Payroll / Reports header buttons.
                 <tbody>
                     {% for payroll in payrolls %}
                     <tr>
-                        <td style="font-weight:600;">{{ payroll.name }}</td>
+                        <td>
+                            <div class="strong">{{ payroll.name }}</div>
+                            {% if payroll == current_run %}<div style="color:#0f766e;font-size:9px;font-weight:800;margin-top:2px;">Latest run</div>{% endif %}
+                        </td>
                         <td>{{ payroll.start_date|date:"Y-m-d" }}</td>
                         <td>{{ payroll.end_date|date:"Y-m-d" }}</td>
+                        <td>{{ payroll.staff_count }}</td>
+                        <td class="strong">KES {{ payroll.net_total|default:0|floatformat:0 }}</td>
+                        <td>
+                            <div class="run-progress">
+                                <span class="hr-progress"><span style="width:{{ payroll.paid_pct }}%;"></span></span>
+                                <small>{{ payroll.paid_pct }}%</small>
+                            </div>
+                        </td>
                         <td>{% if payroll.is_closed %}<span class="pill-yes">Yes</span>{% else %}<span class="pill-no">No</span>{% endif %}</td>
                         <td>
                             <div class="actions-cell">
-                                <a href="{% url 'payroll_run_detail' payroll.id %}" class="btn-view">👁 View</a>
+                                <a href="{% url 'payroll_run_detail' payroll.id %}" class="btn-view">View</a>
                                 {% if not payroll.is_closed %}
-                                <a href="{% url 'payroll_run_edit' payroll.id %}" class="btn-edit">✏ Edit</a>
+                                <a href="{% url 'payroll_run_edit' payroll.id %}" class="btn-edit">Edit</a>
                                 <form method="post" action="{% url 'payroll_run_delete' payroll.id %}" style="display:inline;" onsubmit="return confirm('Delete payroll run &quot;{{ payroll.name|escapejs }}&quot;? This removes its payroll records too.');">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn-del">🗑 Delete</button>
+                                    <button type="submit" class="btn-del">Delete</button>
                                 </form>
                                 {% endif %}
                             </div>
@@ -108,42 +188,48 @@ a live count badge, and Run Payroll / Reports header buttons.
                     {% endfor %}
                 </tbody>
             </table>
-            {% else %}
-            <div class="empty">
-                <div style="font-size:24pt;margin-bottom:8px;">💰</div>
-                No payroll runs yet — click <b>＋ Run Payroll</b> to create the first one.
-            </div>
-            {% endif %}
         </div>
-    </main>
+        {% else %}
+        <div class="hr-empty" style="padding:48px 18px;">
+            <strong>No payroll runs yet</strong>
+            Create the first run to snapshot every active staff contract into one payroll cycle.
+            <div style="margin-top:13px;">
+                <button type="button" class="hr-btn primary" onclick="document.getElementById('runPayrollModal').classList.add('open')">+ Run payroll</button>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+</div>
+</main>
 </div>
 
-<!-- Run Payroll modal -->
+<!-- Run payroll modal -->
 <div class="modal-bd" id="runPayrollModal">
-    <div class="modal-box">
-        <h4>＋ Run Payroll</h4>
+    <div class="modal-box" style="max-width:500px;">
+        <h4>Run payroll</h4>
         <form method="post" action="{% url 'payroll_run_create' %}">
             {% csrf_token %}
             <div class="form-row">
-                <label>Name <small style="color:#94a3b8;">(blank = auto, e.g. "{{ current_year }} {{ months.0.1 }}")</small></label>
-                <input type="text" name="name" placeholder="Auto from start date">
+                <label>Run name <span style="text-transform:none;color:#94a3b8;font-weight:600;">(blank = auto from start date)</span></label>
+                <input type="text" name="name" placeholder="e.g. 2026 October">
             </div>
-            <div class="grid2">
+            <div class="form-grid">
                 <div class="form-row">
-                    <label>Starting Date *</label>
+                    <label>Starting date *</label>
                     <input type="date" name="start_date" required>
                 </div>
                 <div class="form-row">
-                    <label>Ending Date *</label>
+                    <label>Ending date *</label>
                     <input type="date" name="end_date" required>
                 </div>
             </div>
-            <p style="font-size:8.5pt;color:#64748b;margin:4px 0 0;">
-                Every active staff contract will be snapshotted into this run.
-            </p>
+            <div style="padding:10px 11px;border:1px solid #d9f1ea;border-radius:8px;background:#f1fbf8;color:#116b52;font-size:10.5px;line-height:1.5;">
+                Every active staff contract in {{ request.user.school.name|default:"this school" }} will be snapshotted into this run.
+            </div>
             <div class="modal-actions">
-                <button type="button" class="btn-secondary" onclick="document.getElementById('runPayrollModal').classList.remove('open')">Cancel</button>
-                <button type="submit" class="btn-primary">Create Run</button>
+                <button type="button" class="hr-btn" onclick="document.getElementById('runPayrollModal').classList.remove('open')">Cancel</button>
+                <button type="submit" class="hr-btn primary">Create run</button>
             </div>
         </form>
     </div>

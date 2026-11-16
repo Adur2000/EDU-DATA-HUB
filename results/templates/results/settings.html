@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>System Settings — EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <style>
   .ct-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;border-bottom:1px solid #1e2a44;padding-bottom:10px;}
   .ct-tab{padding:9px 18px;border:none;border-radius:9px;background:#15223c;color:#8ea0bd;cursor:pointer;font-weight:600;font-size:13px;}
@@ -60,6 +60,24 @@
   .hx-in input::placeholder{color:#5a6b8c;}
   @media(max-width:640px){.mod-grid{grid-template-columns:repeat(2,1fr);} .ct-tbl-wrap{overflow-x:auto;}}
   #pane-idformat{padding-top:2px;}
+  /* Plan catalog: product families, credibility strip and EduSport tiers */
+  .plan-safety{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+  .plan-safety span{display:inline-flex;align-items:center;gap:6px;background:#f0fdfa;border:1px solid #ccfbf1;color:#0f766e;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700;}
+  .plan-family-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:18px 0 8px;padding-top:14px;border-top:1px solid #e2e8f0;}
+  .plan-family-head.first{border-top:0;padding-top:0;margin-top:4px;}
+  .plan-family-head h3{margin:0;font-size:15px;}
+  .plan-family-head p{margin:2px 0 0;font-size:11.5px;color:#64748b;max-width:80ch;}
+  .plan-family-count{font-size:11px;font-weight:800;color:#0f766e;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:999px;padding:4px 9px;white-space:nowrap;}
+  .plan-audience{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:999px;padding:3px 8px;margin-bottom:7px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;}
+  .plan-audience.tuition{background:#ecfdf5;border-color:#bbf7d0;color:#15803d;}
+  .plan-audience.edusport{background:#fff7ed;border-color:#fed7aa;color:#c2410c;}
+  .plan-audience.off{background:#f1f5f9;border-color:#e2e8f0;color:#64748b;}
+  .es-plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}
+  .es-feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:180px;overflow:auto;}
+  .es-feature-grid label{display:flex;gap:6px;align-items:center;font-size:11.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;}
+  .activation-grid{display:grid;grid-template-columns:minmax(220px,1.3fr) minmax(220px,1.3fr) 150px 150px auto;gap:9px;align-items:end;}
+  @media(max-width:900px){.activation-grid{grid-template-columns:1fr 1fr;}.es-feature-grid{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:560px){.activation-grid{grid-template-columns:1fr;}.es-feature-grid{grid-template-columns:1fr;}}
 </style>
 {% include "results/id_format/_styles.html" %}
 </head>
@@ -78,7 +96,7 @@
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
-            {% include "partials/back_button.html" with theme="dark" fallback="/settings/" %}
+            {% include "partials/back_button.html" with theme="light" fallback="/settings/" %}
             <a class="ct-btn gold" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
         </div>
     </div>
@@ -92,8 +110,9 @@
     <!-- KPIs -->
     <div class="ct-kpi-grid">
         <div class="ct-kpi"><div class="k-label">Active Plans</div><div class="k-value">{{ plans|length }}</div></div>
-        <div class="ct-kpi green"><div class="k-label">Schools on a Plan</div><div class="k-value">{{ school_rows|length }}</div></div>
-        <div class="ct-kpi gold"><div class="k-label">Schools with Live Sub</div><div class="k-value">{{ school_rows|length }}</div></div>
+        <div class="ct-kpi green"><div class="k-label">Schools on a Plan</div><div class="k-value">{{ schools_on_plan }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Tuition Customers</div><div class="k-value">{{ tuition_customers }}</div></div>
+        <div class="ct-kpi"><div class="k-label">EduSport Organisations</div><div class="k-value">{{ edusport_org_count }}</div></div>
     </div>
 
     <!-- Tabs -->
@@ -109,28 +128,55 @@
 
     <!-- ════════════════ TAB: PLANS ════════════════ -->
     <div class="ct-pane{% if not active_tab or active_tab == 'plans' %} active{% endif %}" id="pane-plans">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
             <div>
-                <h3 style="margin:0;color:#fff;">💳 Plan Catalog</h3>
-                <p class="p-sub" style="margin:2px 0 0;">Tiers you sell to schools — capacity, modules and support are enforced once assigned.</p>
+                <h3 style="margin:0;color:#fff;">💳 Subscription Plans</h3>
+                <p class="p-sub" style="margin:2px 0 0;">Full-school, Tuition-only and EduSport products — one auditable catalog, with paid activation unlocking the right portal automatically.</p>
             </div>
-            <button class="ct-btn gold" onclick="openModal('planModal')">➕ Add Plan</button>
+            <button class="ct-btn gold" onclick="openModal('planModal')">➕ Add school / tuition plan</button>
         </div>
 
+        <div class="plan-safety">
+            <span>🔐 Every activation audited</span>
+            <span>💳 Unique price matching</span>
+            <span>⚡ Entitlements update in the same transaction</span>
+            <span>🧩 Modules enforced automatically</span>
+        </div>
+
+        {% for group in plan_groups %}
+        <div class="plan-family-head{% if forloop.first %} first{% endif %}">
+            <div>
+                <h3>{{ group.icon }} {{ group.label }}</h3>
+                <p>{{ group.sub }}</p>
+            </div>
+            <span class="plan-family-count">
+                {{ group.plans|length }} plan{{ group.plans|length|pluralize }}
+                {% if group.key == 'tuition' %} · {{ tuition_customers }} tuition customer{{ tuition_customers|pluralize }}{% endif %}
+            </span>
+        </div>
         <div class="plan-grid">
-            {% for p in all_plans %}
+            {% for p in group.plans %}
             <div class="plan-card">
                 {% if not p.is_active %}<span class="p-tag off">DISABLED</span>
                 {% elif p.plan_type == 'trial' %}<span class="p-tag default">TRIAL</span>
                 {% elif p.plan_type == 'enterprise' %}<span class="p-tag">FLAGSHIP</span>{% endif %}
+                <div class="plan-audience{% if p.audience == 'tuition' %} tuition{% endif %}">
+                    {% if p.audience == 'tuition' %}🎓 Tuition only{% else %}🏫 Full school{% endif %}
+                </div>
                 <div class="p-name">{{ p.name }}</div>
                 <div class="p-price"><small>KES</small> {{ p.price|floatformat:0 }}</div>
                 <div class="p-cycle">per {{ p.get_billing_cycle_display|lower }}</div>
                 <div class="p-desc">{{ p.description|default:"—" }}</div>
                 <ul class="p-feat">
+                    {% if p.audience == 'tuition' %}
+                    <li>🎓 <b>{{ p.get_tuition_tier_display }}</b> tuition package</li>
+                    <li>🏫 <b>Tuition room only</b> · no full-school modules</li>
+                    {% else %}
                     <li>👨‍🎓 <b>{{ p.students_display }}</b> students</li>
                     <li>👩‍🏫 <b>{{ p.teachers_display }}</b> teachers</li>
                     <li>🧩 <b>{{ p.modules|length }}</b> modules</li>
+                    {% endif %}
+                    <li>👥 <b>{{ p.active_subscribers }}</b> active customer{{ p.active_subscribers|pluralize }}</li>
                     <li>📄 PDF {{ p.pdf_enabled|yesno:"✓,✗" }} · Excel {{ p.excel_enabled|yesno:"✓,✗" }}</li>
                     <li>🛟 {{ p.get_support_level_display }}</li>
                 </ul>
@@ -145,8 +191,80 @@
                 </div>
             </div>
             {% empty %}
-            <div class="empty-state"><div class="big">💳</div><h3>No plans yet</h3><p>Add your first subscription plan above.</p></div>
+            <div class="empty-state"><div class="big">💳</div><h3>No {{ group.label|lower }} yet</h3><p>Add the first plan for this product above.</p></div>
             {% endfor %}
+        </div>
+        {% endfor %}
+
+        <div class="plan-family-head">
+            <div>
+                <h3>🏟️ EduSport-only plans</h3>
+                <p>Independent sports plans. Editing a plan instantly changes the limits and features every current subscriber can use.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="plan-family-count">{{ edusport_plans|length }} plan{{ edusport_plans|length|pluralize }} · {{ edusport_org_count }} organisation{{ edusport_org_count|pluralize }}</span>
+                <button class="ct-btn gold" onclick="openModal('esportPlanModal')">➕ Add EduSport plan</button>
+            </div>
+        </div>
+        <div class="es-plan-grid">
+            {% for p in edusport_plans %}
+            <div class="plan-card">
+                {% if not p.is_active %}<span class="p-tag off">DISABLED</span>{% endif %}
+                <div class="plan-audience edusport">🏟️ EduSport only</div>
+                <div class="p-name">{{ p.name }}</div>
+                <div class="p-price"><small>KES</small> {{ p.monthly_price|floatformat:0 }}<small> /month</small></div>
+                <div class="p-cycle">annual KES {{ p.annual_price|floatformat:0 }}</div>
+                <div class="p-desc">{{ p.description|default:"—" }}</div>
+                <ul class="p-feat">
+                    <li>🏅 <b>{{ p.athlete_limit|default:"Unlimited" }}</b> athletes</li>
+                    <li>🏟️ <b>{{ p.club_limit|default:"Unlimited" }}</b> clubs</li>
+                    <li>🏆 <b>{{ p.competition_limit|default:"Unlimited" }}</b> competitions</li>
+                    <li>🧩 <b>{{ p.features|length }}</b> unlocked features</li>
+                    <li>👥 <b>{{ p.active_subscriptions }}</b> active organisation{{ p.active_subscriptions|pluralize }}</li>
+                    <li>🛟 {{ p.trial_days }} trial day{{ p.trial_days|pluralize }}</li>
+                </ul>
+                <div class="p-actions">
+                    <button class="ct-btn" onclick="openEsportEdit({{ p.id }})">✏️ Edit</button>
+                </div>
+            </div>
+            {% empty %}
+            <div class="empty-state"><div class="big">🏟️</div><h3>No EduSport plans yet</h3><p>Add the first sports plan above.</p></div>
+            {% endfor %}
+        </div>
+
+        <div class="plan-family-head">
+            <div>
+                <h3>⚡ Activate an EduSport plan</h3>
+                <p>Use this after an organisation subscribes or pays. It stamps the paid period, records the amount/reference and unlocks the plan's features immediately.</p>
+            </div>
+        </div>
+        <div class="ct-panel">
+            <form method="post" class="activation-grid">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="activate_edusport_plan">
+                <div class="f-row" style="margin:0;"><label>Organisation</label>
+                    <select name="organisation_id" class="mini-select" required>
+                        <option value="">Select organisation…</option>
+                        {% for org in edusport_orgs %}
+                        <option value="{{ org.id }}">{{ org.name }} — {{ org.subscription.plan.name|default:"No plan" }} ({{ org.subscription.get_status_display|default:"No subscription" }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="f-row" style="margin:0;"><label>Plan</label>
+                    <select name="plan_id" class="mini-select" required>
+                        <option value="">Select plan…</option>
+                        {% for p in edusport_plans %}{% if p.is_active %}
+                        <option value="{{ p.id }}">{{ p.name }} — KES {{ p.monthly_price|floatformat:0 }}/mo</option>
+                        {% endif %}{% endfor %}
+                    </select>
+                </div>
+                <div class="f-row" style="margin:0;"><label>Billing cycle</label>
+                    <select name="billing_cycle" class="mini-select"><option value="monthly">Monthly</option><option value="annual">Annual</option></select>
+                </div>
+                <div class="f-row" style="margin:0;"><label>Amount paid (optional)</label><input name="amount_paid" class="mini-input" inputmode="decimal" placeholder="e.g. 9500"></div>
+                <div class="f-row" style="margin:0;"><label>Payment reference</label><input name="payment_reference" class="mini-input" placeholder="M-Pesa / bank reference"></div>
+                <button type="submit" class="ct-btn gold" style="white-space:nowrap;">Activate plan</button>
+            </form>
         </div>
 
         <!-- Compare strip -->
@@ -157,6 +275,7 @@
                 <table class="ct-table ct-tbl">
                     <thead><tr><th>Feature</th>{% for p in all_plans %}<th>{{ p.name }}</th>{% endfor %}</tr></thead>
                     <tbody>
+                        <tr><td>Product</td>{% for p in all_plans %}<td>{{ p.get_audience_display }}</td>{% endfor %}</tr>
                         <tr><td>Price (KES)</td>{% for p in all_plans %}<td>{{ p.price|floatformat:0 }}</td>{% endfor %}</tr>
                         <tr><td>Billing cycle</td>{% for p in all_plans %}<td>{{ p.get_billing_cycle_display }}</td>{% endfor %}</tr>
                         <tr><td>Students</td>{% for p in all_plans %}<td>{{ p.students_display }}</td>{% endfor %}</tr>
@@ -188,8 +307,8 @@
                         <tr>
                             <td><b style="color:#fff;">{{ row.school.name }}</b><br><small style="color:#8ea0bd;">{{ row.school.code|default:"—" }}</small></td>
                             <td>
-                                {% if row.plan %}<span class="ct-badge" style="background:#1d3a5f;color:#c7d6f0;">{{ row.plan.name }}</span>
-                                {% else %}<span class="ct-badge" style="background:#1f2937;color:#9ca3af;">No plan</span>{% endif %}
+                                {% if row.plan %}<span class="ct-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">{{ row.plan.name }}</span>
+                                {% else %}<span class="ct-badge" style="background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0;">No plan</span>{% endif %}
                             </td>
                             <td>
                                 <div class="usage-wrap">
@@ -393,19 +512,19 @@
                 <h3>🛠️ Scheduled System Update Notice</h3>
                 <p class="p-sub">Turn it on and the moment you save, every dashboard and portal shows the upcoming update, its date and time.</p>
                 {% if update_notice_status == 'live' %}
-                    <div style="background:#052e16;border:1px solid #16a34a;color:#4ade80;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                    <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
                         🟢 Live now — the notice is visible on every dashboard and portal.
                     </div>
                 {% elif update_notice_status == 'expired' %}
-                    <div style="background:#451a03;border:1px solid #d97706;color:#fbbf24;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                    <div style="background:#fffbeb;border:1px solid #fde68a;color:#b45309;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
                         ⚠️ Saved but <b>not showing</b> — the “Auto-hide after” time has already passed. Set it later (or clear the field) and save again.
                     </div>
                 {% elif config.update_notice_enabled %}
-                    <div style="background:#1e293b;border:1px solid #334155;color:#93c5fd;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                    <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
                         🔵 Enabled — the notice shows immediately on every dashboard and portal once saved.
                     </div>
                 {% else %}
-                    <div style="background:#450a0a;border:1px solid #b91c1c;color:#f87171;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                    <div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
                         🔴 Currently <b>hidden</b> — tick “Show the update notice across the system” below and save.
                     </div>
                 {% endif %}
@@ -783,13 +902,17 @@
     <form method="post" data-plan-edit data-plan-id="new">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_plan">
-      <div class="f-row"><label>Plan Type (key)</label>
-        <select name="plan_type" class="mini-select">
-          <option value="">-- custom --</option>
-          <option value="trial">trial</option><option value="starter">starter</option>
-          <option value="growth">growth</option><option value="enterprise">enterprise</option>
-          <option value="custom">custom</option>
-        </select>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="f-row"><label>Product *</label>
+          <select name="audience" class="mini-select" id="newPlanAudience" onchange="syncPlanTier('new')">
+            {% for value, label in plan_audiences %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="f-row" id="newPlanTierRow"><label>Tuition package</label>
+          <select name="tuition_tier" class="mini-select">
+            {% for value, label in tuition_tiers %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
       </div>
       <div class="f-row"><label>Plan Name *</label><input name="name" class="mini-input" required></div>
       <div class="f-row"><label>Description</label><textarea name="description" class="mini-input" rows="2"></textarea></div>
@@ -821,9 +944,13 @@
       <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
         <input type="checkbox" name="pdf_enabled" checked> PDF Reports
       </label>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
         <input type="checkbox" name="excel_enabled" checked> Excel Export
       </label>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
+        <input type="checkbox" name="is_active" checked> Plan enabled and sellable
+      </label>
+      <p style="font-size:11.5px;color:#64748b;margin:0 0 10px;">Tuition-only plans always keep the Tuition module switched on and create/refresh the customer's tuition entitlement when paid.</p>
       <div id="planEditErr-new" style="display:none;background:#7f1d1d;color:#fecaca;border:1px solid #b91c1c;border-radius:8px;padding:9px 11px;font-size:12.5px;margin-bottom:10px;"></div>
       <input type="hidden" name="ack_warnings" value="">
       <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -842,7 +969,20 @@
     <form method="post" id="planEditForm-{{ p.id }}" data-plan-edit data-plan-id="{{ p.id }}">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_plan">
+      <input type="hidden" name="plan_id" value="{{ p.id }}">
       <input type="hidden" name="plan_type" value="{{ p.plan_type }}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="f-row"><label>Product *</label>
+          <select name="audience" class="mini-select" id="editPlanAudience-{{ p.id }}" onchange="syncPlanTier('{{ p.id }}')">
+            {% for value, label in plan_audiences %}<option value="{{ value }}" {% if p.audience == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="f-row" id="editPlanTierRow-{{ p.id }}"><label>Tuition package</label>
+          <select name="tuition_tier" class="mini-select">
+            {% for value, label in tuition_tiers %}<option value="{{ value }}" {% if p.tuition_tier == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
       <div class="f-row"><label>Plan Name *</label><input name="name" class="mini-input" value="{{ p.name }}" required></div>
       <div class="f-row"><label>Description</label><textarea name="description" class="mini-input" rows="2">{{ p.description }}</textarea></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -889,6 +1029,93 @@
 </div>
 {% endfor %}
 
+<!-- ════════════════ MODAL: ADD EDUSPORT PLAN ════════════════ -->
+<div class="modal-overlay" id="esportPlanModal">
+  <div class="modal-box">
+    <div class="modal-title">➕ Create EduSport Plan</div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_edusport_plan">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="f-row"><label>Plan name *</label><input name="name" class="mini-input" required></div>
+        <div class="f-row"><label>Tier</label>
+          <select name="tier" class="mini-select">
+            <option value="starter">Starter</option><option value="professional">Professional</option>
+            <option value="league">League</option><option value="federation">Federation</option>
+            <option value="enterprise">Enterprise</option>
+          </select>
+        </div>
+        <div class="f-row"><label>Monthly price (KES)</label><input name="monthly_price" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Annual price (KES)</label><input name="annual_price" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Trial days</label><input name="trial_days" class="mini-input" value="14"></div>
+        <div class="f-row"><label>Sort order</label><input name="sort_order" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Athlete limit (0 = unlimited)</label><input name="athlete_limit" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Club limit (0 = unlimited)</label><input name="club_limit" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Competition limit (0 = unlimited)</label><input name="competition_limit" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Storage MB (0 = unlimited)</label><input name="storage_mb" class="mini-input" value="0"></div>
+      </div>
+      <div class="f-row"><label>Slug (optional)</label><input name="slug" class="mini-input" placeholder="Auto-generated from the name"></div>
+      <div class="f-row"><label>Description</label><textarea name="description" class="mini-input" rows="2"></textarea></div>
+      <div class="f-row"><label>Features unlocked by this plan</label>
+        <div class="es-feature-grid">
+          {% for key, label in edusport_features %}
+          <label><input type="checkbox" name="features" value="{{ key }}"> {{ label }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;"><input type="checkbox" name="is_active" checked> Plan enabled and sellable</label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="ct-btn ghost" onclick="closeModal('esportPlanModal')">Cancel</button>
+        <button type="submit" class="ct-btn gold">Save EduSport plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ════════════════ MODALS: EDIT EDUSPORT PLANS ════════════════ -->
+{% for p in edusport_plans %}
+<div class="modal-overlay" id="esportEdit-{{ p.id }}">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit {{ p.name }}</div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_edusport_plan">
+      <input type="hidden" name="plan_id" value="{{ p.id }}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="f-row"><label>Plan name *</label><input name="name" class="mini-input" value="{{ p.name }}" required></div>
+        <div class="f-row"><label>Tier</label>
+          <select name="tier" class="mini-select">
+            {% for value, label in p.TIERS %}<option value="{{ value }}" {% if p.tier == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="f-row"><label>Monthly price (KES)</label><input name="monthly_price" class="mini-input" value="{{ p.monthly_price }}"></div>
+        <div class="f-row"><label>Annual price (KES)</label><input name="annual_price" class="mini-input" value="{{ p.annual_price }}"></div>
+        <div class="f-row"><label>Trial days</label><input name="trial_days" class="mini-input" value="{{ p.trial_days }}"></div>
+        <div class="f-row"><label>Sort order</label><input name="sort_order" class="mini-input" value="{{ p.sort_order }}"></div>
+        <div class="f-row"><label>Athlete limit</label><input name="athlete_limit" class="mini-input" value="{{ p.athlete_limit }}"></div>
+        <div class="f-row"><label>Club limit</label><input name="club_limit" class="mini-input" value="{{ p.club_limit }}"></div>
+        <div class="f-row"><label>Competition limit</label><input name="competition_limit" class="mini-input" value="{{ p.competition_limit }}"></div>
+        <div class="f-row"><label>Storage MB</label><input name="storage_mb" class="mini-input" value="{{ p.storage_mb }}"></div>
+      </div>
+      <div class="f-row"><label>Slug</label><input name="slug" class="mini-input" value="{{ p.slug }}"></div>
+      <div class="f-row"><label>Description</label><textarea name="description" class="mini-input" rows="2">{{ p.description }}</textarea></div>
+      <div class="f-row"><label>Features unlocked by this plan</label>
+        <div class="es-feature-grid">
+          {% for key, label in edusport_features %}
+          <label><input type="checkbox" name="features" value="{{ key }}" {% if key in p.features %}checked{% endif %}> {{ label }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;"><input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> Plan enabled and sellable</label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="ct-btn ghost" onclick="closeModal('esportEdit-{{ p.id }}')">Cancel</button>
+        <button type="submit" class="ct-btn gold">Save EduSport plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
 <!-- ════════════════ MODAL: ASSIGN PLAN ════════════════ -->
 <div class="modal-overlay" id="assignModal">
   <div class="modal-box">
@@ -899,14 +1126,14 @@
       <input type="hidden" name="school_id" id="assignSchoolId" value="">
       <div class="f-row"><label>Plan *</label>
         <select name="plan_id" class="mini-select" required>
-          {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} — KES {{ p.price|floatformat:0 }} / {{ p.get_billing_cycle_display|lower }} ({{ p.students_display }} students)</option>{% endfor %}
+          {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} — {{ p.get_audience_display }} — KES {{ p.price|floatformat:0 }} / {{ p.get_billing_cycle_display|lower }}</option>{% endfor %}
         </select>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <div class="f-row"><label>Start Date</label><input type="date" name="start_date" class="mini-input" value="{% now 'Y-m-d' %}"></div>
         <div class="f-row"><label>End Date (optional)</label><input type="date" name="end_date" class="mini-input"></div>
       </div>
-      <p style="font-size:12px;color:#8ea0bd;">Leave end date empty to auto-calculate from the plan's billing cycle. Assigning applies capacity limits and module visibility to this school immediately.</p>
+      <p style="font-size:12px;color:#64748b;">Leave end date empty to auto-calculate from the plan's billing cycle. Full-school plans go to schools; Tuition-only plans go to tuition centres. Assigning applies capacity, modules and the tuition entitlement immediately.</p>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="ct-btn ghost" onclick="closeModal('assignModal')">Cancel</button>
         <button type="submit" class="ct-btn gold">Assign Plan</button>
@@ -936,7 +1163,13 @@ function stTab(name, btn){
 }
 function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
-function openPlanEdit(id){ document.getElementById('planEdit-' + id).classList.add('open'); }
+function openPlanEdit(id){ document.getElementById('planEdit-' + id).classList.add('open'); syncPlanTier(id); }
+function openEsportEdit(id){ document.getElementById('esportEdit-' + id).classList.add('open'); }
+function syncPlanTier(id){
+  const aud = document.getElementById((id === 'new' ? 'newPlanAudience' : 'editPlanAudience-' + id));
+  const row = document.getElementById((id === 'new' ? 'newPlanTierRow' : 'editPlanTierRow-' + id));
+  if (aud && row) row.style.display = (aud.value === 'tuition') ? '' : 'none';
+}
 function openAssign(id, name){
   document.getElementById('assignSchoolId').value = id;
   document.getElementById('assignSchoolName').textContent = name;
@@ -958,15 +1191,16 @@ function _planSaveCheck(form){
   if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
 
   // 1) Price uniqueness (PlanDetector Layer 2 depends on it) — hard block.
+  // Payments carry an amount, not a billing cycle, so a paid price must be
+  // unique across every active plan.
   const price = parseFloat(form.querySelector('[name=price]').value);
-  const cycle = form.querySelector('[name=billing_cycle]').value;
-  const clash = (info.others || []).find(function(o){
-    return parseFloat(o.price) === price && o.cycle === cycle;
+  const clash = price > 0 && (info.others || []).find(function(o){
+    return parseFloat(o.price) === price;
   });
   if (clash) {
     if (errBox) {
-      errBox.textContent = 'Save blocked: KES ' + price + ' per ' + cycle +
-        ' is already used by "' + clash.name + '". PlanDetector matches payments by unique price — choose a different amount or billing cycle.';
+      errBox.textContent = 'Save blocked: KES ' + price +
+        ' is already used by "' + clash.name + '". PlanDetector matches payments by unique amount across billing cycles — choose a different price.';
       errBox.style.display = 'block';
       errBox.scrollIntoView({block: 'nearest'});
     }
@@ -1010,7 +1244,9 @@ document.querySelectorAll('form[data-plan-edit]').forEach(function(form){
   });
 });
 
-document.getElementById('planWarnProceed').addEventListener('click', function(){
+syncPlanTier('new');
+
+ document.getElementById('planWarnProceed').addEventListener('click', function(){
   if (!_planWarnForm) return;
   const ack = _planWarnForm.querySelector('[name=ack_warnings]');
   if (ack) ack.value = '1';

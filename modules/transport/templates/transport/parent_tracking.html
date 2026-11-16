@@ -33,6 +33,7 @@ body{background:#f0f2f5;}
   <div class="pt-hdr">
     <h2>🚌 Bus Tracking</h2>
     <div class="sub">Live transport status for your children — view only</div>
+    <div style="margin-top:10px;"><a href="{% url 'module_transport:approximate_tracking' %}" style="background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:6px 11px;text-decoration:none;font-size:9pt;font-weight:700;">⏱ Approximate tracker &amp; ETA</a></div>
   </div>
 
   {% if not has_children %}
@@ -66,8 +67,9 @@ body{background:#f0f2f5;}
       <div class="pt-stat"><div class="k">Trip</div><div class="v">
         {% if row.trip %}{{ row.trip.get_trip_type_display }} · running{% else %}Not running{% endif %}
       </div></div>
-      <div class="pt-stat"><div class="k">GPS status</div><div class="v">
+      <div class="pt-stat"><div class="k">GPS / schedule</div><div class="v">
         {% if row.status == 'fresh' %}<span class="pt-pill p-ok">Live</span>
+        {% elif row.approximate %}<span class="pt-pill p-warn">Approx · {{ row.schedule_status }}</span>
         {% elif row.status == 'stale' %}<span class="pt-pill p-warn">Delayed</span>
         {% elif row.status == 'offline' %}<span class="pt-pill p-bad">Not reporting</span>
         {% else %}<span class="pt-pill p-idle">No signal yet</span>{% endif %}
@@ -76,7 +78,7 @@ body{background:#f0f2f5;}
         {% if row.last_update %}{{ row.last_update|date:"H:i:s" }}{% else %}—{% endif %}
       </div></div>
       <div class="pt-stat"><div class="k">ETA to your stop</div><div class="v">
-        {% if row.eta_min %}~{{ row.eta_min }} min ({{ row.eta_time }}){% else %}Not available{% endif %}
+        {% if row.eta_min %}~{{ row.eta_min }} min ({{ row.eta_time }}){% elif row.eta_time %}Expected {{ row.eta_time }}{% else %}Not available{% endif %}
       </div></div>
       <div class="pt-stat"><div class="k">Distance</div><div class="v">
         {% if row.distance_km != None %}{{ row.distance_km }} km{% else %}—{% endif %}

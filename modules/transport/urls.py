@@ -9,6 +9,11 @@ urlpatterns = [
 
     # Full-screen live tracking operations view (Driver Tracking Mode feed)
     path("tracking/", views.tracking_dashboard, name="tracking_dashboard"),
+    # Schedule-based approximate tracking (works without a GPS tracker)
+    path("tracking/approximate/", views.approximate_tracking,
+         name="approximate_tracking"),
+    path("api/tracking-approximate/", views.api_approximate_tracking,
+         name="api_approximate_tracking"),
 
     # Vehicle CRUD
     path("vehicles/add/", views.vehicle_add, name="vehicle_add"),

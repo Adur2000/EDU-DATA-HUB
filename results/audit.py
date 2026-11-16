@@ -69,6 +69,7 @@ _URL_NAME_MODULES = {
     "module_library:": "library",
     # timetable
     "timetable_grid": "timetable", "timetable_add": "timetable",
+    "edit_timetable_breaks": "timetable",
     "timetable_move": "timetable", "timetable_auto": "timetable",
     "timetable_list": "timetable", "timetable_edit": "timetable",
     "download_master_timetable": "timetable",
@@ -136,6 +137,7 @@ _URL_NAME_MODULES = {
     # control tower
     "ceo_dashboard": "control_tower", "ceo_school_control": "control_tower",
     "schools": "control_tower", "activity_log": "control_tower",
+    "activity_log_live": "control_tower",
     "audit_overview": "control_tower", "audit_school_detail": "control_tower",
     "audit_school_csv": "control_tower", "audit_user_timeline": "control_tower",
     "ceo_users": "control_tower", "add_user": "control_tower",

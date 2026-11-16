@@ -12,8 +12,8 @@ from django.db import migrations
 from django.utils import timezone as dj_tz
 
 
-def _first_active_plan():
-    from results.models import SubscriptionPlan
+def _first_active_plan(apps):
+    SubscriptionPlan = apps.get_model("results", "SubscriptionPlan")
 
     return SubscriptionPlan.objects.filter(is_active=True).order_by("sort_order").first()
 
@@ -23,7 +23,7 @@ def backfill(apps, schema_editor):
 
     from modules.billing.models import LedgerEntry, SubscriptionInvoice
 
-    plan = _first_active_plan()
+    plan = _first_active_plan(apps)
     seen = set()
     for payment in SubscriptionPayment.objects.filter(status="success").order_by("created_at"):
         school_id = payment.school_id

@@ -157,6 +157,8 @@ MIDDLEWARE = [
     # CSRF token (mobile back-forward cache / CDN HTML caching).
     'results.middleware.NoStoreHTMLMiddleware',
     'results.middleware.AuditMiddleware',
+    # Live presence heartbeat for Control Tower real-time tracking.
+    'results.middleware.ActiveUserMiddleware',
     # First-login privacy: users flagged must_change_password are held on
     # the change-password page until they pick a new one.
     'results.password_policy.ForcePasswordChangeMiddleware',

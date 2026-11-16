@@ -1096,7 +1096,67 @@ class Result(models.Model):
     def year(self):
         """Access year through exam"""
         return self.exam.year if self.exam else None
-    
+
+
+class ResultUpload(models.Model):
+    """One Excel marks upload, kept for system-administration visibility.
+
+    The marks themselves live in ``Result``. This row is the audit/preview
+    record around the import: who uploaded it, the original workbook, the
+    exam/class scope, the parsed rows and the issue log. It lets Upload
+    Summary show recent imports long after the browser session has ended.
+    """
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="result_uploads"
+    )
+    exam = models.ForeignKey(
+        "Exam", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="result_uploads",
+    )
+    exam_name = models.CharField(max_length=200, blank=True, default="")
+    uploaded_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="result_uploads",
+    )
+    original_filename = models.CharField(max_length=255, blank=True, default="")
+    file = models.FileField(
+        upload_to="result_uploads/%Y/%m/", null=True, blank=True
+    )
+    scope_label = models.CharField(max_length=255, blank=True, default="")
+    subject_headers = models.JSONField(default=list, blank=True)
+    results = models.JSONField(default=list, blank=True)
+    error_log = models.JSONField(default=list, blank=True)
+    saved_count = models.PositiveIntegerField(default=0)
+    updated_count = models.PositiveIntegerField(default=0)
+    skipped_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["school", "-created_at"],
+                         name="result_upload_school_ts_idx"),
+        ]
+
+    def __str__(self):
+        return self.original_filename or f"Marks upload {self.pk}"
+
+    @property
+    def student_count(self):
+        return len(self.results or [])
+
+    @property
+    def issue_count(self):
+        return len(self.error_log or [])
+
+    @property
+    def uploader_name(self):
+        if self.uploaded_by is None:
+            return "System"
+        return (self.uploaded_by.get_full_name()
+                or self.uploaded_by.username or "System")
+
 
 class AcademicYear(models.Model):
     """
@@ -1331,6 +1391,13 @@ class Election(models.Model):
     start_date = models.DateTimeField()
     end_date = models.DateTimeField()
 
+    # Parents may view every student election in their school, but may only
+    # cast a ballot for their own child when the school enables this.
+    allow_parent_voting = models.BooleanField(
+        default=False,
+        help_text="Allow parents to vote for their children in this election.",
+    )
+
     school = models.ForeignKey(
         School,
         on_delete=models.CASCADE,
@@ -1361,17 +1428,66 @@ class Election(models.Model):
 
     @property
     def votes_cast(self):
+        """All ballots cast. A voter may cast one ballot per position."""
         return self.votes.count()
+
+    @property
+    def distinct_voters(self):
+        """People who have voted at least once, across every position."""
+        staff_voters = self.votes.exclude(voter__isnull=True).values(
+            "voter_id"
+        ).distinct().count()
+        student_voters = self.votes.exclude(student__isnull=True).values(
+            "student_id"
+        ).distinct().count()
+        return staff_voters + student_voters
 
     @property
     def turnout_percent(self):
         voters = self.voter_count
         if voters <= 0:
             return 0
-        return round(min(self.votes_cast / voters * 100, 100.0), 1)
+        return round(min(self.distinct_voters / voters * 100, 100.0), 1)
+
+
+class ElectionClassRepresentative(models.Model):
+    """The teacher responsible for running one class's student ballot.
+
+    A school admin assigns exactly one representative per class for each
+    student election. That teacher can then open the class register in their
+    portal and cast the class's votes on the correct learners' behalf.
+    """
+
+    election = models.ForeignKey(
+        Election, on_delete=models.CASCADE,
+        related_name="class_representatives",
+    )
+    school_class = models.ForeignKey(
+        "SchoolClass", on_delete=models.CASCADE,
+        related_name="election_representatives",
+    )
+    teacher = models.ForeignKey(
+        "Teacher", on_delete=models.CASCADE,
+        related_name="election_class_assignments",
+    )
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("election", "school_class")
+        ordering = ("school_class__name",)
+
+    def __str__(self):
+        return f"{self.school_class} — {self.teacher} ({self.election})"
 
 
 class Candidate(models.Model):
+
+    SCOPE_SCHOOL = "school"
+    SCOPE_CLASS = "class"
+    SCOPE_CHOICES = [
+        (SCOPE_SCHOOL, "Whole school"),
+        (SCOPE_CLASS, "Class only"),
+    ]
 
     election = models.ForeignKey(
         Election,
@@ -1405,10 +1521,38 @@ class Candidate(models.Model):
     )
 
     position = models.CharField(max_length=100, null=True, blank=True)
+
+    # A position is either open to every learner in the school or restricted
+    # to the one class selected by the school admin. All candidates sharing a
+    # position name must use the same audience.
+    scope = models.CharField(
+        max_length=10, choices=SCOPE_CHOICES, default=SCOPE_SCHOOL,
+    )
+    eligible_class = models.ForeignKey(
+        "SchoolClass",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="election_candidates",
+    )
+
     manifesto = models.TextField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.name} - {self.election.title}"
+
+    @property
+    def position_label(self):
+        label = (self.position or "").strip() or "General"
+        if self.scope == self.SCOPE_CLASS and self.eligible_class_id:
+            return f"{label} · {self.eligible_class}"
+        return label
+
+    @property
+    def audience_label(self):
+        if self.scope == self.SCOPE_CLASS and self.eligible_class_id:
+            return f"Class only · {self.eligible_class}"
+        return "Whole school"
 
 # =========================================================
 # VOTES
@@ -1427,18 +1571,70 @@ class Vote(models.Model):
         related_name="votes"
     )
 
+    # Optional because a learner may not have a portal login. Student ballots
+    # are anchored on ``student``; staff/parent account ballots use ``voter``.
     voter = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="election_votes",
+    )
+
+    position = models.CharField(max_length=100, blank=True, default="")
+    eligible_class = models.ForeignKey(
+        "SchoolClass",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="election_votes",
+    )
+    student = models.ForeignKey(
+        "Student",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="election_votes",
+    )
+    cast_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="election_votes_cast",
     )
 
     timestamp = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("election", "voter")  # one vote per election per user
+        constraints = [
+            # Whole-school positions: one ballot per account and per learner.
+            models.UniqueConstraint(
+                fields=["election", "position", "voter"],
+                condition=Q(voter__isnull=False, eligible_class__isnull=True),
+                name="uniq_school_position_voter",
+            ),
+            models.UniqueConstraint(
+                fields=["election", "position", "student"],
+                condition=Q(student__isnull=False, eligible_class__isnull=True),
+                name="uniq_school_position_student",
+            ),
+            # Class-only positions: one ballot per class, account and learner.
+            models.UniqueConstraint(
+                fields=["election", "position", "eligible_class", "voter"],
+                condition=Q(voter__isnull=False, eligible_class__isnull=False),
+                name="uniq_class_position_voter",
+            ),
+            models.UniqueConstraint(
+                fields=["election", "position", "eligible_class", "student"],
+                condition=Q(student__isnull=False, eligible_class__isnull=False),
+                name="uniq_class_position_student",
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.voter} → {self.candidate.name}"
+        who = self.student or self.voter
+        return f"{who} → {self.candidate.name}"
     
 class Notification(models.Model):
     actor = models.ForeignKey(
@@ -1483,9 +1679,25 @@ class SubscriptionPlan(models.Model):
         ("dedicated", "Dedicated Manager"),
     ]
 
+    AUDIENCES = [
+        ("school", "Full school"),
+        ("tuition", "Tuition Management only"),
+    ]
+    TUITION_TIERS = [
+        ("basic", "Basic"),
+        ("standard", "Standard"),
+        ("premium", "Premium"),
+    ]
+
     name = models.CharField(max_length=120)
     plan_type = models.CharField(
         max_length=20, choices=PLAN_TYPES, default="custom", unique=True)
+    audience = models.CharField(
+        max_length=20, choices=AUDIENCES, default="school", db_index=True,
+        help_text="Which product this plan sells: the full school platform or Tuition Management only.")
+    tuition_tier = models.CharField(
+        max_length=12, choices=TUITION_TIERS, default="standard", blank=True,
+        help_text="Package recorded on the Tuition entitlement when a tuition plan is paid.")
     description = models.TextField(blank=True, default="")
     price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     billing_cycle = models.CharField(
@@ -1677,6 +1889,14 @@ class SchoolFeatureAccess(models.Model):
 
     def __str__(self):
         return f"Features for {self.school.name}"
+
+    def has_full_module_access(self):
+        """True when Control Tower has left every module switched on."""
+        return all(
+            getattr(self, field.name)
+            for field in self._meta.fields
+            if isinstance(field, models.BooleanField)
+        )
 
     def enabled_modules(self):
         """Names of the modules currently switched on for this school."""
@@ -2020,6 +2240,11 @@ class ActiveSession(models.Model):
     session_key = models.CharField(max_length=255)
     last_activity = models.DateTimeField(auto_now=True)
     is_online = models.BooleanField(default=True)
+    # Last resolved sidebar area and page, so Control Tower can show what a
+    # signed-in person is actually using rather than only a login timestamp.
+    module = models.CharField(max_length=40, blank=True, default="")
+    path = models.CharField(max_length=255, blank=True, default="")
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
 
 
 # =========================================================
@@ -2153,6 +2378,40 @@ class TimeSlot(models.Model):
 
     def __str__(self):
         return f"{self.day} {self.start_time.strftime('%H:%M')} - {self.end_time.strftime('%H:%M')}"
+
+
+class TimetableBreak(models.Model):
+    """A school-wide break that repeats on every weekday timetable row.
+
+    Breaks are deliberately not ``TimeSlot`` rows: a slot belongs to one day
+    and can be booked for a lesson. These rows only describe the recurring
+    daily rhythm (tea, large, games and the optional remedial break).
+    """
+
+    BREAK_TYPES = [
+        ("tea", "Tea Break"),
+        ("large", "Large Break"),
+        ("games", "Games Break"),
+        ("remedial", "Remedial"),
+    ]
+
+    school = models.ForeignKey("School", on_delete=models.CASCADE)
+    kind = models.CharField(max_length=20, choices=BREAK_TYPES)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["start_time", "kind"]
+        unique_together = ("school", "kind")
+
+    def clean(self):
+        if self.end_time <= self.start_time:
+            raise ValidationError("Break end time must be after its start time.")
+
+    def __str__(self):
+        return f"{self.get_kind_display()} {self.start_time:%H:%M}-{self.end_time:%H:%M}"
+
 
 from django.db import models
 from django.core.exceptions import ValidationError
@@ -2928,6 +3187,14 @@ class LeaveRequest(models.Model):
 
 
 class PayrollRecord(models.Model):
+    """One employee's payslip for one month of one school.
+
+    PayrollRun snapshots the basic salary; HR fills in allowances and
+    deductions. Gross, total deductions and net are always derived by
+    ``calculate_and_save()`` rather than being typed directly, so every
+    payslip stays internally consistent. The unique constraint prevents two
+    payslips for the same employee/month/school.
+    """
     user              = models.ForeignKey("User", on_delete=models.CASCADE,
                                           related_name="payroll_records")
     school            = models.ForeignKey("School", on_delete=models.CASCADE,
@@ -2969,6 +3236,12 @@ class PayrollRecord(models.Model):
                 f"{calendar.month_name[self.month]} {self.year}")
 
     def calculate_and_save(self):
+        """Recompute the three derived money fields, then persist once.
+
+        Basic salary and every allowance/deduction are stored inputs. Keeping
+        the arithmetic here (not in templates or views) means the dashboard,
+        reports and payslip always agree.
+        """
         self.gross_salary = (
             self.basic_salary + self.house_allowance + self.transport_allow
             + self.medical_allowance + self.other_allowances

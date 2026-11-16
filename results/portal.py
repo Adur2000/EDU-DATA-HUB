@@ -419,6 +419,99 @@ def _grp(items, group):
     return out
 
 
+# The role portals mirror the School Admin sidebar's six operating groups.
+# Every existing label is assigned a home; anything introduced later without
+# a mapping is preserved in a trailing "More" section instead of vanishing.
+_PORTAL_LAYOUTS = {
+    "teacher": [
+        ("Academic & Admissions", (
+            "Dashboard", "My Classes", "Marks Entry", "Upload Marks",
+            "Results (Approved)", "Report Cards", "Exams", "Timetable",
+            "Attendance", "Learning Material", "Analytics", "Academic Hub",
+        )),
+        ("Finance & Administration", (
+            "Accountant Dashboard", "HR & Payroll", "ERP & Operations",
+            "Tuition Management",
+        )),
+        ("Operations & Welfare", (
+            "Library", "Sports & Clubs", "Discipline", "Accommodation",
+            "Health & Medical", "Transport & Fleet", "Bus Tracker & ETA",
+            "Track My Bus",
+        )),
+        ("Engagement & Community", (
+            "Communication", "School Calendar", "News Centre", "Elections",
+        )),
+        ("System & Support", (
+            "HR & Staff Services", "Settings",
+        )),
+    ],
+    "parent": [
+        ("Academic & Admissions", (
+            "Family Dashboard", "My Children", "Results", "Attendance",
+            "School Events",
+        )),
+        ("Finance & Administration", (
+            "Fee Balance", "Make Payment", "Receipts",
+        )),
+        ("Operations & Welfare", (
+            "Sports & Clubs", "Transport", "Track Bus", "Bus Tracker & ETA",
+        )),
+        ("Engagement & Community", (
+            "Notifications", "Suggestions & Feedback", "Elections",
+        )),
+        ("System & Support", (
+            "Help Centre",
+        )),
+    ],
+    "student": [
+        ("Academic & Admissions", (
+            "Dashboard", "My Timetable", "My Results", "Exams", "Attendance",
+        )),
+        ("Finance & Administration", (
+            "Fees",
+        )),
+        ("Operations & Welfare", (
+            "Library", "Sports & Clubs", "Transport", "Track Bus & ETA",
+        )),
+        ("Engagement & Community", (
+            "School Events", "Notifications", "Elections",
+        )),
+        ("System & Support", (
+            "My Account",
+        )),
+    ],
+}
+
+
+def _arrange_portal_nav(nav, role):
+    """Reorder a role's nav into the shared operating groups.
+
+    Only order and group labels change. Items not named by the layout are
+    appended to a final section, so a new feature can never disappear.
+    """
+    layout = _PORTAL_LAYOUTS.get(role)
+    if not layout:
+        return nav
+    remaining = [item for item in nav if item]
+    ordered = []
+    for group, labels in layout:
+        for label in labels:
+            index = next(
+                (i for i, item in enumerate(remaining)
+                 if item.get("label") == label),
+                None,
+            )
+            if index is None:
+                continue
+            item = remaining.pop(index)
+            item["group"] = group
+            ordered.append(item)
+    for item in remaining:
+        item["group"] = "More"
+        ordered.append(item)
+    return ordered
+
+
 def _locked(user, key, label, icon):
     """Nav item for a plan-locked module: routes to the upgrade page."""
     try:
@@ -467,6 +560,27 @@ def _perm_nav(user, key, perm_field, label, icon, url, lock_key, perms=None):
     locked_url = _locked_url(lock_key) or url
     return {"label": label, "icon": icon, "url": locked_url,
             "locked": True, "key": lock_key}
+
+
+def _elections_nav_item(user, group=None):
+    """The one Elections entry shared by the role portals.
+
+    The feature matrix still owns the module switch; this helper only decides
+    whether the role can see the entry at all.
+    """
+    try:
+        from .election_portal import elections_available
+        if not elections_available(user):
+            return None
+    except Exception:
+        return None
+    url = _r("portal_elections")
+    if not url:
+        return None
+    item = {"label": "Elections", "icon": "🗳", "url": url}
+    if group:
+        item["group"] = group
+    return item
 
 
 def portal_nav(role, user=None):
@@ -525,8 +639,13 @@ def portal_nav(role, user=None):
         ], "Attendance")
         # School life
         school_life = [
+            {"label": "School Calendar", "icon": "calendar", "url": _r("school_calendar")},
             {"label": "News Centre", "icon": "news", "url": _r("module_communication:news_home")},
+            {"label": "Bus Tracker & ETA", "icon": "bus", "url": _r("module_transport:approximate_tracking")},
         ]
+        election_item = _elections_nav_item(user)
+        if election_item:
+            school_life.append(election_item)
         for key, label, icon in (
             ("sports", "Sports & Clubs", "trophy"),
             ("discipline", "Discipline", "scale"),
@@ -606,8 +725,10 @@ def portal_nav(role, user=None):
         nav = []
         nav += _grp([
             {"label": "Dashboard", "icon": "home", "url": _r("staff_dashboard")},
+            {"label": "School Calendar", "icon": "calendar", "url": _r("school_calendar")},
             {"label": "Communication", "icon": "mail", "url": _r("teacher_communication")},
             {"label": "News Centre", "icon": "news", "url": _r("module_communication:news_home")},
+            {"label": "Bus Tracker & ETA", "icon": "bus", "url": _r("module_transport:approximate_tracking")},
         ], "Overview")
         academics = []
         if _perms and any(_perms.get(k) for k in (
@@ -662,10 +783,14 @@ def portal_nav(role, user=None):
             {"label": "Sports & Clubs", "icon": "🏅", "url": _r("module_sports:parent_view"), "group": "School Life"},
             {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport", "group": "School Life"},
             {"label": "Track Bus", "icon": "🛰", "url": _r("module_transport:parent_tracking"), "group": "School Life"},
+            {"label": "Bus Tracker & ETA", "icon": "⏱", "url": _r("module_transport:approximate_tracking"), "group": "School Life"},
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications"), "group": "School Life"},
             {"label": "Suggestions & Feedback", "icon": "💬", "url": _r("parent_feedback"), "group": "School Life"},
             {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home"), "group": "School Life"},
         ]
+        election_item = _elections_nav_item(user, "School Life")
+        if election_item:
+            nav.append(election_item)
     elif role == "student":
         # Badges mirror the dashboard: fee balance and papers in this term.
         fee_badge = exam_badge = ""
@@ -698,10 +823,14 @@ def portal_nav(role, user=None):
             {"label": "Library", "icon": "book", "url": _r("student_library")},
             {"label": "Sports & Clubs", "icon": "trophy", "url": _r("module_sports:student_view")},
             {"label": "Transport", "icon": "bus", "url": _r("student_dashboard") + "#transport"},
+            {"label": "Track Bus & ETA", "icon": "bus", "url": _r("module_transport:approximate_tracking")},
             {"label": "School Events", "icon": "calendar", "url": _r("student_dashboard") + "#events"},
             {"label": "Notifications", "icon": "bell", "url": _r("notifications")},
             {"label": "My Account", "icon": "user", "url": _r("student_dashboard") + "#account"},
         ]
+        election_item = _elections_nav_item(user)
+        if election_item:
+            nav.append(election_item)
 
     # Driver Tracking Mode entry point — only shown to accounts linked to an
     # active Driver record (one cheap existence query for staff/teachers).
@@ -718,7 +847,7 @@ def portal_nav(role, user=None):
                 })
         except Exception:
             pass
-    return _items(nav)
+    return _items(_arrange_portal_nav(nav, role))
 
 
 def unread_notifications(user):
