@@ -193,6 +193,9 @@ _PATH_PREFIX_MODULES = [
 # Request paths never worth auditing (noise).
 _SKIP_PATH_PREFIXES = (
     "/static/", "/media/", "/favicon", "/healthz", "/robots.txt",
+    # Presence polling is a heartbeat, not a user action — it must never flood
+    # the audit trail (Account Management refreshes it every 12 seconds).
+    "/account-management/live/",
 )
 
 EVENT_TYPE_VIEW = "view"

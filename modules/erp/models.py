@@ -180,7 +180,8 @@ class StaffPerformanceReview(models.Model):
         "results.School", on_delete=models.CASCADE, related_name="performance_reviews"
     )
     staff = models.ForeignKey(
-        "results.Staff", on_delete=models.CASCADE, related_name="performance_reviews"
+        "results.StaffRecord", on_delete=models.CASCADE,
+        related_name="performance_reviews",
     )
     review_period = models.CharField(
         max_length=100, help_text="e.g. Term 1 2024, Annual 2024"

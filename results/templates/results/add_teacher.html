@@ -1,100 +1,293 @@
 {% extends "base.html" %}
 {% block content %}
 <style>
-    body { background: #f0f2f5; }
-    .at-wrap { max-width: 760px; margin: 26px auto; padding: 0 16px 40px; }
-    .at-card {
-        background: #fff; border: 1px solid #eef1f5; border-top: 4px solid #16a34a;
-        border-radius: 14px; padding: 26px;
-        box-shadow: 0 8px 28px rgba(15, 23, 42, .07);
-    }
-    .at-card h2 { margin: 0 0 4px; font-size: 17pt; color: #1e293b; display: flex; align-items: center; gap: 10px; }
-    .at-sub { color: #64748b; font-size: 10pt; margin-bottom: 18px; }
-    .at-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .at-row { margin-bottom: 2px; }
-    .at-row.full { grid-column: 1 / -1; }
-    .at-row label {
-        display: block; font-size: 9.5pt; text-transform: uppercase;
-        letter-spacing: .05em; color: #64748b; font-weight: 700; margin-bottom: 6px;
-    }
-    .at-row input, .at-row select {
-        width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px;
-        font-size: 11pt; box-sizing: border-box; background: #fff;
-    }
-    .at-row input:focus, .at-row select:focus { outline: 2px solid #93c5fd; border-color: #2563eb; }
-    .at-hint { font-size: 9pt; color: #94a3b8; margin-top: 5px; }
-    .at-err {
-        background: #fee2e2; border: 1px solid #fecaca; color: #991b1b;
-        padding: 10px 14px; border-radius: 9px; font-size: 10pt; margin-bottom: 14px;
-    }
-    .at-actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
-    .at-save {
-        background: #16a34a; color: #fff; border: none; padding: 11px 24px;
-        border-radius: 9px; font-weight: 700; font-size: 11pt; cursor: pointer;
-    }
-    .at-save:hover { background: #15803d; }
-    .at-cancel {
-        background: #fff; color: #475569; border: 1px solid #cbd5e1; padding: 11px 20px;
-        border-radius: 9px; font-weight: 700; font-size: 11pt; text-decoration: none;
-    }
-    .at-cancel:hover { background: #f1f5f9; }
-    .at-school { border: 1px dashed #93c5fd; background: #f0f7ff; border-radius: 10px; padding: 12px; }
-    .at-task { border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 11px; padding: 13px; margin-bottom: 16px; }
-    .at-task label { display:block; font-size:9.5pt; text-transform:uppercase; letter-spacing:.05em; color:#166534; font-weight:800; margin-bottom:6px; }
-    .at-task select { width:100%; padding:10px 12px; border:1px solid #86efac; border-radius:9px; font-size:11pt; box-sizing:border-box; background:#fff; }
-    .at-task .at-hint { color:#4d7c5f; }
-    @media (max-width: 640px) { .at-grid { grid-template-columns: 1fr; } }
+  body { background: var(--shell-bg, #edf2ed); }
+  .at-page { max-width: 1180px; margin: 0 auto; padding: 18px 18px 48px; }
+  .at-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .at-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px; margin-bottom: 5px;
+    color: var(--shell-teal, #3f7d6a); font-size: 10px; font-weight: 800;
+    letter-spacing: .13em; text-transform: uppercase;
+  }
+  .at-eyebrow::before {
+    content: ""; width: 18px; height: 2px; border-radius: 2px;
+    background: var(--shell-teal, #3f7d6a);
+  }
+  .at-head h1 {
+    margin: 0; color: var(--shell-ink, #263631); font-size: clamp(22px, 2.3vw, 30px);
+    line-height: 1.15; font-weight: 900; letter-spacing: -.035em;
+  }
+  .at-head p { margin: 6px 0 0; color: var(--shell-muted, #5f726a); font-size: 12.5px; line-height: 1.55; }
+  .at-head-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+  .at-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid var(--shell-line, #d8e2d6); border-radius: 9px;
+    padding: 9px 13px; background: var(--shell-card, #f7f9f4); color: #3d5148;
+    font: 800 11px/1.2 inherit; text-decoration: none; cursor: pointer;
+  }
+  .at-btn:hover { background: #f0f5ed; border-color: #c6d4c3; color: #263631; }
+  .at-btn.primary {
+    background: linear-gradient(135deg, #3f7d6a, #4b8a72); border-color: #3f7d6a;
+    color: #fbfcf8; box-shadow: 0 5px 14px rgba(63, 125, 106, .18);
+  }
+  .at-btn.primary:hover { background: linear-gradient(135deg, #346555, #3f7d6a); }
+
+  .at-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+  .at-card, .at-side-card {
+    background: var(--shell-card, #f7f9f4); border: 1px solid var(--shell-line, #d8e2d6);
+    border-radius: 13px; box-shadow: 0 4px 14px rgba(38, 54, 49, .035);
+  }
+  .at-card { overflow: hidden; }
+  .at-card-head { padding: 14px 16px; border-bottom: 1px solid #e0e8dd; }
+  .at-card-head h2 { margin: 0; color: #263631; font-size: 13px; }
+  .at-card-head p { margin: 3px 0 0; color: #7b8a83; font-size: 10.5px; }
+  .at-form { padding: 15px 16px 17px; }
+  .at-section + .at-section { margin-top: 17px; padding-top: 15px; border-top: 1px solid #e5ece2; }
+  .at-section-title {
+    display: flex; align-items: center; gap: 7px; margin-bottom: 10px;
+    color: #4a6557; font-size: 9.5px; font-weight: 900;
+    letter-spacing: .08em; text-transform: uppercase;
+  }
+  .at-section-title span {
+    width: 20px; height: 20px; display: grid; place-items: center;
+    border-radius: 6px; background: #e8f1e8; color: #3f7d6a; font-size: 10px;
+  }
+  .at-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+  .at-field { min-width: 0; }
+  .at-field.full { grid-column: 1 / -1; }
+  .at-field label {
+    display: block; margin-bottom: 4px; color: #52675d;
+    font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  }
+  .at-field input, .at-field select, .at-field textarea {
+    width: 100%; box-sizing: border-box; padding: 9px 10px;
+    border: 1px solid #c9d6c6; border-radius: 8px; background: #fbfcf8;
+    color: #263631; font: 12px/1.4 inherit;
+  }
+  .at-field select[multiple] { min-height: 116px; padding: 6px; }
+  .at-field input:focus, .at-field select:focus {
+    outline: 0; border-color: #3f7d6a; box-shadow: 0 0 0 3px rgba(63, 125, 106, .12);
+  }
+  .at-hint { margin-top: 4px; color: #8a9a92; font-size: 9.5px; line-height: 1.4; }
+  .at-err {
+    margin-top: 5px; padding: 6px 8px; border: 1px solid #e9cdca;
+    border-radius: 7px; background: #f8ecea; color: #9b3a3a;
+    font-size: 10px; font-weight: 700;
+  }
+  .at-alert {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px; margin-bottom: 12px;
+    border: 1px solid #e9cdca; border-radius: 9px; background: #f8ecea;
+    color: #9b3a3a; font-size: 11.5px; font-weight: 700;
+  }
+  .at-photo {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+    border: 1px dashed #c6d4c3; border-radius: 9px; background: #fbfcf8;
+  }
+  .at-photo-avatar {
+    width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+    border-radius: 9px; background: #e8f1e8; color: #3f7d6a; font-size: 15px;
+  }
+  .at-photo input { border: 0; background: transparent; padding: 0; font-size: 10.5px; }
+  .at-task {
+    padding: 11px; border: 1px solid #d7e5d5; border-radius: 10px; background: #f2f7ef;
+  }
+  .at-task label { color: #356550; }
+  .at-task select { background: #fbfcf8; border-color: #b9d0b7; }
+  .at-school { padding: 10px; border: 1px dashed #c6d4c3; border-radius: 10px; background: #f5f8f2; }
+  .at-actions {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid #e5ece2;
+  }
+  .at-actions .at-btn { min-height: 38px; }
+  .at-actions .at-btn.primary { padding-inline: 18px; }
+
+  .at-side { display: flex; flex-direction: column; gap: 12px; }
+  .at-side-card { padding: 13px 14px; }
+  .at-side-card h3 { margin: 0 0 8px; color: #33473f; font-size: 11.5px; }
+  .at-side-card p, .at-side-card li { color: #6b7d74; font-size: 10.5px; line-height: 1.5; }
+  .at-side-card p { margin: 0; }
+  .at-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  .at-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 7px; align-items: start; }
+  .at-steps b {
+    width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+    background: #e8f1e8; color: #3f7d6a; font-size: 9px;
+  }
+  .at-steps strong { display: block; color: #41594e; font-size: 10.5px; }
+  .at-steps span { display: block; color: #809087; font-size: 9.5px; margin-top: 1px; }
+  .at-side-note {
+    padding: 10px 11px; border-radius: 9px; background: #edf3ea;
+    color: #52675d; font-size: 10px; line-height: 1.5;
+  }
+  .at-side-note b { color: #356550; }
+
+  @media (max-width: 980px) { .at-layout { grid-template-columns: 1fr; } .at-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 700px) {
+    .at-page { padding: 13px 10px 34px; }
+    .at-grid { grid-template-columns: 1fr; }
+    .at-side { grid-template-columns: 1fr; }
+    .at-head-actions { width: 100%; }
+    .at-head-actions .at-btn { flex: 1; }
+    .at-actions .at-btn { flex: 1 1 auto; }
+  }
 </style>
 
-<div class="at-wrap">
+<div class="at-page">
+  <header class="at-head">
+    <div>
+      <span class="at-eyebrow">People &amp; access</span>
+      <h1>Add Teacher</h1>
+      <p>Create the teacher record and their portal login. The school is assigned automatically for your account.</p>
+    </div>
+    <div class="at-head-actions">
+      <a class="at-btn" href="/teachers-and-staff/?tab=teachers">← Teachers &amp; Staff</a>
+    </div>
+  </header>
+
+  {% if form.non_field_errors %}
+  <div class="at-alert">⚠ {{ form.non_field_errors|first }}</div>
+  {% endif %}
+
+  <div class="at-layout">
     <div class="at-card">
-        <h2>➕ Add Teacher</h2>
-        <div class="at-sub">
-            Create the teacher record and their portal login.
-            The school is assigned automatically for your account.
+      <div class="at-card-head">
+        <h2>Teacher details</h2>
+        <p>Fields marked * are required. Login details can be left blank to auto-generate.</p>
+      </div>
+      <form method="post" enctype="multipart/form-data" class="at-form">
+        {% csrf_token %}
+
+        <div class="at-section">
+          <div class="at-section-title"><span>1</span> Personal &amp; professional details</div>
+          <div class="at-grid">
+            <div class="at-field full">
+              <label for="{{ form.full_name.id_for_label }}">Full name{% if form.full_name.field.required %} *{% endif %}</label>
+              {{ form.full_name }}
+              {% if form.full_name.errors %}<div class="at-err">{{ form.full_name.errors|first }}</div>{% endif %}
+            </div>
+            <div class="at-field">
+              <label for="{{ form.email.id_for_label }}">Email address{% if form.email.field.required %} *{% endif %}</label>
+              {{ form.email }}
+              {% if form.email.errors %}<div class="at-err">{{ form.email.errors|first }}</div>{% endif %}
+            </div>
+            <div class="at-field">
+              <label for="{{ form.tsc_number.id_for_label }}">TSC number</label>
+              {{ form.tsc_number }}
+              {% if form.tsc_number.help_text %}<div class="at-hint">{{ form.tsc_number.help_text }}</div>{% endif %}
+              {% if form.tsc_number.errors %}<div class="at-err">{{ form.tsc_number.errors|first }}</div>{% endif %}
+            </div>
+            <div class="at-field full">
+              <label for="{{ form.photo.id_for_label }}">Passport photo</label>
+              <div class="at-photo">
+                <span class="at-photo-avatar">📷</span>
+                <div style="min-width:0;flex:1;">
+                  {{ form.photo }}
+                  {% if form.photo.help_text %}<div class="at-hint">{{ form.photo.help_text }}</div>{% endif %}
+                </div>
+              </div>
+              {% if form.photo.errors %}<div class="at-err">{{ form.photo.errors|first }}</div>{% endif %}
+            </div>
+          </div>
         </div>
 
-        {% if form.non_field_errors %}
-        <div class="at-err">{{ form.non_field_errors|first }}</div>
-        {% endif %}
+        <div class="at-section">
+          <div class="at-section-title"><span>2</span> Portal login</div>
+          <div class="at-grid">
+            <div class="at-field">
+              <label for="{{ form.username.id_for_label }}">Username</label>
+              {{ form.username }}
+              {% if form.username.help_text %}<div class="at-hint">{{ form.username.help_text }}</div>{% endif %}
+              {% if form.username.errors %}<div class="at-err">{{ form.username.errors|first }}</div>{% endif %}
+            </div>
+            <div class="at-field">
+              <label for="{{ form.password.id_for_label }}">Password</label>
+              {{ form.password }}
+              {% if form.password.help_text %}<div class="at-hint">{{ form.password.help_text }}</div>{% endif %}
+              {% if form.password.errors %}<div class="at-err">{{ form.password.errors|first }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
 
-        <form method="post" enctype="multipart/form-data">
-            {% csrf_token %}
-            {% if form.task %}
-            <div class="at-task">
-                <label for="{{ form.task.id_for_label }}">🎯 {{ form.task.label }}</label>
-                {{ form.task }}
-                {% if form.task.help_text %}<div class="at-hint">{{ form.task.help_text }}</div>{% endif %}
-                {% if form.task.errors %}<div class="at-err">{{ form.task.errors|first }}</div>{% endif %}
-            </div>
-            {% endif %}
-            <div class="at-grid">
-                {% for field in form %}
-                    {% if field.name == "task" %}
-                    {% elif field.name == "school" %}
-                        {% if is_ceo %}
-                        <div class="at-row full at-school">
-                            <label>{{ field.label }}</label>
-                            {{ field }}
-                            <div class="at-hint">Control Tower only — pick the school this teacher belongs to.</div>
-                            {% if field.errors %}<div class="at-err">{{ field.errors|first }}</div>{% endif %}
-                        </div>
-                        {% endif %}
-                    {% else %}
-                    <div class="at-row {% if field.name == 'subjects' or field.name == 'password' or field.errors %}full{% endif %}">
-                        <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
-                        {{ field }}
-                        {% if field.help_text %}<div class="at-hint">{{ field.help_text }}</div>{% endif %}
-                        {% if field.errors %}<div class="at-err">{{ field.errors|first }}</div>{% endif %}
-                    </div>
-                    {% endif %}
-                {% endfor %}
-            </div>
-            <div class="at-actions">
-                <button type="submit" class="at-save">💾 Save Teacher</button>
-                <a href="/teachers-and-staff/?tab=teachers" class="at-cancel">← Cancel</a>
-            </div>
-        </form>
+        <div class="at-section">
+          <div class="at-section-title"><span>3</span> Classes &amp; subjects</div>
+          <div class="at-field">
+            <label for="{{ form.subjects.id_for_label }}">Subjects taught</label>
+            {{ form.subjects }}
+            <div class="at-hint">Hold Ctrl / Cmd to select more than one subject. Classes are assigned from the timetable and class tools.</div>
+            {% if form.subjects.errors %}<div class="at-err">{{ form.subjects.errors|first }}</div>{% endif %}
+          </div>
+        </div>
+
+        <div class="at-section">
+          <div class="at-section-title"><span>4</span> Module access</div>
+          {% if form.task %}
+          <div class="at-task">
+            <label for="{{ form.task.id_for_label }}">🎯 {{ form.task.label }}</label>
+            {{ form.task }}
+            {% if form.task.help_text %}<div class="at-hint">{{ form.task.help_text }}</div>{% endif %}
+            {% if form.task.errors %}<div class="at-err">{{ form.task.errors|first }}</div>{% endif %}
+          </div>
+          {% endif %}
+          {% if is_ceo %}
+          <div class="at-school" style="margin-top:10px;">
+            <label for="{{ form.school.id_for_label }}">{{ form.school.label }}</label>
+            {{ form.school }}
+            <div class="at-hint">Control Tower only — pick the school this teacher belongs to.</div>
+            {% if form.school.errors %}<div class="at-err">{{ form.school.errors|first }}</div>{% endif %}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="at-actions">
+          <button type="submit" class="at-btn primary">💾 Save Teacher</button>
+          <a href="/teachers-and-staff/?tab=teachers" class="at-btn">Cancel</a>
+        </div>
+      </form>
     </div>
+
+    <aside class="at-side">
+      <section class="at-side-card">
+        <h3>What happens when you save</h3>
+        <ol class="at-steps">
+          <li><b>1</b><div><strong>Teacher record created</strong><span>Appears in Teachers &amp; Staff immediately.</span></div></li>
+          <li><b>2</b><div><strong>Portal login provisioned</strong><span>Username and password are generated if left blank.</span></div></li>
+          <li><b>3</b><div><strong>Module access applied</strong><span>The selected task opens on their dashboard.</span></div></li>
+        </ol>
+      </section>
+
+      <section class="at-side-card">
+        <h3>School assignment</h3>
+        <p>Your account is linked to <b>{{ request.user.school.name|default:"your school" }}</b>. New teachers are created inside that school and cannot see another school's records.</p>
+      </section>
+
+      <section class="at-side-card">
+        <div class="at-side-note">
+          <b>Tip:</b> leave the password blank to issue a temporary one — the teacher will be asked to change it on first sign-in.
+        </div>
+      </section>
+    </aside>
+  </div>
 </div>
+
+<script>
+(function () {
+  var photo = document.querySelector('input[type="file"][name="photo"]');
+  if (!photo) return;
+  photo.addEventListener('change', function () {
+    var file = photo.files && photo.files[0];
+    var avatar = document.querySelector('.at-photo-avatar');
+    if (!file || !avatar) return;
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      avatar.textContent = '';
+      avatar.style.backgroundImage = 'url("' + event.target.result + '")';
+      avatar.style.backgroundSize = 'cover';
+      avatar.style.backgroundPosition = 'center';
+    };
+    reader.readAsDataURL(file);
+  });
+})();
+</script>
 {% endblock %}

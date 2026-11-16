@@ -100,6 +100,15 @@ class ActiveUserMiddleware:
             session_key = request.session.session_key
             if session_key:
                 try:
+                    path = request.path or ""
+                    if path in ("/account-management/live/",
+                                "/activity-log/live/"):
+                        # Presence polls keep the heartbeat fresh but must not
+                        # overwrite the page the person is actually viewing.
+                        ActiveSession.objects.filter(
+                            user=user, session_key=session_key,
+                        ).update(last_activity=_now(), is_online=True)
+                        return response
                     module = audit.module_for_request(request) or ""
                     ActiveSession.objects.update_or_create(
                         user=user,
@@ -108,7 +117,7 @@ class ActiveUserMiddleware:
                             "last_activity": _now(),
                             "is_online": True,
                             "module": module[:40],
-                            "path": (request.path or "")[:255],
+                            "path": path[:255],
                             "ip_address": request.META.get("REMOTE_ADDR"),
                         },
                     )

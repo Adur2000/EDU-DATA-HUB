@@ -7566,7 +7566,30 @@ def upload_material(request):
         messages.success(request, "Material uploaded successfully!")
         return redirect("upload_material")
 
-    return render(request, "results/upload_material.html")
+    school = get_school(request.user)
+    materials = LearningMaterial.objects.filter(
+        school=school,
+    ).select_related("uploaded_by").order_by("-created_at")[:50] if school else []
+    return render(request, "results/upload_material.html", {
+        "materials": materials,
+        "material_count": len(materials),
+    })
+
+
+@login_required
+@require_perm("can_upload_documents")
+def download_material(request, pk):
+    """Download one learning material from the signed-in user's own school."""
+    school = get_school(request.user)
+    material = get_object_or_404(LearningMaterial, pk=pk, school=school)
+    if not material.file:
+        raise Http404("No file attached")
+    filename = material.file.name.rsplit("/", 1)[-1]
+    return FileResponse(
+        material.file.open("rb"),
+        as_attachment=request.GET.get("download") == "1",
+        filename=filename,
+    )
 # -----------------------
 # TEACHER VIEW MATERIALS
 # -----------------------
@@ -15292,9 +15315,15 @@ def account_management(request):
     ]
     active_accounts = sum(1 for entry in all_users if entry["last_login"])
 
+    # Real-time presence is read from the same ActiveSession heartbeat that
+    # powers Control Tower, but scoped to this administrator's school only.
+    from .presence import live_snapshot
+    live = live_snapshot(school_id=school.pk, limit=100) if school else None
+
     return render(request, "results/account_management.html", {
         "users": all_users,
         "logs": logs,
+        "live": live,
         "school": school,
         "role_breakdown": role_breakdown,
         "active_accounts": active_accounts,
@@ -15303,6 +15332,35 @@ def account_management(request):
         "student_count": role_totals.get("Student", 0),
         "parent_count": role_totals.get("Parent", 0),
     })
+
+
+@login_required
+@require_perm("can_manage_accounts")
+def school_activity_live(request):
+    """School-scoped JSON heartbeat for Account Management → Login Activity.
+
+    Never accepts a school id from the browser: the tenant comes from the
+    signed-in administrator, so one school can never inspect another's staff.
+    """
+    from django.core.serializers.json import DjangoJSONEncoder
+
+    from .presence import live_snapshot
+
+    school = get_school(request.user)
+    if school is None:
+        return JsonResponse({
+            "rows": [], "total_rows": 0, "online_users": 0,
+            "offline_users": 0, "active_today": 0, "active_sessions": 0,
+            "role_breakdown": [],
+        })
+    snapshot = live_snapshot(
+        school_id=school.pk,
+        role=request.GET.get("role", ""),
+        status=request.GET.get("status", ""),
+        query=request.GET.get("q", "").strip(),
+        limit=100,
+    )
+    return JsonResponse(snapshot, encoder=DjangoJSONEncoder)
 
 
 @login_required
@@ -16087,11 +16145,11 @@ def hr_dashboard(request):
 def hr_performance_reviews(request):
     """Staff performance reviews — an HR & Payroll responsibility."""
     from modules.erp.models import StaffPerformanceReview
-    from .models import Staff
+    from .models import StaffRecord
 
     school = get_school(request.user)
     base = StaffPerformanceReview.objects.select_related(
-        "staff", "staff__user", "reviewed_by")
+        "staff", "reviewed_by")
     if school is not None:
         base = base.filter(school=school)
 
@@ -16100,22 +16158,21 @@ def hr_performance_reviews(request):
     rows = base
     if q:
         rows = rows.filter(
-            Q(staff__user__first_name__icontains=q)
-            | Q(staff__user__last_name__icontains=q)
-            | Q(staff__user__username__icontains=q)
+            Q(staff__name__icontains=q)
+            | Q(staff__email__icontains=q)
             | Q(review_period__icontains=q)
         )
     if rating.isdigit():
         rows = rows.filter(overall_rating=int(rating))
 
-    staff_list = Staff.objects.all()
+    staff_list = StaffRecord.objects.all()
     if school is not None:
         staff_list = staff_list.filter(school=school)
 
     return render(request, "results/hr_performance_reviews.html", {
         "reviews": rows.order_by("-review_date")[:100],
         "staff_list": staff_list.select_related("user").order_by(
-            "user__first_name", "user__last_name", "user__username"),
+            "name", "role"),
         "stats": {
             "total": base.count(),
             "average": round(base.aggregate(a=Avg("overall_rating"))["a"] or 0, 1),
@@ -16133,12 +16190,15 @@ def hr_review_add(request):
     if request.method != "POST":
         return redirect("hr_performance_reviews")
     from modules.erp.models import StaffPerformanceReview
-    from .models import Staff
+    from .models import StaffRecord
 
     school = get_school(request.user)
-    staff = get_object_or_404(Staff, pk=request.POST.get("staff_id"))
-    if school is not None and staff.school_id != school.pk:
-        return HttpResponseForbidden()
+    staff_qs = StaffRecord.objects.all()
+    if school is not None:
+        staff_qs = staff_qs.filter(school=school)
+    staff = get_object_or_404(
+        staff_qs, pk=request.POST.get("staff_id"),
+    )
     StaffPerformanceReview.objects.create(
         school=school or staff.school,
         staff=staff,
@@ -16157,7 +16217,7 @@ def hr_review_add(request):
     )
     messages.success(
         request,
-        f"Performance review added for {staff.user.get_full_name() or staff.user.username}.",
+        f"Performance review added for {staff.name}.",
     )
     return redirect("hr_performance_reviews")
 

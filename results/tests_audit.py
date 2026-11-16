@@ -108,6 +108,36 @@ class ExplicitEventTests(AuditTestDataMixin, TestCase):
             action_type="upload", module="documents",
             action__icontains="Term 1 Memo").exists())
 
+    def test_upload_page_lists_recent_materials_and_scopes_downloads(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from results.models import LearningMaterial
+        material = LearningMaterial.objects.create(
+            title="Term 2 Scheme", material_type="scheme",
+            file=SimpleUploadedFile("term2.docx", b"fake-docx"),
+            school=self.school, uploaded_by=self.admin,
+        )
+        other = School.objects.create(name="Other Docs", code="OD1")
+        other_material = LearningMaterial.objects.create(
+            title="Private Other School", material_type="memo",
+            file=SimpleUploadedFile("private.pdf", b"%PDF-1.4"),
+            school=other, uploaded_by=self.admin,
+        )
+        body = self.client.get(reverse("upload_material")).content.decode()
+        self.assertIn("Upload learning materials", body)
+        self.assertIn("Term 2 Scheme", body)
+        self.assertIn("Recently uploaded", body)
+        self.assertNotIn("Private Other School", body)
+        self.assertEqual(
+            self.client.get(reverse("download_material", args=[material.pk])).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("download_material", args=[other_material.pk])
+            ).status_code,
+            404,
+        )
+
     def test_login_event_written(self):
         AuditLog.objects.all().delete()
         client = Client()

@@ -194,7 +194,7 @@ the add/edit forms and the delete action all live under /hr/performance-reviews/
         <label for="ra_staff">Staff member *</label>
         <select id="ra_staff" name="staff_id" required>
           <option value="">— Select staff —</option>
-          {% for s in staff_list %}<option value="{{ s.pk }}">{{ s }}</option>{% endfor %}
+          {% for s in staff_list %}<option value="{{ s.pk }}">{{ s.name }}{% if s.role %} — {{ s.get_role_display }}{% endif %}</option>{% endfor %}
         </select>
       </div>
       <div><label for="ra_period">Review period *</label><input id="ra_period" name="review_period" required placeholder="e.g. Term 2 2026"></div>

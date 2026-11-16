@@ -1738,6 +1738,26 @@ class HrStaffDropdownTests(TestCase):
         self.assertEqual(rec.role, "Teacher")
         self.assertEqual(rec.name, "Teach T. One")
 
+    def test_performance_review_uses_school_staff_records(self):
+        from modules.erp.models import StaffPerformanceReview
+
+        resp = self.client.get(reverse("hr_performance_reviews"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Jane Secretary", body)
+        self.assertIn("Teach T. One", body)
+
+        resp = self.client.post(reverse("hr_review_add"), {
+            "staff_id": self.staff.pk,
+            "review_period": "Term 1 2026",
+            "overall_rating": "4",
+            "strengths": "Reliable",
+        })
+        self.assertEqual(resp.status_code, 302)
+        review = StaffPerformanceReview.objects.get(school=self.school)
+        self.assertEqual(review.staff_id, self.staff.pk)
+        self.assertEqual(review.staff.name, "Jane Secretary")
+
     def test_add_contract_with_manual_staff_provisions_user(self):
         from results.models import Contract
         resp = self.client.post(reverse("add_contract"), {
@@ -2291,6 +2311,44 @@ class AccountManagementPrivacyTests(TestCase):
         idx_teacher = body.find("priv_teach")
         self.assertLess(idx_admin, body.find("School Admin", idx_admin))
         self.assertLess(idx_teacher, body.find("Teacher", idx_teacher))
+
+    def test_live_activity_is_scoped_to_the_admin_school(self):
+        from .models import ActiveSession
+
+        online = User.objects.create_user(
+            username="priv_online", email="online@p.test", password="x",
+            role="teacher", school=self.school,
+        )
+        ActiveSession.objects.create(
+            user=online, session_key="school-live-1", module="documents",
+            path="/documents/", ip_address="10.0.0.7",
+        )
+        other_school = School.objects.create(name="Other Privacy", code="OP")
+        outsider = User.objects.create_user(
+            username="other_live", email="other@p.test", password="x",
+            role="teacher", school=other_school,
+        )
+        ActiveSession.objects.create(
+            user=outsider, session_key="other-live-1", module="transport",
+            path="/modules/transport/",
+        )
+
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("account_management"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Live activity in your school", body)
+        self.assertIn("priv_online", body)
+        self.assertIn("Upload Documents", body)
+        self.assertNotIn("other_live", body)
+
+        payload = self.client.get(reverse("school_activity_live")).json()
+        usernames = {row["username"] for row in payload["rows"]}
+        self.assertIn("priv_online", usernames)
+        self.assertNotIn("other_live", usernames)
+        self.assertTrue(all(row["school_id"] == self.school.pk
+                            for row in payload["rows"]))
+        self.assertGreaterEqual(payload["online_users"], 1)
 
     def test_roster_only_teacher_has_role_label_and_page_renders(self):
         from .models import Teacher

@@ -32,6 +32,28 @@
   .am-kpi strong{display:block;font-size:21px;line-height:1.1;color:#172033;letter-spacing:-.02em}
   .am-kpi small{display:block;font-size:10.5px;color:#7b8aa0;margin-top:2px}
 
+  .am-live-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .am-live-kpi{background:#fff;border:1px solid #e2e8f0;border-top:3px solid #94a3b8;
+    border-radius:11px;padding:12px 14px;box-shadow:0 1px 2px rgba(15,23,42,.035)}
+  .am-live-kpi.online{border-top-color:#0f766e;background:linear-gradient(180deg,#f0fdfa,#fff)}
+  .am-live-kpi span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.08em;
+    text-transform:uppercase;color:#64748b}
+  .am-live-kpi strong{display:block;margin-top:3px;font-size:24px;line-height:1.1;color:#172033;letter-spacing:-.02em}
+  .am-live-kpi small{display:block;margin-top:3px;color:#7b8aa0;font-size:10px}
+  .am-live-meta{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+  .am-live-meta small{font-size:10px;color:#7b8aa0}
+  .am-live-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;
+    background:#ecfdf5;color:#047857;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+  .am-live-pill i,.am-live-status i{width:6px;height:6px;border-radius:50%;background:#10b981;display:inline-block}
+  .am-live-pill i{animation:amPulse 1.8s infinite}
+  @keyframes amPulse{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.5)}70%{box-shadow:0 0 0 6px rgba(16,185,129,0)}}
+  .am-live-status{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800}
+  .am-live-status.online{color:#047857}.am-live-status.offline{color:#64748b}
+  .am-live-status.offline i{background:#94a3b8}
+  .am-live-area{display:block;color:#172033;font-size:12px}
+  .am-live-path{display:block;color:#8a98aa;font-size:10px;word-break:break-word;margin-top:1px}
+  .am-live-table td{vertical-align:top}
+
   .am-role-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px;
     padding:9px 11px;background:#fff;border:1px solid #e2e8f0;border-radius:10px}
   .am-role-strip .lbl{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
@@ -118,7 +140,12 @@
     .am-hero-side{align-items:flex-start}
     .am-panel-head,.am-toolbar{padding:13px}
     .am-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .am-live-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
     .am-tab{flex:1 1 100%}
+  }
+  @media(max-width:480px){
+    .am-live-kpis{grid-template-columns:1fr}
+    .am-live-meta{align-items:flex-start}
   }
 </style>
 
@@ -260,11 +287,72 @@
   </div>
 
   <div id="logs" class="am-tab-panel" role="tabpanel">
+    <div class="am-live-kpis">
+      <div class="am-live-kpi online">
+        <span>Online now</span>
+        <strong id="liveOnline">{{ live.online_users|default:0 }}</strong>
+        <small>Active in the last 5 minutes</small>
+      </div>
+      <div class="am-live-kpi">
+        <span>Active today</span>
+        <strong id="liveActive">{{ live.active_today|default:0 }}</strong>
+        <small>Signed-in users seen in 24 hours</small>
+      </div>
+      <div class="am-live-kpi">
+        <span>Offline</span>
+        <strong id="liveOffline">{{ live.offline_users|default:0 }}</strong>
+        <small>Last seen in the last 24 hours</small>
+      </div>
+      <div class="am-live-kpi">
+        <span>Open sessions</span>
+        <strong id="liveSessions">{{ live.active_sessions|default:0 }}</strong>
+        <small>Browser sessions online</small>
+      </div>
+    </div>
+
     <div class="am-panel">
       <div class="am-panel-head">
         <div>
-          <h2>Login activity</h2>
-          <p>The latest 100 audit events recorded for this school.</p>
+          <h2>Live activity in your school</h2>
+          <p>Who is signed in, which area of the system they are using and what they last touched. Updates automatically.</p>
+        </div>
+        <div class="am-live-meta">
+          <span class="am-live-pill"><i></i> Live</span>
+          <small id="liveUpdated">Updated {{ live.generated_at_clock|default:"now" }}</small>
+        </div>
+      </div>
+      <div class="am-table-wrap">
+        <table class="am-table am-live-table">
+          <thead><tr><th>User</th><th>Status</th><th>Current area / page</th><th>Last activity</th><th>Sessions</th><th>IP address</th></tr></thead>
+          <tbody id="liveRows">
+            {% for row in live.rows %}
+            <tr>
+              <td>
+                <div class="am-user">
+                  <span class="am-avatar">{{ row.initials }}</span>
+                  <div><b>{{ row.name }}</b><small>@{{ row.username }} · {{ row.role_label }}</small></div>
+                </div>
+              </td>
+              <td><span class="am-live-status {% if row.is_online %}online{% else %}offline{% endif %}"><i></i>{% if row.is_online %}Online{% else %}Offline{% endif %}</span></td>
+              <td><b class="am-live-area">{{ row.module_label }}</b><small class="am-live-path">{{ row.path|default:"—" }}</small></td>
+              <td>{{ row.last_active_display }}<small class="am-live-path">{{ row.last_active_clock }}</small></td>
+              <td>{{ row.session_count }}</td>
+              <td>{{ row.ip_address|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="am-empty"><b>No active sessions</b>Staff and teacher activity will appear here after they sign in.</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="am-note">🔒 This feed is limited to your own school. Live rows refresh from the presence heartbeat every 12 seconds.</div>
+    </div>
+
+    <div class="am-panel" style="margin-top:12px;">
+      <div class="am-panel-head">
+        <div>
+          <h2>Recent audit trail</h2>
+          <p>The latest 100 actions recorded for this school — logins, edits, uploads and other changes.</p>
         </div>
       </div>
       <div class="am-table-wrap">
@@ -309,6 +397,53 @@
 </div>
 
 <script>
+const schoolLiveUrl = "{% url 'school_activity_live' %}";
+let liveTimer = null;
+
+function liveEsc(value){
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function refreshLive(){
+  var panel = document.getElementById("logs");
+  if (!panel || !panel.classList.contains("active")) return;
+  fetch(schoolLiveUrl, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+    .then(function(r){ if (!r.ok) throw new Error("live"); return r.json(); })
+    .then(function(data){
+      document.getElementById("liveOnline").textContent = data.online_users || 0;
+      document.getElementById("liveActive").textContent = data.active_today || 0;
+      document.getElementById("liveOffline").textContent = data.offline_users || 0;
+      document.getElementById("liveSessions").textContent = data.active_sessions || 0;
+      document.getElementById("liveUpdated").textContent =
+        "Updated " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+      var rows = data.rows || [];
+      var tbody = document.getElementById("liveRows");
+      if (!tbody) return;
+      if (!rows.length){
+        tbody.innerHTML = '<tr><td colspan="6"><div class="am-empty"><b>No active sessions</b>Staff and teacher activity will appear here after they sign in.</div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(function(row){
+        var status = row.is_online ? "online" : "offline";
+        var label = row.is_online ? "Online" : "Offline";
+        return '<tr>' +
+          '<td><div class="am-user"><span class="am-avatar">' + liveEsc(row.initials) + '</span><div><b>' + liveEsc(row.name) + '</b><small>@' + liveEsc(row.username) + ' · ' + liveEsc(row.role_label) + '</small></div></div></td>' +
+          '<td><span class="am-live-status ' + status + '"><i></i>' + label + '</span></td>' +
+          '<td><b class="am-live-area">' + liveEsc(row.module_label || "—") + '</b><small class="am-live-path">' + liveEsc(row.path || "—") + '</small></td>' +
+          '<td>' + liveEsc(row.last_active_display) + '<small class="am-live-path">' + liveEsc(row.last_active_clock) + '</small></td>' +
+          '<td>' + liveEsc(row.session_count) + '</td>' +
+          '<td>' + liveEsc(row.ip_address || "—") + '</td>' +
+        '</tr>';
+      }).join("");
+    })
+    .catch(function(){
+      var updated = document.getElementById("liveUpdated");
+      if (updated) updated.textContent = "Live feed reconnecting…";
+    });
+}
+
 function showTab(tabId){
   document.querySelectorAll(".am-tab-panel").forEach(function(panel){
     panel.classList.toggle("active", panel.id === tabId);
@@ -318,7 +453,10 @@ function showTab(tabId){
     btn.classList.toggle("active", on);
     btn.setAttribute("aria-selected", on ? "true" : "false");
   });
+  if (tabId === "logs") refreshLive();
 }
+
+liveTimer = window.setInterval(refreshLive, 12000);
 
 (function () {
   var search = document.getElementById("userSearch");

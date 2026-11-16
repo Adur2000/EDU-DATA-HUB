@@ -139,6 +139,10 @@ urlpatterns = [
     "account-management/",
     views.account_management,
     name="account_management"),
+path(
+    "account-management/live/",
+    views.school_activity_live,
+    name="school_activity_live"),
 
     # SCHOOL ADMIN - TEACHERS
     path("school-admin/teachers/", views.teacher_list, name="teacher_list"),
@@ -191,6 +195,8 @@ urlpatterns = [
     path("ceo/send-message/", views.ceo_send_message, name="ceo_send_message"),
     path("receipt/<int:fee_id>/", views.generate_receipt, name="generate_receipt"),
     path("upload-material/", views.upload_material, name="upload_material"),
+path("upload-material/<int:pk>/file/", views.download_material,
+     name="download_material"),
     path("school/<int:school_id>/dashboard/", views.school_dashboard, name="school_dashboard"),
     path("ceo-dashboard/", views.dashboard, name="ceo_dashboard"),
     path("subscription-expired/", views.subscription_expired, name="subscription_expired"),

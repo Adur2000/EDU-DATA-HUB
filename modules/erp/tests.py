@@ -359,14 +359,17 @@ class ErpSectionContentTests(MergeTestBase):
             first_name="Alice", last_name="Teacher")
         alice.school = self.school
         alice.save()
-        staff_record = Staff.objects.create(
+        legacy_staff = Staff.objects.create(
             user=alice, school=self.school, role="Teacher")
+        staff_record = StaffRecord.objects.create(
+            user=alice, school=self.school, name="Alice Teacher", role="Teacher",
+            email="alice@x.test")
         self.staff = staff_record
         self.review = StaffPerformanceReview.objects.create(
             school=self.school, staff=staff_record, review_period="Term 1 2026",
             overall_rating=4, reviewed_by=self.admin)
         self.exit_request = ExitRequest.objects.create(
-            school=self.school, staff=staff_record, exit_type="resignation",
+            school=self.school, staff=legacy_staff, exit_type="resignation",
             requested_exit_date=date(2026, 4, 30), reason="Relocation")
 
     def test_people_tabs_render_their_rows(self):
@@ -407,8 +410,9 @@ class HrPerformanceReviewsTests(MergeTestBase):
             role="teacher", first_name="Alice", last_name="Teacher")
         self.hr_user.school = self.school
         self.hr_user.save()
-        self.staff = Staff.objects.create(
-            user=self.hr_user, school=self.school, role="Teacher")
+        self.staff = StaffRecord.objects.create(
+            user=self.hr_user, school=self.school, name="Alice Teacher",
+            role="Teacher", email="hr.alice@x.test")
         self.review = StaffPerformanceReview.objects.create(
             school=self.school, staff=self.staff, review_period="Term 1 2026",
             overall_rating=4, reviewed_by=self.admin)
@@ -458,8 +462,9 @@ class HrPerformanceReviewsTests(MergeTestBase):
         other_user = User.objects.create_user(
             username="foreign_teacher", email="foreign@x.test", password="x",
             role="teacher", first_name="Foreign", last_name="Teacher")
-        other_staff = Staff.objects.create(
-            user=other_user, school=self.other_school, role="Teacher")
+        other_staff = StaffRecord.objects.create(
+            user=other_user, school=self.other_school, name="Foreign Teacher",
+            role="Teacher", email="foreign@x.test")
         StaffPerformanceReview.objects.create(
             school=self.other_school, staff=other_staff,
             review_period="Term 1 2026", overall_rating=2, reviewed_by=self.admin)
