@@ -7,7 +7,8 @@ from results.models import AcademicYear, School, SchoolClass, Subject, Term
 
 from .models import (
     AcademicCalendar, Curriculum, CurriculumDocument, CurriculumLevel,
-    CurriculumVersion, Grade, LearningArea, LessonPlan, Resource, SchemeOfWork,
+    CurriculumVersion, Grade, LearningArea, LessonPlan, Resource, SchemeEntry,
+    SchemeOfWork,
 )
 
 
@@ -402,9 +403,19 @@ class SchemeForm(forms.ModelForm):
     generations are stamped with their school server-side).
     """
 
+    lessons_per_week = forms.IntegerField(
+        min_value=1, max_value=10, initial=1, required=False,
+        label="Lessons per instructional week",
+        help_text="Use 1–10 lessons. Individual weeks can be adjusted on the scheme page.",
+        widget=forms.NumberInput(attrs={"min": 1, "max": 10}),
+    )
+
     class Meta:
         model = SchemeOfWork
-        fields = ["academic_year", "term", "grade", "subject", "calendar", "title"]
+        fields = [
+            "academic_year", "term", "grade", "subject", "calendar", "title",
+            "lessons_per_week",
+        ]
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -445,6 +456,14 @@ class SchemeForm(forms.ModelForm):
             self.fields["subject"].queryset = _subjects_by_name()
         if not self.is_bound:
             self.fields["academic_year"].initial = _form_year_initial()
+            self.fields["lessons_per_week"].initial = (
+                self.instance.lessons_per_week if self.instance.pk else 1
+            )
+
+    def clean_lessons_per_week(self):
+        return self.cleaned_data.get("lessons_per_week") or (
+            self.instance.lessons_per_week if self.instance.pk else 1
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -463,6 +482,29 @@ class SchemeForm(forms.ModelForm):
         return cleaned
 
 
+class SchemeEntryForm(forms.ModelForm):
+    """Teacher-facing editor for one lesson row."""
+
+    class Meta:
+        model = SchemeEntry
+        fields = [
+            "strand", "sub_strand", "learning_outcomes", "key_inquiry",
+            "activities", "resources", "assessment", "reflection",
+            "competencies", "values", "pcis",
+        ]
+        widgets = {
+            "learning_outcomes": forms.Textarea(attrs={"rows": 4}),
+            "key_inquiry": forms.Textarea(attrs={"rows": 2}),
+            "activities": forms.Textarea(attrs={"rows": 4}),
+            "resources": forms.Textarea(attrs={"rows": 3}),
+            "assessment": forms.Textarea(attrs={"rows": 2}),
+            "reflection": forms.Textarea(attrs={"rows": 2}),
+            "competencies": forms.Textarea(attrs={"rows": 2}),
+            "values": forms.Textarea(attrs={"rows": 2}),
+            "pcis": forms.Textarea(attrs={"rows": 2}),
+        }
+
+
 class LessonPlanForm(forms.ModelForm):
     class Meta:
         model = LessonPlan
@@ -472,15 +514,25 @@ class LessonPlanForm(forms.ModelForm):
         ]
         widgets = {"lesson_date": forms.DateInput(attrs={"type": "date"})}
 
-    def __init__(self, *args, school=None, user=None, can_manage=False, **kwargs):
+    def __init__(
+        self, *args, school=None, user=None, can_manage=False,
+        can_control=False, **kwargs
+    ):
         super().__init__(*args, **kwargs)
         self.school = school
         if school:
             self.fields["school_class"].queryset = SchoolClass.objects.filter(school=school)
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
+            platform_schemes = Q(scheme__school__isnull=True)
+            if not can_control:
+                # Schools only plan from platform schemes Control Tower has
+                # published and explicitly made reusable.
+                platform_schemes = Q(
+                    scheme__school__isnull=True, scheme__status="published"
+                )
             self.fields["scheme_entry"].queryset = (
                 self.fields["scheme_entry"].queryset.filter(
-                    Q(scheme__school=school) | Q(scheme__school__isnull=True)
+                    Q(scheme__school=school) | platform_schemes
                 )
             )
             self.fields["timetable"].queryset = (

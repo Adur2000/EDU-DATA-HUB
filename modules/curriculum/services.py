@@ -459,97 +459,497 @@ def resource_citations(chunks):
     return "; ".join(citations)
 
 
-def _bucket_items(items, weeks):
-    """Spread evidence across teaching weeks without dropping any resource."""
-    buckets = [[] for _ in weeks]
+def _distribute_items(items, slot_count):
+    """Spread evidence across lesson slots without dropping any item."""
+    buckets = [[] for _ in range(slot_count)]
+    items = list(items or [])
     total = len(items)
-    if not total:
+    if not total or not slot_count:
         return buckets
-    for index, item in enumerate(items):
-        bucket = min(index * len(weeks) // total, len(weeks) - 1)
-        buckets[bucket].append(item)
+    if total >= slot_count:
+        for index, item in enumerate(items):
+            bucket = min(index * slot_count // total, slot_count - 1)
+            buckets[bucket].append(item)
+    else:
+        # Fewer evidence blocks than lessons: every slot still receives the
+        # best available evidence, and the teacher gets a quality warning
+        # when outcomes repeat across rows.
+        for index, item in enumerate(items):
+            buckets[index % slot_count].append(item)
     return buckets
+
+
+def scheme_slots(scheme):
+    """Ordered teaching slots calculated from the calendar and lesson counts.
+
+    Break weeks and override counts of zero produce no lesson slots. Each slot
+    carries its week and its 1-based LSN inside that week. The list is the
+    single source of truth for generation, previews and safe regeneration.
+    """
+    weeks = list(
+        scheme.calendar.weeks.order_by("number")
+        if scheme.calendar_id else AcademicWeek.objects.none()
+    )
+    slots = []
+    for week in weeks:
+        if week.is_break:
+            continue
+        for lesson_sequence in range(1, scheme.lesson_count_for_week(week.number) + 1):
+            slots.append({
+                "week": week,
+                "lesson_sequence": lesson_sequence,
+                "index": len(slots),
+            })
+    return slots
+
+
+def _slot_key(week_number, lesson_sequence):
+    return (int(week_number), int(lesson_sequence))
+
+
+def _plan_key(lesson):
+    return _slot_key(lesson["week_number"], lesson["lesson_sequence"])
+
+
+def _lesson_evidence(scheme, slots):
+    sections = retrieve_sections(
+        scheme.grade, scheme.subject.name, limit=max(60, len(slots) * 6),
+        school=scheme.school,
+    )
+    if not sections:
+        raise ValueError(
+            "No approved curriculum content matches this grade and subject. "
+            "Upload a curriculum document, approve its sections, then generate."
+        )
+    chunks = retrieve_resource_chunks(
+        scheme.grade, scheme.subject.name, limit=max(120, len(slots) * 4),
+    )
+    section_buckets = _distribute_items(sections, len(slots))
+    chunk_buckets = _distribute_items(chunks, len(slots))
+    if chunks:
+        # With fewer book chunks than lesson slots, reuse the approved excerpts
+        # round-robin so every lesson still carries a real, traceable citation.
+        for index, bucket in enumerate(chunk_buckets):
+            if not bucket:
+                chunk_buckets[index] = [chunks[index % len(chunks)]]
+    evidence = []
+    for slot, slot_sections, slot_chunks in zip(
+        slots, section_buckets, chunk_buckets
+    ):
+        evidence.append({
+            "slot": slot,
+            "sections": slot_sections,
+            "chunks": slot_chunks,
+            "citation": resource_citations(slot_chunks),
+        })
+    return sections, chunks, evidence
+
+
+def _fallback_plan(scheme, evidence):
+    """Deterministic lesson rows from approved evidence.
+
+    Evidence is distributed across slots, but each row may still fall back to
+    a different approved section of the same document for a missing field
+    (for example a slot that received an activity but no outcome section).
+    That keeps every generated lesson complete without inventing curriculum
+    facts or citations.
+    """
+    all_sections = []
+    for item in evidence:
+        all_sections.extend(item["sections"])
+    global_typed = {}
+    for section in all_sections:
+        global_typed.setdefault(section.section_type, []).append(section)
+
+    def bank_content(bank, key):
+        return "\n".join(
+            section.content for section in bank.get(key, [])
+        ).strip()
+
+    lessons = []
+    for item in evidence:
+        slot = item["slot"]
+        sections = item["sections"]
+        typed = {}
+        for section in sections:
+            typed.setdefault(section.section_type, []).append(section)
+
+        def content(key):
+            return bank_content(typed, key) or bank_content(global_typed, key)
+
+        strand = bank_content(typed, "strand") or bank_content(
+            global_typed, "strand"
+        )
+        # Titles are the human-readable strand names; content is the fallback
+        # for documents that only carry the structured text.
+        strand_title = next(
+            (section.title for section in typed.get("strand", [])), ""
+        ) or next(
+            (section.title for section in global_typed.get("strand", [])), ""
+        )
+        sub_strand = bank_content(typed, "sub_strand") or bank_content(
+            global_typed, "sub_strand"
+        )
+        sub_strand_title = next(
+            (section.title for section in typed.get("sub_strand", [])), ""
+        ) or next(
+            (section.title for section in global_typed.get("sub_strand", [])), ""
+        )
+        topic = (
+            sub_strand_title or sub_strand
+            or (sections[0].title if sections else "")
+            or (all_sections[0].title if all_sections else scheme.subject.name)
+        )
+        outcomes = content("outcome") or content("content")
+        if not outcomes and all_sections:
+            outcomes = all_sections[0].content
+        activities = content("activity") or (
+            f"Learners explore {topic} through guided discussion and practice."
+            if topic else ""
+        )
+        citation = item["citation"]
+        materials = content("resource")
+        if citation and citation not in materials:
+            materials = "\n".join(part for part in (materials, citation) if part)
+        source_ids = [section.pk for section in sections]
+        for key in ("outcome", "activity", "inquiry", "assessment", "resource"):
+            if not typed.get(key) and global_typed.get(key):
+                source_ids.append(global_typed[key][0].pk)
+        lessons.append({
+            "week_number": slot["week"].number,
+            "lesson_sequence": slot["lesson_sequence"],
+            "strand": strand_title or strand or topic or scheme.subject.name,
+            "sub_strand": sub_strand_title or sub_strand or topic,
+            "learning_outcomes": outcomes,
+            "key_inquiry": content("inquiry") or (
+                f"What should learners understand about {topic}?" if topic else ""
+            ),
+            "activities": activities,
+            "resources": materials or content("reference"),
+            "reference": citation or content("reference"),
+            "assessment": content("assessment") or (
+                "Observation, oral questioning and a written exercise."
+            ),
+            "reflection": "",
+            "competencies": content("competency"),
+            "values": content("value"),
+            "pcis": content("pci"),
+            "source_section_ids": list(dict.fromkeys(source_ids)),
+        })
+    return lessons
+
+
+def build_scheme_plan(scheme, user=None, week_number=None):
+    """Build one validated lesson plan per configured teaching slot.
+
+    AI is attempted first. If it is unavailable or returns an invalid shape,
+    the approved-evidence fallback produces the same number of lessons.
+    ``week_number`` limits retrieval and generation to that week so a
+    single-week regeneration never rebuilds the whole term.
+    Nothing is written until ``apply_scheme_plan`` is called.
+    """
+    slots = scheme_slots(scheme)
+    if week_number is not None:
+        slots = [
+            slot for slot in slots
+            if slot["week"].number == int(week_number)
+        ]
+    if not slots:
+        raise ValueError(
+            "The selected calendar has no teachable lesson slots. Check the "
+            "calendar and the lessons-per-week configuration."
+        )
+    sections, chunks, evidence = _lesson_evidence(scheme, slots)
+    method = "keyword"
+    notes = "Deterministic fallback from approved curriculum and resources."
+    lessons = None
+    if ai.ai_enabled():
+        lessons = ai.generate_scheme_with_ai(
+            scheme, sections, slots, school=scheme.school, user=user,
+            resource_chunks=chunks, slot_evidence=evidence,
+        )
+        if lessons:
+            method = "ai"
+            notes = "AI-generated from approved curriculum and textbooks."
+    if not lessons:
+        lessons = _fallback_plan(scheme, evidence)
+    evidence_by_key = {
+        _slot_key(item["slot"]["week"].number, item["slot"]["lesson_sequence"]): item
+        for item in evidence
+    }
+    valid_section_ids = {section.pk for section in sections}
+    for lesson in lessons:
+        item = evidence_by_key[_plan_key(lesson)]
+        lesson["reference"] = item["citation"]
+        materials = (lesson.get("resources") or "").strip()
+        if item["citation"] and item["citation"] not in materials:
+            materials = "\n".join(
+                part for part in (materials, item["citation"]) if part
+            )
+        lesson["resources"] = materials
+        ids = [
+            int(pk) for pk in lesson.get("source_section_ids", [])
+            if str(pk).isdigit() and int(pk) in valid_section_ids
+        ]
+        lesson["source_section_ids"] = ids or [
+            section.pk for section in item["sections"]
+        ]
+        lesson["reflection"] = ""
+    return {"lessons": lessons, "method": method, "notes": notes, "slots": slots}
+
+
+def _entry_is_protected(entry):
+    return bool(
+        entry.manually_edited
+        or (entry.reflection or "").strip()
+        or entry.lesson_plans.exists()
+    )
+
+
+def apply_scheme_plan(scheme, plan, *, preserve_protected=True, week_number=None):
+    """Write a lesson plan without destroying protected teacher work.
+
+    ``week_number`` limits the operation to one week. Existing unprotected
+    rows for a planned slot are updated in place; protected rows are kept.
+    Rows that no longer have a slot are deleted only when unprotected.
+    """
+    lessons = list(plan["lessons"])
+    if week_number is not None:
+        lessons = [
+            lesson for lesson in lessons
+            if int(lesson["week_number"]) == int(week_number)
+        ]
+    existing = list(
+        scheme.entries.select_related("week")
+        .prefetch_related("lesson_plans")
+        .order_by("sequence")
+    )
+    by_key = {}
+    for entry in existing:
+        if entry.week_id and entry.lesson_sequence:
+            by_key[(entry.week.number, entry.lesson_sequence)] = entry
+    max_sequence = max((entry.sequence for entry in existing), default=0)
+    created = updated = preserved = deleted = 0
+    planned_keys = set()
+
+    def apply_fields(entry, lesson):
+        entry.strand = lesson.get("strand", "")
+        entry.sub_strand = lesson.get("sub_strand", "")
+        entry.learning_outcomes = lesson.get("learning_outcomes", "")
+        entry.key_inquiry = lesson.get("key_inquiry", "")
+        entry.activities = lesson.get("activities", "")
+        entry.resources = lesson.get("resources", "")
+        entry.reference = lesson.get("reference", "")
+        entry.assessment = lesson.get("assessment", "")
+        entry.reflection = lesson.get("reflection", "")
+        entry.competencies = lesson.get("competencies", "")
+        entry.values = lesson.get("values", "")
+        entry.pcis = lesson.get("pcis", "")
+        entry.manually_edited = False
+        entry.save()
+        entry.source_sections.set(lesson.get("source_section_ids", []))
+
+    for lesson in lessons:
+        week_no = int(lesson["week_number"])
+        lesson_no = int(lesson["lesson_sequence"])
+        key = (week_no, lesson_no)
+        planned_keys.add(key)
+        entry = by_key.get(key)
+        if entry is not None and preserve_protected and _entry_is_protected(entry):
+            preserved += 1
+            continue
+        if entry is None:
+            week = scheme.calendar.weeks.filter(number=week_no).first()
+            max_sequence += 1
+            entry = SchemeEntry(
+                scheme=scheme, week=week, sequence=max_sequence,
+                lesson_sequence=lesson_no,
+            )
+            apply_fields(entry, lesson)
+            created += 1
+        else:
+            apply_fields(entry, lesson)
+            updated += 1
+
+    if week_number is None:
+        stale = [
+            entry for entry in existing
+            if not entry.week_id
+            or (entry.week.number, entry.lesson_sequence) not in planned_keys
+        ]
+    else:
+        stale = [
+            entry for entry in existing
+            if entry.week_id and entry.week.number == int(week_number)
+            and (entry.week.number, entry.lesson_sequence) not in planned_keys
+        ]
+    for entry in stale:
+        if preserve_protected and _entry_is_protected(entry):
+            preserved += 1
+            continue
+        entry.delete()
+        deleted += 1
+    scheme.generation_method = plan["method"]
+    scheme.generation_notes = plan["notes"]
+    scheme.save(update_fields=[
+        "generation_method", "generation_notes", "updated_at",
+    ])
+    return {
+        "created": created, "updated": updated,
+        "preserved": preserved, "deleted": deleted,
+        "total": scheme.entries.count(),
+    }
 
 
 @transaction.atomic
 def generate_scheme_entries(scheme, user=None):
-    scheme.entries.all().delete()
-    weeks = list(
-        (scheme.calendar.weeks.all() if scheme.calendar_id else AcademicWeek.objects.none())
-    )
-    sections = retrieve_sections(scheme.grade, scheme.subject.name, school=scheme.school)
-    if not sections:
+    """Initial generation for a newly created scheme."""
+    if scheme.entries.exists():
         raise ValueError(
-            "No parsed curriculum content matches this grade. Upload and process a curriculum PDF first."
+            "This scheme already has lesson rows. Use the regeneration "
+            "preview so existing teacher work is protected."
         )
-    if not weeks:
-        raise ValueError("The selected calendar has no academic weeks.")
-
-    # Break weeks (half-term, holiday, exams, closing) stay visible in the
-    # scheme grid — they render as full-width rows at their calendar position —
-    # but lesson content is only distributed across instructional weeks.
-    teaching_weeks = [w for w in weeks if not w.is_break]
-    if not teaching_weeks:
-        raise ValueError(
-            "The selected calendar has no instructional weeks (all weeks are breaks)."
-        )
-
-    resource_chunks = retrieve_resource_chunks(
-        scheme.grade, scheme.subject.name, limit=120,
-    )
-    resource_buckets = _bucket_items(resource_chunks, teaching_weeks)
-
-    # AI path first; falls back to deterministic keyword generation.
-    if ai.ai_enabled():
-        created = ai.generate_scheme_with_ai(
-            scheme, sections, teaching_weeks, school=scheme.school, user=user,
-            resource_chunks=resource_chunks,
-        )
-        if created:
-            scheme.generation_method = "ai"
-            scheme.save(update_fields=["generation_method", "updated_at"])
-            return created
-
-    strand = ""
-    sub_strand = ""
-    buckets = _bucket_items(sections, teaching_weeks)
-
-    for index, (week, bucket) in enumerate(zip(teaching_weeks, buckets), start=1):
-        typed = {}
-        for section in bucket:
-            typed.setdefault(section.section_type, []).append(section)
-            if section.section_type == "strand":
-                strand = section.title
-            elif section.section_type == "sub_strand":
-                sub_strand = section.title
-        content = lambda key: "\n".join(
-            item.content for item in typed.get(key, [])
-        )
-        citation = resource_citations(resource_buckets[index - 1])
-        materials = content("resource")
-        if citation and citation not in materials:
-            materials = "\n".join(part for part in (materials, citation) if part)
-        entry = SchemeEntry.objects.create(
-            scheme=scheme,
-            week=week,
-            sequence=index,
-            strand=strand or (bucket[0].title if bucket else ""),
-            sub_strand=sub_strand,
-            learning_outcomes=content("outcome") or content("content"),
-            key_inquiry=content("inquiry"),
-            competencies=content("competency"),
-            values=content("value"),
-            pcis=content("pci"),
-            activities=content("activity"),
-            resources=materials,
-            reference=citation or content("reference"),
-            assessment=content("assessment"),
-        )
-        entry.source_sections.set(bucket)
-    scheme.generation_method = "keyword"
-    scheme.generation_notes = "Keyword retrieval fallback (AI unavailable or failed)."
-    scheme.save(update_fields=["generation_method", "generation_notes", "updated_at"])
+    plan = build_scheme_plan(scheme, user=user)
+    apply_scheme_plan(scheme, plan, preserve_protected=True)
     return scheme.entries.count()
+
+
+@transaction.atomic
+def regenerate_scheme_safely(scheme, user=None, week_number=None):
+    """Whole-scheme or one-week regeneration with protection for edits."""
+    plan = build_scheme_plan(scheme, user=user, week_number=week_number)
+    return apply_scheme_plan(
+        scheme, plan, preserve_protected=True, week_number=week_number,
+    )
+
+
+def scheme_regeneration_preview(scheme, week_number=None):
+    """Counts shown before any regeneration is confirmed."""
+    slots = scheme_slots(scheme)
+    if week_number is not None:
+        slots = [
+            slot for slot in slots
+            if slot["week"].number == int(week_number)
+        ]
+    existing = list(
+        scheme.entries.select_related("week").prefetch_related("lesson_plans")
+    )
+    if week_number is not None:
+        existing = [
+            entry for entry in existing
+            if entry.week_id and entry.week.number == int(week_number)
+        ]
+    planned_keys = {
+        (slot["week"].number, slot["lesson_sequence"]) for slot in slots
+    }
+    protected = [entry for entry in existing if _entry_is_protected(entry)]
+    replace = [
+        entry for entry in existing
+        if not _entry_is_protected(entry)
+        and (entry.week_id, entry.lesson_sequence) not in {
+            (slot["week"].pk, slot["lesson_sequence"]) for slot in slots
+        }
+    ]
+    missing = [
+        key for key in planned_keys
+        if key not in {
+            (entry.week.number, entry.lesson_sequence)
+            for entry in existing if entry.week_id
+        }
+    ]
+    return {
+        "planned_lessons": len(slots),
+        "existing_lessons": len(existing),
+        "protected_lessons": len(protected),
+        "will_create": len(missing),
+        "will_replace": len(replace),
+        "week_number": week_number,
+    }
+
+
+def scheme_quality_checks(scheme):
+    """Human-review warnings; never claims official curriculum approval."""
+    entries = list(
+        scheme.entries.select_related("week")
+        .prefetch_related("source_sections")
+        .order_by("sequence")
+    )
+    warnings = []
+    seen_content = {}
+    seen_activities = {}
+    # Only warn about competencies/values when the approved curriculum
+    # evidence used by this scheme actually supplies them.
+    has_competency_evidence = any(
+        (entry.competencies or "").strip() for entry in entries
+    )
+    has_value_evidence = any((entry.values or "").strip() for entry in entries)
+    for entry in entries:
+        label = (
+            f"Week {entry.week.number} LSN {entry.lesson_sequence}"
+            if entry.week else f"Row {entry.sequence}"
+        )
+        if entry.week is None or entry.week.is_break:
+            warnings.append({"code": "invalid_week", "label": label,
+                             "message": "Lesson is not attached to a teachable week."})
+        if not (entry.learning_outcomes or "").strip():
+            warnings.append({"code": "missing_outcomes", "label": label,
+                             "message": "Specific learning outcomes are missing."})
+        if not (entry.activities or "").strip():
+            warnings.append({"code": "missing_activities", "label": label,
+                             "message": "Learning experiences are missing."})
+        if not (entry.assessment or "").strip():
+            warnings.append({"code": "missing_assessment", "label": label,
+                             "message": "Assessment methods are missing."})
+        if not (entry.resources or entry.reference or "").strip():
+            warnings.append({"code": "missing_resources", "label": label,
+                             "message": "No learning resources or verified book citation."})
+        elif not (entry.reference or "").strip():
+            warnings.append({"code": "missing_textbook", "label": label,
+                             "message": "No verified approved-textbook citation is linked."})
+        if has_competency_evidence and not (entry.competencies or "").strip():
+            warnings.append({"code": "missing_competencies", "label": label,
+                             "message": "Core competencies are missing for this lesson."})
+        if has_value_evidence and not (entry.values or "").strip():
+            warnings.append({"code": "missing_values", "label": label,
+                             "message": "Values are missing for this lesson."})
+        if not entry.source_sections.exists():
+            warnings.append({"code": "missing_evidence", "label": label,
+                             "message": "No approved curriculum evidence is linked."})
+        signature = " ".join(
+            (entry.learning_outcomes or "").lower().split()
+        )
+        if signature:
+            seen_content.setdefault(signature, []).append(label)
+        activity_signature = " ".join(
+            (entry.activities or "").lower().split()
+        )
+        if activity_signature:
+            seen_activities.setdefault(activity_signature, []).append(label)
+    for labels in seen_content.values():
+        if len(labels) > 1:
+            warnings.append({"code": "repeated_outcomes", "label": labels[0],
+                             "message": "The same learning outcome appears in "
+                                        f"{len(labels)} lessons."})
+    for labels in seen_activities.values():
+        if len(labels) > 1:
+            warnings.append({"code": "repeated_activities", "label": labels[0],
+                             "message": "The same learning experiences appear in "
+                                        f"{len(labels)} lessons."})
+    if scheme.calendar_id:
+        slots = scheme_slots(scheme)
+        if len(entries) < len(slots):
+            warnings.append({
+                "code": "missing_lessons", "label": "Scheme coverage",
+                "message": f"{len(slots) - len(entries)} planned lesson slot(s) "
+                           "have no row.",
+            })
+        elif len(entries) > len(slots):
+            warnings.append({
+                "code": "extra_lessons", "label": "Scheme coverage",
+                "message": f"{len(entries) - len(slots)} row(s) exceed the "
+                           "configured lesson slots.",
+            })
+    return warnings
 
 
 def validate_delivery_status_transition(current_status, new_status):
@@ -612,20 +1012,27 @@ def scheme_rows(scheme):
     lines up with the uploaded calendar; lesson rows carry the entry for that
     week. Schemes without a calendar fall back to a plain entry list.
     """
-    weeks = list(scheme.calendar.weeks.all()) if scheme.calendar_id else []
-    entries = list(scheme.entries.select_related("week").order_by("sequence"))
+    weeks = list(scheme.calendar.weeks.order_by("number")) if scheme.calendar_id else []
+    entries = list(
+        scheme.entries.select_related("week")
+        .prefetch_related("source_sections")
+        .order_by("week__number", "lesson_sequence", "sequence")
+    )
     if not weeks:
         return [
             {"kind": "lesson", "week": entry.week, "entry": entry}
             for entry in entries
         ]
-    entry_by_week = {entry.week_id: entry for entry in entries if entry.week_id}
+    entries_by_week = {}
+    for entry in entries:
+        if entry.week_id:
+            entries_by_week.setdefault(entry.week_id, []).append(entry)
     rows = []
     for week in weeks:
-        entry = entry_by_week.get(week.pk)
         if week.is_break:
             rows.append({"kind": "break", "week": week, "entry": None})
-        elif entry is not None:
+            continue
+        for entry in entries_by_week.get(week.pk, []):
             rows.append({"kind": "lesson", "week": week, "entry": entry})
     used = {row["entry"].pk for row in rows if row["entry"]}
     for entry in entries:  # entries not bound to this calendar (safety net)
@@ -647,6 +1054,7 @@ def populate_lesson_plan(lesson, user=None):
         return lesson
     lesson.generation_method = "keyword"
     lesson.objectives = entry.learning_outcomes
+    lesson.key_inquiry = entry.key_inquiry
     lesson.introduction = (
         f"Connect prior learning to {entry.sub_strand or entry.strand}. "
         "Share the lesson purpose and success criteria with learners."
@@ -659,8 +1067,12 @@ def populate_lesson_plan(lesson, user=None):
     )
     lesson.resources = entry.resources
     lesson.assessment = entry.assessment or "Use observation, questioning, and an exit task."
+    lesson.competencies = entry.competencies
+    lesson.values = entry.values
+    lesson.pcis = entry.pcis
     lesson.homework = f"Reinforce the learning outcomes for {entry.sub_strand or entry.strand}."
-    lesson.reflection = "Record evidence of learning and adjustments needed for the next lesson."
+    # Reflections belong to the teacher after delivery; never generate them.
+    lesson.reflection = ""
     lesson.remedial_activities = "Re-teach unmet outcomes using concrete examples and guided practice."
     lesson.extension_activities = "Apply the concept in a new context or learner-led project."
     lesson.save()
@@ -675,18 +1087,23 @@ def scheme_docx(scheme, tsc_number=""):
     10-column scheme grid matching the printed template.
     """
     from docx.enum.table import WD_TABLE_ALIGNMENT
-    from docx.shared import Pt
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt, RGBColor
 
     document = Document()
     section = document.sections[0]
     section.orient_landscape = True
     section.page_width, section.page_height = section.page_height, section.page_width
+    section.left_margin = section.right_margin = Cm(1.27)
 
-    document.add_paragraph(
+    title = document.add_paragraph(style="Title")
+    run = title.add_run(
         f"{scheme.subject.name.upper()} SCHEME OF WORK "
-        f"{scheme.grade.name.upper()} {scheme.term.name.upper()}",
-        style="Title",
+        f"{scheme.grade.name.upper()} {scheme.term.name.upper()}"
     )
+    run.bold = True
 
     head = document.add_table(rows=3, cols=2)
     head.style = "Table Grid"
@@ -704,37 +1121,60 @@ def scheme_docx(scheme, tsc_number=""):
 
     document.add_paragraph()
 
-    info = document.add_table(rows=2, cols=5)
+    info = document.add_table(rows=2, cols=6)
     info.style = "Table Grid"
     info.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for cell, label in zip(info.rows[0].cells,
-                           ("SCHOOL", "GRADE", "LEARNING AREA", "TERM", "YEAR")):
-        cell.text = label
-        if cell.paragraphs[0].runs:
-            cell.paragraphs[0].runs[0].bold = True
-    for cell, value in zip(info.rows[1].cells, (
-        scheme.school.name if scheme.school else "All schools", scheme.grade.name, scheme.subject.name,
-        scheme.term.name, scheme.academic_year.name,
+    for cell, label in zip(info.rows[0].cells, (
+        "SCHOOL", "GRADE", "LEARNING AREA", "TERM", "YEAR", "LESSONS/WEEK",
     )):
-        cell.text = value
-
-    document.add_paragraph()
-
-    grid = document.add_table(rows=1, cols=10)
-    grid.style = "Table Grid"
-    headers = (
-        "Wk", "LSN", "Strand", "Sub-strand",
-        "Specific Learning Outcomes", "Key Inquiry Question(s)",
-        "Learning Experiences", "Learning Resources",
-        "Assessment Methods", "Refl",
-    )
-    for cell, label in zip(grid.rows[0].cells, headers):
         cell.text = label
         if cell.paragraphs[0].runs:
             cell.paragraphs[0].runs[0].bold = True
             cell.paragraphs[0].runs[0].font.size = Pt(8)
+    for cell, value in zip(info.rows[1].cells, (
+        scheme.school.name if scheme.school else "All schools",
+        scheme.grade.name, scheme.subject.name, scheme.term.name,
+        scheme.academic_year.name, str(scheme.lessons_per_week),
+    )):
+        cell.text = value
+        for paragraph in cell.paragraphs:
+            for run in paragraph.runs:
+                run.font.size = Pt(8)
 
-    last_week = None
+    document.add_paragraph()
+
+    def shade(cell, fill):
+        properties = cell._tc.get_or_add_tcPr()
+        shd = OxmlElement("w:shd")
+        shd.set(qn("w:fill"), fill)
+        properties.append(shd)
+
+    grid = document.add_table(rows=1, cols=10)
+    grid.style = "Table Grid"
+    grid.autofit = False
+    headers = (
+        "Wk", "LSN", "Strand", "Sub-strand",
+        "Specific Learning Outcomes", "Key Inquiry Question(s)",
+        "Learning Experiences", "Learning Resources",
+        "Assessment Methods", "Reflection",
+    )
+    widths = [1.0, 1.0, 3.0, 3.0, 4.4, 3.2, 4.3, 3.4, 2.4, 1.4]
+    header_row = grid.rows[0]
+    tr_pr = header_row._tr.get_or_add_trPr()
+    repeat_header = OxmlElement("w:tblHeader")
+    repeat_header.set(qn("w:val"), "true")
+    tr_pr.append(repeat_header)
+    for cell, label, width in zip(header_row.cells, headers, widths):
+        cell.text = label
+        cell.width = Cm(width)
+        shade(cell, "1F4E79")
+        for paragraph in cell.paragraphs:
+            for run in paragraph.runs:
+                run.font.bold = True
+                run.font.size = Pt(7.5)
+                run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+    lesson_index = 0
     for row_data in scheme_rows(scheme):
         if row_data["kind"] == "break":
             week = row_data["week"]
@@ -747,6 +1187,7 @@ def scheme_docx(scheme, tsc_number=""):
                 f"{week.start_date.strftime('%d %b %Y')} – "
                 f"{week.end_date.strftime('%d %b %Y')}"
             )
+            shade(merged, "E8EDF3")
             for paragraph in merged.paragraphs:
                 for run in paragraph.runs:
                     run.font.bold = True
@@ -755,24 +1196,37 @@ def scheme_docx(scheme, tsc_number=""):
         week = row_data["week"]
         entry = row_data["entry"]
         week_no = week.number if week else entry.sequence
-        wk = str(week_no) if week_no != last_week else ""
-        last_week = week_no
         resources = entry.resources or ""
         if entry.reference and entry.reference not in resources:
             resources = (resources + "\n" + entry.reference).strip()
+        outcomes = entry.learning_outcomes or ""
+        if outcomes and not outcomes.lstrip().lower().startswith("by the end"):
+            outcomes = (
+                "By the end of the lesson the learner should be able to:\n"
+                + outcomes
+            )
         values = (
-            wk, str(entry.sequence), entry.strand, entry.sub_strand,
-            "By the end of the lesson the learner should be able to:\n"
-            + (entry.learning_outcomes or ""),
-            entry.key_inquiry, entry.activities, resources,
-            entry.assessment, entry.reflection,
+            str(week_no), str(entry.lesson_sequence), entry.strand,
+            entry.sub_strand, outcomes, entry.key_inquiry, entry.activities,
+            resources, entry.assessment, entry.reflection,
         )
         row = grid.add_row()
-        for cell, value in zip(row.cells, values):
+        for cell, value, width in zip(row.cells, values, widths):
             cell.text = value or ""
+            cell.width = Cm(width)
+            if lesson_index % 2:
+                shade(cell, "F5F8FB")
             for paragraph in cell.paragraphs:
                 for run in paragraph.runs:
-                    run.font.size = Pt(8)
+                    run.font.size = Pt(7.5)
+        lesson_index += 1
+
+    footer = section.footer.paragraphs[0]
+    footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    footer.add_run("Page ")
+    field = OxmlElement("w:fldSimple")
+    field.set(qn("w:instr"), "PAGE")
+    footer._p.append(field)
 
     output = io.BytesIO()
     document.save(output)
@@ -845,12 +1299,16 @@ def lesson_docx(lesson, tsc_number=""):
     sections = (
         ("Lesson title", lesson.title),
         ("Lesson objectives", lesson.objectives),
+        ("Key inquiry question(s)", lesson.key_inquiry),
         ("Introduction / prior learning", lesson.introduction),
         ("Teacher activities", lesson.teacher_activities),
         ("Learner activities", lesson.learner_activities),
         ("Differentiated learning", lesson.differentiated_learning),
         ("Teaching and learning resources", lesson.resources),
         ("Assessment for learning", lesson.assessment),
+        ("Core competencies", lesson.competencies),
+        ("Values", lesson.values),
+        ("Pertinent and contemporary issues", lesson.pcis),
         ("Homework", lesson.homework),
         ("Remedial activities", lesson.remedial_activities),
         ("Extension / enrichment", lesson.extension_activities),
@@ -1071,7 +1529,25 @@ def regenerate_scheme_entry(entry, user=None):
     entry.activities = content("activity") or entry.activities
     entry.resources = content("resource") or entry.resources
     entry.assessment = content("assessment") or entry.assessment
+    chunks = retrieve_resource_chunks(
+        scheme.grade, scheme.subject.name, limit=24
+    )
+    if focus:
+        matching_chunks = [
+            chunk for chunk in chunks
+            if focus in (chunk.title or "").lower()
+            or focus in (chunk.content or "").lower()
+        ]
+        chunks = matching_chunks or chunks[:8]
+    citation = resource_citations(chunks)
+    if citation:
+        entry.reference = citation
+        if citation not in (entry.resources or ""):
+            entry.resources = "\n".join(
+                part for part in (entry.resources, citation) if part
+            )
     entry.source_sections.set(sections[:25])
+    entry.manually_edited = True
     entry.save()
     return entry
 

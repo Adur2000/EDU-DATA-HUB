@@ -11,21 +11,22 @@ from django.utils.dateparse import parse_date
 from django.db import transaction
 from django.views.decorators.http import require_POST
 
-from results.models import School, Teacher
+from results.audit import EVENT_TYPE_UPDATE, log_event
+from results.models import AcademicYear, School, SchoolClass, Subject, Teacher, Term
 
 from .analytics import (
     control_tower_dashboard_data, school_dashboard_data, teacher_dashboard_data,
 )
 from .forms import (
     AcademicCalendarForm, CurriculumDocumentForm, LessonPlanForm, ResourceForm,
-    SchemeForm,
+    SchemeEntryForm, SchemeForm,
 )
 from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
     CalendarDraftRow, Curriculum,
     CurriculumAdoption, CurriculumDocument, CurriculumSection,
     CurriculumVersion, Grade, LessonDelivery, LessonPlan, Resource,
-    SchemeEntry, SchemeOfWork,
+    SchemeAdoption, SchemeEntry, SchemeOfWork,
 )
 from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
@@ -34,8 +35,9 @@ from .services import (
     generate_calendar_weeks, generate_scheme_entries, lesson_docx,
     parse_calendar_document,
     parse_curriculum_document, parse_resource_document, populate_lesson_plan,
-    regenerate_scheme_entry, render_pdf, scheme_docx, scheme_rows,
-    validate_delivery_status_transition,
+    regenerate_scheme_entry, regenerate_scheme_safely, render_pdf,
+    scheme_docx, scheme_quality_checks, scheme_regeneration_preview,
+    scheme_rows, scheme_slots, validate_delivery_status_transition,
 )
 from . import analytics, retrieval
 
@@ -114,6 +116,19 @@ def _scoped(queryset, request):
     return queryset
 
 
+def _visible_schemes(request):
+    """Scheme queryset for the current user.
+
+    School users may see platform schemes only after Control Tower publishes
+    them. Draft, submitted and rejected platform schemes stay inside Control
+    Tower even if a school guesses their primary key.
+    """
+    queryset = _scoped(SchemeOfWork.objects.all(), request)
+    if request.curriculum_permissions["control"]:
+        return queryset
+    return queryset.filter(Q(school__isnull=False) | Q(status="published"))
+
+
 @curriculum_gate
 def dashboard(request):
     documents = CurriculumDocument.objects.select_related(
@@ -122,12 +137,30 @@ def dashboard(request):
     resources = Resource.objects.select_related(
         "curriculum_version__curriculum", "grade", "learning_area"
     )[:12]
-    schemes = _scoped(
-        SchemeOfWork.objects.select_related("school", "subject", "grade", "term"), request
+    schemes = _visible_schemes(request).select_related(
+        "school", "subject", "grade", "term"
     )[:12]
     lessons = _scoped(
         LessonPlan.objects.select_related("school", "subject", "school_class"), request
     )[:12]
+    entry_id = request.GET.get("entry")
+    lesson_initial = {}
+    if entry_id:
+        entry = _scoped(
+            SchemeEntry.objects.select_related("scheme"), request
+        ).filter(
+            pk=entry_id,
+            scheme__in=_visible_schemes(request),
+        ).first()
+        if entry is not None:
+            lesson_initial = {
+                "scheme_entry": entry,
+                "subject": entry.scheme.subject_id,
+                "title": (
+                    f"{entry.sub_strand or entry.strand}".strip()
+                    or f"Lesson {entry.lesson_sequence}"
+                ),
+            }
     context = {
         "documents": documents,
         "resources": resources,
@@ -137,6 +170,8 @@ def dashboard(request):
         "lesson_form": LessonPlanForm(
             school=_school(request), user=request.user,
             can_manage=request.curriculum_permissions["manage"],
+            can_control=request.curriculum_permissions["control"],
+            initial=lesson_initial,
         ),
         "can_manage": request.curriculum_permissions["manage"],
         "is_control": request.curriculum_permissions["control"],
@@ -159,7 +194,7 @@ def dashboard(request):
             "documents": CurriculumDocument.objects.filter(status="ready").count(),
             "weeks": AcademicWeek.objects.count(),
             "resources": Resource.objects.count(),
-            "schemes": _scoped(SchemeOfWork.objects.all(), request).count(),
+            "schemes": _visible_schemes(request).count(),
             "lessons": _scoped(LessonPlan.objects.all(), request).count(),
         },
     }
@@ -255,7 +290,10 @@ def create_scheme(request):
     scheme.save()
     try:
         count = generate_scheme_entries(scheme, user=request.user)
-        messages.success(request, f"Generated {count} grounded weekly scheme entries.")
+        messages.success(
+            request,
+            f"Generated {count} grounded lesson-by-lesson scheme entries.",
+        )
     except ValueError as exc:
         scheme.delete()
         messages.error(request, str(exc))
@@ -271,6 +309,7 @@ def create_lesson(request):
     form = LessonPlanForm(
         request.POST, school=school, user=request.user,
         can_manage=request.curriculum_permissions["manage"],
+        can_control=request.curriculum_permissions["control"],
     )
     if not form.is_valid():
         messages.error(request, "; ".join(
@@ -288,12 +327,50 @@ def create_lesson(request):
 
 @curriculum_gate
 def scheme_detail(request, pk):
-    scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
-    return render(
-        request,
-        "curriculum/scheme_detail.html",
-        {"scheme": scheme, "rows": scheme_rows(scheme)},
+    scheme = get_object_or_404(
+        _visible_schemes(request).select_related(
+            "school", "subject", "grade", "term", "academic_year",
+            "calendar", "teacher", "source_scheme",
+        ),
+        pk=pk,
     )
+    planned = scheme.entries.count()
+    completed = LessonDelivery.objects.filter(
+        lesson__scheme_entry__scheme=scheme,
+        status__in=["taught", "reflected", "assessed"],
+    ).values("lesson_id").distinct().count()
+    with_plans = LessonPlan.objects.filter(
+        scheme_entry__scheme=scheme
+    ).values("scheme_entry_id").distinct().count()
+    teaching_weeks = []
+    if scheme.calendar_id:
+        teaching_weeks = [
+            {"week": week, "count": scheme.lesson_count_for_week(week.number)}
+            for week in scheme.calendar.weeks.filter(
+                is_instructional=True
+            ).order_by("number")
+        ]
+    warnings = scheme_quality_checks(scheme)
+    context = {
+        "scheme": scheme,
+        "rows": scheme_rows(scheme),
+        "quality_warnings": warnings,
+        "teaching_weeks": teaching_weeks,
+        "can_edit": _can_write(request, scheme.school_id),
+        "is_control": request.curriculum_permissions["control"],
+        "can_manage": request.curriculum_permissions["manage"],
+        "school": _school(request),
+        "stats": {
+            "instructional_weeks": len(teaching_weeks),
+            "planned_lessons": planned,
+            "completed_lessons": completed,
+            "remaining_lessons": max(0, planned - completed),
+            "awaiting_delivery": max(0, planned - completed),
+            "needs_attention": len(warnings),
+            "with_lesson_plans": with_plans,
+        },
+    }
+    return render(request, "curriculum/scheme_detail.html", context)
 
 
 @curriculum_gate
@@ -304,7 +381,7 @@ def update_entry_reflection(request, entry_pk):
     entry = get_object_or_404(
         SchemeEntry.objects.select_related("scheme", "scheme__school"),
         pk=entry_pk,
-        scheme__in=_scoped(SchemeOfWork.objects.all(), request),
+        scheme__in=_visible_schemes(request),
     )
     if not _can_write(request, entry.scheme.school_id):
         messages.error(
@@ -319,10 +396,481 @@ def update_entry_reflection(request, entry_pk):
     return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
 
 
+def _scoped_entry(request, entry_pk):
+    return get_object_or_404(
+        SchemeEntry.objects.select_related("scheme", "scheme__school", "week", "scheme__calendar"),
+        pk=entry_pk,
+        scheme__in=_visible_schemes(request),
+    )
+
+
+def _sync_week_override(scheme, week_number, lesson_count):
+    """Keep the per-week frequency in step with manual add/delete actions."""
+    overrides = dict(scheme.lesson_overrides or {})
+    key = str(week_number)
+    if lesson_count == scheme.lessons_per_week:
+        overrides.pop(key, None)
+    else:
+        overrides[key] = lesson_count
+    scheme.lesson_overrides = overrides
+    scheme.save(update_fields=["lesson_overrides", "updated_at"])
+
+
+def _renumber_week_lessons(scheme, week):
+    """Keep printed LSN values contiguous after a manual delete."""
+    entries = list(
+        SchemeEntry.objects.select_for_update()
+        .filter(scheme=scheme, week=week)
+        .order_by("lesson_sequence", "sequence")
+    )
+    if not entries:
+        _sync_week_override(scheme, week.number, 0)
+        return
+    # Move to a temporary range first so the unique (scheme, week, LSN)
+    # constraint cannot collide mid-renumber.
+    for offset, entry in enumerate(entries, start=10000):
+        entry.lesson_sequence = offset
+        entry.save(update_fields=["lesson_sequence"])
+    for lesson_number, entry in enumerate(entries, start=1):
+        entry.lesson_sequence = lesson_number
+        entry.save(update_fields=["lesson_sequence"])
+    _sync_week_override(scheme, week.number, len(entries))
+
+
+@curriculum_gate
+def edit_scheme_entry(request, entry_pk):
+    entry = _scoped_entry(request, entry_pk)
+    if not _can_write(request, entry.scheme.school_id):
+        messages.error(request, "Platform-wide scheme lessons are read-only for schools.")
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+    if request.method == "POST":
+        form = SchemeEntryForm(request.POST, instance=entry)
+        if form.is_valid():
+            lesson = form.save(commit=False)
+            lesson.manually_edited = True
+            lesson.save()
+            messages.success(request, "Lesson updated and protected from automatic replacement.")
+            return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+    else:
+        form = SchemeEntryForm(instance=entry)
+    return render(
+        request, "curriculum/scheme_entry_edit.html",
+        {"scheme": entry.scheme, "entry": entry, "form": form},
+    )
+
+
+@curriculum_gate
+@require_POST
+def add_scheme_entry(request, pk):
+    scheme = get_object_or_404(_visible_schemes(request), pk=pk)
+    if not _can_write(request, scheme.school_id):
+        messages.error(request, "Platform-wide scheme lessons are read-only for schools.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    week = get_object_or_404(
+        AcademicWeek, pk=request.POST.get("week"), calendar=scheme.calendar
+    )
+    if week.is_break:
+        messages.error(request, "Lessons cannot be added to a break week.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    with transaction.atomic():
+        scheme = SchemeOfWork.objects.select_for_update().get(pk=scheme.pk)
+        last_in_week = scheme.entries.filter(week=week).order_by(
+            "-lesson_sequence"
+        ).first()
+        next_lesson = (last_in_week.lesson_sequence + 1) if last_in_week else 1
+        last_sequence = scheme.entries.order_by("-sequence").values_list(
+            "sequence", flat=True
+        ).first() or 0
+        SchemeEntry.objects.create(
+            scheme=scheme, week=week, sequence=last_sequence + 1,
+            lesson_sequence=next_lesson, manually_edited=True,
+            strand="", sub_strand="", learning_outcomes="",
+        )
+        _sync_week_override(
+            scheme, week.number, scheme.entries.filter(week=week).count()
+        )
+    messages.success(request, f"Lesson {next_lesson} added to week {week.number}.")
+    return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+
+
+@curriculum_gate
+@require_POST
+def delete_scheme_entry(request, entry_pk):
+    entry = _scoped_entry(request, entry_pk)
+    if not _can_write(request, entry.scheme.school_id):
+        messages.error(request, "Platform-wide scheme lessons are read-only for schools.")
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+    if entry.lesson_plans.exists():
+        messages.error(
+            request,
+            "This lesson has a lesson plan linked to it and cannot be deleted. "
+            "Remove or relink the lesson plan first.",
+        )
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+    scheme_id = entry.scheme_id
+    week = entry.week
+    label = entry.sub_strand or entry.strand or f"lesson {entry.lesson_sequence}"
+    with transaction.atomic():
+        scheme = SchemeOfWork.objects.select_for_update().get(pk=scheme_id)
+        entry.delete()
+        if week is not None:
+            _renumber_week_lessons(scheme, week)
+    messages.success(request, f"{label} removed from the scheme.")
+    return redirect("module_curriculum:scheme_detail", pk=scheme_id)
+
+
+@curriculum_gate
+@require_POST
+def reorder_scheme_entry(request, entry_pk):
+    entry = _scoped_entry(request, entry_pk)
+    if not _can_write(request, entry.scheme.school_id):
+        messages.error(request, "Platform-wide scheme lessons are read-only for schools.")
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+    if not entry.week_id:
+        messages.error(request, "Only lessons attached to a week can be reordered.")
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+    direction = request.POST.get("direction")
+    siblings = SchemeEntry.objects.filter(
+        scheme=entry.scheme, week=entry.week
+    ).order_by("lesson_sequence")
+    if direction == "up":
+        neighbour = siblings.filter(
+            lesson_sequence__lt=entry.lesson_sequence
+        ).order_by("-lesson_sequence").first()
+    else:
+        neighbour = siblings.filter(
+            lesson_sequence__gt=entry.lesson_sequence
+        ).order_by("lesson_sequence").first()
+    if neighbour is None:
+        messages.info(request, "That lesson is already at the edge of its week.")
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+    with transaction.atomic():
+        original = entry.lesson_sequence
+        entry.lesson_sequence = 0
+        entry.save(update_fields=["lesson_sequence"])
+        neighbour_sequence = neighbour.lesson_sequence
+        neighbour.lesson_sequence = original
+        neighbour.save(update_fields=["lesson_sequence"])
+        entry.lesson_sequence = neighbour_sequence
+        entry.save(update_fields=["lesson_sequence"])
+    messages.success(request, "Lesson order updated.")
+    return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+
+
+@curriculum_gate
+@require_POST
+def update_week_lesson_counts(request, pk):
+    scheme = get_object_or_404(_visible_schemes(request), pk=pk)
+    if not _can_write(request, scheme.school_id):
+        messages.error(request, "Platform-wide schemes are read-only for schools.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    if scheme.calendar_id is None:
+        messages.error(request, "This scheme has no calendar to configure.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    overrides = {}
+    for week in scheme.calendar.weeks.filter(is_instructional=True):
+        raw = request.POST.get(f"week_{week.number}")
+        if raw in (None, ""):
+            continue
+        try:
+            count = int(raw)
+        except (TypeError, ValueError):
+            messages.error(request, f"Week {week.number} needs a whole number from 0 to 10.")
+            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+        if count < 0 or count > 10:
+            messages.error(request, f"Week {week.number} must be between 0 and 10 lessons.")
+            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+        if count != scheme.lessons_per_week:
+            overrides[str(week.number)] = count
+    scheme.lesson_overrides = overrides
+    scheme.save(update_fields=["lesson_overrides", "updated_at"])
+    messages.success(
+        request,
+        "Week lesson counts saved. Regenerate the scheme to apply them — "
+        "teacher-edited lessons and reflections are protected.",
+    )
+    return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+
+
+@curriculum_gate
+def regenerate_scheme(request, pk):
+    scheme = get_object_or_404(_visible_schemes(request), pk=pk)
+    if not _can_write(request, scheme.school_id):
+        messages.error(request, "Platform-wide schemes are read-only for schools.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    if request.method == "POST":
+        if request.POST.get("confirm") != "yes":
+            messages.error(request, "Regeneration was not confirmed.")
+            return redirect("module_curriculum:regenerate_scheme", pk=scheme.pk)
+        try:
+            summary = regenerate_scheme_safely(scheme, user=request.user)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+        log_event(
+            request.user, scheme.school,
+            f"Regenerated curriculum scheme: {scheme.title}",
+            action_type=EVENT_TYPE_UPDATE, module="curriculum",
+            model_name="SchemeOfWork", object_id=scheme.pk, request=request,
+            url_name="module_curriculum:regenerate_scheme",
+        )
+        messages.success(
+            request,
+            "Scheme regenerated safely: "
+            f"{summary['created']} created, {summary['updated']} updated, "
+            f"{summary['preserved']} protected lesson(s) kept, "
+            f"{summary['deleted']} replaced.",
+        )
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    preview = scheme_regeneration_preview(scheme)
+    return render(
+        request, "curriculum/scheme_regenerate.html",
+        {"scheme": scheme, "preview": preview, "mode": "scheme", "week": None},
+    )
+
+
+@curriculum_gate
+def regenerate_week(request, pk, week_number):
+    scheme = get_object_or_404(_visible_schemes(request), pk=pk)
+    if not _can_write(request, scheme.school_id):
+        messages.error(request, "Platform-wide schemes are read-only for schools.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    week = get_object_or_404(
+        AcademicWeek, calendar=scheme.calendar, number=week_number
+    )
+    if request.method == "POST":
+        if request.POST.get("confirm") != "yes":
+            messages.error(request, "Regeneration was not confirmed.")
+            return redirect(
+                "module_curriculum:regenerate_week", pk=scheme.pk,
+                week_number=week.number,
+            )
+        try:
+            summary = regenerate_scheme_safely(
+                scheme, user=request.user, week_number=week.number,
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+        log_event(
+            request.user, scheme.school,
+            f"Regenerated week {week.number} of {scheme.title}",
+            action_type=EVENT_TYPE_UPDATE, module="curriculum",
+            model_name="SchemeOfWork", object_id=scheme.pk, request=request,
+            url_name="module_curriculum:regenerate_week",
+        )
+        messages.success(
+            request,
+            f"Week {week.number} regenerated: {summary['created']} created, "
+            f"{summary['updated']} updated, {summary['preserved']} protected kept.",
+        )
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    preview = scheme_regeneration_preview(scheme, week.number)
+    return render(
+        request, "curriculum/scheme_regenerate.html",
+        {"scheme": scheme, "preview": preview, "mode": "week", "week": week},
+    )
+
+
+@curriculum_control
+@require_POST
+def publish_scheme(request, pk):
+    scheme = get_object_or_404(SchemeOfWork, pk=pk)
+    if scheme.school_id is not None:
+        messages.error(request, "Only platform-wide schemes can be published as templates.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    if scheme.status not in {"approved", "published"}:
+        messages.error(request, "Approve the scheme before publishing it to schools.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    scheme.status = "published"
+    scheme.published_by = request.user
+    scheme.published_at = timezone.now()
+    scheme.save(update_fields=["status", "published_by", "published_at", "updated_at"])
+    log_event(
+        request.user, None, f"Published curriculum scheme: {scheme.title}",
+        action_type=EVENT_TYPE_UPDATE, module="curriculum",
+        model_name="SchemeOfWork", object_id=scheme.pk, request=request,
+        url_name="module_curriculum:publish_scheme",
+    )
+    messages.success(request, "Scheme published as a reusable school template.")
+    return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+
+
+@curriculum_gate
+def scheme_library(request):
+    published = SchemeOfWork.objects.filter(
+        school__isnull=True, status="published"
+    ).select_related("academic_year", "term", "grade", "subject", "calendar")
+    year_id = request.GET.get("year")
+    term_id = request.GET.get("term")
+    grade_id = request.GET.get("grade")
+    subject_id = request.GET.get("subject")
+    if year_id:
+        published = published.filter(academic_year_id=year_id)
+    if term_id:
+        published = published.filter(term_id=term_id)
+    if grade_id:
+        published = published.filter(grade_id=grade_id)
+    if subject_id:
+        published = published.filter(subject_id=subject_id)
+    school = _school(request)
+    adopted = {
+        adoption.source_scheme_id: adoption
+        for adoption in SchemeAdoption.objects.filter(
+            school=school, status="active"
+        ).select_related("school_scheme")
+    } if school else {}
+    return render(
+        request, "curriculum/scheme_library.html",
+        {
+            "schemes": published.order_by("-published_at", "title")[:100],
+            "adopted": adopted,
+            "years": AcademicYear.objects.filter(
+                pk__in=published.values("academic_year_id")
+            ).order_by("-name"),
+            "terms": Term.objects.filter(
+                pk__in=published.values("term_id")
+            ).order_by("name"),
+            "grades": Grade.objects.filter(
+                pk__in=published.values("grade_id")
+            ).order_by("name"),
+            "subjects": Subject.objects.filter(
+                pk__in=published.values("subject_id")
+            ).order_by("name"),
+            "filters": {
+                "year": year_id, "term": term_id,
+                "grade": grade_id, "subject": subject_id,
+            },
+            "school": school,
+            "schools": (
+                School.objects.order_by("name")
+                if request.curriculum_permissions["control"] else []
+            ),
+        },
+    )
+
+
+def _copy_year_for_school(source_year, school):
+    if source_year.school_id == school.pk:
+        return source_year
+    year, _ = AcademicYear.objects.get_or_create(
+        school=school, name=source_year.name,
+        defaults={"is_current": source_year.is_current},
+    )
+    return year
+
+
+def _copy_term_for_school(source_term, school, year):
+    if source_term.school_id in {None, school.pk} and (
+        source_term.school_id is None
+        or source_term.academic_year_id in {None, year.pk}
+    ):
+        return source_term
+    term = Term.objects.filter(
+        school=school, academic_year=year, name=source_term.name
+    ).first()
+    if term:
+        return term
+    return Term.objects.create(
+        school=school, academic_year=year, name=source_term.name
+    )
+
+
+def _copy_subject_for_school(source_subject, school):
+    if source_subject.school_id == school.pk:
+        return source_subject
+    subject = Subject.objects.filter(
+        school=school, name__iexact=source_subject.name
+    ).first()
+    return subject or Subject.objects.create(
+        school=school, name=source_subject.name
+    )
+
+
+@curriculum_gate
+@require_POST
+def adopt_scheme(request, pk):
+    control = request.curriculum_permissions["control"]
+    source = get_object_or_404(
+        SchemeOfWork, pk=pk, school__isnull=True, status="published"
+    )
+    school = _school(request)
+    if control:
+        school = get_object_or_404(School, pk=request.POST.get("school"))
+    if school is None:
+        messages.error(request, "Your account is not linked to a school.")
+        return redirect("module_curriculum:scheme_library")
+    existing = SchemeAdoption.objects.filter(
+        source_scheme=source, school=school
+    ).select_related("school_scheme").first()
+    if existing:
+        messages.info(request, "This school already adopted that scheme.")
+        return redirect(
+            "module_curriculum:scheme_detail", pk=existing.school_scheme_id
+        )
+    with transaction.atomic():
+        year = _copy_year_for_school(source.academic_year, school)
+        term = _copy_term_for_school(source.term, school, year)
+        subject = _copy_subject_for_school(source.subject, school)
+        copy = SchemeOfWork.objects.create(
+            school=school, teacher=request.user,
+            academic_year=year, term=term, grade=source.grade,
+            subject=subject, calendar=source.calendar,
+            title=source.title, status="draft",
+            generation_method=source.generation_method,
+            generation_notes=(
+                f"Adopted from platform scheme #{source.pk}. "
+                f"{source.generation_notes}"
+            ).strip(),
+            lessons_per_week=source.lessons_per_week,
+            lesson_overrides=source.lesson_overrides,
+            source_scheme=source,
+        )
+        source_entries = list(
+            source.entries.prefetch_related("source_sections").order_by("sequence")
+        )
+        for entry in source_entries:
+            adopted_entry = SchemeEntry.objects.create(
+                scheme=copy, week=entry.week, sequence=entry.sequence,
+                lesson_sequence=entry.lesson_sequence,
+                strand=entry.strand, sub_strand=entry.sub_strand,
+                learning_outcomes=entry.learning_outcomes,
+                key_inquiry=entry.key_inquiry,
+                activities=entry.activities, resources=entry.resources,
+                reference=entry.reference, assessment=entry.assessment,
+                reflection="", competencies=entry.competencies,
+                values=entry.values, pcis=entry.pcis,
+                manually_edited=False,
+            )
+            adopted_entry.source_sections.set(entry.source_sections.all())
+        SchemeAdoption.objects.create(
+            source_scheme=source, school=school, school_scheme=copy,
+            adopted_by=request.user,
+            source_snapshot={
+                "title": source.title,
+                "status": source.status,
+                "updated_at": source.updated_at.isoformat(),
+                "entry_count": len(source_entries),
+            },
+        )
+    log_event(
+        request.user, school,
+        f"Adopted curriculum scheme: {source.title}",
+        action_type=EVENT_TYPE_UPDATE, module="curriculum",
+        model_name="SchemeAdoption", object_id=copy.pk, request=request,
+        url_name="module_curriculum:adopt_scheme",
+    )
+    messages.success(
+        request,
+        f"{source.title} adopted. You now have an independent editable school copy.",
+    )
+    return redirect("module_curriculum:scheme_detail", pk=copy.pk)
+
+
 @curriculum_gate
 @require_POST
 def update_scheme_status(request, pk):
-    scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    scheme = get_object_or_404(_visible_schemes(request), pk=pk)
     if not _can_write(request, scheme.school_id):
         messages.error(
             request,
@@ -337,6 +885,14 @@ def update_scheme_status(request, pk):
         can_control=request.curriculum_permissions["control"],
     ):
         messages.success(request, f"Scheme status changed to {scheme.get_status_display()}.")
+        if status == "submitted":
+            warnings = scheme_quality_checks(scheme)
+            if warnings:
+                messages.warning(
+                    request,
+                    f"Quality review found {len(warnings)} item(s) to check "
+                    "before this scheme is considered classroom-ready.",
+                )
     else:
         messages.error(request, "That status change is not allowed.")
     return redirect("module_curriculum:scheme_detail", pk=pk)
@@ -344,7 +900,7 @@ def update_scheme_status(request, pk):
 
 @curriculum_gate
 def export_scheme_docx(request, pk):
-    scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    scheme = get_object_or_404(_visible_schemes(request), pk=pk)
     return FileResponse(
         scheme_docx(scheme, tsc_number=_tsc_number(scheme.teacher)), as_attachment=True,
         filename=f"scheme-{scheme.pk}.docx",
@@ -353,7 +909,7 @@ def export_scheme_docx(request, pk):
 
 @curriculum_gate
 def export_scheme_pdf(request, pk):
-    scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    scheme = get_object_or_404(_visible_schemes(request), pk=pk)
     tsc_number = _tsc_number(scheme.teacher)
     return FileResponse(
         render_pdf(
@@ -673,6 +1229,11 @@ def control_centre(request, tab="library"):
         context["published_count"] = CurriculumVersion.objects.filter(
             status="published"
         ).count()
+        context["scheme_templates"] = SchemeOfWork.objects.filter(
+            school__isnull=True
+        ).select_related(
+            "academic_year", "term", "grade", "subject"
+        ).order_by("-created_at")[:40]
     elif tab == "content":
         context["documents"] = CurriculumDocument.objects.select_related(
             "curriculum_version__curriculum", "grade", "learning_area"
@@ -705,6 +1266,9 @@ def control_centre(request, tab="library"):
         ).order_by("-adopted_at")[:100]
         context["calendar_adoptions"] = CalendarAdoption.objects.select_related(
             "school", "calendar"
+        ).order_by("-adopted_at")[:100]
+        context["scheme_adoptions"] = SchemeAdoption.objects.select_related(
+            "school", "source_scheme", "school_scheme", "adopted_by"
         ).order_by("-adopted_at")[:100]
         context["school_total"] = School.objects.count()
     elif tab == "push":
@@ -1164,7 +1728,7 @@ def regenerate_entry(request, entry_pk):
         entry = get_object_or_404(entries, pk=entry_pk)
     else:
         entry = get_object_or_404(
-            _scoped(SchemeOfWork.objects.all(), request).select_related("school"),
+            _visible_schemes(request).select_related("school"),
             entries__pk=entry_pk,
         ).entries.get(pk=entry_pk)
     if not _can_write(request, entry.scheme.school_id):

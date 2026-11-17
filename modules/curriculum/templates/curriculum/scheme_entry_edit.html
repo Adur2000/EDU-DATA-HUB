@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Edit lesson · {{ scheme.title }}</title>
+<link rel="stylesheet" href="/static/css/brand-tokens.css">
+<style>
+:root{--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--teal:#0f766e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 Inter,Arial,sans-serif}a{color:inherit}
+.head{background:linear-gradient(120deg,#0b2b39,#0f766e);color:#fff;padding:18px 3vw}.headin,.wrap{max-width:1000px;margin:auto}.head a{color:#d7f3ec;font-size:11px;font-weight:800;text-decoration:none}.head h1{margin:12px 0 2px;font-size:24px}.head p{margin:0;color:#cfe9e2;font-size:11px}.wrap{padding:16px 3vw 50px}.card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:16px;box-shadow:0 5px 18px #16345a09}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field{display:grid;gap:3px}.field.full{grid-column:1/-1}label{font-size:10px;font-weight:800;color:#40516c}input,textarea{width:100%;border:1px solid #cbd6e5;border-radius:7px;padding:8px;background:#fff;font:inherit;font-size:11px}textarea{resize:vertical}.actions{display:flex;gap:7px;margin-top:12px;flex-wrap:wrap}.btn{display:inline-flex;border:1px solid var(--line);border-radius:7px;padding:7px 11px;background:#f8faff;text-decoration:none;font-size:11px;font-weight:800;cursor:pointer}.btn.primary{background:linear-gradient(120deg,#0f766e,#115e59);color:#fff;border:0}.error{color:#b91c1c;font-size:10px}.note{background:#edf6f2;border:1px solid #cce4da;color:#356b5b;padding:8px 10px;border-radius:7px;font-size:10.5px;margin-bottom:11px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+</style></head><body>
+<header class="head"><div class="headin"><a href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">← Back to scheme</a><h1>Edit lesson {{ entry.lesson_sequence }}{% if entry.week %} · Week {{ entry.week.number }}{% endif %}</h1><p>{{ scheme.title }} · {{ scheme.subject.name }} · {{ scheme.grade.name }}</p></div></header>
+<main class="wrap"><div class="card">
+  <div class="note">Editing marks this lesson as teacher-edited, so whole-scheme regeneration will preserve it. Reflection is intentionally separate and must be written after teaching.</div>
+  <form method="post">{% csrf_token %}
+    <div class="grid">
+      {% for field in form %}
+      <div class="field {% if field.name == 'learning_outcomes' or field.name == 'activities' or field.name == 'resources' or field.name == 'assessment' or field.name == 'reflection' %}full{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<small class="error">{{ error }}</small>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if form.non_field_errors %}<p class="error">{{ form.non_field_errors }}</p>{% endif %}
+    <div class="actions"><button class="btn primary">Save lesson</button><a class="btn" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Cancel</a></div>
+  </form>
+</div></main></body></html>

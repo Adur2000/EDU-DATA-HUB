@@ -1324,7 +1324,9 @@ class DashboardBuilderTests(TestCase):
             doc_fields,
             ["academic_year", "term", "grade", "subject", "calendar", "title", "file"],
         )
-        self.assertEqual(scheme_fields, doc_fields[:-1])  # Scheme = doc step − file
+        self.assertEqual(
+            scheme_fields, doc_fields[:-1] + ["lessons_per_week"]
+        )  # Scheme = doc step − file + lesson-frequency configuration
         self.assertNotIn("school", doc_fields)
         self.assertNotIn("school", scheme_fields)
         # Free-typed curriculum/class/subject blocks are gone everywhere.
@@ -1406,7 +1408,10 @@ class SchoolLessSchemeTests(TestCase):
         scheme = form.save(commit=False)
         self.assertIsNone(scheme.school)  # pushed to schools after publishing
 
-    def test_school_admin_sees_a_platform_scheme(self):
+    def test_school_admin_sees_a_published_platform_scheme(self):
+        SchemeOfWork.objects.filter(pk=self.global_scheme.pk).update(
+            status="published"
+        )
         self.client.force_login(self.admin)
         detail = self.client.get(
             reverse("module_curriculum:scheme_detail", args=[self.global_scheme.pk])
@@ -1416,7 +1421,11 @@ class SchoolLessSchemeTests(TestCase):
         dashboard = self.client.get(reverse("module_curriculum:dashboard"))
         self.assertContains(dashboard, "Scheme for every school")
 
-    def test_teacher_plans_a_lesson_from_a_platform_scheme(self):
+    def test_teacher_plans_a_lesson_from_a_published_platform_scheme(self):
+        SchemeOfWork.objects.filter(pk=self.global_scheme.pk).update(
+            status="published"
+        )
+        self.global_scheme.refresh_from_db()
         entry = SchemeEntry.objects.create(
             scheme=self.global_scheme, sequence=1, strand="Numbers"
         )

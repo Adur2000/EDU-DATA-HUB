@@ -30,6 +30,7 @@
     <div class="stat"><b>{{ lessons_assessed }}</b><span>Lessons assessed</span></div>
   </section>
   <section class="grid">
+    <div class="card full"><h2>Lesson delivery by status</h2><p class="sub">Current LessonDelivery records — the authoritative source; historical TeachingRecord rows only fill gaps.</p><table><tr>{% for status in delivery_status_rows %}<th>{{ status.label }}</th>{% endfor %}</tr><tr>{% for status in delivery_status_rows %}<td>{{ status.count }}</td>{% endfor %}</tr></table></div>
     <div class="card"><h2>Recent schemes</h2><p class="sub">Your latest curriculum plans.</p><table><tr><th>Scheme</th><th>Subject</th><th>Status</th></tr>{% for item in recent_schemes %}<tr><td><a href="{% url 'module_curriculum:scheme_detail' item.pk %}">{{ item.title }}</a></td><td>{{ item.subject }}</td><td><span class="pill">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="3">No schemes yet.</td></tr>{% endfor %}</table></div>
     <div class="card"><h2>Recent lessons</h2><p class="sub">Your latest lesson plans.</p><table><tr><th>Lesson</th><th>Date</th><th>Status</th></tr>{% for item in recent_lessons %}<tr><td><a href="{% url 'module_curriculum:lesson_detail' item.pk %}">{{ item.title }}</a></td><td>{{ item.lesson_date }}</td><td><span class="pill">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="3">No lessons yet.</td></tr>{% endfor %}</table></div>
   </section>
@@ -44,6 +45,7 @@
     <div class="stat"><b>{{ follow_ups_required }}</b><span>Follow-ups required</span></div>
   </section>
   <section class="grid">
+    <div class="card full"><h2>Lesson delivery by status</h2><p class="sub">Current LessonDelivery records — the authoritative source; historical TeachingRecord rows only fill gaps.</p><table><tr>{% for status in delivery_status_rows %}<th>{{ status.label }}</th>{% endfor %}</tr><tr>{% for status in delivery_status_rows %}<td>{{ status.count }}</td>{% endfor %}</tr></table></div>
     <div class="card"><h2>Approval status</h2><p class="sub">Current Scheme of Work workflow.</p><table><tr><th>Draft</th><th>Submitted</th><th>Approved</th><th>Rejected</th></tr><tr><td>{{ approval_status.draft|default:0 }}</td><td>{{ approval_status.submitted|default:0 }}</td><td>{{ approval_status.approved|default:0 }}</td><td>{{ approval_status.rejected|default:0 }}</td></tr></table></div>
     <div class="card"><h2>Curriculum usage</h2><p class="sub">Planning activity across your school.</p><table><tr><th>Active planners</th><th>Schemes</th><th>Lessons</th></tr><tr><td>{{ curriculum_usage.teachers }} / {{ curriculum_usage.teacher_total }}</td><td>{{ curriculum_usage.schemes }}</td><td>{{ curriculum_usage.lessons }}</td></tr></table></div>
     <div class="card"><h2>Academic calendar status</h2><p class="sub">Published calendar active today.</p>{% if calendar %}<b>{{ calendar.title }}</b><p>{{ calendar.start_date }} – {{ calendar.end_date }}</p><span class="pill ok">{{ calendar.get_status_display }}</span>{% else %}<div class="empty">No published calendar covers today.</div>{% endif %}</div>

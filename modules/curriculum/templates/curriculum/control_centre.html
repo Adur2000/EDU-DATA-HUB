@@ -145,6 +145,30 @@
       </tbody>
     </table></div>
   </section>
+  <section class="card">
+    <div class="section-head">
+      <div><span class="eyebrow">Reusable planning</span><h2>Scheme templates</h2><p>Approve a platform scheme, publish it, then schools can adopt an editable copy from the Scheme Library.</p></div>
+      <a class="mini" href="{% url 'module_curriculum:scheme_library' %}">Open Scheme Library</a>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Scheme</th><th>Grade / subject</th><th>Term</th><th>Lessons</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for scheme in scheme_templates %}
+        <tr>
+          <td><b>{{ scheme.title }}</b><br><small>{{ scheme.lessons_per_week }} lesson(s)/week · {{ scheme.get_generation_method_display }}</small></td>
+          <td>{{ scheme.grade.name }} · {{ scheme.subject.name }}</td>
+          <td>{{ scheme.term.name }} {{ scheme.academic_year.name }}</td>
+          <td>{{ scheme.entries.count }}</td>
+          <td><span class="pill {% if scheme.status == 'published' %}ok{% elif scheme.status == 'approved' %}warn{% endif %}">{{ scheme.get_status_display }}</span></td>
+          <td class="actions">
+            <a class="mini" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Review</a>
+            {% if scheme.status == 'approved' %}<form class="inline" method="post" action="{% url 'module_curriculum:publish_scheme' scheme.pk %}">{% csrf_token %}<button class="mini primary">Publish</button></form>{% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="6"><div class="empty"><b>No scheme templates yet</b>Build and approve a platform scheme in the Scheme Builder.</div></td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
 
 {% elif tab == "content" %}
   <section class="workflow" aria-label="Content workflow">
@@ -331,6 +355,11 @@
     <div class="tablewrap"><table>
       <thead><tr><th>School</th><th>Calendar</th><th>Adopted</th></tr></thead>
       <tbody>{% for adoption in calendar_adoptions %}<tr><td><b>{{ adoption.school.name }}</b></td><td>{{ adoption.calendar.title }} v{{ adoption.calendar.version }}</td><td>{{ adoption.adopted_at|date:"Y-m-d" }}</td></tr>{% empty %}<tr><td colspan="3"><div class="empty">No calendar adoptions yet.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+    <h2 style="margin-top:16px">Scheme adoption</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>School</th><th>Published scheme</th><th>School copy</th><th>Adopted by</th><th>Date</th></tr></thead>
+      <tbody>{% for adoption in scheme_adoptions %}<tr><td><b>{{ adoption.school.name }}</b></td><td><a href="{% url 'module_curriculum:scheme_detail' adoption.source_scheme_id %}">{{ adoption.source_scheme.title }}</a></td><td><a href="{% url 'module_curriculum:scheme_detail' adoption.school_scheme_id %}">{{ adoption.school_scheme.title }}</a></td><td>{% if adoption.adopted_by %}{{ adoption.adopted_by.get_full_name|default:adoption.adopted_by.username }}{% else %}—{% endif %}</td><td>{{ adoption.adopted_at|date:"Y-m-d" }}</td></tr>{% empty %}<tr><td colspan="5"><div class="empty">No school has adopted a published scheme yet.</div></td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
 {% endif %}

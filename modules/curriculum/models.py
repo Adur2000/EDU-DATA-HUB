@@ -424,7 +424,7 @@ class SchemeOfWork(models.Model):
     STATUS_CHOICES = [
         ("draft", "Draft"),
         ("submitted", "Submitted"), ("approved", "Approved"),
-        ("rejected", "Rejected"),
+        ("rejected", "Rejected"), ("published", "Published template"),
     ]
     # school is NULL for platform-wide schemes: built once for every school
     # and pushed to schools after publishing. School users' own generations
@@ -445,6 +445,26 @@ class SchemeOfWork(models.Model):
     )
     title = models.CharField(max_length=220)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    # Lesson-level planning. Existing schemes keep one lesson per week (the
+    # historical behaviour); new schemes can choose a different default and
+    # override individual weeks without changing the calendar.
+    lessons_per_week = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="Default number of lessons in each instructional week.",
+    )
+    # {"4": 1, "7": 0} — per-week overrides keyed by AcademicWeek.number.
+    lesson_overrides = models.JSONField(default=dict, blank=True)
+    # A school-owned copy points back at the published template it came from.
+    source_scheme = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="adopted_copies",
+    )
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="published_curriculum_schemes",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
     generation_method = models.CharField(
         max_length=20,
         choices=[("keyword", "Keyword retrieval"), ("ai", "AI (grounded)")],
@@ -466,11 +486,33 @@ class SchemeOfWork(models.Model):
     def __str__(self):
         return self.title
 
+    def lesson_count_for_week(self, week_number):
+        """Effective lesson count for one calendar week (0–10)."""
+        raw = (self.lesson_overrides or {}).get(str(week_number))
+        if raw is None:
+            raw = (self.lesson_overrides or {}).get(week_number)
+        try:
+            value = int(raw) if raw is not None else self.lessons_per_week
+        except (TypeError, ValueError):
+            value = self.lessons_per_week
+        return max(0, min(10, value))
+
+    @property
+    def is_published_template(self):
+        return self.school_id is None and self.status == "published"
+
 
 class SchemeEntry(models.Model):
     scheme = models.ForeignKey(SchemeOfWork, on_delete=models.CASCADE, related_name="entries")
     week = models.ForeignKey(AcademicWeek, on_delete=models.SET_NULL, null=True, blank=True)
+    # Global legacy ordering (still unique per scheme) and the printed LSN
+    # inside the week (1, 2, 3 …). The printed number is never an identity.
     sequence = models.PositiveIntegerField()
+    lesson_sequence = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(20)],
+        help_text="Lesson number displayed inside its academic week.",
+    )
     strand = models.CharField(max_length=300, blank=True)
     sub_strand = models.CharField(max_length=300, blank=True)
     learning_outcomes = models.TextField(blank=True)
@@ -493,17 +535,70 @@ class SchemeEntry(models.Model):
     values = models.TextField(blank=True)
     pcis = models.TextField(blank=True)
     source_sections = models.ManyToManyField(CurriculumSection, blank=True)
+    # True after a teacher edits or adds this row. Safe regeneration protects
+    # these rows instead of silently replacing teacher work.
+    manually_edited = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["sequence"]
         unique_together = ("scheme", "sequence")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["scheme", "week", "lesson_sequence"],
+                name="unique_scheme_week_lesson_sequence",
+            )
+        ]
 
     def __str__(self):
         return f"{self.scheme}: {self.week or self.sequence}"
 
 
+class SchemeAdoption(models.Model):
+    """A school's editable copy of a Control Tower-published scheme template."""
+
+    STATUS_CHOICES = [("active", "Active"), ("archived", "Archived")]
+
+    source_scheme = models.ForeignKey(
+        SchemeOfWork, on_delete=models.CASCADE, related_name="school_adoptions"
+    )
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE,
+        related_name="scheme_adoptions",
+    )
+    school_scheme = models.OneToOneField(
+        SchemeOfWork, on_delete=models.CASCADE,
+        related_name="adoption_record",
+    )
+    adopted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="scheme_adoptions",
+    )
+    adopted_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default="active"
+    )
+    source_snapshot = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-adopted_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_scheme", "school"],
+                name="unique_scheme_adoption_per_school",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.school}: {self.source_scheme}"
+
+
 class LessonPlan(models.Model):
-    STATUS_CHOICES = SchemeOfWork.STATUS_CHOICES
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("submitted", "Submitted"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+    ]
     school = models.ForeignKey(
         "results.School", on_delete=models.CASCADE, related_name="curriculum_lesson_plans"
     )
@@ -522,12 +617,16 @@ class LessonPlan(models.Model):
     lesson_date = models.DateField()
     title = models.CharField(max_length=220)
     objectives = models.TextField(blank=True)
+    key_inquiry = models.TextField(blank=True)
     introduction = models.TextField(blank=True)
     teacher_activities = models.TextField(blank=True)
     learner_activities = models.TextField(blank=True)
     differentiated_learning = models.TextField(blank=True)
     resources = models.TextField(blank=True)
     assessment = models.TextField(blank=True)
+    competencies = models.TextField(blank=True)
+    values = models.TextField(blank=True)
+    pcis = models.TextField(blank=True)
     homework = models.TextField(blank=True)
     reflection = models.TextField(blank=True)
     remedial_activities = models.TextField(blank=True)

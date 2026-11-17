@@ -11,6 +11,66 @@ from .models import (
 )
 
 
+def delivery_metrics(school=None, teacher=None):
+    """Authoritative delivery metrics with legacy TeachingRecord fallback.
+
+    LessonDelivery is written by the current mark_taught workflow. Historical
+    TeachingRecord rows are included only for lessons that have no delivery
+    record, so the same lesson is never counted twice.
+    """
+    deliveries = LessonDelivery.objects.all()
+    legacy = TeachingRecord.objects.all()
+    if school is not None:
+        deliveries = deliveries.filter(lesson__school=school)
+        legacy = legacy.filter(lesson__school=school)
+    if teacher is not None:
+        deliveries = deliveries.filter(lesson__teacher=teacher)
+        legacy = legacy.filter(lesson__teacher=teacher)
+    delivery_lesson_ids = deliveries.values_list("lesson_id", flat=True)
+    legacy = legacy.exclude(lesson_id__in=delivery_lesson_ids)
+    return {
+        "lessons_taught": (
+            deliveries.filter(status__in=[
+                "taught", "reflected", "assessed", "partially_taught",
+            ]).count()
+            + legacy.filter(
+                completion_status__in=["taught", "partially_taught"]
+            ).count()
+        ),
+        "lessons_assessed": (
+            deliveries.filter(status="assessed").count()
+            + legacy.filter(assessment_conducted=True).count()
+        ),
+        "follow_ups_required": (
+            deliveries.filter(follow_up_required=True).count()
+            + legacy.filter(follow_up_required=True).count()
+        ),
+    }
+
+
+def delivery_status_counts(school=None, teacher=None):
+    """Current LessonDelivery lifecycle counts for dashboard reconciliation."""
+    deliveries = LessonDelivery.objects.all()
+    if school is not None:
+        deliveries = deliveries.filter(lesson__school=school)
+    if teacher is not None:
+        deliveries = deliveries.filter(lesson__teacher=teacher)
+    counts = dict(
+        deliveries.values_list("status").annotate(total=Count("id"))
+    )
+    return {
+        code: counts.get(code, 0)
+        for code, _label in LessonDelivery.COMPLETION_STATUSES
+    }
+
+
+def _delivery_rows(counts):
+    return [
+        {"code": code, "label": label, "count": counts.get(code, 0)}
+        for code, label in LessonDelivery.COMPLETION_STATUSES
+    ]
+
+
 def _percentage(part, whole):
     return round((part / whole) * 100, 1) if whole else 0
 
@@ -29,7 +89,7 @@ def teacher_dashboard_data(user):
         Q(school=user.school) | Q(school__isnull=True), teacher=user
     )
     lessons = LessonPlan.objects.filter(school=user.school, teacher=user)
-    records = TeachingRecord.objects.filter(teacher=user)
+    metrics = delivery_metrics(school=user.school, teacher=user)
     current_week = (
         schemes.filter(
             calendar__weeks__start_date__lte=today,
@@ -41,6 +101,9 @@ def teacher_dashboard_data(user):
         )
         .first()
     )
+    teacher_delivery_counts = delivery_status_counts(
+        school=user.school, teacher=user
+    )
     return {
         "dashboard_kind": "teacher",
         "title": "Teacher Curriculum Dashboard",
@@ -48,9 +111,13 @@ def teacher_dashboard_data(user):
         "lessons_pending": lessons.filter(status__in=["draft", "submitted"]).count(),
         "schemes_pending": schemes.filter(status__in=["draft", "submitted"]).count(),
         "planning_completeness": _planning_completeness(schemes),
-        "lessons_taught": records.count(),
-        "lessons_assessed": records.filter(assessment_conducted=True).count(),
-        "recent_records": records.select_related("lesson")[:8],
+        "lessons_taught": metrics["lessons_taught"],
+        "lessons_assessed": metrics["lessons_assessed"],
+        "delivery_status_counts": teacher_delivery_counts,
+        "delivery_status_rows": _delivery_rows(teacher_delivery_counts),
+        "recent_records": LessonDelivery.objects.filter(
+            lesson__teacher=user
+        ).select_related("lesson")[:8],
         "recent_schemes": schemes.select_related("subject", "grade")[:8],
         "recent_lessons": lessons.select_related("subject", "school_class")[:8],
     }
@@ -59,7 +126,8 @@ def teacher_dashboard_data(user):
 def school_dashboard_data(school):
     today = date.today()
     schemes = SchemeOfWork.objects.filter(
-        Q(school=school) | Q(school__isnull=True)
+        Q(school=school)
+        | Q(school__isnull=True, status__in=["approved", "published"])
     )
     lessons = LessonPlan.objects.filter(school=school)
     teacher_total = User.objects.filter(school=school, role="teacher", is_active=True).count()
@@ -125,19 +193,21 @@ def school_dashboard_data(school):
         start_date__lte=today, end_date__gte=today,
     ).first()
     decided = schemes.filter(status__in=["approved", "rejected"]).count()
-    # Automatic curriculum coverage: what was planned vs actually taught.
-    records = TeachingRecord.objects.filter(lesson__school=school)
+    # Automatic curriculum coverage: current LessonDelivery is authoritative;
+    # legacy TeachingRecord rows only fill gaps where no delivery exists.
+    metrics = delivery_metrics(school=school)
     lessons_planned = lessons.count()
-    lessons_taught = records.filter(
-        completion_status__in=["taught", "partially_taught"]
-    ).count()
+    lessons_taught = metrics["lessons_taught"]
     taught_coverage = _percentage(lessons_taught, lessons_planned)
+    school_delivery_counts = delivery_status_counts(school=school)
     return {
+        "delivery_status_counts": school_delivery_counts,
+        "delivery_status_rows": _delivery_rows(school_delivery_counts),
         "lessons_planned": lessons_planned,
         "lessons_taught": lessons_taught,
         "taught_coverage": taught_coverage,
-        "assessments_conducted": records.filter(assessment_conducted=True).count(),
-        "follow_ups_required": records.filter(follow_up_required=True).count(),
+        "assessments_conducted": metrics["lessons_assessed"],
+        "follow_ups_required": metrics["follow_ups_required"],
         "dashboard_kind": "school",
         "title": "School Curriculum Dashboard",
         "planning_completeness": _planning_completeness(schemes),

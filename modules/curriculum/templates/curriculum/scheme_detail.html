@@ -1,28 +1,167 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ scheme.title }}</title>
-<style>body{margin:0;background:#f4f7fb;color:#15233b;font:14px Arial}.head{padding:24px 4vw;background:#12325f;color:#fff}.head a{color:#fff}.wrap{padding:24px 4vw}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.btn{padding:9px 13px;border-radius:8px;border:1px solid #cbd6e5;background:#fff;text-decoration:none;color:#17345f}.btn.primary{background:#1769d2;color:#fff;border:0}table{width:100%;border-collapse:collapse;background:white}th,td{border:1px solid #d8e1ec;padding:9px;vertical-align:top}th{background:#1f2937;color:#fff;text-align:left;font-size:12px}tr.brk td{background:#eef1f8;text-align:center;font-weight:bold;color:#33415c;letter-spacing:.4px}td.num{text-align:center}td.wk{font-weight:bold;text-align:center}.refbox{display:flex;gap:5px;align-items:flex-start}.refbox textarea{font-size:12px;padding:5px;border:1px solid #cbd6e5;border-radius:6px;min-width:130px}.refbox button{font-size:12px;padding:5px 9px;border-radius:7px;border:1px solid #cbd6e5;background:#f8faff;cursor:pointer}.status{padding:4px 9px;border-radius:99px;background:#e4efff;color:#1558ad}@media(max-width:850px){.table{overflow:auto}table{min-width:1300px}}</style></head>
-<body><header class="head"><a href="{% url 'module_curriculum:dashboard' %}">← Curriculum Intelligence</a><h1>{{ scheme.title }}</h1><p>{% if scheme.school %}{{ scheme.school }} · {% endif %}{{ scheme.subject }} · {{ scheme.grade }} · {{ scheme.academic_year }} {{ scheme.term }} · <span class="status">{{ scheme.get_status_display }}</span></p></header>
-<main class="wrap"><div class="actions"><a class="btn primary" href="{% url 'module_curriculum:export_scheme_docx' scheme.pk %}">Download DOCX</a><a class="btn primary" href="{% url 'module_curriculum:export_scheme_pdf' scheme.pk %}">Download PDF</a>
-<form method="post" action="{% url 'module_curriculum:update_scheme_status' scheme.pk %}">{% csrf_token %}<select name="status"><option value="submitted">Submit</option>{% if request.curriculum_permissions.manage %}<option value="approved">Approve</option><option value="rejected">Reject</option><option value="draft">Return to draft</option>{% endif %}</select>{% if request.curriculum_permissions.manage %}<input name="rejection_reason" placeholder="Reason when rejecting">{% endif %}<button class="btn">Update status</button></form></div>
-<div class="table"><table><thead><tr><th>Wk</th><th>LSN</th><th>Strand</th><th>Sub-strand</th><th>Specific Learning Outcomes</th><th>Key Inquiry Question(s)</th><th>Learning Experiences</th><th>Learning Resources</th><th>Assessment Methods</th><th>Refl</th><th>Row actions</th></tr></thead><tbody>
-{% for row in rows %}{% if row.kind == "break" %}{% with week=row.week %}
-<tr class="brk"><td colspan="11">{{ week.break_title }} · Week {{ week.number }} · {{ week.start_date|date:"j N" }} – {{ week.end_date|date:"j N Y" }}</td></tr>
-{% endwith %}{% else %}{% with entry=row.entry week=row.week %}
-<tr>
-  <td class="wk">{% ifchanged week.pk %}{{ week.number|default:entry.sequence }}{% endifchanged %}</td>
-  <td class="num">{{ entry.sequence }}</td>
-  <td><b>{{ entry.strand }}</b></td>
-  <td>{{ entry.sub_strand }}</td>
-  <td>{{ entry.learning_outcomes|linebreaksbr }}</td>
-  <td>{{ entry.key_inquiry|linebreaksbr }}</td>
-  <td>{{ entry.activities|linebreaksbr }}</td>
-  <td>{{ entry.resources|linebreaksbr }}{% if entry.reference and entry.reference not in entry.resources %}<br>{{ entry.reference }}{% endif %}</td>
-  <td>{{ entry.assessment|linebreaksbr }}</td>
-  <td>
-    <form method="post" action="{% url 'module_curriculum:update_entry_reflection' entry.pk %}" class="refbox">{% csrf_token %}
-      <textarea name="reflection" rows="2" placeholder="How did the lesson go?">{{ entry.reflection }}</textarea>
-      <button type="submit">Save</button>
-    </form>
-  </td>
-  <td><form method="post" action="{% url 'module_curriculum:regenerate_entry' entry.pk %}" onsubmit="return confirm('Regenerate this row from approved curriculum content? Other rows are not touched.')"><button style="font-size:12px;padding:5px 9px;border-radius:7px;border:1px solid #cbd6e5;background:#f8faff;cursor:pointer">↻ Regenerate</button></form></td>
-</tr>
-{% endwith %}{% endif %}{% endfor %}</tbody></table></div></main></body></html>
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ scheme.title }} · Curriculum Intelligence</title>
+<link rel="stylesheet" href="/static/css/brand-tokens.css">
+<style>
+:root{--navy:#0b2b39;--blue:#0f766e;--green:#115e59;--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 Inter,Arial,sans-serif}a{color:inherit}
+.head{padding:20px 3vw 26px;background:linear-gradient(120deg,#0b2b39,#0f766e 72%,#15803d);color:#fff}
+.headin{max-width:1500px;margin:auto}.topbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.back{text-decoration:none;font-weight:800;font-size:11px;color:#d7f3ec}.actions{display:flex;gap:6px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;border:1px solid #ffffff40;background:#ffffff12;color:#fff;text-decoration:none;font-size:10.5px;font-weight:800;cursor:pointer}.btn.primary{background:#fff;color:#0f5f57;border-color:#fff}.head h1{font-size:clamp(22px,3vw,34px);line-height:1.15;margin:18px 0 4px;letter-spacing:-.03em}.head p{margin:0;color:#d0ece4;font-size:11.5px}.status{display:inline-block;padding:3px 8px;border-radius:999px;background:#ffffff22;border:1px solid #ffffff44;font-size:10px;font-weight:800}.wrap{max-width:1500px;margin:auto;padding:16px 2vw 50px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px}.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 4px 16px #16345a08}.stat b{display:block;font-size:20px;line-height:1.2}.stat span{font-size:10px;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:11px;box-shadow:0 4px 16px #16345a07}.card h2{font-size:14px;margin:0 0 3px}.sub{color:var(--muted);font-size:10.5px;margin:0 0 10px}.toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mini{font-size:10px;font-weight:800;text-decoration:none;border:1px solid var(--line);padding:5px 8px;border-radius:6px;background:#f8faff;cursor:pointer;color:#40516c}.mini.primary{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border:0}.mini.danger{color:var(--bad);border-color:#f3c1c1;background:#fff7f7}.mini.warn{color:#9a5b00;border-color:#f0d29b;background:#fffaf0}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:9px;background:#fff}table{width:100%;border-collapse:collapse;min-width:1320px}th,td{border-bottom:1px solid var(--line);padding:7px;vertical-align:top;text-align:left}th{background:#1f4e79;color:#fff;font-size:9px;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:0;z-index:1}td{font-size:10.5px}tr.alt td{background:#f8fbfd}td.wk{text-align:center;font-weight:900;color:#0f5e57}td.lsn{text-align:center;font-weight:800}td.strand{font-weight:700}td.outcomes{min-width:190px}td.activity{min-width:190px}td.resources{min-width:170px}td.assessment{min-width:140px}td.reflection{min-width:190px}tr.brk td{background:#e8edf3;text-align:center;color:#1f4e79;font-weight:900;padding:8px;letter-spacing:.04em;border-top:2px solid #1f4e79;border-bottom:2px solid #1f4e79}.refbox textarea{width:100%;min-height:52px;padding:5px;border:1px solid #cbd6e5;border-radius:5px;font:inherit;font-size:10px}.rowlinks{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}.quality{list-style:none;margin:0;padding:0;display:grid;gap:5px}.quality li{padding:6px 8px;border-radius:6px;background:#fffaf0;border:1px solid #f1deba;font-size:10.5px}.quality b{color:#965f00}.empty{padding:20px;border:1px dashed var(--line);border-radius:8px;text-align:center;color:var(--muted)}details summary{cursor:pointer;font-weight:800;font-size:11px;color:#0f5f57}.gridform{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:9px}.gridform label{font-size:9px;font-weight:800;color:#52657e;display:block}.gridform input,.gridform select{width:100%;padding:5px;border:1px solid #cbd6e5;border-radius:5px;font:inherit;font-size:10px}.notice{padding:8px 10px;border-radius:7px;background:#edf6f2;border:1px solid #cce4da;color:#356b5b;font-size:10.5px;margin-bottom:9px}
+@media(max-width:760px){.head h1{font-size:23px}}
+</style></head>
+<body>
+<header class="head"><div class="headin">
+  <div class="topbar">
+    <a class="back" href="{% url 'module_curriculum:dashboard' %}">← Curriculum Intelligence</a>
+    <div class="actions">
+      <a class="btn" href="{% url 'module_curriculum:export_scheme_docx' scheme.pk %}">Download DOCX</a>
+      <a class="btn" href="{% url 'module_curriculum:export_scheme_pdf' scheme.pk %}">Download PDF</a>
+      <a class="btn" href="{% url 'module_curriculum:regenerate_scheme' scheme.pk %}">Safe regenerate</a>
+      {% if scheme.status == 'published' %}<a class="btn" href="{% url 'module_curriculum:scheme_library' %}">Scheme library</a>{% endif %}
+    </div>
+  </div>
+  <h1>{{ scheme.title }}</h1>
+  <p>
+    {% if scheme.school %}{{ scheme.school.name }}{% else %}Platform-wide template{% endif %}
+    · {{ scheme.subject.name }} · {{ scheme.grade.name }} · {{ scheme.term.name }} {{ scheme.academic_year.name }}
+    · {{ scheme.lessons_per_week }} lesson(s)/week
+    · <span class="status">{{ scheme.get_status_display }}</span>
+    · {{ scheme.get_generation_method_display }}
+  </p>
+</div></header>
+<main class="wrap">
+{% if messages %}{% for message in messages %}<div class="notice">{{ message }}</div>{% endfor %}{% endif %}
+
+<section class="stats">
+  <div class="stat"><b>{{ stats.instructional_weeks }}</b><span>Instructional weeks</span></div>
+  <div class="stat"><b>{{ stats.planned_lessons }}</b><span>Planned lessons</span></div>
+  <div class="stat"><b>{{ stats.completed_lessons }}</b><span>Delivered lessons</span></div>
+  <div class="stat"><b>{{ stats.remaining_lessons }}</b><span>Remaining lessons</span></div>
+  <div class="stat"><b>{{ stats.with_lesson_plans }}</b><span>Lessons with plans</span></div>
+  <div class="stat"><b>{{ stats.needs_attention }}</b><span>Quality warnings</span></div>
+</section>
+
+<section class="card">
+  <div class="toolbar" style="justify-content:space-between">
+    <div>
+      <h2>Scheme workflow</h2>
+      <p class="sub">
+        {% if scheme.teacher %}Owner: {{ scheme.teacher.get_full_name|default:scheme.teacher.username }}{% else %}No owner assigned{% endif %}
+        {% if scheme.calendar %} · Calendar: {{ scheme.calendar.title }}{% endif %}
+        {% if scheme.source_scheme %} · Adopted from {{ scheme.source_scheme.title }}{% endif %}
+      </p>
+    </div>
+    <div class="toolbar">
+      {% if can_edit %}
+      <form method="post" action="{% url 'module_curriculum:update_scheme_status' scheme.pk %}">{% csrf_token %}
+        <select name="status" class="mini">
+          <option value="submitted">Submit for review</option>
+          {% if can_manage %}<option value="approved">Approve</option><option value="rejected">Reject</option><option value="draft">Return to draft</option>{% endif %}
+        </select>
+        {% if can_manage %}<input class="mini" name="rejection_reason" placeholder="Reason when rejecting">{% endif %}
+        <button class="mini primary">Update</button>
+      </form>
+      {% endif %}
+      {% if is_control and scheme.school_id is None and scheme.status == 'approved' %}
+      <form method="post" action="{% url 'module_curriculum:publish_scheme' scheme.pk %}">{% csrf_token %}<button class="mini primary">Publish template</button></form>
+      {% endif %}
+      {% if scheme.status == 'published' and school and not is_control %}
+      <form method="post" action="{% url 'module_curriculum:adopt_scheme' scheme.pk %}">{% csrf_token %}<button class="mini primary">Adopt as school copy</button></form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if quality_warnings %}
+<section class="card">
+  <h2>Quality review before submission</h2>
+  <p class="sub">These are checks, not an official curriculum approval. AI-generated drafts remain drafts until reviewed and approved.</p>
+  <ul class="quality">
+    {% for warning in quality_warnings %}<li><b>{{ warning.label }}:</b> {{ warning.message }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="toolbar" style="justify-content:space-between">
+    <div><h2>Lesson-by-lesson scheme</h2><p class="sub">Each lesson is one protected record. Add, reorder, edit or regenerate a single lesson without touching the rest.</p></div>
+    {% if can_edit %}<a class="mini" href="{% url 'module_curriculum:regenerate_scheme' scheme.pk %}">Preview whole-scheme regeneration</a>{% endif %}
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr>
+      <th>Wk</th><th>LSN</th><th>Strand</th><th>Sub-strand</th>
+      <th>Specific Learning Outcomes</th><th>Key Inquiry Question(s)</th>
+      <th>Learning Experiences</th><th>Learning Resources</th>
+      <th>Assessment Methods</th><th>Reflection</th>
+    </tr></thead>
+    <tbody>{% for row in rows %}
+      {% if row.kind == "break" %}{% with week=row.week %}
+      <tr class="brk"><td colspan="10">{{ week.break_title }} · Week {{ week.number }} · {{ week.start_date|date:"j M" }} – {{ week.end_date|date:"j M Y" }}</td></tr>
+      {% endwith %}{% else %}{% with week=row.week entry=row.entry %}
+      <tr class="{% cycle 'alt' '' %}">
+        <td class="wk">{{ week.number|default:entry.sequence }}</td>
+        <td class="lsn">{{ entry.lesson_sequence }}</td>
+        <td class="strand">{{ entry.strand|default:"—" }}</td>
+        <td>{{ entry.sub_strand|default:"—" }}</td>
+        <td class="outcomes">{{ entry.learning_outcomes|linebreaksbr|default:"—" }}</td>
+        <td>{{ entry.key_inquiry|linebreaksbr|default:"—" }}</td>
+        <td class="activity">{{ entry.activities|linebreaksbr|default:"—" }}</td>
+        <td class="resources">{{ entry.resources|linebreaksbr|default:"—" }}{% if entry.reference and entry.reference not in entry.resources %}<br>{{ entry.reference }}{% endif %}
+          {% if entry.source_sections.all %}<details class="evidence"><summary>Curriculum evidence</summary>{% for section in entry.source_sections.all %}<div>{{ section.get_section_type_display }}: {{ section.title }}{% if section.page_number %} · p.{{ section.page_number }}{% endif %}</div>{% endfor %}</details>{% endif %}
+        </td>
+        <td class="assessment">{{ entry.assessment|linebreaksbr|default:"—" }}</td>
+        <td class="reflection">
+          <form method="post" action="{% url 'module_curriculum:update_entry_reflection' entry.pk %}" class="refbox">{% csrf_token %}
+            <textarea name="reflection" rows="2" placeholder="Write after the lesson has been taught">{{ entry.reflection }}</textarea>
+            {% if can_edit %}<button class="mini" type="submit">Save reflection</button>{% endif %}
+          </form>
+          {% if can_edit %}
+          <div class="rowlinks">
+            <a class="mini" href="{% url 'module_curriculum:edit_scheme_entry' entry.pk %}">Edit</a>
+            <form method="post" action="{% url 'module_curriculum:regenerate_entry' entry.pk %}" onsubmit="return confirm('Regenerate only this lesson from approved evidence? Other lessons are untouched.')">{% csrf_token %}<button class="mini">Regenerate</button></form>
+            <form method="post" action="{% url 'module_curriculum:reorder_scheme_entry' entry.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="up"><button class="mini" title="Move up">↑</button></form>
+            <form method="post" action="{% url 'module_curriculum:reorder_scheme_entry' entry.pk %}">{% csrf_token %}<input type="hidden" name="direction" value="down"><button class="mini" title="Move down">↓</button></form>
+            <form method="post" action="{% url 'module_curriculum:delete_scheme_entry' entry.pk %}" onsubmit="return confirm('Remove this lesson? Linked lesson plans prevent deletion.')">{% csrf_token %}<button class="mini danger">Delete</button></form>
+          </div>
+          <div class="rowlinks"><a class="mini primary" href="{% url 'module_curriculum:dashboard' %}?entry={{ entry.pk }}#lesson">Generate lesson plan</a>
+          <a class="mini" href="{% url 'module_curriculum:regenerate_week' scheme.pk week.number %}">Regenerate week</a></div>
+          {% endif %}
+          {% if entry.manually_edited %}<div style="font-size:9px;color:#0f6b61;margin-top:3px">Teacher-edited · protected</div>{% endif %}
+        </td>
+      </tr>
+      {% endwith %}{% endif %}
+    {% empty %}
+      <tr><td colspan="10"><div class="empty">No lessons generated yet. Check the calendar and regenerate the scheme.</div></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% if can_edit %}
+<section class="card">
+  <details>
+    <summary>Add a lesson or adjust lesson counts per week</summary>
+    <div class="gridform" style="margin-top:9px">
+      <form method="post" action="{% url 'module_curriculum:add_scheme_entry' scheme.pk %}" class="toolbar" style="grid-column:1/-1">
+        {% csrf_token %}
+        <select name="week" required class="mini">
+          <option value="">Add a lesson to week…</option>
+          {% for item in teaching_weeks %}<option value="{{ item.week.pk }}">Week {{ item.week.number }} · currently {{ item.count }} lesson(s)</option>{% endfor %}
+        </select>
+        <button class="mini primary">Add lesson</button>
+      </form>
+      <form method="post" action="{% url 'module_curriculum:update_week_lesson_counts' scheme.pk %}" style="grid-column:1/-1">
+        {% csrf_token %}
+        <p class="sub" style="margin-bottom:5px">Set 0 to leave a teachable week empty (for a special timetable). Changes apply after regeneration; protected lessons remain.</p>
+        <div class="gridform">
+          {% for item in teaching_weeks %}
+          <div><label>Week {{ item.week.number }}</label><input type="number" name="week_{{ item.week.number }}" min="0" max="10" value="{{ item.count }}"></div>
+          {% endfor %}
+        </div>
+        <button class="mini primary" style="margin-top:8px">Save week lesson counts</button>
+      </form>
+    </div>
+  </details>
+</section>
+{% endif %}
+</main></body></html>

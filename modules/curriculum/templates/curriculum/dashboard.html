@@ -25,7 +25,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="topbar"><div class="brand">EduData Hub</div><div class="actions"><a class="back" href="{% url analytics_url %}">Analytics</a>{% if can_manage %}<a class="back" href="{% url 'module_curriculum:manual_calendar' %}">Terms Dates</a>{% endif %}<a class="back" href="{% url 'module_curriculum:weekly_planner' %}">Weekly Planner</a><a class="back" href="{% url 'module_curriculum:search' %}">Search</a><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div></div>
+  <div class="topbar"><div class="brand">EduData Hub</div><div class="actions"><a class="back" href="{% url analytics_url %}">Analytics</a>{% if can_manage %}<a class="back" href="{% url 'module_curriculum:manual_calendar' %}">Terms Dates</a>{% endif %}<a class="back" href="{% url 'module_curriculum:scheme_library' %}">Scheme Library</a><a class="back" href="{% url 'module_curriculum:weekly_planner' %}">Weekly Planner</a><a class="back" href="{% url 'module_curriculum:search' %}">Search</a><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div></div>
   <div class="hero"><div class="eyebrow">Curriculum Intelligence</div><h1>Plan from official curriculum evidence.</h1><p>One calendar built from your Terms Dates, grounded schemes of work and classroom-ready lesson plans — generated only from approved curriculum content.</p></div>
 </header>
 <main class="wrap">
@@ -82,7 +82,7 @@
     </div>
     <div class="card">
       <h2>Schemes of work</h2><p class="sub">Built once for the platform; each school runs the version pushed to it.</p>
-      <div class="list">{% for scheme in schemes %}<div class="item"><div><b>{{ scheme.title }}</b><div class="meta">{{ scheme.subject }} · {{ scheme.grade }} · {{ scheme.entries.count }} weeks{% if not scheme.school %} · all schools{% endif %}</div></div><div class="actions"><span class="pill {{ scheme.status }}">{{ scheme.get_status_display }}</span><a class="mini" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Open</a></div></div>{% empty %}<div class="empty">No schemes generated yet.</div>{% endfor %}</div>
+      <div class="list">{% for scheme in schemes %}<div class="item"><div><b>{{ scheme.title }}</b><div class="meta">{{ scheme.subject }} · {{ scheme.grade }} · {{ scheme.entries.count }} lessons{% if not scheme.school %} · all schools{% endif %}</div></div><div class="actions"><span class="pill {{ scheme.status }}">{{ scheme.get_status_display }}</span><a class="mini" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Open</a></div></div>{% empty %}<div class="empty">No schemes generated yet.</div>{% endfor %}</div>
     </div>
     <div class="card">
       <h2>Lesson plans</h2><p class="sub">Classroom plans linked to schemes and timetables.</p>
@@ -96,5 +96,10 @@ document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener(
  document.querySelectorAll('.pane').forEach(x=>x.classList.remove('active'));
  button.classList.add('active');document.getElementById(button.dataset.tab).classList.add('active');
 }));
+const requestedTab=(location.hash||'').replace('#','');
+if(requestedTab && document.getElementById(requestedTab)){
+ const tabButton=document.querySelector('[data-tab="'+requestedTab+'"]');
+ if(tabButton){tabButton.click();}
+}
 </script>
 </body></html>
