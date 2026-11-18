@@ -1,9 +1,10 @@
 import datetime
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
-from django.http import FileResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -203,15 +204,32 @@ def dashboard(request):
     return render(request, "curriculum/dashboard.html", context)
 
 
+def _upload_reply(request, url, error=""):
+    """Reply to an upload: JSON for the progress XHR, redirect otherwise.
+
+    A plain XHR POST follows the redirect itself, which renders — and so
+    consumes — the one-time flash messages before the browser navigates. The
+    page then looked untouched after a successful upload. Returning JSON here
+    leaves the messages queued for the navigation that follows.
+    """
+    if request.POST.get("_async") == "1":
+        return JsonResponse({"ok": not error, "url": url, "error": error})
+    return redirect(url)
+
+
 @curriculum_control
 @require_POST
 def upload_document(request):
+    target = reverse("module_curriculum:dashboard")
+    if request.user.is_superuser or request.user.role in CONTROL_ROLES:
+        target = reverse("module_curriculum:control_centre_tab", kwargs={"tab": "documents"})
     form = CurriculumDocumentForm(request.POST, request.FILES)
     if not form.is_valid():
-        messages.error(request, "; ".join(
+        error = "; ".join(
             f"{field}: {', '.join(errors)}" for field, errors in form.errors.items()
-        ))
-        return redirect("module_curriculum:dashboard")
+        )
+        messages.error(request, f"Nothing was uploaded — {error}")
+        return _upload_reply(request, target, error=error)
     document = form.save(user=request.user)
     try:
         parse_curriculum_document(document)
@@ -230,9 +248,32 @@ def upload_document(request):
             )
     except Exception as exc:
         messages.error(request, f"Document uploaded but parsing failed: {exc}")
-    if request.user.is_superuser or request.user.role in CONTROL_ROLES:
-        return redirect("module_curriculum:control_centre_tab", tab="documents")
-    return redirect("module_curriculum:dashboard")
+        return _upload_reply(request, target, error=f"Parsing failed: {exc}")
+    return _upload_reply(request, target)
+
+
+@curriculum_control
+@require_POST
+def document_action(request, pk):
+    """Re-extract one uploaded document.
+
+    Recovery for a failed parse, or for a document left in ``processing`` by a
+    server restart mid-parse — the upload itself is never lost.
+    """
+    document = get_object_or_404(CurriculumDocument, pk=pk)
+    if request.POST.get("action") != "reprocess":
+        messages.error(request, "Unknown document action.")
+        return redirect("module_curriculum:control_centre_tab", tab="content")
+    try:
+        parse_curriculum_document(document)
+        messages.success(
+            request,
+            f"{document.title} re-extracted: {document.page_count} pages and "
+            f"{document.sections.count()} sections.",
+        )
+    except Exception as exc:
+        messages.error(request, f"Re-extraction failed: {exc}")
+    return redirect("module_curriculum:control_centre_tab", tab="content")
 
 
 @curriculum_manage
@@ -1218,6 +1259,7 @@ def control_centre(request, tab="library"):
         "tabs": _centre_tabs(tab),
         "document_form": CurriculumDocumentForm(user=request.user),
         "resource_form": ResourceForm(),
+        "max_upload_mb": getattr(settings, "CURRICULUM_MAX_UPLOAD_MB", 80),
     }
 
     if tab == "library":
@@ -1360,12 +1402,14 @@ def bulk_review_action(request, document_id):
 @curriculum_control
 @require_POST
 def upload_resource(request):
+    target = reverse("module_curriculum:control_centre_tab", kwargs={"tab": "resources"})
     form = ResourceForm(request.POST, request.FILES)
     if not form.is_valid():
-        messages.error(request, "; ".join(
+        error = "; ".join(
             f"{field}: {', '.join(errors)}" for field, errors in form.errors.items()
-        ))
-        return redirect("module_curriculum:control_centre_tab", tab="resources")
+        )
+        messages.error(request, f"Nothing was uploaded — {error}")
+        return _upload_reply(request, target, error=error)
     resource = form.save(commit=False)
     resource.uploaded_by = request.user
     resource.save()
@@ -1378,7 +1422,8 @@ def upload_resource(request):
         )
     except Exception as exc:
         messages.error(request, f"Resource uploaded but parsing failed: {exc}")
-    return redirect("module_curriculum:control_centre_tab", tab="resources")
+        return _upload_reply(request, target, error=f"Parsing failed: {exc}")
+    return _upload_reply(request, target)
 
 
 @curriculum_control

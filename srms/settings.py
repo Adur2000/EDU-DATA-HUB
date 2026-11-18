@@ -359,6 +359,11 @@ LA_SUITE_MEET_SECRET = os.environ.get('LA_SUITE_MEET_SECRET', '')
 
 FILE_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_FILE_UPLOAD_MAX_MEMORY_SIZE', 5 * 1024 * 1024)
 DATA_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_DATA_UPLOAD_MAX_MEMORY_SIZE', 10 * 1024 * 1024)
+# Curriculum/textbook PDFs are uploads, not POST data, so DATA_UPLOAD_MAX_MEMORY_SIZE
+# does not apply to them. This explicit ceiling lets an oversized scan fail at
+# once with an explanation instead of travelling over the school's link for
+# minutes and then yielding no text.
+CURRICULUM_MAX_UPLOAD_MB = env_int('CURRICULUM_MAX_UPLOAD_MB', 80)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = env_int('DJANGO_DATA_UPLOAD_MAX_NUMBER_FIELDS', 5000)
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

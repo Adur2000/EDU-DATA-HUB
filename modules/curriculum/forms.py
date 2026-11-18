@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import slugify
@@ -171,6 +172,34 @@ def sync_system_grades():
     return created
 
 
+def _pdf_upload_error(upload, label="file"):
+    """Shared checks for a curriculum/textbook PDF; returns an error or None.
+
+    Extension and content-type are only claims the client makes, and a huge
+    scan travels over the school's link before parsing even starts — that is
+    what makes an upload look frozen. Rejecting it up front gives a clear
+    message instead of a long wait followed by "no text could be extracted".
+    """
+    if not upload:
+        return None
+    limit_mb = int(getattr(settings, "CURRICULUM_MAX_UPLOAD_MB", 80))
+    if upload.size and upload.size > limit_mb * 1024 * 1024:
+        return (
+            f"That file is {upload.size / (1024 * 1024):.0f} MB; the limit is "
+            f"{limit_mb} MB. Compress the PDF or split the book into parts."
+        )
+    if not (upload.name or "").lower().endswith(".pdf"):
+        return "Only PDF files can be uploaded."
+    # Peek at the magic bytes, then rewind so the parser still reads the
+    # whole file exactly as it was uploaded.
+    upload.seek(0)
+    header = upload.read(1024)
+    upload.seek(0)
+    if b"%PDF-" not in header:
+        return "That file is not a real PDF — check the file and upload it again."
+    return None
+
+
 class CurriculumDocumentForm(forms.ModelForm):
     """Curriculum PDF upload.
 
@@ -237,19 +266,9 @@ class CurriculumDocumentForm(forms.ModelForm):
         message on the field the user actually picked.
         """
         upload = self.cleaned_data.get("file")
-        if not upload:
-            return upload
-        if not (upload.name or "").lower().endswith(".pdf"):
-            raise forms.ValidationError("Only PDF files can be uploaded.")
-        # Peek at the magic bytes, then rewind so the parser still reads the
-        # whole file exactly as it was uploaded.
-        upload.seek(0)
-        header = upload.read(1024)
-        upload.seek(0)
-        if b"%PDF-" not in header:
-            raise forms.ValidationError(
-                "That file is not a real PDF — check the file and upload it again."
-            )
+        error = _pdf_upload_error(upload)
+        if error:
+            raise forms.ValidationError(error)
         return upload
 
     def clean(self):
@@ -319,6 +338,14 @@ class ResourceForm(forms.ModelForm):
             "title", "resource_type", "grade", "subject", "author", "publisher",
             "publication_year", "description", "file",
         ])
+
+    def clean_file(self):
+        """Same PDF and size checks as the curriculum-document upload."""
+        upload = self.cleaned_data.get("file")
+        error = _pdf_upload_error(upload)
+        if error:
+            raise forms.ValidationError(error)
+        return upload
 
     def save(self, commit=True):
         grade = self.cleaned_data["grade"]

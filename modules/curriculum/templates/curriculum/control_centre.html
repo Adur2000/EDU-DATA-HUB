@@ -186,7 +186,8 @@
     <div class="upload">
       <form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:upload_document' %}">{% csrf_token %}
         {% for field in document_form %}<div class="{% if field.name == 'file' or field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}
-        <div class="full"><button class="mini primary">Upload &amp; extract sections</button></div>
+        <div class="full"><button class="mini primary">Upload &amp; extract sections</button>
+          <span class="upload-state" hidden></span></div>
       </form>
     </div>
     <div class="tablewrap"><table>
@@ -198,7 +199,11 @@
           <td>{{ document.grade|default:"—" }}</td><td>{{ document.learning_area|default:"—" }}</td>
           <td><span class="pill {% if document.status == 'ready' %}ok{% elif document.status == 'failed' %}bad{% elif document.status == 'processing' %}warn{% endif %}">{{ document.get_status_display }}</span>{% if document.status == 'failed' and document.processing_error %}<br><small style="color:var(--bad)">{{ document.processing_error|truncatechars:160 }}</small>{% endif %}</td>
           <td>{{ document.page_count }}</td><td>{{ document.sections.count }}</td>
-          <td>{% if document.sections.count %}<a class="mini" href="{% url 'module_curriculum:section_review' document.pk %}">Review extraction</a>{% else %}—{% endif %}</td>
+          <td>
+            {% if document.sections.count %}<a class="mini" href="{% url 'module_curriculum:section_review' document.pk %}">Review extraction</a>{% endif %}
+            {% if document.status == 'processing' %}<small>processing…</small>{% endif %}
+            <form class="inline" method="post" action="{% url 'module_curriculum:document_action' document.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reprocess"><button class="mini" title="Extract the sections again">Re-extract</button></form>
+          </td>
         </tr>
       {% empty %}<tr><td colspan="7"><div class="empty"><b>No official documents yet</b>Upload the curriculum design for the class and subject first.</div></td></tr>{% endfor %}
       </tbody>
@@ -213,7 +218,8 @@
     <div class="upload">
       <form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:upload_resource' %}">{% csrf_token %}
         {% for field in resource_form %}<div class="{% if field.name == 'file' or field.name == 'title' or field.name == 'description' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}
-        <div class="full"><button class="mini primary">Upload &amp; index book</button></div>
+        <div class="full"><button class="mini primary">Upload &amp; index book</button>
+          <span class="upload-state" hidden></span></div>
       </form>
     </div>
     {% if resources %}
@@ -230,6 +236,8 @@
         </div>
         <div>
           <span class="pill {% if resource.is_approved %}ok{% else %}warn{% endif %}">{% if resource.is_approved %}Approved for planning{% else %}Awaiting approval{% endif %}</span>
+          {% if resource.status == 'processing' or resource.status == 'uploaded' %}<span class="pill warn">Processing…</span>{% endif %}
+          {% if resource.status == 'ready' and not resource.chunks.count %}<span class="pill warn">No text extracted</span>{% endif %}
           {% if resource.status == 'failed' %}<span class="pill bad">Parsing failed</span>{% endif %}
         </div>
         {% if resource.status == 'failed' and resource.processing_error %}<small style="color:var(--bad)">{{ resource.processing_error|truncatechars:180 }}</small>{% endif %}
@@ -364,5 +372,75 @@
   </section>
 {% endif %}
 </main>
+
+<style>
+  .upload-state{display:inline-block;margin-left:10px;font-size:.86rem;color:var(--muted,#5b6472)}
+  .upload-state[hidden]{display:none}
+</style>
+<script>
+// Upload progress: a large textbook over a school link takes real time, and a
+// frozen-looking button makes people click again (duplicating the upload).
+// This shows percentage uploaded, then "extracting", and blocks double submits.
+(function () {
+  var LIMIT_MB = {{ max_upload_mb|default:80 }};
+  var forms = document.querySelectorAll(
+    'form[action$="/documents/upload/"], form[action$="/resources/upload/"]'
+  );
+  Array.prototype.forEach.call(forms, function (form) {
+    form.addEventListener('submit', function (event) {
+      var input = form.querySelector('input[type=file]');
+      var file = input && input.files && input.files[0];
+      if (!file) { return; }
+      var mb = file.size / 1048576;
+      var state = form.querySelector('.upload-state');
+      var button = form.querySelector('button');
+      var label = button ? button.textContent : '';
+      if (mb > LIMIT_MB) {
+        event.preventDefault();
+        if (state) { state.hidden = false; state.textContent = 'That file is ' + Math.round(mb) + ' MB. The limit is ' + LIMIT_MB + ' MB — compress the PDF or split the book.'; }
+        return;
+      }
+      event.preventDefault();
+      if (button) { button.disabled = true; button.textContent = 'Uploading… 0%'; }
+      if (state) { state.hidden = false; state.textContent = file.name + ' · ' + mb.toFixed(1) + ' MB'; }
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', form.action, true);
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) { return; }
+        var pct = Math.round(e.loaded / e.total * 100);
+        if (button) { button.textContent = 'Uploading… ' + pct + '%'; }
+        if (state) {
+          state.textContent = pct < 100
+            ? 'Uploading ' + pct + '% — keep this page open.'
+            : 'Upload complete. Extracting text and sections…';
+        }
+      };
+      var reset = function (message) {
+        if (button) { button.disabled = false; button.textContent = label; }
+        if (state) { state.textContent = message; }
+      };
+      xhr.onload = function () {
+        var payload = null;
+        try { payload = JSON.parse(xhr.responseText); } catch (err) { payload = null; }
+        if (payload && payload.ok && payload.url) {
+          window.location.href = payload.url;
+          return;
+        }
+        if (payload && payload.error) {
+          reset('Nothing was uploaded — ' + payload.error);
+          return;
+        }
+        reset('Upload failed (status ' + xhr.status + '). Reload and try again.');
+      };
+      xhr.onerror = function () {
+        reset('Upload failed — check the connection and try again.');
+      };
+      var data = new FormData(form);
+      data.append('_async', '1');
+      xhr.send(data);
+    });
+  });
+})();
+</script>
 </body>
 </html>

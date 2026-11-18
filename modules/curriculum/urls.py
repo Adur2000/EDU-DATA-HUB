@@ -10,6 +10,7 @@ urlpatterns = [
     path("school-dashboard/", views.school_dashboard, name="school_dashboard"),
     path("control-tower/", views.control_dashboard, name="control_dashboard"),
     path("documents/upload/", views.upload_document, name="upload_document"),
+    path("documents/<int:pk>/action/", views.document_action, name="document_action"),
     path("calendars/create/", views.create_calendar, name="create_calendar"),
     path("schemes/create/", views.create_scheme, name="create_scheme"),
     path("schemes/library/", views.scheme_library, name="scheme_library"),
