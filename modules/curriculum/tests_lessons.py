@@ -902,23 +902,35 @@ class TeacherNotesToSchemeTests(TestCase):
             section.title: section
             for section in document.sections.filter(section_type="sub_strand")
         }
+        # A bare "STRAND ONE" is a booklet label, not a name: the lettered
+        # headings under it are the strands, and the headings under those are
+        # the sub-strands (topics and subtopics).
         self.assertEqual(
             [
                 section.title
                 for section in document.sections.filter(section_type="strand")
                 .order_by("order")
             ],
-            ["STRAND ONE", "CONSUMER EDUCATION"],
+            [
+                "a. Food Nutrients",
+                "b. Small kitchen tools and Equipment",
+                "CONSUMER EDUCATION",
+            ],
+        )
+        self.assertFalse(
+            document.sections.filter(title__startswith="STRAND ONE").exists()
         )
         for expected in (
-            "a. Food Nutrients",
             "CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING",
-            "b. Small kitchen tools and Equipment",
             "a. Buying goods and services",
             "b. Using consumer services",
         ):
             self.assertIn(expected, titles)
-        self.assertEqual(titles["a. Food Nutrients"].parent.title, "STRAND ONE")
+        self.assertEqual(
+            titles["CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING"]
+            .parent.title,
+            "a. Food Nutrients",
+        )
         self.assertEqual(
             titles["b. Using consumer services"].parent.title, "CONSUMER EDUCATION"
         )
@@ -945,17 +957,29 @@ class TeacherNotesToSchemeTests(TestCase):
             [(entry.week.number, entry.lesson_sequence) for entry in entries],
             [(1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (3, 2)],
         )
-        # Document order decides the teaching sequence.
-        self.assertEqual(entries[0].sub_strand, "Food Nutrients")
-        self.assertEqual(entries[0].strand, "STRAND ONE")
+        # Document order decides the teaching sequence; a topic that needs two
+        # lessons is taught in two consecutive lessons.
+        self.assertEqual(entries[0].strand, "FOOD NUTRIENTS")
+        self.assertEqual(
+            entries[0].sub_strand,
+            "Conservation of nutrients in preparation and cooking",
+        )
+        self.assertEqual(entries[1].strand, "FOOD NUTRIENTS")
         self.assertEqual(
             entries[1].sub_strand,
-            "CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING",
+            "Conservation of nutrients in preparation and cooking",
         )
-        self.assertEqual(
-            entries[2].sub_strand, "Small kitchen tools and Equipment"
+        pairs = {(entry.strand, entry.sub_strand) for entry in entries}
+        self.assertIn(("CONSUMER EDUCATION", "Buying goods and services"), pairs)
+        self.assertIn(("CONSUMER EDUCATION", "Using consumer services"), pairs)
+        self.assertIn(
+            ("FOOD NUTRIENTS", "Conservation of nutrients in preparation and cooking"),
+            pairs,
         )
-        self.assertEqual(entries[4].strand, "CONSUMER EDUCATION")
+        # No bare booklet label ever reaches the printed columns.
+        for entry in entries:
+            self.assertNotIn("STRAND", (entry.strand or "").upper())
+            self.assertNotIn("STRAND", (entry.sub_strand or "").upper())
         for entry in entries:
             self.assertTrue(entry.strand and entry.sub_strand)
             self.assertTrue(
@@ -981,8 +1005,8 @@ class TeacherNotesToSchemeTests(TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             xml = archive.read("word/document.xml").decode("utf-8")
         for expected in (
-            "Food Nutrients",
-            "CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING",
+            "FOOD NUTRIENTS",
+            "Conservation of nutrients in preparation and cooking",
             "Specific Learning Outcomes",
             "Reflection",
             "TERM CLOSING",

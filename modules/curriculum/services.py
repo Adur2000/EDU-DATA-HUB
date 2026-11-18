@@ -61,9 +61,18 @@ PAGE_FOOTER_RE = re.compile(
 )
 PAGE_NUMBER_ONLY_RE = re.compile(r"^\s*[-\u2013\u2014]?\s*\d{1,3}\s*[-\u2013\u2014]?\s*$")
 LETTERED_HEADING_RE = re.compile(r"^\(?[a-z][.)]\s+\S")
+LETTER_CAPTURE_RE = re.compile(r"^\s*\(?([a-z])[.)]\s+\S")
 ROMAN_ITEM_RE = re.compile(r"^\((?:i|ii|iii|iv|v|vi|vii|viii|ix|x)+\)\s", re.I)
 NUMBERED_HEADING_RE = re.compile(r"^\d+(\.\d+)+\s+\S")
 STRAND_HEADING_RE = re.compile(r"^strand\b", re.I)
+# "STRAND ONE", "THEME 2", "UNIT THREE" are booklet labels, not names: the
+# real topics are the lettered headings underneath them. A heading that adds
+# words after the label ("STRAND ONE: FOOD NUTRIENTS") does carry a name.
+GENERIC_LABEL_RE = re.compile(
+    r"^(?:strand|theme|unit|section|part|block)\s*"
+    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s*[:.\-\u2013\u2014]?\s*$",
+    re.I,
+)
 
 
 def _is_running_header(line):
@@ -110,6 +119,22 @@ def _is_caps_heading(text):
     return _looks_like_heading(text) and len(text.split()) >= 2
 
 
+def _list_intro_heading(text, upcoming):
+    """True for a line that introduces a roman-numbered (i)/(ii) list."""
+    if not _looks_like_heading(text, limit=90, max_words=12):
+        return False
+    if _is_caps_heading(text):
+        return False
+    if (
+        ROMAN_ITEM_RE.match(text)
+        or LETTERED_HEADING_RE.match(text)
+        or NUMBERED_HEADING_RE.match(text)
+    ):
+        return False
+    following = (upcoming[0] if upcoming else "").strip()
+    return bool(ROMAN_ITEM_RE.match(following))
+
+
 def _heading_kind(line, upcoming):
     """Heading type of a line, or None when the line is body text.
 
@@ -124,6 +149,10 @@ def _heading_kind(line, upcoming):
     text = (line or "").strip()
     if not text:
         return None
+    if GENERIC_LABEL_RE.match(text):
+        # A bare "STRAND ONE" groups the named topics that follow it; it is
+        # never printed in a scheme as if it were a strand name.
+        return "container"
     if _looks_like_heading(text):
         typed = _classify_heading(text)
         if typed != "content":
@@ -148,6 +177,11 @@ def _heading_kind(line, upcoming):
     if NUMBERED_HEADING_RE.match(text) and _looks_like_heading(
         re.sub(r"^\d+(\.\d+)+\s+", "", text), 80, 10
     ):
+        return "sub_strand"
+    # A short, unpunctuated line that introduces a (i)/(ii) list is a
+    # sub-heading — notes often print subtopics in sentence case
+    # ("Role of Home science in contemporary life").
+    if _list_intro_heading(text, upcoming):
         return "sub_strand"
     return None
 
@@ -189,6 +223,10 @@ def _structure_sections(flow):
     strand_section = None
     sub_section = None
     all_lines = [line for line, _ in flow]
+    # A bare "STRAND ONE" label opens a group of named topics; inside it the
+    # lettered headings are the strands, in a./b./c. order.
+    container_open = False
+    expected_letter = "a"
 
     def flush():
         nonlocal current, buffer
@@ -201,6 +239,27 @@ def _structure_sections(flow):
 
     for position, (line, page) in enumerate(flow):
         kind = _heading_kind(line, all_lines[position + 1:position + 5])
+        lettered = LETTER_CAPTURE_RE.match(line or "")
+        if kind == "container":
+            flush()
+            strand_section = sub_section = None
+            container_open = True
+            expected_letter = "a"
+            continue
+        if kind == "sub_strand" and lettered:
+            letter = lettered.group(1).lower()
+            starts_topic_run = (
+                container_open
+                and (strand_section is None or letter == expected_letter)
+            )
+            if starts_topic_run:
+                kind = "strand"
+                expected_letter = chr(ord(letter) + 1)
+            elif kind == "strand":
+                kind = "sub_strand"
+        elif kind == "strand" and not lettered:
+            # A named strand ("CONSUMER EDUCATION") closes the bare label.
+            container_open = False
         if kind:
             flush()
             parent = None
@@ -758,7 +817,36 @@ def _clean_topic(title):
     """'a. Food Nutrients' -> 'Food Nutrients' (printed topic name)."""
     text = _normalise_line(title or "")
     text = re.sub(r"^\(?[a-z0-9]+[.)]\s+", "", text)
+    text = re.sub(
+        r"^(?:strand|theme|unit|section|part|block)\s*"
+        r"(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s*[:.\-\u2013\u2014]\s*",
+        "",
+        text,
+        flags=re.I,
+    )
     return text.strip()
+
+
+ACRONYMS = ("CBC", "KICD", "ICT", "TSC", "HIV", "AIDS", "STEM")
+
+
+def _sentence_case(text):
+    """Printed topic name in normal reading case.
+
+    Notes print most subtopics in CAPITALS ("CONSERVATION OF NUTRIENTS …");
+    a scheme reads them as "Conservation of nutrients …". Only the case
+    changes — never the words.
+    """
+    text = _normalise_line(text or "")
+    if not text:
+        return ""
+    letters = [character for character in text if character.isalpha()]
+    if not letters or not all(character.isupper() for character in letters):
+        return text
+    lowered = text.lower()
+    for acronym in ACRONYMS:
+        lowered = re.sub(rf"\b{acronym.lower()}\b", acronym, lowered)
+    return lowered[:1].upper() + lowered[1:]
 
 
 def _lesson_stage(lesson_sequence):
@@ -859,12 +947,24 @@ def _default_assessment(subject_name):
 def _topic_sections(sections):
     """Teaching topics in the curriculum document's own order.
 
-    Sub-strands are the lesson topics; documents that only carry strands or
-    untyped notes fall back to those, and the document order (never retrieval
-    relevance) decides the teaching sequence.
+    Sub-strands are the lesson topics. A strand that owns no sub-strand still
+    teaches as one lesson of its own (otherwise its content would silently
+    vanish from the scheme). Documents with neither fall back to their
+    untyped notes. The document order — never retrieval relevance — decides
+    the teaching sequence.
     """
+    sub_strands = [s for s in sections if s.section_type == "sub_strand"]
+    if sub_strands:
+        parents = {s.parent_id for s in sub_strands if s.parent_id}
+        topics = sub_strands + [
+            s for s in sections
+            if s.section_type == "strand" and s.pk not in parents
+        ]
+        return sorted(
+            topics, key=lambda s: (s.document_id, s.order, s.pk)
+        )
     topics = []
-    for section_types in (("sub_strand",), ("strand",), ("notes", "content")):
+    for section_types in (("strand",), ("notes", "content")):
         topics = [
             section for section in sections if section.section_type in section_types
         ]
@@ -902,12 +1002,15 @@ def _lesson_row(scheme, slot, topic, related, typed, citation):
     strand_section = next(
         (section for section in related if section.section_type == "strand"), None
     )
-    if strand_section is None:
-        bank = typed.get("strand") or []
-        strand_section = bank[0] if bank else None
+    if strand_section is None and topic is not None and topic.section_type == "strand":
+        strand_section = topic
     strand_title = _clean_topic(strand_section.title) if strand_section else ""
-    if not strand_title:
+    if not strand_title or GENERIC_LABEL_RE.match(strand_title):
         strand_title = title or subject_name
+    # Strand = topic, sub-strand = the subtopic under it. Strands print in
+    # capitals like the printed scheme; subtopics read in normal case.
+    strand_title = strand_title.upper()
+    sub_strand_title = _sentence_case(title) or strand_title
 
     outcomes = _topic_bank(related, "outcome", topic) or _global_bank(typed, "outcome")
     if not outcomes:
@@ -942,7 +1045,7 @@ def _lesson_row(scheme, slot, topic, related, typed, citation):
         "week_number": week.number if week is not None else 0,
         "lesson_sequence": slot["lesson_sequence"],
         "strand": strand_title,
-        "sub_strand": title,
+        "sub_strand": sub_strand_title,
         "learning_outcomes": outcomes,
         "key_inquiry": inquiry,
         "activities": activities,
@@ -958,6 +1061,31 @@ def _lesson_row(scheme, slot, topic, related, typed, citation):
         "pcis": _topic_bank(related, "pci", topic) or _global_bank(typed, "pci"),
         "source_section_ids": source_ids,
     }
+
+
+def _topics_for_slots(topics, count):
+    """Assign a topic to every teaching slot, in document order.
+
+    A topic that needs more than one lesson is taught in consecutive lessons
+    (as printed schemes do — two lessons on the same sub-strand), never
+    repeated weeks later out of sequence, and no topic is skipped when the
+    calendar has fewer slots than the document has topics.
+    """
+    total = len(topics)
+    if not total or count <= 0:
+        return []
+    if count <= total:
+        return list(topics[:count])
+    plan = []
+    for index, topic in enumerate(topics):
+        start = round(index * count / total)
+        end = round((index + 1) * count / total)
+        plan.extend([topic] * max(1, end - start))
+    while len(plan) > count:
+        plan.pop()
+    while len(plan) < count:
+        plan.append(topics[-1])
+    return plan
 
 
 def _lesson_evidence(scheme, slots):
@@ -985,8 +1113,9 @@ def _lesson_evidence(scheme, slots):
         typed.setdefault(section.section_type, []).append(section)
     by_pk = {section.pk: section for section in sections}
     evidence = []
+    slot_topics = _topics_for_slots(topics, len(slots))
     for index, slot in enumerate(slots):
-        topic = topics[index % len(topics)]
+        topic = slot_topics[index]
         related = [topic]
         parent = by_pk.get(topic.parent_id) if topic.parent_id else None
         if parent is not None:
