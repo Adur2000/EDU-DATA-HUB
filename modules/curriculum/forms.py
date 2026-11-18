@@ -404,7 +404,7 @@ class SchemeForm(forms.ModelForm):
     """
 
     lessons_per_week = forms.IntegerField(
-        min_value=1, max_value=10, initial=1, required=False,
+        min_value=1, max_value=10, initial=2, required=False,
         label="Lessons per instructional week",
         help_text="Use 1–10 lessons. Individual weeks can be adjusted on the scheme page.",
         widget=forms.NumberInput(attrs={"min": 1, "max": 10}),
@@ -457,12 +457,12 @@ class SchemeForm(forms.ModelForm):
         if not self.is_bound:
             self.fields["academic_year"].initial = _form_year_initial()
             self.fields["lessons_per_week"].initial = (
-                self.instance.lessons_per_week if self.instance.pk else 1
+                self.instance.lessons_per_week if self.instance.pk else 2
             )
 
     def clean_lessons_per_week(self):
         return self.cleaned_data.get("lessons_per_week") or (
-            self.instance.lessons_per_week if self.instance.pk else 1
+            self.instance.lessons_per_week if self.instance.pk else 2
         )
 
     def clean(self):

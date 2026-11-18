@@ -97,10 +97,13 @@ class CurriculumServicesTests(TestCase):
         )
         self.document.status = "ready"
         self.document.save()
+        # One lesson per week: this asserts the calendar/grounding behaviour,
+        # so the lesson density is stated rather than inherited from the default.
         scheme = SchemeOfWork.objects.create(
             school=self.school, teacher=self.user, academic_year=self.year,
             term=self.term, grade=self.grade, subject=self.subject,
             calendar=calendar, title="Mathematics Scheme",
+            lessons_per_week=1,
         )
         self.assertEqual(generate_scheme_entries(scheme), 2)
         self.assertTrue(
@@ -856,10 +859,13 @@ class SchemeBreakWeekTests(TestCase):
         return calendars[0]
 
     def _scheme_for(self, calendar):
+        # Rows are asserted one-per-week here, so pin the lesson count instead
+        # of relying on the scheme default (which is two lessons per week).
         scheme = SchemeOfWork.objects.create(
             school=self.school, teacher=self.user, academic_year=self.year,
             term=self.term, grade=self.grade, subject=self.subject,
             calendar=calendar, title="Break-aware scheme",
+            lessons_per_week=1,
         )
         generate_scheme_entries(scheme)
         return scheme
@@ -910,6 +916,34 @@ class SchemeBreakWeekTests(TestCase):
             else:
                 self.assertEqual(row["kind"], "lesson")
                 self.assertEqual(row["entry"].week, week)
+
+    def test_weeks_carry_multiple_lessons_and_the_builder_can_change_them(self):
+        """A teaching week has more than one lesson, sized by the builder."""
+        calendar = self._parsed_calendar()
+        scheme = SchemeOfWork.objects.create(
+            school=self.school, teacher=self.user, academic_year=self.year,
+            term=self.term, grade=self.grade, subject=self.subject,
+            calendar=calendar, title="Two-lesson weeks",
+        )
+        teaching_week = next(w for w in calendar.weeks.all() if not w.is_break)
+        self.assertEqual(scheme.lessons_per_week, 2)
+        self.assertEqual(scheme.lesson_count_for_week(teaching_week.number), 2)
+
+        generate_scheme_entries(scheme)
+        self.assertEqual(
+            scheme.entries.filter(week=teaching_week).values_list(
+                "lesson_sequence", flat=True
+            ).count(),
+            2,
+        )
+
+        # The builder decides: change the default, then one week only.
+        scheme.lessons_per_week = 3
+        scheme.save(update_fields=["lessons_per_week"])
+        self.assertEqual(scheme.lesson_count_for_week(teaching_week.number), 3)
+        scheme.lesson_overrides = {str(teaching_week.number): 1}
+        scheme.save(update_fields=["lesson_overrides"])
+        self.assertEqual(scheme.lesson_count_for_week(teaching_week.number), 1)
 
     def test_pdf_export_uses_new_layout_with_break_rows(self):
         from pypdf import PdfReader

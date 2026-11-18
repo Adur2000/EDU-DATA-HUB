@@ -445,11 +445,11 @@ class SchemeOfWork(models.Model):
     )
     title = models.CharField(max_length=220)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
-    # Lesson-level planning. Existing schemes keep one lesson per week (the
-    # historical behaviour); new schemes can choose a different default and
-    # override individual weeks without changing the calendar.
+    # Lesson-level planning. A teaching week normally carries more than one
+    # lesson: the builder picks the default (1–10) and can override individual
+    # weeks without changing the calendar.
     lessons_per_week = models.PositiveSmallIntegerField(
-        default=1,
+        default=2,
         validators=[MinValueValidator(1), MaxValueValidator(10)],
         help_text="Default number of lessons in each instructional week.",
     )
