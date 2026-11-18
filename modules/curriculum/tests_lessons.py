@@ -9,6 +9,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 from pypdf import PdfReader
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas as rl_canvas
 
 from results.models import (
     AcademicYear, School, SchoolClass, SchoolFeatureAccess, SchoolSubscription,
@@ -25,9 +27,10 @@ from .models import (
     SchemeAdoption, SchemeEntry, SchemeOfWork, TeachingRecord,
 )
 from .services import (
-    build_scheme_plan, generate_scheme_entries, populate_lesson_plan,
-    regenerate_scheme_entry, regenerate_scheme_safely, scheme_quality_checks,
-    scheme_regeneration_preview, scheme_rows, scheme_slots,
+    build_scheme_plan, generate_scheme_entries, parse_curriculum_document,
+    populate_lesson_plan, regenerate_scheme_entry, regenerate_scheme_safely,
+    scheme_docx, scheme_quality_checks, scheme_regeneration_preview,
+    scheme_rows, scheme_slots,
 )
 
 
@@ -770,6 +773,221 @@ class SchemeWorkflowViewTests(LessonLevelFixture):
         self.assertEqual(lesson.pcis, entry.pcis)
         self.assertEqual(lesson.reflection, "")
         self.assertEqual(lesson.generation_method, "keyword")
+
+
+def _notes_pdf(pages):
+    """A multi-page, text-bearing PDF in the style of teacher lesson notes."""
+    buffer = io.BytesIO()
+    pdf = rl_canvas.Canvas(buffer, pagesize=A4)
+    for lines in pages:
+        y = 800
+        for line in lines:
+            pdf.drawString(40, y, line)
+            y -= 14
+        pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
+FOOTER = "1 | P a g e         “Re - i n v e n t i n g  C B C  f o r  b e t t e r  s o l u t i o n s ”"
+
+
+class TeacherNotesToSchemeTests(TestCase):
+    """Plain teacher notes must produce a lesson-by-lesson KICD-style scheme.
+
+    Regression for the page-fragment parser: schemes used to copy printed
+    page headers into the strand/outcome columns because no headings were
+    recognised in lesson notes.
+    """
+
+    def setUp(self):
+        self.school = School.objects.create(name="Notes School")
+        self.user = User.objects.create_user(
+            username="notes-teacher", password="test-password", role="teacher",
+            school=self.school,
+        )
+        self.year = AcademicYear.objects.create(school=self.school, name="2041")
+        self.term = Term.objects.create(
+            school=self.school, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Home Science")
+        curriculum = Curriculum.objects.create(name="CBC Notes", code="cbc-notes")
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        self.grade = Grade.objects.create(level=level, name="Grade 7", code="notes-g7")
+        area = LearningArea.objects.create(
+            curriculum=curriculum, name="Home Science", code="notes-home-science"
+        )
+        version = CurriculumVersion.objects.create(
+            curriculum=curriculum, label="Notes", year=2041
+        )
+        self.document = CurriculumDocument.objects.create(
+            curriculum_version=version, grade=self.grade, learning_area=area,
+            school=self.school, title="Grade 7 Home Science Lesson Notes",
+            file=SimpleUploadedFile(
+                "notes.pdf",
+                _notes_pdf([
+                    [
+                        FOOTER,
+                        "GRADE", "7", "HOME SCIENCE", "LESSON", "NOTES",
+                        "STRAND ONE",
+                        "a. Food Nutrients",
+                        "Nutrients are the substances in food that our bodies process.",
+                        "(i) Use of scientific knowledge in managing Home life:",
+                        "Great advances have been made in health and nutrition.",
+                    ],
+                    [
+                        FOOTER.replace("1 |", "2 |"),
+                        "CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING",
+                        "Loss of nutrients in vegetables begins from preparation.",
+                        "1. Wash vegetables before cutting them.",
+                        "2. Use minimum water when cooking vegetables.",
+                    ],
+                    [
+                        FOOTER.replace("1 |", "3 |"),
+                        "b. Small kitchen tools and Equipment",
+                        "These include:",
+                        "- knives,",
+                        "- peelers,",
+                        "a. Cost - As a general rule of thumb, always go for what you can afford.",
+                    ],
+                    [
+                        FOOTER.replace("1 |", "4 |"),
+                        "CONSUMER EDUCATION",
+                        "a. Buying goods and services",
+                        "Discuss what influences consumer choices.",
+                        "How do we buy goods wisely?",
+                        "b. Using consumer services",
+                        "Compare the services available in the locality.",
+                    ],
+                ]),
+                "application/pdf",
+            ),
+        )
+        self.calendar = AcademicCalendar.objects.create(
+            school=self.school, title="2041 Term 1", academic_year=self.year,
+            term=self.term, start_date=date(2041, 1, 7),
+            end_date=date(2041, 2, 3),
+        )
+        for number in range(1, 5):
+            start = self.calendar.start_date + timedelta(days=(number - 1) * 7)
+            closing = number == 4
+            AcademicWeek.objects.create(
+                calendar=self.calendar, number=number, start_date=start,
+                end_date=start + timedelta(days=6),
+                is_instructional=not closing,
+                break_kind="closing" if closing else "",
+            )
+
+    def _parsed(self):
+        parse_curriculum_document(self.document)
+        self.document.refresh_from_db()
+        return self.document
+
+    def _scheme(self):
+        self._parsed()
+        self.document.sections.update(review_status="approved")
+        scheme = SchemeOfWork.objects.create(
+            school=self.school, teacher=self.user, academic_year=self.year,
+            term=self.term, grade=self.grade, subject=self.subject,
+            calendar=self.calendar, title="Grade 7 Home Science Scheme",
+            lessons_per_week=2,
+        )
+        self.assertEqual(generate_scheme_entries(scheme), 6)
+        return scheme
+
+    def test_notes_become_typed_sections_with_real_hierarchy(self):
+        document = self._parsed()
+        self.assertEqual(document.status, "ready")
+        titles = {
+            section.title: section
+            for section in document.sections.filter(section_type="sub_strand")
+        }
+        self.assertEqual(
+            [
+                section.title
+                for section in document.sections.filter(section_type="strand")
+                .order_by("order")
+            ],
+            ["STRAND ONE", "CONSUMER EDUCATION"],
+        )
+        for expected in (
+            "a. Food Nutrients",
+            "CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING",
+            "b. Small kitchen tools and Equipment",
+            "a. Buying goods and services",
+            "b. Using consumer services",
+        ):
+            self.assertIn(expected, titles)
+        self.assertEqual(titles["a. Food Nutrients"].parent.title, "STRAND ONE")
+        self.assertEqual(
+            titles["b. Using consumer services"].parent.title, "CONSUMER EDUCATION"
+        )
+        # Numbered points, wrapped prose and printed page furniture are not
+        # headings and never reach the knowledge base.
+        all_text = " ".join(
+            f"{section.title} {section.content}"
+            for section in document.sections.all()
+        )
+        self.assertNotIn("P a g e", all_text)
+        self.assertNotIn("Re - i n v e n t i n g", all_text)
+        self.assertNotIn("Use of scientific knowledge", titles)
+        self.assertNotIn("Cost - As a general rule", all_text.split("\n")[0])
+        self.assertFalse(
+            document.sections.filter(title__startswith="a. Cost").exists()
+        )
+
+    def test_each_lesson_slot_gets_a_professional_row_from_the_notes(self):
+        scheme = self._scheme()
+        entries = list(
+            scheme.entries.order_by("week__number", "lesson_sequence")
+        )
+        self.assertEqual(
+            [(entry.week.number, entry.lesson_sequence) for entry in entries],
+            [(1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (3, 2)],
+        )
+        # Document order decides the teaching sequence.
+        self.assertEqual(entries[0].sub_strand, "Food Nutrients")
+        self.assertEqual(entries[0].strand, "STRAND ONE")
+        self.assertEqual(
+            entries[1].sub_strand,
+            "CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING",
+        )
+        self.assertEqual(
+            entries[2].sub_strand, "Small kitchen tools and Equipment"
+        )
+        self.assertEqual(entries[4].strand, "CONSUMER EDUCATION")
+        for entry in entries:
+            self.assertTrue(entry.strand and entry.sub_strand)
+            self.assertTrue(
+                entry.learning_outcomes.startswith(
+                    "By the end of the lesson, the learner should be able to:"
+                )
+            )
+            self.assertTrue(entry.activities.startswith("The learner is guided to:"))
+            self.assertTrue(entry.key_inquiry)
+            self.assertTrue(entry.assessment)
+            self.assertEqual(entry.reflection, "")
+            self.assertTrue(entry.source_sections.exists())
+            for field in (
+                entry.strand, entry.sub_strand, entry.learning_outcomes,
+                entry.key_inquiry, entry.activities, entry.assessment,
+            ):
+                self.assertNotIn("P a g e", field or "")
+                self.assertNotIn("Re - i n v e n t i n g", field or "")
+
+    def test_notes_scheme_exports_every_lesson_to_docx(self):
+        scheme = self._scheme()
+        data = scheme_docx(scheme).getvalue()
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            xml = archive.read("word/document.xml").decode("utf-8")
+        for expected in (
+            "Food Nutrients",
+            "CONSERVATION OF NUTRIENTS IN PREPARATION AND COOKING",
+            "Specific Learning Outcomes",
+            "Reflection",
+            "TERM CLOSING",
+        ):
+            self.assertIn(expected, xml)
 
 
 def _fake_ai_client(content):

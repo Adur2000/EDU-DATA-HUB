@@ -9,7 +9,6 @@
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <link rel="stylesheet" href="{% static 'css/control_tower_dashboard.css' %}?v=20261114">
 {% load static %}
-<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 </head>
 <body class="ct-body ct-dashboard">
 {% include "partials/ct_bars.html" %}
@@ -294,6 +293,9 @@
 
 </main>
 
+{# Loaded here, not in <head>: a 200 KB library in the head blocks first paint #}
+{# for seconds on slow links. Execution order is unchanged for the charts below. #}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script>
 function ctTab(name, btn) {
     document.querySelectorAll('.ct-tab').forEach(function (t) { t.classList.remove('active'); });

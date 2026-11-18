@@ -131,12 +131,14 @@ def _visible_schemes(request):
 
 @curriculum_gate
 def dashboard(request):
+    # `extracted_text` holds the full PDF text (megabytes per document). The
+    # dashboard only lists titles, so it must never be part of the list query.
     documents = CurriculumDocument.objects.select_related(
         "curriculum_version__curriculum", "grade", "learning_area"
-    )[:12]
+    ).defer("extracted_text")[:12]
     resources = Resource.objects.select_related(
         "curriculum_version__curriculum", "grade", "learning_area"
-    )[:12]
+    ).defer("extracted_text")[:12]
     schemes = _visible_schemes(request).select_related(
         "school", "subject", "grade", "term"
     )[:12]
@@ -1237,18 +1239,23 @@ def control_centre(request, tab="library"):
     elif tab == "content":
         context["documents"] = CurriculumDocument.objects.select_related(
             "curriculum_version__curriculum", "grade", "learning_area"
-        )[:100]
+        ).defer("extracted_text")[:100]
         context["resources"] = Resource.objects.select_related(
             "curriculum_version__curriculum", "grade", "learning_area"
-        ).prefetch_related("chunks")[:100]
+        ).defer("extracted_text").prefetch_related("chunks")[:100]
     elif tab == "calendars":
         context["calendars"] = AcademicCalendar.objects.select_related(
             "school", "academic_year", "term"
         ).annotate(week_count=Count("weeks", distinct=True))[:100]
     elif tab == "review":
+        # The queue table only shows title/type/page/status — never the section
+        # body. Deferring `content` keeps ~200 large text blobs out of this
+        # query; loading them made the tab take ~2s on a single document.
+        # Defer BOTH big text fields: the section body and the document's full
+        # extracted text (joined 200 times it added ~1.7s to this query).
         sections = CurriculumSection.objects.select_related(
             "document", "document__grade", "document__learning_area"
-        ).order_by("document", "order")
+        ).defer("content", "document__extracted_text").order_by("document", "order")
         context["pending_count"] = sections.filter(review_status="pending").count()
         context["approved_count"] = sections.filter(review_status="approved").count()
         context["rejected_count"] = sections.filter(review_status="rejected").count()
@@ -1297,7 +1304,13 @@ def section_review(request, document_id):
     """Human-in-the-loop review: document sections side by side with their
     AI extraction status, with approve/edit/reject actions per section."""
     document = get_object_or_404(CurriculumDocument, pk=document_id)
-    sections = document.sections.select_related("document").order_by("order")
+    # `reviewed_by` is rendered for every row: join it instead of issuing one
+    # user query per section (191 sections used to mean 191 extra queries).
+    # The document's extracted_text is deferred — it is megabytes of PDF text
+    # that this page never prints, and the join would repeat it per row.
+    sections = document.sections.select_related(
+        "document", "reviewed_by"
+    ).defer("document__extracted_text").order_by("order")
     counts = {
         "pending": sections.filter(review_status="pending").count(),
         "approved": sections.filter(review_status="approved").count(),

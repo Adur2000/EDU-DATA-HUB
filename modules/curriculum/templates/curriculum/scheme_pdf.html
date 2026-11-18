@@ -44,16 +44,16 @@
 
 <table class="grid" width="779" cellpadding="4">
   <thead><tr>
-    <th width="24">Wk</th>
-    <th width="24">LSN</th>
-    <th width="74">Strand</th>
-    <th width="66">Sub-strand</th>
-    <th width="136">Specific Learning Outcomes</th>
-    <th width="92">Key Inquiry Question(s)</th>
-    <th width="136">Learning Experiences</th>
-    <th width="111">Learning Resources</th>
-    <th width="66">Assessment Methods</th>
-    <th width="50">Reflection</th>
+    <th width="22">Wk</th>
+    <th width="22">LSN</th>
+    <th width="66">Strand</th>
+    <th width="60">Sub-strand</th>
+    <th width="124">Specific Learning Outcomes</th>
+    <th width="84">Key Inquiry Question(s)</th>
+    <th width="128">Learning Experiences</th>
+    <th width="142">Learning Resources</th>
+    <th width="80">Assessment Methods</th>
+    <th width="51">Reflection</th>
   </tr></thead>
   <tbody>{% for row in rows %}
     {% if row.kind == "break" %}{% with week=row.week %}
@@ -66,7 +66,7 @@
       <td class="ls">{{ entry.lesson_sequence }}</td>
       <td class="strand">{{ entry.strand }}</td>
       <td>{{ entry.sub_strand }}</td>
-      <td class="outcomes"><b><i>By the end of the lesson the learner should be able to:</i></b><br>{{ entry.learning_outcomes }}</td>
+      <td class="outcomes">{% if entry.outcomes_has_stem %}{{ entry.learning_outcomes }}{% else %}<b><i>By the end of the lesson the learner should be able to:</i></b><br>{{ entry.learning_outcomes }}{% endif %}</td>
       <td>{{ entry.key_inquiry }}</td>
       <td>{{ entry.activities }}</td>
       <td>{{ entry.resources }}{% if entry.reference and entry.reference not in entry.resources %}<br>{{ entry.reference }}{% endif %}</td>

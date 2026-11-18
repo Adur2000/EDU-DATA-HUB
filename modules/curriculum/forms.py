@@ -520,8 +520,25 @@ class LessonPlanForm(forms.ModelForm):
     ):
         super().__init__(*args, **kwargs)
         self.school = school
+        # Joins apply to the unfiltered/control querysets too: str(obj) on
+        # SchoolClass/Timetable/SchemeEntry reads related rows, so a form built
+        # without a school (Control Tower) otherwise costs one query per option.
+        self.fields["school_class"].queryset = (
+            self.fields["school_class"].queryset.select_related("stream")
+        )
+        self.fields["scheme_entry"].queryset = (
+            self.fields["scheme_entry"].queryset.select_related("scheme", "week")
+        )
+        self.fields["timetable"].queryset = self.fields["timetable"].queryset.select_related(
+            "class_obj__stream", "subject", "timeslot"
+        )
         if school:
-            self.fields["school_class"].queryset = SchoolClass.objects.filter(school=school)
+            # Dropdown labels are built with str(obj), and SchoolClass/Timetable/
+            # SchemeEntry __str__ touch related rows. Without these joins every
+            # option cost its own query (382 per dashboard render).
+            self.fields["school_class"].queryset = SchoolClass.objects.filter(
+                school=school
+            ).select_related("stream")
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
             platform_schemes = Q(scheme__school__isnull=True)
             if not can_control:
@@ -533,10 +550,12 @@ class LessonPlanForm(forms.ModelForm):
             self.fields["scheme_entry"].queryset = (
                 self.fields["scheme_entry"].queryset.filter(
                     Q(scheme__school=school) | platform_schemes
-                )
+                ).select_related("scheme", "week")
             )
             self.fields["timetable"].queryset = (
-                self.fields["timetable"].queryset.filter(school=school)
+                self.fields["timetable"].queryset
+                .filter(school=school)
+                .select_related("class_obj__stream", "subject", "timeslot")
             )
             if user and not can_manage:
                 self.fields["scheme_entry"].queryset = (

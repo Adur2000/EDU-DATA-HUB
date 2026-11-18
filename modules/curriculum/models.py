@@ -552,6 +552,17 @@ class SchemeEntry(models.Model):
     def __str__(self):
         return f"{self.scheme}: {self.week or self.sequence}"
 
+    @property
+    def outcomes_has_stem(self):
+        """True when the stored outcomes already open with the CBC stem.
+
+        Printed schemes always show "By the end of the lesson the learner
+        should be able to:" once — never twice.
+        """
+        return (self.learning_outcomes or "").strip().lower().startswith(
+            "by the end"
+        )
+
 
 class SchemeAdoption(models.Model):
     """A school's editable copy of a Control Tower-published scheme template."""

@@ -55,6 +55,211 @@ def _content_signature(section_type, title, content):
     return hashlib.sha1(payload).hexdigest()
 
 
+PAGE_NUMBER_RE = re.compile(r"^\s*\d+\s*[|l]\s*P\s*a\s*g\s*e\b", re.I)
+PAGE_FOOTER_RE = re.compile(
+    r"r\s*e\s*-\s*i\s*n\s*v\s*e\s*n\s*t\s*i\s*n\s*g\s*c\s*b\s*c", re.I
+)
+PAGE_NUMBER_ONLY_RE = re.compile(r"^\s*[-\u2013\u2014]?\s*\d{1,3}\s*[-\u2013\u2014]?\s*$")
+LETTERED_HEADING_RE = re.compile(r"^\(?[a-z][.)]\s+\S")
+ROMAN_ITEM_RE = re.compile(r"^\((?:i|ii|iii|iv|v|vi|vii|viii|ix|x)+\)\s", re.I)
+NUMBERED_HEADING_RE = re.compile(r"^\d+(\.\d+)+\s+\S")
+STRAND_HEADING_RE = re.compile(r"^strand\b", re.I)
+
+
+def _is_running_header(line):
+    """Page numbers and printed footers carry no curriculum content."""
+    text = (line or "").strip()
+    if not text:
+        return True
+    if PAGE_NUMBER_RE.match(text) or PAGE_FOOTER_RE.search(text):
+        return True
+    return bool(PAGE_NUMBER_ONLY_RE.match(text))
+
+
+def _normalise_line(text):
+    return re.sub(r"\s+", " ", (text or "")).strip()
+
+
+def _looks_like_heading(text, limit=90, max_words=12, allow_lowercase=False):
+    """Short, unpunctuated lines are the only heading candidates.
+
+    A wrapped prose line can also be short and punctuation-free, so a line
+    that contains a sentence break or starts with a lower-case word is body
+    text, never a heading.
+    """
+    text = (text or "").strip()
+    if not text or len(text) > limit:
+        return False
+    if text.endswith((".", ",", ";", "-", "=")):
+        return False
+    if ". " in text:
+        return False
+    if len(text.split()) > max_words:
+        return False
+    if not allow_lowercase and text.split()[0][:1].islower():
+        return False
+    return True
+
+
+def _is_caps_heading(text):
+    letters = [character for character in text if character.isalpha()]
+    if len(letters) < 5:
+        return False
+    if not all(character.isupper() for character in letters):
+        return False
+    return _looks_like_heading(text) and len(text.split()) >= 2
+
+
+def _heading_kind(line, upcoming):
+    """Heading type of a line, or None when the line is body text.
+
+    Typed curriculum headings (STRAND, SUB-STRAND, LEARNING OUTCOME,
+    ACTIVITIES, ASSESSMENT …) are recognised first. Teacher lesson notes use
+    their own conventions, so the parser also understands ``STRAND ONE`` /
+    ``STRAND 1.0 NUMBERS``, ALL-CAPS topic headings, lettered sub-strands
+    (``a. Food Nutrients``) and numbered sub-strands (``1.2 Integers``). An
+    ALL-CAPS line followed by lettered sub-strands is a major section; any
+    other ALL-CAPS line is a sub-strand/topic.
+    """
+    text = (line or "").strip()
+    if not text:
+        return None
+    if _looks_like_heading(text):
+        typed = _classify_heading(text)
+        if typed != "content":
+            return typed
+    if STRAND_HEADING_RE.match(text):
+        return "strand"
+    if _is_caps_heading(text):
+        # A section title is immediately followed by its lettered topics
+        # ("CONSUMER EDUCATION" / "a. Buying goods and services"); a topic
+        # heading is followed by prose or numbered points.
+        if upcoming and LETTERED_HEADING_RE.match(upcoming[0]):
+            return "strand"
+        return "sub_strand"
+    # "(i) Use of scientific knowledge …" / "(ii) …" are numbered points in
+    # a paragraph, not sub-strands.
+    if ROMAN_ITEM_RE.match(text):
+        return None
+    if LETTERED_HEADING_RE.match(text) and _looks_like_heading(
+        re.sub(r"^\(?[a-z0-9]+[.)]\s+", "", text), 70, 9
+    ):
+        return "sub_strand"
+    if NUMBERED_HEADING_RE.match(text) and _looks_like_heading(
+        re.sub(r"^\d+(\.\d+)+\s+", "", text), 80, 10
+    ):
+        return "sub_strand"
+    return None
+
+
+def _content_flow(page_lines):
+    """(line, page_number) flow with running headers/footers removed."""
+    total = len(page_lines)
+    counts = {}
+    for lines in page_lines:
+        for line in {_normalise_line(item) for item in lines}:
+            counts[line] = counts.get(line, 0) + 1
+    threshold = max(3, int(total * 0.5) + 1)
+    repeated = {
+        line for line, count in counts.items()
+        if count >= threshold and len(line) < 120
+    }
+    flow = []
+    for page_number, lines in enumerate(page_lines, start=1):
+        for line in lines:
+            normalised = _normalise_line(line)
+            if _is_running_header(line) or normalised in repeated:
+                continue
+            flow.append((line, page_number))
+    return flow
+
+
+def _structure_sections(flow):
+    """Group the extracted text flow into typed, hierarchical sections.
+
+    Body text is merged under the heading that introduced it, so one
+    sub-strand owns all of its notes instead of being shredded into
+    page-sized fragments. ``parent`` links express strand -> sub-strand ->
+    evidence, which is what lesson-by-lesson generation walks. Cover matter
+    before the first strand (document title blocks) is discarded.
+    """
+    sections = []
+    buffer = []
+    current = None
+    strand_section = None
+    sub_section = None
+    all_lines = [line for line, _ in flow]
+
+    def flush():
+        nonlocal current, buffer
+        if current is not None:
+            body = "\n".join(buffer).strip()
+            current["content"] = body or current["title"]
+            sections.append(current)
+        current = None
+        buffer = []
+
+    for position, (line, page) in enumerate(flow):
+        kind = _heading_kind(line, all_lines[position + 1:position + 5])
+        if kind:
+            flush()
+            parent = None
+            if kind == "sub_strand":
+                parent = strand_section
+            elif kind != "strand":
+                parent = sub_section or strand_section
+            current = {
+                "type": kind, "title": line[:300], "page": page,
+                "parent_ref": parent,
+            }
+            if kind == "strand":
+                strand_section, sub_section = current, None
+            elif kind == "sub_strand":
+                sub_section = current
+        elif current is None:
+            current = {
+                "type": _classify_heading(line), "title": line[:300],
+                "page": page, "parent_ref": None,
+            }
+        else:
+            buffer.append(line)
+    flush()
+
+    first_strand = next(
+        (index for index, item in enumerate(sections) if item["type"] == "strand"),
+        None,
+    )
+    if first_strand:
+        for index, item in enumerate(sections):
+            if index < first_strand and item["type"] in {"content", "sub_strand"}:
+                item["dropped"] = True
+        sections = [item for item in sections if not item.get("dropped")]
+    # A cover block ("HOME SCIENCE / LESSON NOTES") can look like a strand.
+    # A real strand owns sub-strands or carries prose; drop a leading empty
+    # strand that owns nothing when real strands follow it.
+    strands = [item for item in sections if item["type"] == "strand"]
+    if len(strands) > 1:
+        candidate = strands[0]
+        owns_sections = any(
+            item.get("parent_ref") is candidate for item in sections
+        )
+        has_prose = any(
+            len(line) > 60 for line in (candidate["title"] + "\n" + candidate["content"]).splitlines()
+        )
+        if not owns_sections and not has_prose:
+            candidate["dropped"] = True
+            sections = [item for item in sections if item is not candidate]
+    for index, item in enumerate(sections):
+        item["key"] = index
+    for item in sections:
+        parent = item.get("parent_ref")
+        item["parent"] = (
+            parent["key"] if parent is not None and not parent.get("dropped")
+            else None
+        )
+    return sections
+
+
 def parse_curriculum_document(document):
     """Extract typed curriculum sections from an uploaded PDF.
 
@@ -76,26 +281,19 @@ def parse_curriculum_document(document):
         with transaction.atomic():
             document.file.open("rb")
             reader = PdfReader(document.file)
-            pages = []
-            parsed = []  # (section_type, title, content, page_number, order)
-            order = 0
-            for page_number, page in enumerate(reader.pages, start=1):
+            page_texts = []
+            page_lines = []
+            for page in reader.pages:
                 text = (page.extract_text() or "").strip()
-                pages.append(text)
-                # Heading lines like "STRAND 1.0 NUMBERS" include digits and
-                # dots — the class must allow them or whole PDFs collapse into
-                # a single unreviewable block.
-                blocks = [block.strip() for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text) if block.strip()]
-                for block in blocks:
-                    lines = [line.strip() for line in block.splitlines() if line.strip()]
-                    if not lines:
-                        continue
-                    title = lines[0][:300]
-                    content = "\n".join(lines[1:]).strip() or title
-                    section_type = _classify_heading(title)
-                    parsed.append((section_type, title, content, page_number, order))
-                    order += 1
-            extracted_text = "\n\n".join(pages)
+                page_texts.append(text)
+                page_lines.append(
+                    [line.strip() for line in text.splitlines() if line.strip()]
+                )
+            extracted_text = "\n\n".join(page_texts)
+            # Heading-aware structuring: teacher notes (STRAND ONE / a. Food
+            # Nutrients / CONSERVATION OF NUTRIENTS …) and KICD designs both
+            # produce clean typed sections instead of page-sized fragments.
+            parsed = _structure_sections(_content_flow(page_lines))
             if not extracted_text:
                 raise ValueError(
                     "No text could be extracted from this PDF. It is probably "
@@ -111,40 +309,55 @@ def parse_curriculum_document(document):
                 existing_by_signature.setdefault(signature, []).append(section)
             keep_ids = []
             created = []
-            for section_type, title, content, page_number, block_order in parsed:
+            resolved = {}  # parsed key -> saved section, for parent links
+            for block_order, item in enumerate(parsed):
+                section_type = item["type"]
+                title = item["title"]
+                content = item["content"]
+                page_number = item["page"]
+                parent = resolved.get(item["parent"])
                 signature = _content_signature(section_type, title, content)
                 candidates = existing_by_signature.get(signature)
                 if candidates:
                     section = candidates.pop(0)
                     keep_ids.append(section.pk)
+                    update_fields = []
                     if (section.page_number != page_number
                             or section.order != block_order):
                         section.page_number = page_number
                         section.order = block_order
-                        section.save(update_fields=["page_number", "order"])
+                        update_fields += ["page_number", "order"]
+                    if section.parent_id != (parent.pk if parent else None):
+                        section.parent = parent
+                        update_fields.append("parent")
+                    if update_fields:
+                        section.save(update_fields=update_fields)
+                    resolved[item["key"]] = section
                     continue
-                created.append(
-                    CurriculumSection(
-                        document=document,
-                        section_type=section_type,
-                        title=title,
-                        content=content,
-                        page_number=page_number,
-                        order=block_order,
-                        # Extraction provenance: which extractor produced this
-                        # block and when, for the review queue and audits.
-                        metadata={
-                            "extractor": "pypdf-heading-v1",
-                            "extracted_at": extracted_at,
-                        },
-                    )
+                section = CurriculumSection(
+                    document=document,
+                    section_type=section_type,
+                    title=title,
+                    content=content,
+                    page_number=page_number,
+                    order=block_order,
+                    parent=parent,
+                    # Extraction provenance: which extractor produced this
+                    # block and when, for the review queue and audits.
+                    metadata={
+                        "extractor": "pypdf-heading-v1",
+                        "extracted_at": extracted_at,
+                    },
                 )
+                section.save()
+                keep_ids.append(section.pk)
+                created.append(section)
+                resolved[item["key"]] = section
             if keep_ids:
                 document.sections.exclude(pk__in=keep_ids).delete()
             else:
                 document.sections.all().delete()
             if created:
-                CurriculumSection.objects.bulk_create(created)
                 # Index new sections for AI retrieval (no-op without a key).
                 ai.embed_sections(created)
             document.page_count = len(reader.pages)
@@ -459,26 +672,6 @@ def resource_citations(chunks):
     return "; ".join(citations)
 
 
-def _distribute_items(items, slot_count):
-    """Spread evidence across lesson slots without dropping any item."""
-    buckets = [[] for _ in range(slot_count)]
-    items = list(items or [])
-    total = len(items)
-    if not total or not slot_count:
-        return buckets
-    if total >= slot_count:
-        for index, item in enumerate(items):
-            bucket = min(index * slot_count // total, slot_count - 1)
-            buckets[bucket].append(item)
-    else:
-        # Fewer evidence blocks than lessons: every slot still receives the
-        # best available evidence, and the teacher gets a quality warning
-        # when outcomes repeat across rows.
-        for index, item in enumerate(items):
-            buckets[index % slot_count].append(item)
-    return buckets
-
-
 def scheme_slots(scheme):
     """Ordered teaching slots calculated from the calendar and lesson counts.
 
@@ -511,7 +704,269 @@ def _plan_key(lesson):
     return _slot_key(lesson["week_number"], lesson["lesson_sequence"])
 
 
+SUBJECT_VERBS = {
+    "mathematics": ("perform", "work out", "apply"),
+    "science": ("identify", "explain", "demonstrate"),
+    "language": ("identify", "use", "apply"),
+    "social": ("identify", "explain", "apply"),
+    "technical": ("identify", "demonstrate", "apply"),
+    "default": ("identify", "explain", "apply"),
+}
+
+PRACTICAL_SUBJECT_KEYS = (
+    "home", "science", "agricultur", "biology", "chemistry", "physics",
+    "technical", "health", "practical",
+)
+
+
+def _subject_family(name):
+    """Broad learning-area family used to phrase outcomes and activities."""
+    lowered = (name or "").lower()
+    if any(key in lowered for key in ("math", "algebra", "geometry")):
+        return "mathematics"
+    if any(
+        key in lowered
+        for key in ("english", "kiswahili", "language", "literacy", "fasihi", "insha")
+    ):
+        return "language"
+    if any(key in lowered for key in PRACTICAL_SUBJECT_KEYS):
+        return "science"
+    if any(
+        key in lowered
+        for key in ("social", "history", "geography", "civic", "cre", "ire", "hre")
+    ):
+        return "social"
+    if any(key in lowered for key in ("business", "computer", "ict")):
+        return "technical"
+    return "default"
+
+
+def _lower_first(text):
+    """Lower-case a topic for use inside a sentence without mangling names."""
+    text = (text or "").strip()
+    if not text:
+        return ""
+    words = text.split()
+    if text.isupper() or all(
+        word[:1].isupper() or not word[:1].isalpha() for word in words
+    ):
+        return text.lower()
+    return text[0].lower() + text[1:]
+
+
+def _clean_topic(title):
+    """'a. Food Nutrients' -> 'Food Nutrients' (printed topic name)."""
+    text = _normalise_line(title or "")
+    text = re.sub(r"^\(?[a-z0-9]+[.)]\s+", "", text)
+    return text.strip()
+
+
+def _lesson_stage(lesson_sequence):
+    """1 introduce -> 2 develop -> 3 apply -> 4 assess, repeated."""
+    try:
+        return ((int(lesson_sequence or 1) - 1) % 4) + 1
+    except (TypeError, ValueError):
+        return 1
+
+
+def _derive_outcomes(topic, subject_name, stage):
+    """Measurable outcomes for a lesson whose source has no outcome rows.
+
+    Only the approved topic name is used, so nothing about the curriculum is
+    invented; the verbs follow the learning area and the lesson's position
+    (introduce / develop / apply / assess).
+    """
+    verbs = SUBJECT_VERBS[_subject_family(subject_name)]
+    focus = _lower_first(topic) or "the lesson content"
+    first, second = {
+        1: (verbs[0], verbs[1]),
+        2: (verbs[1], verbs[2]),
+        3: (verbs[2], verbs[1]),
+        4: (verbs[2], verbs[0]),
+    }[stage]
+    return (
+        "By the end of the lesson, the learner should be able to:\n"
+        f"1. {first} {focus} in different situations,\n"
+        f"2. {second} {focus} in real-life situations,\n"
+        f"3. appreciate the importance of {focus} in day-to-day life."
+    )
+
+
+def _derive_activities(topic, body, subject_name, stage):
+    """Learner experiences that move the lesson from talk to application."""
+    focus = _lower_first(topic) or "the lesson content"
+    practical = _subject_family(subject_name) in {"science", "technical"}
+    has_procedure = bool(
+        re.search(r"(^|\n)\s*(\d+[.)]|step\s*\d|[-\u2022]\s)", body or "")
+    )
+    actions = []
+    if has_procedure:
+        actions.append(
+            f"follow the procedure for {focus} set out in the approved notes"
+        )
+    if stage == 1:
+        actions += [
+            f"discuss {focus} in pairs and record the key points",
+            f"identify examples of {focus} from the local environment",
+        ]
+    elif stage == 2:
+        actions += [
+            f"explain {focus} to peers using the notes, charts and realia",
+            f"practise {focus} in small groups while the teacher guides",
+        ]
+    elif stage == 3:
+        actions += [
+            f"carry out a guided activity on {focus} and record the results",
+            f"apply {focus} to a task set by the teacher",
+        ]
+    else:
+        actions += [
+            f"complete an assessment task on {focus}",
+            "discuss the answers in groups and correct misconceptions",
+        ]
+    if practical and stage in (2, 3):
+        actions.append("handle the materials safely and clean up after the activity")
+    lines = [f"- {action}," for action in actions[:-1]] + [f"- {actions[-1]}."]
+    return "The learner is guided to:\n" + "\n".join(lines)
+
+
+def _derive_inquiry(topic, body):
+    """Prefer real questions from the approved notes; else ask about the topic."""
+    questions = []
+    for match in re.findall(r"[^.?!\n]{5,160}\?", body or ""):
+        question = re.sub(r"^[\s\-\u2013\u2014\u2022\u25a0\u25aa\u25e6*\u2023]+", "", match)
+        question = question.strip()
+        if len(question.split()) < 3 or question in questions:
+            continue
+        questions.append(question)
+        if len(questions) == 2:
+            break
+    if questions:
+        return "\n".join(
+            f"{index}. {question}" for index, question in enumerate(questions, 1)
+        )
+    focus = _lower_first(topic) or "the lesson content"
+    return f"How do we apply {focus} in day-to-day life?"
+
+
+def _default_assessment(subject_name):
+    methods = ["Oral questions", "class activities", "written exercise", "homework"]
+    if _subject_family(subject_name) in {"science", "technical"}:
+        methods.insert(2, "practical assessment")
+    return ", ".join(methods) + "."
+
+
+def _topic_sections(sections):
+    """Teaching topics in the curriculum document's own order.
+
+    Sub-strands are the lesson topics; documents that only carry strands or
+    untyped notes fall back to those, and the document order (never retrieval
+    relevance) decides the teaching sequence.
+    """
+    topics = []
+    for section_types in (("sub_strand",), ("strand",), ("notes", "content")):
+        topics = [
+            section for section in sections if section.section_type in section_types
+        ]
+        if topics:
+            break
+    if not topics:
+        topics = list(sections)
+    return sorted(
+        topics, key=lambda section: (section.document_id, section.order, section.pk)
+    )
+
+
+def _topic_bank(related, key, topic):
+    return "\n".join(
+        section.content for section in related
+        if section.section_type == key and section.pk != topic.pk
+    ).strip()
+
+
+def _global_bank(typed, key, limit=2):
+    return "\n".join(
+        section.content for section in typed.get(key, [])[:limit]
+    ).strip()
+
+
+def _lesson_row(scheme, slot, topic, related, typed, citation):
+    """One scheme-of-work lesson built from one approved topic."""
+    subject_name = scheme.subject.name if scheme.subject_id else ""
+    stage = _lesson_stage(slot.get("lesson_sequence", 1))
+    title = _clean_topic(topic.title) if topic is not None else subject_name
+    body = ""
+    if topic is not None and (topic.content or "").strip() != (topic.title or "").strip():
+        body = topic.content or ""
+
+    strand_section = next(
+        (section for section in related if section.section_type == "strand"), None
+    )
+    if strand_section is None:
+        bank = typed.get("strand") or []
+        strand_section = bank[0] if bank else None
+    strand_title = _clean_topic(strand_section.title) if strand_section else ""
+    if not strand_title:
+        strand_title = title or subject_name
+
+    outcomes = _topic_bank(related, "outcome", topic) or _global_bank(typed, "outcome")
+    if not outcomes:
+        outcomes = _derive_outcomes(title, subject_name, stage)
+    inquiry = _topic_bank(related, "inquiry", topic) or _global_bank(typed, "inquiry")
+    if not inquiry:
+        inquiry = _derive_inquiry(title, body)
+    activities = (
+        _topic_bank(related, "activity", topic) or _global_bank(typed, "activity")
+    )
+    if not activities:
+        activities = _derive_activities(title, body, subject_name, stage)
+    resources = _topic_bank(related, "resource", topic) or _global_bank(typed, "resource")
+    assessment = (
+        _topic_bank(related, "assessment", topic) or _global_bank(typed, "assessment")
+    )
+    if not assessment:
+        assessment = _default_assessment(subject_name)
+
+    used_sections = [section for section in related if section is not None]
+    for key in (
+        "outcome", "inquiry", "activity", "resource", "assessment",
+        "competency", "value", "pci",
+    ):
+        if not any(section.section_type == key for section in used_sections):
+            bank = typed.get(key) or []
+            if bank:
+                used_sections.append(bank[0])
+    source_ids = list(dict.fromkeys(section.pk for section in used_sections))
+    week = slot.get("week")
+    return {
+        "week_number": week.number if week is not None else 0,
+        "lesson_sequence": slot["lesson_sequence"],
+        "strand": strand_title,
+        "sub_strand": title,
+        "learning_outcomes": outcomes,
+        "key_inquiry": inquiry,
+        "activities": activities,
+        "resources": resources,
+        "reference": citation,
+        "assessment": assessment,
+        "reflection": "",
+        "competencies": (
+            _topic_bank(related, "competency", topic)
+            or _global_bank(typed, "competency")
+        ),
+        "values": _topic_bank(related, "value", topic) or _global_bank(typed, "value"),
+        "pcis": _topic_bank(related, "pci", topic) or _global_bank(typed, "pci"),
+        "source_section_ids": source_ids,
+    }
+
+
 def _lesson_evidence(scheme, slots):
+    """Approved topic + citations behind every teaching slot.
+
+    Topics follow the curriculum document's teaching order, and each slot
+    carries one approved book excerpt (round-robin across books) so every
+    lesson has a real, traceable citation and no single book dominates.
+    """
     sections = retrieve_sections(
         scheme.grade, scheme.subject.name, limit=max(60, len(slots) * 6),
         school=scheme.school,
@@ -524,21 +979,28 @@ def _lesson_evidence(scheme, slots):
     chunks = retrieve_resource_chunks(
         scheme.grade, scheme.subject.name, limit=max(120, len(slots) * 4),
     )
-    section_buckets = _distribute_items(sections, len(slots))
-    chunk_buckets = _distribute_items(chunks, len(slots))
-    if chunks:
-        # With fewer book chunks than lesson slots, reuse the approved excerpts
-        # round-robin so every lesson still carries a real, traceable citation.
-        for index, bucket in enumerate(chunk_buckets):
-            if not bucket:
-                chunk_buckets[index] = [chunks[index % len(chunks)]]
+    topics = _topic_sections(sections)
+    typed = {}
+    for section in sections:
+        typed.setdefault(section.section_type, []).append(section)
+    by_pk = {section.pk: section for section in sections}
     evidence = []
-    for slot, slot_sections, slot_chunks in zip(
-        slots, section_buckets, chunk_buckets
-    ):
+    for index, slot in enumerate(slots):
+        topic = topics[index % len(topics)]
+        related = [topic]
+        parent = by_pk.get(topic.parent_id) if topic.parent_id else None
+        if parent is not None:
+            related.append(parent)
+        related.extend(
+            section for section in sections
+            if section.parent_id == topic.pk and section.pk != topic.pk
+        )
+        slot_chunks = [chunks[index % len(chunks)]] if chunks else []
         evidence.append({
             "slot": slot,
-            "sections": slot_sections,
+            "topic": topic,
+            "sections": related,
+            "typed": typed,
             "chunks": slot_chunks,
             "citation": resource_citations(slot_chunks),
         })
@@ -548,95 +1010,18 @@ def _lesson_evidence(scheme, slots):
 def _fallback_plan(scheme, evidence):
     """Deterministic lesson rows from approved evidence.
 
-    Evidence is distributed across slots, but each row may still fall back to
-    a different approved section of the same document for a missing field
-    (for example a slot that received an activity but no outcome section).
-    That keeps every generated lesson complete without inventing curriculum
-    facts or citations.
+    Every teaching slot becomes a complete lesson: the topic comes from the
+    approved curriculum, typed outcome/activity/assessment sections are used
+    when the document supplies them, and otherwise the lesson is phrased from
+    the topic itself. Reflections are always left for the teacher.
     """
-    all_sections = []
-    for item in evidence:
-        all_sections.extend(item["sections"])
-    global_typed = {}
-    for section in all_sections:
-        global_typed.setdefault(section.section_type, []).append(section)
-
-    def bank_content(bank, key):
-        return "\n".join(
-            section.content for section in bank.get(key, [])
-        ).strip()
-
-    lessons = []
-    for item in evidence:
-        slot = item["slot"]
-        sections = item["sections"]
-        typed = {}
-        for section in sections:
-            typed.setdefault(section.section_type, []).append(section)
-
-        def content(key):
-            return bank_content(typed, key) or bank_content(global_typed, key)
-
-        strand = bank_content(typed, "strand") or bank_content(
-            global_typed, "strand"
+    return [
+        _lesson_row(
+            scheme, item["slot"], item["topic"], item["sections"],
+            item["typed"], item["citation"],
         )
-        # Titles are the human-readable strand names; content is the fallback
-        # for documents that only carry the structured text.
-        strand_title = next(
-            (section.title for section in typed.get("strand", [])), ""
-        ) or next(
-            (section.title for section in global_typed.get("strand", [])), ""
-        )
-        sub_strand = bank_content(typed, "sub_strand") or bank_content(
-            global_typed, "sub_strand"
-        )
-        sub_strand_title = next(
-            (section.title for section in typed.get("sub_strand", [])), ""
-        ) or next(
-            (section.title for section in global_typed.get("sub_strand", [])), ""
-        )
-        topic = (
-            sub_strand_title or sub_strand
-            or (sections[0].title if sections else "")
-            or (all_sections[0].title if all_sections else scheme.subject.name)
-        )
-        outcomes = content("outcome") or content("content")
-        if not outcomes and all_sections:
-            outcomes = all_sections[0].content
-        activities = content("activity") or (
-            f"Learners explore {topic} through guided discussion and practice."
-            if topic else ""
-        )
-        citation = item["citation"]
-        materials = content("resource")
-        if citation and citation not in materials:
-            materials = "\n".join(part for part in (materials, citation) if part)
-        source_ids = [section.pk for section in sections]
-        for key in ("outcome", "activity", "inquiry", "assessment", "resource"):
-            if not typed.get(key) and global_typed.get(key):
-                source_ids.append(global_typed[key][0].pk)
-        lessons.append({
-            "week_number": slot["week"].number,
-            "lesson_sequence": slot["lesson_sequence"],
-            "strand": strand_title or strand or topic or scheme.subject.name,
-            "sub_strand": sub_strand_title or sub_strand or topic,
-            "learning_outcomes": outcomes,
-            "key_inquiry": content("inquiry") or (
-                f"What should learners understand about {topic}?" if topic else ""
-            ),
-            "activities": activities,
-            "resources": materials or content("reference"),
-            "reference": citation or content("reference"),
-            "assessment": content("assessment") or (
-                "Observation, oral questioning and a written exercise."
-            ),
-            "reflection": "",
-            "competencies": content("competency"),
-            "values": content("value"),
-            "pcis": content("pci"),
-            "source_section_ids": list(dict.fromkeys(source_ids)),
-        })
-    return lessons
+        for item in evidence
+    ]
 
 
 def build_scheme_plan(scheme, user=None, week_number=None):
@@ -1092,9 +1477,11 @@ def scheme_docx(scheme, tsc_number=""):
     from docx.oxml.ns import qn
     from docx.shared import Cm, Pt, RGBColor
 
+    from docx.enum.section import WD_ORIENT
+
     document = Document()
     section = document.sections[0]
-    section.orient_landscape = True
+    section.orientation = WD_ORIENT.LANDSCAPE
     section.page_width, section.page_height = section.page_height, section.page_width
     section.left_margin = section.right_margin = Cm(1.27)
 
@@ -1158,7 +1545,9 @@ def scheme_docx(scheme, tsc_number=""):
         "Learning Experiences", "Learning Resources",
         "Assessment Methods", "Reflection",
     )
-    widths = [1.0, 1.0, 3.0, 3.0, 4.4, 3.2, 4.3, 3.4, 2.4, 1.4]
+    # Proportions mirror the printed KICD grid: the outcome, experience and
+    # resource columns carry the text, Wk/LSN/Reflection only need a number.
+    widths = [0.9, 0.9, 2.8, 2.5, 4.1, 2.9, 4.2, 4.6, 2.5, 1.8]
     header_row = grid.rows[0]
     tr_pr = header_row._tr.get_or_add_trPr()
     repeat_header = OxmlElement("w:tblHeader")
@@ -1506,47 +1895,47 @@ def regenerate_scheme_entry(entry, user=None):
             "No approved curriculum content matches this grade yet. "
             "Upload, review and approve curriculum sections first."
         )
-    # Prefer outcome/activity sections around the entry's current strand when
-    # it is already set, else the first strand in the approved content.
-    focus = (entry.strand or "").strip().lower()
-    if focus:
-        matching = [
-            s for s in sections
-            if focus in (s.title or "").lower() or focus in (s.content or "").lower()
-        ]
-        sections = matching or sections
+    # Rebuild this one row from the topic it already teaches, keeping the
+    # same strand/sub-strand position and the lesson's stage in the term.
+    topics = _topic_sections(sections)
+    focus = (entry.sub_strand or entry.strand or "").strip().lower()
+    topic = next(
+        (item for item in topics
+         if focus and _clean_topic(item.title).lower() == focus),
+        None,
+    ) or next(
+        (item for item in topics
+         if focus and focus in _clean_topic(item.title).lower()),
+        topics[0],
+    )
+    by_pk = {section.pk: section for section in sections}
+    related = [topic]
+    parent = by_pk.get(topic.parent_id) if topic.parent_id else None
+    if parent is not None:
+        related.append(parent)
+    related.extend(
+        section for section in sections
+        if section.parent_id == topic.pk and section.pk != topic.pk
+    )
     typed = {}
-    for section in sections[:25]:
+    for section in sections:
         typed.setdefault(section.section_type, []).append(section)
-
-    def content(key):
-        return "\n".join(item.content for item in typed.get(key, []))[:4000]
-
-    entry.learning_outcomes = content("outcome") or content("content") or entry.learning_outcomes
-    entry.competencies = content("competency") or entry.competencies
-    entry.values = content("value") or entry.values
-    entry.pcis = content("pci") or entry.pcis
-    entry.activities = content("activity") or entry.activities
-    entry.resources = content("resource") or entry.resources
-    entry.assessment = content("assessment") or entry.assessment
     chunks = retrieve_resource_chunks(
         scheme.grade, scheme.subject.name, limit=24
     )
-    if focus:
-        matching_chunks = [
-            chunk for chunk in chunks
-            if focus in (chunk.title or "").lower()
-            or focus in (chunk.content or "").lower()
-        ]
-        chunks = matching_chunks or chunks[:8]
-    citation = resource_citations(chunks)
-    if citation:
-        entry.reference = citation
-        if citation not in (entry.resources or ""):
-            entry.resources = "\n".join(
-                part for part in (entry.resources, citation) if part
-            )
-    entry.source_sections.set(sections[:25])
+    lesson = _lesson_row(
+        scheme,
+        {"week": entry.week, "lesson_sequence": entry.lesson_sequence},
+        topic, related, typed, resource_citations(chunks),
+    )
+    for field in (
+        "strand", "sub_strand", "learning_outcomes", "key_inquiry",
+        "activities", "resources", "reference", "assessment",
+        "competencies", "values", "pcis",
+    ):
+        setattr(entry, field, lesson[field])
+    entry.reflection = entry.reflection or ""
+    entry.source_sections.set(lesson["source_section_ids"])
     entry.manually_edited = True
     entry.save()
     return entry

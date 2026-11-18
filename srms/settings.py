@@ -141,11 +141,14 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Resolves the real visitor IP from Cloudflare / Railway proxy headers.
     'srms.middleware.CloudflareRealIPMiddleware',
-    # Serves collected static files with compression + far-future cache headers.
-    'whitenoise.middleware.WhiteNoiseMiddleware',
     # Compresses HTML/CSS/JS on the fly (typically 70-80% smaller responses),
     # the single biggest perceived-speed win on slow/mobile connections.
+    # It must sit *before* WhiteNoise: WhiteNoise answers static requests
+    # without calling get_response, so a later GZipMiddleware never sees
+    # (and never compresses) CSS/JS payloads.
     'django.middleware.gzip.GZipMiddleware',
+    # Serves collected static files with far-future cache headers.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',   # required
     'django.middleware.common.CommonMiddleware',
     # ETag / Last-Modified support: repeat visits and static assets are
