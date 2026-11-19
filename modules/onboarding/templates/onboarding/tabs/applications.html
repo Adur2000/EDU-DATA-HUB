@@ -5,7 +5,7 @@
   <table class="ob-table">
     <thead>
       <tr><th>Reference</th><th>Client</th><th>Country</th><th>Plan</th>
-          <th>Status</th><th>Progress</th><th>Updated</th></tr>
+          <th>Status</th><th>Progress</th><th>Updated</th><th>Actions</th></tr>
     </thead>
     <tbody>
     {% for c in page.object_list %}
@@ -18,6 +18,10 @@
         <td><span class="ob-pill {{ c.status }}">{{ c.get_status_display }}</span></td>
         <td>{{ c.progress }}%</td>
         <td>{{ c.updated_at|naturaltime }}</td>
+        <td style="white-space:nowrap;">
+          <a class="ob-btn ghost" href="{% url 'onboarding:application_detail' c.pk %}?section=documents">Open</a>
+          <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' c.pk %}">⬇ PDF</a>
+        </td>
       </tr>
     {% endfor %}
     </tbody>

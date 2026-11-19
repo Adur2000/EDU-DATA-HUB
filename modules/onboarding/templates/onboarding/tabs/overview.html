@@ -44,7 +44,7 @@
       <h3>Recently sent agreements <small><a href="?tab=agreements">All documents →</a></small></h3>
       {% if recent_sent %}
       <table class="ob-table">
-        <thead><tr><th>Document</th><th>Client</th><th>Status</th><th>Sent</th></tr></thead>
+        <thead><tr><th>Document</th><th>Client</th><th>Status</th><th>Sent</th><th></th></tr></thead>
         <tbody>
         {% for d in recent_sent %}
           <tr>
@@ -53,6 +53,7 @@
             <td>{{ d.case.legal_name }}</td>
             <td><span class="ob-pill {{ d.status }}">{{ d.get_status_display }}</span></td>
             <td>{{ d.sent_at|naturaltime }}</td>
+            <td><a class="ob-btn ghost" href="{% url 'onboarding:document_pdf' d.case.pk d.pk %}">⬇ PDF</a></td>
           </tr>
         {% endfor %}
         </tbody>

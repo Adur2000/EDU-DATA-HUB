@@ -371,9 +371,12 @@ def application_detail(request, pk):
 
 
 def _missing_for_case(case):
-    from .documents import build_context, missing_placeholders
+    from .documents import RUNTIME_PLACEHOLDERS, build_context, missing_placeholders
 
     context = build_context(case)
+    # Tables, hashes and signature evidence are produced by the renderer, not
+    # typed in by the user — never list them as fields to complete.
+    context.update({name: "table" for name in RUNTIME_PLACEHOLDERS})
     template = DocumentTemplate.objects.filter(status="published").first()
     if template is None:
         return ["No published legal template"]

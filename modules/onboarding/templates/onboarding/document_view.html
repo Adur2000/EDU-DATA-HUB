@@ -24,6 +24,9 @@
 
 <div class="ob-actions" style="margin-bottom:12px;">
   <a class="ob-btn primary" href="{% url 'onboarding:document_pdf' case.pk document.pk %}">⬇ Download PDF</a>
+  {% if 'send' in ob_rights and document.status == 'draft' %}
+    <a class="ob-btn gold" href="{% url 'onboarding:application_detail' case.pk %}?section=documents#send-documents">✉️ Send to client</a>
+  {% endif %}
   <a class="ob-btn ghost" href="{% url 'onboarding:application_detail' case.pk %}?section=documents">← Back to case</a>
   {% if document.signed_file %}
     <a class="ob-btn ghost" href="{% url 'onboarding:signed_file_download' case.pk document.pk %}">Signed copy</a>

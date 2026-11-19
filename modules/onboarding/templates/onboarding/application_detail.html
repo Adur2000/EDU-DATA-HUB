@@ -24,7 +24,10 @@
       <button class="ob-btn" type="submit">✉️ Send onboarding invitation</button>
     </form>
   {% endif %}
-  <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' case.pk %}">⬇ Contract pack (PDF)</a>
+  <a class="ob-btn primary" href="{% url 'onboarding:pack_pdf' case.pk %}">⬇ Download all documents (PDF)</a>
+  {% if documents and 'send' in ob_rights %}
+    <a class="ob-btn gold" href="#send-documents">✉️ Send documents to client</a>
+  {% endif %}
   <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' case.pk %}?executed=1">⬇ Executed pack</a>
   {% if portal_token and token_valid %}
     <a class="ob-btn ghost" href="{% url 'onboarding:client_portal' portal_token %}" target="_blank" rel="noopener">🔗 Client portal</a>
@@ -57,7 +60,12 @@
 {% if section == 'documents' %}
 <div class="ob-grid2">
   <div class="ob-card">
-    <h3>Generated documents <small>{{ documents|length }}</small></h3>
+    <h3>Generated documents <small>{{ documents|length }}</small>
+      <span style="display:flex;gap:6px;font-weight:500;">
+        <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' case.pk %}">⬇ All (PDF)</a>
+        {% if documents and 'send' in ob_rights %}<a class="ob-btn ghost" href="#send-documents">✉️ Send</a>{% endif %}
+      </span>
+    </h3>
     <table class="ob-table">
       <thead><tr><th>Document</th><th>Ver</th><th>Status</th><th>Generated</th><th></th></tr></thead>
       <tbody>
@@ -76,7 +84,9 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="5"><div class="ob-empty">No documents generated yet.</div></td></tr>
+        <tr><td colspan="5"><div class="ob-empty">No documents generated yet.
+          {% if 'prepare' in ob_rights %}<br>Pick the document types below and press “Generate selected”.{% endif %}
+        </div></td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -99,10 +109,21 @@
         </div>
         <button class="ob-btn primary" type="submit" style="margin-top:10px;">Generate selected</button>
       </form>
+      {% if not templates_available %}
+        <div class="ob-warn" style="margin-top:10px;">
+          No legal template is published yet, so generation will refuse to run.
+          <a href="{% url 'onboarding:dashboard' %}?tab=templates">Publish a template first →</a>
+        </div>
+      {% endif %}
     </div>
+    {% endif %}
 
-    <div class="ob-card" style="margin-bottom:14px;">
-      <h3>Email documents</h3>
+    {% if 'send' in ob_rights %}
+    <div class="ob-card" id="send-documents" style="margin-bottom:14px;">
+      <h3>Send documents to client <small>emailed as PDF attachments</small></h3>
+      {% if not documents %}
+        <div class="ob-empty">Generate the documents first — there is nothing to send yet.</div>
+      {% else %}
       <form method="post" action="{% url 'onboarding:document_send' case.pk %}">
         {% csrf_token %}
         <label style="font-size:11px;color:#64748b;">Documents</label>
@@ -119,8 +140,9 @@
                style="width:100%;padding:8px;border-radius:9px;border:1px solid #d7e0ea;background:#ffffff;color:#334155;margin-bottom:8px;">
         <label style="font-size:11px;color:#64748b;">Message (leave blank for the template)</label>
         <textarea name="body" rows="4" style="width:100%;padding:8px;border-radius:9px;border:1px solid #d7e0ea;background:#ffffff;color:#334155;"></textarea>
-        <button class="ob-btn primary" type="submit" style="margin-top:10px;">Send to client</button>
+        <button class="ob-btn primary" type="submit" style="margin-top:10px;">✉️ Send to client</button>
       </form>
+      {% endif %}
     </div>
     {% endif %}
 

@@ -34,7 +34,12 @@
         <td>v{{ d.version }}</td>
         <td><span class="ob-pill {{ d.status }}">{{ d.get_status_display }}</span></td>
         <td>{{ d.generated_at|naturaltime }}</td>
-        <td><a class="ob-btn ghost" href="{% url 'onboarding:document_pdf' d.case.pk d.pk %}">⬇ PDF</a></td>
+        <td style="white-space:nowrap;">
+          <a class="ob-btn ghost" href="{% url 'onboarding:document_pdf' d.case.pk d.pk %}">⬇ PDF</a>
+          {% if 'send' in ob_rights and d.status == 'draft' %}
+            <a class="ob-btn ghost" href="{% url 'onboarding:application_detail' d.case.pk %}?section=documents#send-documents">✉️ Send</a>
+          {% endif %}
+        </td>
       </tr>
     {% endfor %}
     </tbody>

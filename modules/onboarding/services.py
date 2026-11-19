@@ -12,6 +12,7 @@ from results.models import School, SchoolSubscription
 from .documents import (
     DEFAULT_PROCESSING_ACTIVITIES,
     PLACEHOLDER_RE,
+    RUNTIME_PLACEHOLDERS,
     build_context,
     document_pdf_bytes,
     missing_placeholders,
@@ -369,16 +370,7 @@ def generate_documents(case, doc_types, actor=None, *, override_body=None):
         context = build_context(case)
         # table placeholders are supplied with empty values here only so the
         # placeholder check can pass; the real tables are added on render.
-        context.update({
-            "dpa_schedule_table": "table", "subprocessor_table": "table",
-            "document_title": "table", "document_reference": "table",
-            "document_version": "table", "document_hash": "table",
-            "authority_confirmed": "table", "signature_method": "table",
-            "signed_at": "table", "signature_timezone": "table",
-            "signature_evidence": "table", "document_status": "table",
-            "provider_countersignature": "table", "final_execution_date": "table",
-            "signature_audit_table": "table",
-        })
+        context.update({name: "table" for name in RUNTIME_PLACEHOLDERS})
         missing = missing_placeholders(body_source, context)
         if missing:
             raise GenerationError(

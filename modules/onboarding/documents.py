@@ -17,6 +17,17 @@ from .models import DOC_TYPES, OnboardingSettings
 
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 
+#: Filled by the renderer at generation time (tables, signature evidence,
+#: document metadata). They are never client data, so they must not be
+#: reported as "missing fields" to the user.
+RUNTIME_PLACEHOLDERS = {
+    "dpa_schedule_table", "subprocessor_table", "document_title",
+    "document_reference", "document_version", "document_hash",
+    "authority_confirmed", "signature_method", "signed_at",
+    "signature_timezone", "signature_evidence", "document_status",
+    "provider_countersignature", "final_execution_date", "signature_audit_table",
+}
+
 #: Placeholders offered in the template editor toolbar.
 PLACEHOLDER_NAMES = [
     "school_name", "school_trading_name", "school_registration_number",
