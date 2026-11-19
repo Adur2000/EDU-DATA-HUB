@@ -6,7 +6,7 @@
     <tbody>
     {% for c in pending_approvals %}
       <tr>
-        <td><b>{{ c.legal_name }}</b><br><small style="color:#8ea0bd;">{{ c.reference }}</small></td>
+        <td><b>{{ c.legal_name }}</b><br><small style="color:#64748b;">{{ c.reference }}</small></td>
         <td><span class="ob-pill {{ c.status }}">{{ c.get_status_display }}</span></td>
         <td>{{ c.documents.all|length }} document(s)</td>
         <td>{{ c.updated_at|naturaltime }}</td>
@@ -24,7 +24,7 @@
     <tbody>
     {% for d in signed_docs %}
       <tr>
-        <td>{{ d.title }} <small style="color:#8ea0bd;">v{{ d.version }}</small></td>
+        <td>{{ d.title }} <small style="color:#64748b;">v{{ d.version }}</small></td>
         <td>{{ d.case.legal_name }}</td>
         <td>{{ d.signed_uploaded_at|naturaltime }}</td>
         <td><a class="ob-btn ghost" href="{% url 'onboarding:document_view' d.case.pk d.pk %}">Review</a></td>

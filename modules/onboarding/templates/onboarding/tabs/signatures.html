@@ -16,10 +16,10 @@
         <td><a href="{% url 'onboarding:document_view' s.document.case.pk s.document.pk %}">{{ s.document.title }}</a></td>
         <td>{{ s.document.case.legal_name }}</td>
         <td>{{ s.get_signer_type_display }}</td>
-        <td>{{ s.name }}{% if s.designation %}<br><small style="color:#8ea0bd;">{{ s.designation }}</small>{% endif %}</td>
+        <td>{{ s.name }}{% if s.designation %}<br><small style="color:#64748b;">{{ s.designation }}</small>{% endif %}</td>
         <td>{{ s.get_method_display }}</td>
         <td>{% if s.authority_confirmed %}✅{% else %}—{% endif %}</td>
-        <td><small style="color:#8ea0bd;">{{ s.document_hash|slice:":12" }}…</small></td>
+        <td><small style="color:#64748b;">{{ s.document_hash|slice:":12" }}…</small></td>
       </tr>
     {% empty %}<tr><td colspan="8"><div class="ob-empty">No signatures recorded yet.</div></td></tr>{% endfor %}
     </tbody>
@@ -29,9 +29,9 @@
 <div class="ob-card">
   <h3>Executed agreements <small>download the final pack</small></h3>
   {% for c in executed_cases %}
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #1e2a44;font-size:12px;">
-      <div><a href="{% url 'onboarding:application_detail' c.pk %}" style="color:#93c5fd;">{{ c.legal_name }}</a>
-        <small style="color:#8ea0bd;"> · executed {{ c.executed_at|date:"d M Y" }}</small></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #e2e8f0;font-size:12px;">
+      <div><a href="{% url 'onboarding:application_detail' c.pk %}" style="color:#0f766e;">{{ c.legal_name }}</a>
+        <small style="color:#64748b;"> · executed {{ c.executed_at|date:"d M Y" }}</small></div>
       <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' c.pk %}?executed=1">⬇ Executed pack</a>
     </div>
   {% empty %}<div class="ob-empty">No agreements executed yet.</div>{% endfor %}

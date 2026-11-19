@@ -2,17 +2,17 @@
 <div class="ob-card">
   <h3>Implementation projects <small>{{ open_tasks }} open task(s)</small></h3>
   {% for p in projects %}
-    <div style="border:1px solid #1e2a44;border-radius:12px;padding:12px;margin-bottom:12px;background:#0d1526;">
+    <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:12px;background:#f1f5f9;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div>
           <a href="{% url 'onboarding:application_detail' p.case.pk %}?section=implementation"
-             style="color:#93c5fd;font-weight:700;">{{ p.case.legal_name }}</a>
-          <small style="color:#8ea0bd;"> · {{ p.case.reference }}</small>
+             style="color:#0f766e;font-weight:700;">{{ p.case.legal_name }}</a>
+          <small style="color:#64748b;"> · {{ p.case.reference }}</small>
         </div>
-        <div style="font-size:12px;color:#cbd5e1;">{{ p.percent }}% complete</div>
+        <div style="font-size:12px;color:#475569;">{{ p.percent }}% complete</div>
       </div>
-      <div class="bar" style="height:7px;background:#0d1526;border-radius:999px;overflow:hidden;margin:8px 0 10px;">
-        <span style="display:block;height:100%;width:{{ p.percent }}%;background:linear-gradient(90deg,#4c8dff,#155eef);"></span>
+      <div class="bar" style="height:7px;background:#f1f5f9;border-radius:999px;overflow:hidden;margin:8px 0 10px;">
+        <span style="display:block;height:100%;width:{{ p.percent }}%;background:linear-gradient(90deg,#0f766e,#0f766e);"></span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         {% for t in p.tasks.all %}

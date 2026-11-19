@@ -11,8 +11,8 @@
     {% for c in page.object_list %}
       <tr>
         <td><a href="{% url 'onboarding:application_detail' c.pk %}">{{ c.reference }}</a></td>
-        <td><b>{{ c.legal_name }}</b>{% if c.trading_name %}<br><small style="color:#8ea0bd;">{{ c.trading_name }}</small>{% endif %}
-            {% if c.school %}<br><small style="color:#8ea0bd;">school: {{ c.school.name }}</small>{% endif %}</td>
+        <td><b>{{ c.legal_name }}</b>{% if c.trading_name %}<br><small style="color:#64748b;">{{ c.trading_name }}</small>{% endif %}
+            {% if c.school %}<br><small style="color:#64748b;">school: {{ c.school.name }}</small>{% endif %}</td>
         <td>{{ c.country }}</td>
         <td>{{ c.plan.name|default:"—" }}</td>
         <td><span class="ob-pill {{ c.status }}">{{ c.get_status_display }}</span></td>
@@ -27,7 +27,7 @@
     {% if page.has_previous %}
       <a class="ob-btn ghost" href="?tab=applications&page={{ page.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}">← Previous</a>
     {% endif %}
-    <span style="font-size:11.5px;color:#8ea0bd;">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    <span style="font-size:11.5px;color:#64748b;">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
     {% if page.has_next %}
       <a class="ob-btn ghost" href="?tab=applications&page={{ page.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}">Next →</a>
     {% endif %}
