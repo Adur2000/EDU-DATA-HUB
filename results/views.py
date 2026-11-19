@@ -75,7 +75,7 @@ from .models import Message, Notification
 from .models import LearningMaterial
 from .forms import LearningMaterialForm
 from datetime import date
-from .decorators import subscription_required
+from .decorators import subscription_required, control_tower_required
 from results.utils.reports import generate_school_report
 from .models import Revenue
 from django.db.models import Sum
@@ -1936,7 +1936,7 @@ from .models import Message, Notification
 from .models import LearningMaterial
 from .forms import LearningMaterialForm
 from datetime import date
-from .decorators import subscription_required
+from .decorators import subscription_required, control_tower_required
 from results.utils.reports import generate_school_report
 from .models import Revenue
 from django.db.models import Sum
@@ -3979,7 +3979,14 @@ def dashboard(request):
 
         # Superusers opening /school-admin/dashboard/ explicitly get the
         # school-admin view (their Control Tower stays on /ceo-dashboard/).
-        school = user.school or School.objects.first()
+        # A school user with no tenant school must never fall back to the
+        # first school in the system: that silently showed another school's
+        # students, staff, fees and attendance.
+        school = user.school
+        if school is None and user.is_superuser:
+            school = School.objects.order_by("name").first()
+        if school is None:
+            return redirect("no_school")
 
         # Standalone tuition centres run inside the Tuition Room — the full
         # School Admin Dashboard is not part of their product (spec §11).
@@ -5541,7 +5548,8 @@ from django.db.models import F
 
 @login_required
 def fee_report(request):
-    if request.user.role == "ceo" or request.user.is_superuser:
+    is_control = request.user.role == "ceo" or request.user.is_superuser
+    if is_control:
         students = Student.objects.select_related("school").all().order_by("name")
     else:
         students = Student.objects.filter(school=request.user.school).order_by("name")
@@ -5566,7 +5574,12 @@ def fee_report(request):
         "student_id": student_id,
         "student_name": student_name,
         "school_id": school_id,
-        "schools": School.objects.all(),
+        # A school user sees only its own school in the filter; the platform
+        # directory of school names belongs to Control Tower.
+        "schools": (
+            School.objects.all() if is_control
+            else School.objects.filter(pk=request.user.school_id)
+        ),
     }
     return render(request, "results/fee_report.html", context)
 
@@ -5626,7 +5639,8 @@ def exam_history(request):
         streams  = Stream.objects.filter(school=school).order_by("name")
         exams    = Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
         subjects = Subject.objects.filter(school=school).order_by("name")
-        schools  = School.objects.all().order_by("name")
+        # Never hand a tenant the platform-wide school list.
+        schools  = School.objects.filter(pk=school.pk).order_by("name") if school else School.objects.none()
 
     # ── Filters ────────────────────────────────────────────────────────────
     student_name = request.GET.get("student_name", "").strip()
@@ -5756,7 +5770,10 @@ def exam_history(request):
         "subject_id":   subject_id,
         "school_id":    school_id,
         # dropdowns
-        "terms":    Term.objects.all().order_by("name"),
+        "terms": (
+            Term.objects.all() if is_ceo
+            else Term.objects.filter(school=school)
+        ).order_by("name"),
         "schools":  schools,
         "classes":  classes,
         "streams":  streams,
@@ -5773,7 +5790,8 @@ def teacher_history(request):
     from django.core.paginator import Paginator
 
     # CEO or superuser sees all schools; everyone else is tenant-locked
-    if request.user.role == "ceo" or request.user.is_superuser:
+    is_control = request.user.role == "ceo" or request.user.is_superuser
+    if is_control:
         teacher_records = Teacher.objects.select_related("school").all().order_by("full_name")
     else:
         teacher_records = Teacher.objects.filter(school=request.user.school).order_by("full_name")
@@ -5813,7 +5831,10 @@ def teacher_history(request):
         "teacher_name": teacher_name,
         "school_id": school_id,
         "status": status,
-        "schools": School.objects.all(),
+        "schools": (
+            School.objects.all() if is_control
+            else School.objects.filter(pk=request.user.school_id)
+        ),
     }
     return render(request, "results/teacher_history.html", context)
 
@@ -7413,6 +7434,8 @@ def admin_attendance_report(request):
     return render(request, "results/admin_attendance_report.html", context)
 
 
+@login_required
+@control_tower_required
 def ceo_send_message(request):
     # implement your logic here
     return render(request, "results/ceo_send_message.html")
@@ -7607,7 +7630,20 @@ def teacher_materials(request):
 @login_required
 def school_dashboard(request, school_id):
 
-    school = School.objects.get(id=school_id)
+    # Tenant isolation: only Control Tower may open another school's
+    # dashboard. A school account is pinned to its own school, and an
+    # account without one gets a 404 rather than the first school's data.
+    user = request.user
+    is_control = bool(
+        user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
+    )
+    if is_control:
+        school = get_object_or_404(School, id=school_id)
+    else:
+        school = get_object_or_404(
+            School.objects.filter(pk=getattr(user, "school_id", None)),
+            id=school_id,
+        )
 
     teachers = Teacher.objects.filter(school=school)
     students = Student.objects.filter(school=school)
@@ -8857,9 +8893,10 @@ def ceo_executive_pdf(request):
     response["Cache-Control"] = "no-store"
     return response
 @login_required
+@control_tower_required
 def suspend_school(request, school_id):
 
-    school = School.objects.get(id=school_id)
+    school = get_object_or_404(School, id=school_id)
 
     control, created = SchoolControl.objects.get_or_create(school=school)
     control.is_suspended = True
@@ -8885,9 +8922,10 @@ def suspend_school(request, school_id):
 
     return redirect("ceo_dashboard")
 @login_required
+@control_tower_required
 def activate_school(request, school_id):
 
-    school = School.objects.get(id=school_id)
+    school = get_object_or_404(School, id=school_id)
 
     control, created = SchoolControl.objects.get_or_create(school=school)
     control.is_suspended = False
@@ -9006,6 +9044,7 @@ def add_school(request):
 
 
 @login_required
+@control_tower_required
 def school_feature_access(request, school_id):
     school = get_object_or_404(School, id=school_id)
     access, created = SchoolFeatureAccess.objects.get_or_create(school=school)
@@ -9200,13 +9239,17 @@ def add_user(request):
     })
 
 @login_required
+@control_tower_required
 def user_list(request):
-    users = User.objects.all() 
+    # Platform-wide account directory: Control Tower only. A school admin's
+    # own users live under Account Management (already school-scoped).
+    users = User.objects.all()
     return render(request, "results/user_list.html", {"users": users})
 
 
 
 @login_required
+@control_tower_required
 def edit_user(request, user_id):
     user = get_object_or_404(User, id=user_id)
     if request.method == "POST":
@@ -9219,6 +9262,7 @@ def edit_user(request, user_id):
     return render(request, "results/edit_user.html", {"form": form, "user": user})
 
 @login_required
+@control_tower_required
 def delete_user(request, user_id):
     user = get_object_or_404(User, id=user_id)
     if request.method == "POST":
@@ -9227,7 +9271,10 @@ def delete_user(request, user_id):
     return render(request, "results/delete_user.html", {"user": user})
 
 
+@login_required
+@control_tower_required
 def overview(request):
+    # Platform-wide totals: never expose them to a school tenant.
     total_schools = School.objects.count()
     total_students = Student.objects.count()
     total_teachers = Teacher.objects.count()

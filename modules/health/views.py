@@ -44,6 +44,32 @@ def _scoped_student(pk, school):
     return get_object_or_404(Student, pk=pk)
 
 
+def _school_object(request, model, pk):
+    """Fetch a record that carries its own ``school`` FK.
+
+    A school account can never read or mutate another tenant's record by
+    guessing its primary key; Control Tower (school is None) can reach any.
+    """
+    school = get_school(request)
+    qs = model.objects.all()
+    if school is not None:
+        qs = qs.filter(school=school)
+    return get_object_or_404(qs, pk=pk)
+
+
+def _passport(request, pk):
+    return _school_object(request, HealthPassport, pk)
+
+
+def _passport_child(request, model, pk):
+    """Fetch a passport child record (allergy, condition, …) by its parent."""
+    school = get_school(request)
+    qs = model.objects.all()
+    if school is not None:
+        qs = qs.filter(passport__school=school)
+    return get_object_or_404(qs, pk=pk)
+
+
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
 
 @require_perm("can_access_health")
@@ -211,7 +237,7 @@ def passport_edit(request, pk):
 @login_required
 @subscription_required
 def allergy_add(request, passport_pk):
-    passport = get_object_or_404(HealthPassport, pk=passport_pk)
+    passport = _passport(request, passport_pk)
     if request.method == "POST":
         Allergy.objects.create(
             passport=passport,
@@ -228,7 +254,7 @@ def allergy_add(request, passport_pk):
 @login_required
 @subscription_required
 def allergy_delete(request, pk):
-    allergy = get_object_or_404(Allergy, pk=pk)
+    allergy = _passport_child(request, Allergy, pk)
     passport_pk = allergy.passport.pk
     if request.method == "POST":
         allergy.delete()
@@ -241,7 +267,7 @@ def allergy_delete(request, pk):
 @login_required
 @subscription_required
 def condition_add(request, passport_pk):
-    passport = get_object_or_404(HealthPassport, pk=passport_pk)
+    passport = _passport(request, passport_pk)
     if request.method == "POST":
         ChronicCondition.objects.create(
             passport=passport,
@@ -259,7 +285,7 @@ def condition_add(request, passport_pk):
 @login_required
 @subscription_required
 def condition_delete(request, pk):
-    condition = get_object_or_404(ChronicCondition, pk=pk)
+    condition = _passport_child(request, ChronicCondition, pk)
     passport_pk = condition.passport.pk
     if request.method == "POST":
         condition.delete()
@@ -272,7 +298,7 @@ def condition_delete(request, pk):
 @login_required
 @subscription_required
 def immunization_add(request, passport_pk):
-    passport = get_object_or_404(HealthPassport, pk=passport_pk)
+    passport = _passport(request, passport_pk)
     if request.method == "POST":
         Immunization.objects.create(
             passport=passport,
@@ -291,7 +317,7 @@ def immunization_add(request, passport_pk):
 @login_required
 @subscription_required
 def immunization_delete(request, pk):
-    immunization = get_object_or_404(Immunization, pk=pk)
+    immunization = _passport_child(request, Immunization, pk)
     passport_pk = immunization.passport.pk
     if request.method == "POST":
         immunization.delete()
@@ -304,7 +330,7 @@ def immunization_delete(request, pk):
 @login_required
 @subscription_required
 def growth_add(request, passport_pk):
-    passport = get_object_or_404(HealthPassport, pk=passport_pk)
+    passport = _passport(request, passport_pk)
     if request.method == "POST":
         GrowthMetric.objects.create(
             passport=passport,
@@ -321,7 +347,7 @@ def growth_add(request, passport_pk):
 @login_required
 @subscription_required
 def growth_delete(request, pk):
-    metric = get_object_or_404(GrowthMetric, pk=pk)
+    metric = _passport_child(request, GrowthMetric, pk)
     passport_pk = metric.passport.pk
     if request.method == "POST":
         metric.delete()
@@ -466,7 +492,7 @@ def medication_edit(request, pk):
 @login_required
 @subscription_required
 def medication_delete(request, pk):
-    med = get_object_or_404(MedicationInventory, pk=pk)
+    med = _school_object(request, MedicationInventory, pk)
     if request.method == "POST":
         name = med.name
         med.delete()
@@ -477,7 +503,7 @@ def medication_delete(request, pk):
 @login_required
 @subscription_required
 def medication_restock(request, pk):
-    med = get_object_or_404(MedicationInventory, pk=pk)
+    med = _school_object(request, MedicationInventory, pk)
     if request.method == "POST":
         qty = int(request.POST.get("quantity", 0))
         med.quantity += qty
@@ -495,7 +521,7 @@ def consent_add(request):
     if request.method == "POST":
         ConsentForm.objects.create(
             school=school or School.objects.get(pk=request.POST.get("school_id")),
-            student=get_object_or_404(Student, pk=request.POST.get("student_id")),
+            student=_scoped_student(request.POST.get("student_id"), school),
             form_type=request.POST.get("form_type"),
             date_signed=request.POST.get("date_signed"),
             signed_by=request.POST.get("signed_by", ""),
@@ -510,7 +536,7 @@ def consent_add(request):
 @login_required
 @subscription_required
 def consent_delete(request, pk):
-    form = get_object_or_404(ConsentForm, pk=pk)
+    form = _school_object(request, ConsentForm, pk)
     if request.method == "POST":
         form.delete()
         messages.success(request, "Consent form removed.")
@@ -526,7 +552,7 @@ def wellness_add(request):
     if request.method == "POST":
         WellnessCheckIn.objects.create(
             school=school or School.objects.get(pk=request.POST.get("school_id")),
-            student=get_object_or_404(Student, pk=request.POST.get("student_id")),
+            student=_scoped_student(request.POST.get("student_id"), school),
             date=request.POST.get("date") or timezone.now().date(),
             mood=request.POST.get("mood", "okay"),
             phq2_q1=int(request.POST.get("phq2_q1", 0)),
@@ -541,7 +567,7 @@ def wellness_add(request):
 @login_required
 @subscription_required
 def wellness_delete(request, pk):
-    checkin = get_object_or_404(WellnessCheckIn, pk=pk)
+    checkin = _school_object(request, WellnessCheckIn, pk)
     if request.method == "POST":
         checkin.delete()
         messages.success(request, "Check-in removed.")
@@ -551,7 +577,7 @@ def wellness_delete(request, pk):
 @login_required
 @subscription_required
 def wellness_review(request, pk):
-    checkin = get_object_or_404(WellnessCheckIn, pk=pk)
+    checkin = _school_object(request, WellnessCheckIn, pk)
     if request.method == "POST":
         checkin.reviewed_by = request.user
         checkin.flagged_for_followup = False
@@ -569,7 +595,7 @@ def appointment_add(request):
     if request.method == "POST":
         CounselorAppointment.objects.create(
             school=school or School.objects.get(pk=request.POST.get("school_id")),
-            student=get_object_or_404(Student, pk=request.POST.get("student_id")),
+            student=_scoped_student(request.POST.get("student_id"), school),
             counselor=request.user,
             appointment_datetime=request.POST.get("appointment_datetime"),
             status="scheduled",
@@ -581,7 +607,7 @@ def appointment_add(request):
 @login_required
 @subscription_required
 def appointment_complete(request, pk):
-    appt = get_object_or_404(CounselorAppointment, pk=pk)
+    appt = _school_object(request, CounselorAppointment, pk)
     if request.method == "POST":
         appt.status = "completed"
         appt.session_notes = request.POST.get("session_notes", "")
@@ -595,7 +621,7 @@ def appointment_complete(request, pk):
 @login_required
 @subscription_required
 def appointment_delete(request, pk):
-    appt = get_object_or_404(CounselorAppointment, pk=pk)
+    appt = _school_object(request, CounselorAppointment, pk)
     if request.method == "POST":
         appt.delete()
         messages.success(request, "Appointment removed.")
@@ -609,7 +635,7 @@ def appointment_delete(request, pk):
 @login_required
 @subscription_required
 def passport_pdf(request, pk):
-    passport = get_object_or_404(HealthPassport, pk=pk)
+    passport = _passport(request, pk)
     visits = ClinicVisit.objects.filter(student=passport.student).order_by("-visit_datetime")[:10]
     from .models import Prescription
     recent_prescriptions = Prescription.objects.filter(
@@ -650,8 +676,8 @@ def anonymous_report_add(request):
     school = get_school(request)
     if request.method == "POST":
         school_obj = school
-        if not school_obj:
-            school_obj = School.objects.filter().first()
+        # Never guess a tenant: a user with no school cannot file a report
+        # into another school's record book.
         if school_obj:
             AnonymousReport.objects.create(
                 school=school_obj,
@@ -665,7 +691,7 @@ def anonymous_report_add(request):
 @login_required
 @subscription_required
 def anonymous_report_review(request, pk):
-    report = get_object_or_404(AnonymousReport, pk=pk)
+    report = _school_object(request, AnonymousReport, pk)
     if request.method == "POST":
         report.status = request.POST.get("status", "under_review")
         report.admin_notes = request.POST.get("admin_notes", "")
