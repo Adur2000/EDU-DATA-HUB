@@ -153,6 +153,53 @@ class NavigationAndAccessTests(OnboardingBase):
                 response = self.client.get(reverse("onboarding:dashboard"))
                 self.assertEqual(response.status_code, 302)
 
+    def test_school_admin_is_refused_every_onboarding_surface(self):
+        admin = User.objects.create_user(
+            username="admin-a", password="x", role="admin", school=self.school,
+        )
+        case = make_case(self.school)
+        template = DocumentTemplate.objects.first()
+        self.client.force_login(admin)
+        for url in (
+            reverse("onboarding:dashboard"),
+            reverse("onboarding:dashboard") + "?tab=settings",
+            reverse("onboarding:application_new"),
+            reverse("onboarding:application_detail", args=[case.pk]),
+            reverse("onboarding:template_edit", args=[template.pk]),
+            reverse("onboarding:team_member_save"),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertFalse(services.has_onboarding_access(admin))
+        self.assertEqual(services.rights(admin), set())
+
+    def test_school_admin_is_refused_even_with_an_onboarding_team_row(self):
+        admin = User.objects.create_user(
+            username="admin-b", password="x", role="admin", school=self.school,
+        )
+        OnboardingTeamMember.objects.create(user=admin, role="officer")
+        self.client.force_login(admin)
+        self.assertEqual(
+            self.client.get(reverse("onboarding:dashboard")).status_code, 302
+        )
+        self.assertFalse(services.has_onboarding_access(admin))
+
+    def test_sidebar_hides_client_onboarding_from_school_accounts(self):
+        from django.template.loader import render_to_string
+
+        admin = User.objects.create_user(
+            username="admin-c", password="x", role="admin", school=self.school,
+        )
+        html = render_to_string(
+            "partials/ct_sidebar.html", {"user": admin, "active": "onboarding"}
+        )
+        self.assertNotIn("Client Onboarding", html)
+        self.assertNotIn('href="/onboarding/"', html)
+        owner_html = render_to_string(
+            "partials/ct_sidebar.html", {"user": self.owner, "active": "onboarding"}
+        )
+        self.assertIn("Client Onboarding", owner_html)
+
     def test_officer_cannot_approve_or_publish_templates(self):
         case = make_case(self.school)
         self.client.force_login(self.officer)

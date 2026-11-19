@@ -44,14 +44,31 @@ FULL_ROLES = {"ceo", "super_admin"}
 
 
 def is_control_tower(user):
-    return bool(
-        getattr(user, "is_superuser", False)
-        or getattr(user, "role", None) in FULL_ROLES
+    """Platform Control Tower account — never a school-bound account."""
+    if getattr(user, "is_superuser", False):
+        return True
+    return (
+        getattr(user, "role", None) in FULL_ROLES
+        and getattr(user, "school_id", None) is None
     )
 
 
+def is_tenant_account(user):
+    """Any account attached to a school (school admin, teacher, parent…)."""
+    return getattr(user, "school_id", None) is not None
+
+
 def has_onboarding_access(user):
-    """Control Tower users plus explicitly granted onboarding staff."""
+    """Control Tower users plus explicitly granted platform onboarding staff.
+
+    Client Onboarding is a platform (provider-side) area: an account bound to a
+    school is always refused, even if an onboarding team row was created for it
+    by mistake.
+    """
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if is_tenant_account(user) and not getattr(user, "is_superuser", False):
+        return False
     if is_control_tower(user):
         return True
     member = getattr(user, "onboarding_team", None)
@@ -71,7 +88,9 @@ def rights(user):
     }
     if not getattr(user, "is_authenticated", False):
         return set()
-    if getattr(user, "is_superuser", False) or getattr(user, "role", None) in FULL_ROLES:
+    if not has_onboarding_access(user):
+        return set()
+    if is_control_tower(user):
         return all_rights
     member = getattr(user, "onboarding_team", None)
     if member is None or not member.is_active:

@@ -18,7 +18,9 @@
         <a href="{% url 'ceo_dashboard' %}"{% if active == 'control_tower' %} class="active"{% endif %}><span class="ic">🌍</span><span>Control Tower</span></a>
         <a href="{% url 'ceo_school_control' %}"{% if active == 'governance' %} class="active"{% endif %}><span class="ic">🛡️</span><span>School Governance</span></a>
         <a href="{% url 'schools' %}"{% if active == 'schools' %} class="active"{% endif %}><span class="ic">🏫</span><span>Schools</span></a>
+        {% if not user.school_id %}{% if user.is_superuser or user.role == 'ceo' or user.role == 'super_admin' %}
         <a href="/onboarding/"{% if active == 'onboarding' %} class="active"{% endif %}><span class="ic">🤝</span><span>Client Onboarding</span></a>
+        {% endif %}{% endif %}
         <a href="{% url 'ct_tuition' %}"{% if active == 'tuition' %} class="active"{% endif %}><span class="ic">🎓</span><span>Tuition Management</span></a>
         <a href="{% url 'edusport:platform' %}"{% if active == 'edusport' %} class="active"{% endif %}><span class="ic">🏟️</span><span>EduSport</span></a>
         <a href="{% url 'finance' %}"{% if active == 'finance' %} class="active"{% endif %}><span class="ic">💰</span><span>Finance</span></a>
