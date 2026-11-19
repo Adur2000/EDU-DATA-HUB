@@ -27,8 +27,17 @@ PUBLIC_MEDIA_PREFIXES = (
 )
 
 
+#: Never served from /media/, not even to a signed-in user: these files are
+#: issued only by their permission-checked views (library preview/download,
+#: onboarding signed-copy download), which enforce the capability and tenant.
+NEVER_SERVED_PREFIXES = (
+    "revision_materials/",
+    "onboarding/",
+)
+
+
 def protected_media(request, path):
-    if path.startswith("revision_materials/"):
+    if path.startswith(NEVER_SERVED_PREFIXES):
         return HttpResponse(status=404)
     if not (settings.DEBUG or settings.SERVE_MEDIA_FILES):
         return HttpResponse(status=404)

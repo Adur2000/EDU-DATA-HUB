@@ -54,6 +54,14 @@ class MediaAccessTests(TestCase):
         resp = self.client.get(f"/media/{name}")
         self.assertEqual(resp.status_code, 200)
 
+    def test_signed_onboarding_contracts_never_served_directly(self):
+        """A signed contract is a cross-tenant document; only the capability-
+        checked onboarding view may stream it, never a bare /media/ URL."""
+        name = self._save("onboarding/signed/contract.pdf")
+        self.client.force_login(self.user)
+        resp = self.client.get(f"/media/{name}")
+        self.assertEqual(resp.status_code, 404)
+
     def test_revision_materials_never_served_directly(self):
         name = self._save("revision_materials/2026/10/paper.pdf")
         self.client.force_login(self.user)
