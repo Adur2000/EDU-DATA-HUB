@@ -1,0 +1,28 @@
+{% extends "onboarding/ct_base.html" %}
+{% block title %}Subprocessor{% endblock %}
+
+{% block hero %}
+<div class="ob-hero">
+  <h2>{% if mode == 'new' %}Add subprocessor{% else %}Edit {{ subprocessor.name }}{% endif %}</h2>
+  <p>Only providers actually engaged by EduData Hub. Do not record certifications that have not been verified.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="ob-card">
+  <form method="post" class="ob-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="{% if field.name in 'data_categories processing_purpose safeguards' %}full{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="full ob-actions">
+      <button class="ob-btn primary" type="submit">Save subprocessor</button>
+      <a class="ob-btn ghost" href="?tab=subprocessors">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

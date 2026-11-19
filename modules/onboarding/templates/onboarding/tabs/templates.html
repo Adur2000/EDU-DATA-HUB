@@ -1,0 +1,49 @@
+{% load humanize %}
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Legal template library <small>{{ template_count }} template(s) · {{ published_count }} published</small></h3>
+  <div class="ob-note" style="margin-bottom:12px;">
+    Only <b>published</b> templates generate client documents. Published and previously signed
+    versions are never overwritten — editing one creates a new version. Seeded templates are drafts
+    until a legal reviewer approves them.
+  </div>
+  <div class="ob-actions" style="margin-bottom:12px;">
+    {% if 'templates' in ob_rights %}
+      <a class="ob-btn primary" href="{% url 'onboarding:template_new' %}">＋ New template</a>
+    {% endif %}
+    {% if 'legal' in ob_rights %}
+      <form method="post" action="{% url 'onboarding:template_publish_all' %}" style="display:inline;"
+            onsubmit="return confirm('Publish every draft template? Only do this after legal review.');">
+        {% csrf_token %}
+        <button class="ob-btn gold" type="submit">✅ Publish seeded drafts</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <table class="ob-table">
+    <thead><tr><th>Document type</th><th>Title</th><th>Jurisdiction</th><th>Version</th>
+      <th>Status</th><th>Effective</th><th>Reviewer</th><th></th></tr></thead>
+    <tbody>
+    {% for t in templates %}
+      <tr>
+        <td>{{ t.get_doc_type_display }}</td>
+        <td><a href="{% url 'onboarding:template_edit' t.pk %}">{{ t.title }}</a></td>
+        <td>{{ t.get_jurisdiction_display }}</td>
+        <td>v{{ t.version }}</td>
+        <td><span class="ob-pill {% if t.status == 'published' %}approved{% elif t.status == 'archived' %}rejected{% else %}draft{% endif %}">{{ t.get_status_display }}</span></td>
+        <td>{{ t.effective_date|date:"d M Y"|default:"—" }}</td>
+        <td>{{ t.legal_reviewer|default:"—" }}</td>
+        <td>
+          <a class="ob-btn ghost" href="{% url 'onboarding:template_preview' t.pk %}">Preview</a>
+          {% if 'templates' in ob_rights %}
+          <form method="post" action="{% url 'onboarding:template_duplicate' t.pk %}" style="display:inline;">
+            {% csrf_token %}<button class="ob-btn ghost" type="submit">Duplicate</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8"><div class="ob-empty">The template catalogue is empty.</div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

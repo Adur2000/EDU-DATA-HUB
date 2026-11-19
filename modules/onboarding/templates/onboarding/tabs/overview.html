@@ -1,0 +1,127 @@
+{% load humanize %}
+<div class="ob-kpis" style="margin-bottom:14px;">
+  <div class="ob-kpi"><div class="lab">Total onboardings</div><div class="val">{{ counts.total }}</div><div class="hint">all applications</div></div>
+  <div class="ob-kpi blue"><div class="lab">New applications</div><div class="val">{{ counts.new }}</div><div class="hint">draft, not yet sent</div></div>
+  <div class="ob-kpi"><div class="lab">Agreements in preparation</div><div class="val">{{ counts.preparing }}</div><div class="hint">draft → ready to send</div></div>
+  <div class="ob-kpi blue"><div class="lab">Sent to clients</div><div class="val">{{ counts.sent }}</div><div class="hint">sent / viewed</div></div>
+  <div class="ob-kpi gold"><div class="lab">Awaiting signature</div><div class="val">{{ counts.awaiting_signature }}</div><div class="hint">client action required</div></div>
+  <div class="ob-kpi gold"><div class="lab">Partially signed</div><div class="val">{{ counts.partially_signed }}</div><div class="hint">some documents returned</div></div>
+  <div class="ob-kpi green"><div class="lab">Fully signed</div><div class="val">{{ counts.fully_signed }}</div><div class="hint">executed and beyond</div></div>
+  <div class="ob-kpi violet"><div class="lab">Awaiting internal approval</div><div class="val">{{ counts.awaiting_approval }}</div><div class="hint">Control Tower decision</div></div>
+  <div class="ob-kpi green"><div class="lab">Approved clients</div><div class="val">{{ counts.approved }}</div><div class="hint">approved / onboarded</div></div>
+  <div class="ob-kpi blue"><div class="lab">Implementation in progress</div><div class="val">{{ counts.implementing }}</div><div class="hint">configuration & migration</div></div>
+  <div class="ob-kpi gold"><div class="lab">Awaiting go-live acceptance</div><div class="val">{{ counts.awaiting_go_live }}</div><div class="hint">school sign-off needed</div></div>
+  <div class="ob-kpi green"><div class="lab">Active onboarded clients</div><div class="val">{{ counts.active }}</div><div class="hint">subscription active</div></div>
+  <div class="ob-kpi red"><div class="lab">Agreements expiring ≤ 60 days</div><div class="val">{{ counts.expiring }}</div><div class="hint">renewal conversation</div></div>
+  <div class="ob-kpi gold"><div class="lab">Pending renewals</div><div class="val">{{ counts.pending_renewals }}</div><div class="hint">submitted requests</div></div>
+  <div class="ob-kpi red"><div class="lab">Cancelled / withdrawn</div><div class="val">{{ counts.cancelled }}</div><div class="hint">closed without activation</div></div>
+</div>
+
+<div class="ob-grid2">
+  <div>
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Onboarding workflow <small>live across all cases</small></h3>
+      <div class="ob-flow">
+        {% for label, done in workflow %}
+          <div class="step {% if done %}done{% endif %}"><div class="dot">{% if done %}✓{% else %}{{ forloop.counter }}{% endif %}</div>{{ label }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Key modules <small>14 essential documents</small></h3>
+      <div class="ob-docgrid">
+        {% for key, label in doc_types %}
+        <a class="ob-doc" href="?tab=templates">
+          <span class="ic">📄</span>
+          <span><b>{{ label }}</b><small>{{ key }}</small></span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="ob-card">
+      <h3>Recently sent agreements <small><a href="?tab=agreements">All documents →</a></small></h3>
+      {% if recent_sent %}
+      <table class="ob-table">
+        <thead><tr><th>Document</th><th>Client</th><th>Status</th><th>Sent</th></tr></thead>
+        <tbody>
+        {% for d in recent_sent %}
+          <tr>
+            <td><a href="{% url 'onboarding:document_view' d.case.pk d.pk %}">{{ d.title }}</a>
+              <small style="color:#7c8bab;">v{{ d.version }}</small></td>
+            <td>{{ d.case.legal_name }}</td>
+            <td><span class="ob-pill {{ d.status }}">{{ d.get_status_display }}</span></td>
+            <td>{{ d.sent_at|naturaltime }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="ob-empty">No agreements have been emailed yet.</div>{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Client onboarding status</h3>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="font-size:30px;font-weight:800;color:#4ade80;">{{ completion_pct }}%</div>
+        <div style="flex:1;">
+          <div class="bar" style="height:8px;background:#1c2942;border-radius:999px;overflow:hidden;">
+            <span style="display:block;height:100%;width:{{ completion_pct }}%;background:linear-gradient(90deg,#7c3aed,#2563eb);"></span>
+          </div>
+          <div style="font-size:11px;color:#8ea0bd;margin-top:6px;">documents approved across every case</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;font-size:11.5px;color:#cbd5e1;display:grid;gap:5px;">
+        <div>🟢 Completed — {{ counts.fully_signed }}</div>
+        <div>🟡 In progress — {{ counts.preparing }}</div>
+        <div>🔵 Awaiting client — {{ counts.sent }}</div>
+        <div>🟠 Pending action — {{ counts.awaiting_signature }}</div>
+      </div>
+    </div>
+
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Recent activity <small><a href="?tab=audit">View all →</a></small></h3>
+      {% for e in recent_events %}
+        <div style="display:flex;gap:9px;padding:7px 0;border-bottom:1px solid #1b2740;">
+          <span>🔔</span>
+          <div style="font-size:11.5px;color:#cbd5e1;">
+            <b style="color:#e2e8f0;">{{ e.action }}</b><br>
+            <span style="color:#7c8bab;">{{ e.actor_label|default:"System" }} · {{ e.created_at|naturaltime }}
+            {% if e.case %} · <a href="{% url 'onboarding:application_detail' e.case.pk %}">{{ e.case.legal_name }}</a>{% endif %}</span>
+          </div>
+        </div>
+      {% empty %}<div class="ob-empty">No activity recorded yet.</div>{% endfor %}
+    </div>
+
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Pending client actions</h3>
+      {% for c in pending_client %}
+        <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;font-size:12px;">
+          <a href="{% url 'onboarding:application_detail' c.pk %}" style="color:#93c5fd;">{{ c.legal_name }}</a>
+          <span class="ob-pill {{ c.status }}">{{ c.get_status_display }}</span>
+        </div>
+      {% empty %}<div class="ob-empty">Nothing waiting on a client.</div>{% endfor %}
+    </div>
+
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Upcoming contract renewals</h3>
+      {% for c in upcoming_renewals %}
+        <div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;">
+          <a href="{% url 'onboarding:application_detail' c.pk %}" style="color:#93c5fd;">{{ c.legal_name }}</a>
+          <span style="color:#f5b942;">{{ c.end_date|date:"d M Y" }}</span>
+        </div>
+      {% empty %}<div class="ob-empty">No contracts expiring in the next 90 days.</div>{% endfor %}
+    </div>
+
+    <div class="ob-card">
+      <h3>Email delivery failures</h3>
+      {% for log in email_failures %}
+        <div style="font-size:11.5px;color:#fecaca;padding:5px 0;">
+          {{ log.to_email }} — <span style="color:#94a3b8;">{{ log.error|truncatechars:90 }}</span>
+        </div>
+      {% empty %}<div class="ob-empty">No failed onboarding emails.</div>{% endfor %}
+    </div>
+  </div>
+</div>

@@ -91,6 +91,8 @@ urlpatterns = [
     path("modules/sms/", include("modules.sms.urls")),
     path("modules/email/", include("modules.email.urls")),
     path("documentation/", include("modules.documentation.urls")),
+    # Client Onboarding — digital contracts inside the Control Tower
+    path("onboarding/", include("modules.onboarding.urls")),
     
 ]
 # Media serving moved UP into urlpatterns (protected_media) so the access

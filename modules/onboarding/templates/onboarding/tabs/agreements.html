@@ -1,0 +1,45 @@
+{% load humanize %}
+<div class="ob-card">
+  <h3>Agreements &amp; contracts <small>{{ documents|length }} document(s)</small></h3>
+  <form method="get" class="ob-actions" style="margin-bottom:12px;">
+    <input type="hidden" name="tab" value="agreements">
+    <input type="text" name="q" value="{{ q }}" placeholder="Document, reference or client"
+           style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+    <select name="status" style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+      <option value="">All document statuses</option>
+      <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
+      <option value="sent" {% if status == 'sent' %}selected{% endif %}>Sent to client</option>
+      <option value="viewed" {% if status == 'viewed' %}selected{% endif %}>Viewed</option>
+      <option value="signed_uploaded" {% if status == 'signed_uploaded' %}selected{% endif %}>Signed copy uploaded</option>
+      <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
+      <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>Rejected</option>
+    </select>
+    <select name="type" style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+      <option value="">All document types</option>
+      {% for key, label in doc_types %}<option value="{{ key }}" {% if request.GET.type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="ob-btn primary" type="submit">Filter</button>
+  </form>
+
+  {% if documents %}
+  <table class="ob-table">
+    <thead><tr><th>Reference</th><th>Document</th><th>Client</th><th>Version</th>
+      <th>Status</th><th>Generated</th><th></th></tr></thead>
+    <tbody>
+    {% for d in documents %}
+      <tr>
+        <td>{{ d.reference }}</td>
+        <td><a href="{% url 'onboarding:document_view' d.case.pk d.pk %}">{{ d.title }}</a></td>
+        <td>{{ d.case.legal_name }}</td>
+        <td>v{{ d.version }}</td>
+        <td><span class="ob-pill {{ d.status }}">{{ d.get_status_display }}</span></td>
+        <td>{{ d.generated_at|naturaltime }}</td>
+        <td><a class="ob-btn ghost" href="{% url 'onboarding:document_pdf' d.case.pk d.pk %}">⬇ PDF</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="ob-empty">No documents generated yet. Open a client application and generate the pack.</div>
+  {% endif %}
+</div>

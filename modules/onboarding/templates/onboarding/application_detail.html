@@ -1,0 +1,428 @@
+{% extends "onboarding/ct_base.html" %}
+{% load humanize %}
+{% block title %}{{ case.reference }}{% endblock %}
+
+{% block hero %}
+<div class="ob-hero">
+  <h2>{{ case.legal_name }}</h2>
+  <p>{{ case.reference }} · {{ case.get_customer_type_display }} · {{ case.country }}
+     {% if case.school %} · linked to <b>{{ case.school.name }}</b>{% else %} · not linked to a school yet{% endif %}</p>
+  <div class="flag">
+    <span>Status: <b>{{ case.get_status_display }}</b></span>
+    <span>Progress: <b>{{ case.progress }}%</b></span>
+    <span>Governing law: <b>{{ case.governing_law }}</b></span>
+    <span>Hosting: <b>{{ case.data_hosting_location|default:"—" }}</b></span>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="ob-actions" style="margin-bottom:12px;">
+  {% if 'prepare' in ob_rights %}
+    <a class="ob-btn ghost" href="{% url 'onboarding:application_edit' case.pk %}">✏️ Edit details</a>
+    <form method="post" action="{% url 'onboarding:send_invitation' case.pk %}">{% csrf_token %}
+      <button class="ob-btn" type="submit">✉️ Send onboarding invitation</button>
+    </form>
+  {% endif %}
+  <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' case.pk %}">⬇ Contract pack (PDF)</a>
+  <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' case.pk %}?executed=1">⬇ Executed pack</a>
+  {% if portal_token and token_valid %}
+    <a class="ob-btn ghost" href="{% url 'onboarding:client_portal' portal_token %}" target="_blank" rel="noopener">🔗 Client portal</a>
+  {% endif %}
+  {% if 'activate' in ob_rights %}
+    <form method="post" action="{% url 'onboarding:case_activate' case.pk %}"
+          onsubmit="return confirm('Activate the existing subscription for this school?');">
+      {% csrf_token %}<button class="ob-btn gold" type="submit">🚀 Activate subscription</button>
+    </form>
+  {% endif %}
+</div>
+
+<nav class="ob-subtabs">
+  <a href="?section=documents" class="{% if section == 'documents' %}on{% endif %}">Documents</a>
+  <a href="?section=dpa" class="{% if section == 'dpa' %}on{% endif %}">Data processing schedule</a>
+  <a href="?section=implementation" class="{% if section == 'implementation' %}on{% endif %}">Implementation</a>
+  <a href="?section=approvals" class="{% if section == 'approvals' %}on{% endif %}">Approvals</a>
+  <a href="?section=renewals" class="{% if section == 'renewals' %}on{% endif %}">Renewals &amp; changes</a>
+  <a href="?section=data_return" class="{% if section == 'data_return' %}on{% endif %}">Data return</a>
+  <a href="?section=audit" class="{% if section == 'audit' %}on{% endif %}">Audit trail</a>
+</nav>
+
+{% if missing_for_send %}
+  <div class="ob-warn" style="margin-bottom:12px;">
+    <b>Before documents can be generated:</b> complete these fields —
+    {{ missing_for_send|join:", " }}
+  </div>
+{% endif %}
+
+{% if section == 'documents' %}
+<div class="ob-grid2">
+  <div class="ob-card">
+    <h3>Generated documents <small>{{ documents|length }}</small></h3>
+    <table class="ob-table">
+      <thead><tr><th>Document</th><th>Ver</th><th>Status</th><th>Generated</th><th></th></tr></thead>
+      <tbody>
+      {% for d in documents %}
+        <tr>
+          <td><a href="{% url 'onboarding:document_view' case.pk d.pk %}">{{ d.title }}</a>
+              <br><small style="color:#7c8bab;">{{ d.reference }}</small></td>
+          <td>v{{ d.version }}</td>
+          <td><span class="ob-pill {{ d.status }}">{{ d.get_status_display }}</span></td>
+          <td>{{ d.generated_at|naturaltime }}</td>
+          <td>
+            <a class="ob-btn ghost" href="{% url 'onboarding:document_pdf' case.pk d.pk %}">PDF</a>
+            {% if d.signed_file %}
+              <a class="ob-btn ghost" href="{% url 'onboarding:signed_file_download' case.pk d.pk %}">Signed</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5"><div class="ob-empty">No documents generated yet.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div>
+    {% if 'prepare' in ob_rights %}
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Generate documents</h3>
+      <form method="post" action="{% url 'onboarding:generate_documents' case.pk %}">
+        {% csrf_token %}
+        <div style="max-height:260px;overflow:auto;display:grid;gap:4px;font-size:12px;">
+          {% for key, label in doc_types %}
+            <label style="display:flex;gap:8px;align-items:flex-start;">
+              <input type="checkbox" name="doc_types" value="{{ key }}"
+                     {% if key == 'master_saas' or key == 'order_form' or key == 'dpa' %}checked{% endif %}>
+              <span>{{ label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <button class="ob-btn primary" type="submit" style="margin-top:10px;">Generate selected</button>
+      </form>
+    </div>
+
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Email documents</h3>
+      <form method="post" action="{% url 'onboarding:document_send' case.pk %}">
+        {% csrf_token %}
+        <label style="font-size:11px;color:#9fb0cc;">Documents</label>
+        <div style="max-height:140px;overflow:auto;font-size:12px;display:grid;gap:3px;margin-bottom:8px;">
+          {% for d in documents %}
+            {% if d.status == 'draft' or d.status == 'sent' or d.status == 'viewed' %}
+              <label style="display:flex;gap:7px;"><input type="checkbox" name="document_ids" value="{{ d.pk }}" checked>
+                {{ d.title }} (v{{ d.version }})</label>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <label style="font-size:11px;color:#9fb0cc;">Subject</label>
+        <input type="text" name="subject" value="EduData Hub – Client Onboarding and Subscription Agreement"
+               style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;margin-bottom:8px;">
+        <label style="font-size:11px;color:#9fb0cc;">Message (leave blank for the template)</label>
+        <textarea name="body" rows="4" style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;"></textarea>
+        <button class="ob-btn primary" type="submit" style="margin-top:10px;">Send to client</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="ob-card">
+      <h3>Record a signed copy <small>received by email</small></h3>
+      {% if 'legal' in ob_rights and documents %}
+      <form method="post" action="{% url 'onboarding:document_upload_signed' case.pk documents.0.pk %}"
+            enctype="multipart/form-data" id="signedForm">
+        {% csrf_token %}
+        <input type="hidden" name="document_id" value="">
+        <label style="font-size:11px;color:#9fb0cc;">Which document was signed?</label>
+        <select name="doc_pk" id="signedDoc"
+                style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;margin-bottom:8px;">
+          {% for d in documents %}<option value="{{ d.pk }}">{{ d.title }} (v{{ d.version }})</option>{% endfor %}
+        </select>
+        <input type="text" name="signer_name" placeholder="Signatory name" value="{{ case.representative_name }}"
+               style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;margin-bottom:8px;">
+        <input type="file" name="signed_file" accept="application/pdf" required
+               style="width:100%;padding:6px;border:1px dashed #33415c;border-radius:9px;color:#cbd5e1;margin-bottom:8px;">
+        <button class="ob-btn primary" type="submit">Upload signed copy</button>
+      </form>
+      <script>
+        document.getElementById('signedForm').addEventListener('submit', function (e) {
+          var sel = document.getElementById('signedDoc').value;
+          this.action = this.action.replace(/documents\/\d+\/signed\//, 'documents/' + sel + '/signed/');
+        });
+      </script>
+      {% else %}<div class="ob-note">Generate a document first, or your role cannot record signed copies.</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% elif section == 'dpa' %}
+<div class="ob-card">
+  <h3>Data processing schedule <small>{{ activities|length }} activities</small></h3>
+  <table class="ob-table">
+    <thead><tr><th>Category</th><th>Purpose</th><th>Subjects</th><th>Retention</th><th>Children</th><th></th></tr></thead>
+    <tbody>
+    {% for a in activities %}
+      <tr>
+        <td><b>{{ a.category }}</b></td>
+        <td>{{ a.purpose }}</td>
+        <td>{{ a.data_subjects }}</td>
+        <td>{{ a.retention_period }}</td>
+        <td>{% if a.is_children_data %}✅{% else %}—{% endif %}</td>
+        <td>
+          {% if 'prepare' in ob_rights %}
+          <form method="post" action="{% url 'onboarding:activity_delete' case.pk %}">{% csrf_token %}
+            <input type="hidden" name="activity_id" value="{{ a.pk }}">
+            <button class="ob-btn ghost" type="submit">Remove</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="6"><div class="ob-empty">No processing activities recorded.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if 'prepare' in ob_rights %}
+  <form method="post" action="{% url 'onboarding:activity_save' case.pk %}" class="ob-form" style="margin-top:14px;">
+    {% csrf_token %}
+    <div><label>Category</label><input type="text" name="category" required></div>
+    <div><label>Purpose</label><input type="text" name="purpose"></div>
+    <div><label>Data subjects</label><input type="text" name="data_subjects"></div>
+    <div><label>Data categories</label><input type="text" name="data_categories"></div>
+    <div><label>Operations</label><input type="text" name="operations"></div>
+    <div><label>Authorised roles</label><input type="text" name="authorised_roles"></div>
+    <div><label>Retention</label><input type="text" name="retention_period"></div>
+    <div><label>Storage location</label><input type="text" name="storage_location" value="{{ case.data_hosting_location }}"></div>
+    <div class="full"><label>Instructions</label><textarea name="instructions" rows="2"></textarea></div>
+    <div class="full"><label> Safeguards</label><input type="text" name="safeguards"></div>
+    <div class="full" style="display:flex;gap:8px;align-items:center;">
+      <input type="checkbox" name="is_children_data" id="child" style="width:auto;">
+      <label for="child" style="margin:0;">This activity concerns children's personal data</label>
+    </div>
+    <div class="full"><button class="ob-btn primary" type="submit">Add activity</button></div>
+  </form>
+  {% endif %}
+</div>
+
+{% elif section == 'implementation' %}
+<div class="ob-card">
+  <h3>Implementation <small>{{ project.percent }}% complete</small></h3>
+  <div class="bar" style="height:9px;background:#1c2942;border-radius:999px;overflow:hidden;margin-bottom:14px;">
+    <span style="display:block;height:100%;width:{{ project.percent }}%;background:linear-gradient(90deg,#7c3aed,#2563eb);"></span>
+  </div>
+  <table class="ob-table">
+    <thead><tr><th>Task</th><th>Owner</th><th>Status</th><th>Update</th></tr></thead>
+    <tbody>
+    {% for t in tasks %}
+      <tr>
+        <td>{{ t.label }}{% if t.is_client_task %} <small style="color:#7c8bab;">(client)</small>{% endif %}</td>
+        <td>{{ t.owner|default:"—" }}</td>
+        <td><span class="ob-pill {% if t.status == 'complete' %}approved{% elif t.status == 'blocked' %}rejected{% elif t.status == 'in_progress' %}SENT_TO_CLIENT{% else %}draft{% endif %}">{{ t.get_status_display }}</span></td>
+        <td>
+          <form method="post" action="{% url 'onboarding:task_update' t.pk %}" class="ob-actions">
+            {% csrf_token %}
+            <select name="status" style="padding:6px;border-radius:8px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+              <option value="pending" {% if t.status == 'pending' %}selected{% endif %}>Pending</option>
+              <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>In progress</option>
+              <option value="complete" {% if t.status == 'complete' %}selected{% endif %}>Complete</option>
+              <option value="blocked" {% if t.status == 'blocked' %}selected{% endif %}>Blocked</option>
+            </select>
+            <input type="text" name="owner" value="{{ t.owner }}" placeholder="Owner"
+                   style="width:120px;padding:6px;border-radius:8px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+            <button class="ob-btn ghost" type="submit">Save</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif section == 'approvals' %}
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Workflow status <small>{{ case.get_status_display }}</small></h3>
+  <div class="ob-note">
+    Allowed next states:
+    {% for s in allowed_next %}<span class="ob-pill draft">{{ s }}</span> {% empty %}none{% endfor %}
+  </div>
+  {% if 'prepare' in ob_rights %}
+  <form method="post" action="{% url 'onboarding:case_transition' case.pk %}" class="ob-actions" style="margin-top:10px;">
+    {% csrf_token %}
+    <select name="status" style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+      {% for s in allowed_next %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+    <input type="text" name="note" placeholder="Reason / note"
+           style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+    <button class="ob-btn primary" type="submit">Move status</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Signed documents to review</h3>
+  {% for d in documents %}
+    {% if d.status == 'signed_uploaded' or d.status == 'sent' or d.status == 'viewed' %}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1b2740;">
+      <div style="font-size:12px;">{{ d.title }} <small style="color:#7c8bab;">v{{ d.version }} · {{ d.get_status_display }}</small></div>
+      <div class="ob-actions">
+        {% if d.signed_file %}<a class="ob-btn ghost" href="{% url 'onboarding:signed_file_download' case.pk d.pk %}">View signed</a>{% endif %}
+        {% if 'legal' in ob_rights %}
+        <form method="post" action="{% url 'onboarding:document_decide' case.pk d.pk %}">{% csrf_token %}
+          <input type="hidden" name="decision" value="approve">
+          <button class="ob-btn gold" type="submit">Approve</button>
+        </form>
+        <form method="post" action="{% url 'onboarding:document_decide' case.pk d.pk %}">{% csrf_token %}
+          <input type="hidden" name="decision" value="reject">
+          <button class="ob-btn danger" type="submit">Reject</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  {% empty %}<div class="ob-empty">No documents yet.</div>{% endfor %}
+</div>
+
+<div class="ob-card">
+  <h3>Approval history</h3>
+  <table class="ob-table">
+    <thead><tr><th>When</th><th>Stage</th><th>Decision</th><th>By</th><th>Comments</th></tr></thead>
+    <tbody>
+    {% for a in approvals %}
+      <tr><td>{{ a.created_at|naturaltime }}</td><td>{{ a.stage }}</td>
+        <td><span class="ob-pill {% if a.decision == 'approved' %}approved{% else %}rejected{% endif %}">{{ a.decision }}</span></td>
+        <td>{{ a.approver|default:"—" }}</td><td>{{ a.comments|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="5"><div class="ob-empty">No decisions yet.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif section == 'renewals' %}
+<div class="ob-grid2">
+  <div class="ob-card">
+    <h3>Record a renewal or cancellation</h3>
+    <form method="post" action="{% url 'onboarding:renewal_create' case.pk %}" class="ob-form">
+      {% csrf_token %}
+      <div><label>Type</label>
+        <select name="request_type"><option value="renewal">Renewal</option><option value="cancellation">Cancellation</option></select></div>
+      <div><label>Decision / requested plan</label><input type="text" name="decision"></div>
+      <div><label>Requested plan</label>
+        <select name="plan"><option value="">—</option>{% for p in plans %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></div>
+      <div><label>Termination date</label><input type="date" name="termination_date"></div>
+      <div><label>Outstanding payments</label><input type="number" step="0.01" name="outstanding_payments" value="0"></div>
+      <div class="full"><label>Reason (voluntary)</label><textarea name="reason" rows="2"></textarea></div>
+      <div class="full" style="display:flex;gap:8px;align-items:center;">
+        <input type="checkbox" name="data_export_required" id="exp" style="width:auto;">
+        <label for="exp" style="margin:0;">Client requires a data export</label>
+      </div>
+      <div class="full ob-actions"><button class="ob-btn primary" type="submit">Record request</button></div>
+    </form>
+    <div class="ob-warn" style="margin-top:10px;">
+      A cancellation request never deletes school data. Export and deletion are recorded separately
+      in the Data return section.
+    </div>
+  </div>
+
+  <div class="ob-card">
+    <h3>Requests</h3>
+    <table class="ob-table">
+      <thead><tr><th>Type</th><th>Decision</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in renewals %}
+        <tr><td>{{ r.get_request_type_display }}</td><td>{{ r.decision|default:"—" }}</td>
+          <td>{{ r.status|title }}</td>
+          <td>
+            {% if 'approve' in ob_rights %}
+            <form method="post" action="{% url 'onboarding:renewal_decide' case.pk r.pk %}" class="ob-actions">
+              {% csrf_token %}
+              <select name="decision" style="padding:5px;border-radius:7px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+                <option value="approved">Approve</option><option value="rejected">Reject</option><option value="completed">Complete</option>
+              </select>
+              <button class="ob-btn ghost" type="submit">Save</button>
+            </form>
+            {% endif %}
+          </td></tr>
+      {% empty %}<tr><td colspan="4"><div class="ob-empty">No requests.</div></td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="ob-card" style="margin-top:14px;">
+  <h3>Change requests</h3>
+  {% if 'prepare' in ob_rights %}
+  <form method="post" action="{% url 'onboarding:change_request_create' case.pk %}" class="ob-form" style="margin-bottom:12px;">
+    {% csrf_token %}
+    <div class="full"><label>Description</label><textarea name="description" rows="2" required></textarea></div>
+    <div><label>Business reason</label><input type="text" name="business_reason"></div>
+    <div><label>Requested completion</label><input type="date" name="requested_completion"></div>
+    <div><label>Cost impact</label><input type="text" name="cost_impact"></div>
+    <div><label>Security / privacy impact</label><input type="text" name="security_impact"></div>
+    <div><label>Implementation impact</label><input type="text" name="implementation_impact"></div>
+    <div class="full"><button class="ob-btn primary" type="submit">Add change request</button></div>
+  </form>
+  {% endif %}
+  <table class="ob-table">
+    <thead><tr><th>Description</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for c in changes %}
+      <tr><td>{{ c.description|truncatechars:110 }}</td><td>{{ c.status|title }}</td>
+        <td>{% if 'approve' in ob_rights %}
+          <form method="post" action="{% url 'onboarding:change_request_decide' case.pk c.pk %}" class="ob-actions">
+            {% csrf_token %}
+            <select name="decision" style="padding:5px;border-radius:7px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+              <option value="approved">Approve</option><option value="rejected">Reject</option><option value="delivered">Delivered</option>
+            </select>
+            <button class="ob-btn ghost" type="submit">Save</button>
+          </form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="3"><div class="ob-empty">No change requests.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif section == 'data_return' %}
+<div class="ob-card">
+  <h3>Data return &amp; deletion</h3>
+  {% with cert=data_returns.0 %}
+  <form method="post" action="{% url 'onboarding:data_return_save' case.pk %}" class="ob-form">
+    {% csrf_token %}
+    <div><label>Export requested</label><input type="date" name="export_requested_at" value="{{ cert.export_requested_at|date:'Y-m-d' }}"></div>
+    <div><label>Export completed</label><input type="date" name="export_completed_at" value="{{ cert.export_completed_at|date:'Y-m-d' }}"></div>
+    <div><label>Export format</label><input type="text" name="export_format" value="{{ cert.export_format }}"></div>
+    <div><label>Delivery method</label><input type="text" name="delivery_method" value="{{ cert.delivery_method }}"></div>
+    <div><label>Receipt confirmed</label><input type="date" name="receipt_confirmed_at" value="{{ cert.receipt_confirmed_at|date:'Y-m-d' }}"></div>
+    <div><label>Live deletion date</label><input type="date" name="deletion_date" value="{{ cert.deletion_date|date:'Y-m-d' }}"></div>
+    <div class="full"><label>Data categories exported</label><textarea name="categories_exported" rows="2">{{ cert.categories_exported }}</textarea></div>
+    <div class="full"><label>Backup retention arrangements</label><input type="text" name="backup_retention" value="{{ cert.backup_retention }}"></div>
+    <div class="full"><label>Legal retention exceptions</label><textarea name="legal_exceptions" rows="2">{{ cert.legal_exceptions }}</textarea></div>
+    <div><label>Status</label>
+      <select name="status">
+        <option value="in_progress" {% if cert.status == 'in_progress' %}selected{% endif %}>In progress</option>
+        <option value="completed" {% if cert.status == 'completed' %}selected{% endif %}>Completed</option>
+        <option value="certified" {% if cert.status == 'certified' %}selected{% endif %}>Certified</option>
+      </select></div>
+    <div class="full ob-actions">
+      <button class="ob-btn primary" type="submit">Save record</button>
+      {% if 'approve' in ob_rights %}
+      <button class="ob-btn gold" type="submit" formaction="{% url 'onboarding:data_return_certify' case.pk %}">Certify deletion</button>
+      {% endif %}
+    </div>
+  </form>
+  <div class="ob-warn" style="margin-top:10px;">
+    Deletion from live systems is recorded on the date shown. Backups are retained for the documented
+    period; immediate backup deletion is not promised where the architecture cannot support it.
+  </div>
+  {% endwith %}
+</div>
+
+{% elif section == 'audit' %}
+<div class="ob-card">
+  <h3>Audit trail <small>append-only</small></h3>
+  <table class="ob-table">
+    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Document</th><th>From</th><th>To</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+      <tr><td>{{ e.created_at|date:"d M Y H:i" }}</td><td>{{ e.actor_label|default:"System" }}</td>
+        <td>{{ e.action }}</td><td>{{ e.document.reference|default:"—" }}</td>
+        <td>{{ e.previous_status|default:"—" }}</td><td>{{ e.new_status|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="6"><div class="ob-empty">No events yet.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

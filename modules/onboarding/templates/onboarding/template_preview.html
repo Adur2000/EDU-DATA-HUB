@@ -1,0 +1,25 @@
+{% extends "onboarding/ct_base.html" %}
+{% block title %}Preview — {{ template.title }}{% endblock %}
+
+{% block hero %}
+<div class="ob-hero">
+  <h2>{{ template.title }} <small>v{{ template.version }}</small></h2>
+  <p>{{ template.get_doc_type_display }} · {{ template.get_jurisdiction_display }} ·
+     {{ template.get_status_display }}</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="ob-actions" style="margin-bottom:12px;">
+  <a class="ob-btn ghost" href="{% url 'onboarding:template_edit' template.pk %}">← Back to editor</a>
+</div>
+{% if not sample_case %}
+  <div class="ob-warn">Create at least one client application to preview this template with real values.</div>
+{% else %}
+  <div class="ob-note" style="margin-bottom:10px;">
+    Preview rendered against <b>{{ sample_case.legal_name }}</b>. Missing fields are shown in red —
+    documents cannot be generated while any remain.
+  </div>
+{% endif %}
+<div class="ob-paper">{{ body_html|safe }}</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% load humanize %}
+<div class="ob-card">
+  <h3>Audit trail <small>{{ events|length }} event(s) shown</small></h3>
+  <form method="get" class="ob-actions" style="margin-bottom:12px;">
+    <input type="hidden" name="tab" value="audit">
+    <input type="text" name="action" value="{{ request.GET.action }}" placeholder="Filter by action…"
+           style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+    <button class="ob-btn primary" type="submit">Filter</button>
+  </form>
+  <div class="ob-note" style="margin-bottom:10px;">
+    Audit rows are append-only and cannot be edited or deleted from the application. IP addresses are
+    not shown here; only the actor and the recorded action metadata.
+  </div>
+  <table class="ob-table">
+    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Client</th><th>Document</th>
+      <th>Previous</th><th>New</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+      <tr>
+        <td>{{ e.created_at|date:"d M Y H:i" }}</td>
+        <td>{{ e.actor_label|default:"System" }}</td>
+        <td>{{ e.action }}</td>
+        <td>{% if e.case %}<a href="{% url 'onboarding:application_detail' e.case.pk %}">{{ e.case.legal_name }}</a>{% else %}—{% endif %}</td>
+        <td>{% if e.document %}{{ e.document.reference }}{% else %}—{% endif %}</td>
+        <td>{{ e.previous_status|default:"—" }}</td>
+        <td>{{ e.new_status|default:"—" }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7"><div class="ob-empty">No audit events recorded yet.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>

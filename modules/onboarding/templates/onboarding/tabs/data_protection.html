@@ -1,0 +1,43 @@
+{% load humanize %}
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Data protection <small>processing schedules per client</small></h3>
+  <div class="ob-note" style="margin-bottom:12px;">
+    Controller/processor roles are assessed per activity. School records are normally processed as
+    processor; billing, account administration, security logging and statutory records are processed
+    as an independent controller. Children's data is flagged explicitly on every schedule.
+  </div>
+  <table class="ob-table">
+    <thead><tr><th>Client</th><th>Agreement</th><th>Activities</th><th>Children's data</th><th></th></tr></thead>
+    <tbody>
+      {% for c in cases_with_schedule %}
+      <tr>
+        <td><b>{{ c.legal_name }}</b></td>
+        <td>{{ c.reference }}</td>
+        <td>{{ c.n }}</td>
+        <td>{{ c.processing_activities.all|length }}</td>
+        <td><a class="ob-btn ghost" href="{% url 'onboarding:application_detail' c.pk %}?section=dpa">Open schedule</a></td>
+      </tr>
+      {% empty %}<tr><td colspan="5"><div class="ob-empty">No processing schedules yet.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="ob-card">
+  <h3>All processing activities <small>{{ activities|length }} row(s)</small></h3>
+  <div style="max-height:520px;overflow:auto;">
+  <table class="ob-table">
+    <thead><tr><th>Client</th><th>Category</th><th>Purpose</th><th>Retention</th><th>Children</th></tr></thead>
+    <tbody>
+    {% for a in activities %}
+      <tr>
+        <td><a href="{% url 'onboarding:application_detail' a.case.pk %}?section=dpa">{{ a.case.legal_name }}</a></td>
+        <td>{{ a.category }}</td>
+        <td>{{ a.purpose|truncatechars:80 }}</td>
+        <td>{{ a.retention_period|default:"—" }}</td>
+        <td>{% if a.is_children_data %}✅{% else %}—{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5"><div class="ob-empty">No activities recorded.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>

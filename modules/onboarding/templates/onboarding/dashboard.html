@@ -1,0 +1,59 @@
+{% extends "onboarding/ct_base.html" %}
+{% block title %}Client Onboarding{% endblock %}
+
+{% block hero %}
+<div class="ob-hero">
+  <h2>Client Onboarding</h2>
+  <p>Digitally manage agreements, compliance and setup — in line with Kenyan law
+     (Data Protection Act, 2019) and configurable international requirements.</p>
+  <div class="flag">
+    <span>🇰🇪 <b>Serving Kenya and beyond</b></span>
+    <span>🔐 Tenant-isolated documents</span>
+    <span>✍️ Wet-signature return + audited electronic acceptance</span>
+  </div>
+</div>
+
+<nav class="ob-subtabs">
+  {% for key, label in tabs %}
+    <a href="?tab={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}"
+       class="{% if tab == key %}on{% endif %}">{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endblock %}
+
+{% block content %}
+<form method="get" class="ob-actions" style="margin-bottom:14px;">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <input type="text" name="q" value="{{ q }}" placeholder="Search clients, references, emails…"
+         style="min-width:260px;padding:8px 10px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+  <select name="status" style="padding:8px 10px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+    <option value="">All statuses</option>
+    {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <input type="date" name="date_from" value="{{ date_from }}" title="Created from"
+         style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+  <input type="date" name="date_to" value="{{ date_to }}" title="Created to"
+         style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+  <button class="ob-btn primary" type="submit">Filter</button>
+  <a class="ob-btn ghost" href="?tab={{ tab }}">Clear</a>
+  {% if 'prepare' in ob_rights %}
+    <a class="ob-btn gold" href="{% url 'onboarding:application_new' %}">＋ New application</a>
+  {% endif %}
+</form>
+
+{% if tab == "overview" %}{% include "onboarding/tabs/overview.html" %}
+{% elif tab == "applications" %}{% include "onboarding/tabs/applications.html" %}
+{% elif tab == "agreements" %}{% include "onboarding/tabs/agreements.html" %}
+{% elif tab == "templates" %}{% include "onboarding/tabs/templates.html" %}
+{% elif tab == "data_protection" %}{% include "onboarding/tabs/data_protection.html" %}
+{% elif tab == "subprocessors" %}{% include "onboarding/tabs/subprocessors.html" %}
+{% elif tab == "implementation" %}{% include "onboarding/tabs/implementation.html" %}
+{% elif tab == "signatures" %}{% include "onboarding/tabs/signatures.html" %}
+{% elif tab == "approvals" %}{% include "onboarding/tabs/approvals.html" %}
+{% elif tab == "renewals" %}{% include "onboarding/tabs/renewals.html" %}
+{% elif tab == "audit" %}{% include "onboarding/tabs/audit.html" %}
+{% elif tab == "settings" %}{% include "onboarding/tabs/settings.html" %}
+{% endif %}
+{% endblock %}

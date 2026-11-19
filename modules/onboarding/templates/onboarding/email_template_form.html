@@ -1,0 +1,39 @@
+{% extends "onboarding/ct_base.html" %}
+{% block title %}{{ email_template.label }}{% endblock %}
+
+{% block hero %}
+<div class="ob-hero">
+  <h2>{{ email_template.label }}</h2>
+  <p>Sent through the existing EduData Hub email service. Placeholders resolve from the client record.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="ob-card">
+  <form method="post" class="ob-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="{% if field.name == 'body' or field.name == 'subject' %}full{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="full ob-actions">
+      <button class="ob-btn primary" type="submit">Save template</button>
+      <a class="ob-btn ghost" href="?tab=settings">Cancel</a>
+    </div>
+  </form>
+  <div class="ob-note" style="margin-top:10px;">
+    Available placeholders:
+    <code>{% templatetag openvariable %}school_name{% templatetag closevariable %}</code>,
+    <code>{% templatetag openvariable %}reference{% templatetag closevariable %}</code>,
+    <code>{% templatetag openvariable %}portal_url{% templatetag closevariable %}</code>,
+    <code>{% templatetag openvariable %}documents{% templatetag closevariable %}</code>,
+    <code>{% templatetag openvariable %}deadline{% templatetag closevariable %}</code>,
+    <code>{% templatetag openvariable %}support_email{% templatetag closevariable %}</code>,
+    <code>{% templatetag openvariable %}reason{% templatetag closevariable %}</code>,
+    <code>{% templatetag openvariable %}end_date{% templatetag closevariable %}</code>.
+  </div>
+</div>
+{% endblock %}

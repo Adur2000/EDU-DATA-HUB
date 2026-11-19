@@ -134,6 +134,7 @@ INSTALLED_APPS = [
     'modules.accommodation.apps.AccommodationConfig',
     'modules.discipline.apps.DisciplineConfig',
     'modules.documentation.apps.DocumentationConfig',
+    'modules.onboarding.apps.OnboardingConfig',
     # Public marketing website + Control Tower website-management module
     'website.apps.WebsiteConfig',
 ]

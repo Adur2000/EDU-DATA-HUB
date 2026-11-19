@@ -1,0 +1,123 @@
+{% extends "onboarding/ct_base.html" %}
+{% load humanize %}
+{% block title %}{% if mode == 'new' %}New template{% else %}{{ template.title }} v{{ template.version }}{% endif %}{% endblock %}
+
+{% block hero %}
+<div class="ob-hero">
+  <h2>{% if mode == 'new' %}New legal template{% else %}{{ template.title }} <small>v{{ template.version }}</small>{% endif %}</h2>
+  <p>HTML with dynamic placeholders. Published versions are immutable — editing one creates a new version.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="ob-grid2">
+  <div class="ob-card">
+    <form method="post" class="ob-form" id="tplForm">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="full ob-warn">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="{% if field.name == 'body' or field.name == 'title' or field.name == 'notes' %}full{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {% if field.name == 'body' %}
+            <div class="ob-toolbar">
+              <button type="button" data-tag="h2">Heading 2</button>
+              <button type="button" data-tag="h3">Heading 3</button>
+              <button type="button" data-tag="p">Paragraph</button>
+              <button type="button" data-tag="ol"><ol><li>…</li></ol></button>
+              <button type="button" data-tag="table">Table</button>
+              <button type="button" data-tag="sig">Signature block</button>
+              <button type="button" data-tag="pagebreak">Page break</button>
+            </div>
+            <div class="ob-chips">
+              {% for ph in placeholders %}<span class="ob-chip" data-ph="{{ ph }}">{% templatetag openvariable %}{{ ph }}{% templatetag closevariable %}</span>{% endfor %}
+            </div>
+          {% endif %}
+          {{ field }}
+          {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <div class="full ob-actions">
+        <button class="ob-btn primary" type="submit">Save draft</button>
+        <a class="ob-btn ghost" href="?tab=templates">Back to library</a>
+      </div>
+    </form>
+  </div>
+
+  <div>
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Publish &amp; version</h3>
+      {% if template %}
+        <div class="ob-note" style="margin-bottom:10px;">
+          Status: <b>{{ template.get_status_display }}</b>
+          {% if template.approved_by %}<br>Approved by {{ template.approved_by }} on {{ template.approved_at|date:"d M Y" }}{% endif %}
+        </div>
+        <div class="ob-actions">
+          <a class="ob-btn ghost" href="{% url 'onboarding:template_preview' template.pk %}">Preview</a>
+          {% if 'legal' in ob_rights and template.status != 'published' %}
+          <form method="post" action="{% url 'onboarding:template_publish' template.pk %}">{% csrf_token %}
+            <button class="ob-btn gold" type="submit">Publish this version</button>
+          </form>
+          {% endif %}
+          {% if 'templates' in ob_rights %}
+          <form method="post" action="{% url 'onboarding:template_duplicate' template.pk %}">{% csrf_token %}
+            <button class="ob-btn ghost" type="submit">Duplicate</button>
+          </form>
+          <form method="post" action="{% url 'onboarding:template_archive' template.pk %}">{% csrf_token %}
+            <button class="ob-btn danger" type="submit">Archive</button>
+          </form>
+          {% endif %}
+        </div>
+        <div style="margin-top:12px;font-size:11.5px;color:#8ea0bd;">
+          Publishing needs a legal reviewer and an effective date.
+        </div>
+      {% else %}<div class="ob-empty">Save the template first.</div>{% endif %}
+    </div>
+
+    <div class="ob-card">
+      <h3>Version history</h3>
+      <table class="ob-table">
+        <thead><tr><th>Version</th><th>Status</th><th>Created</th><th></th></tr></thead>
+        <tbody>
+        {% for v in versions %}
+          <tr><td>v{{ v.version }}</td><td>{{ v.get_status_display }}</td>
+            <td>{{ v.created_at|date:"d M Y" }}</td>
+            <td><a class="ob-btn ghost" href="{% url 'onboarding:template_edit' v.pk %}">Open</a></td></tr>
+        {% empty %}<tr><td colspan="4"><div class="ob-empty">No versions yet.</div></td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var body = document.querySelector('textarea[name="body"]');
+  function insert(text) {
+    if (!body) return;
+    var start = body.selectionStart || 0, end = body.selectionEnd || 0;
+    body.value = body.value.slice(0, start) + text + body.value.slice(end);
+    body.focus();
+    body.selectionStart = body.selectionEnd = start + text.length;
+  }
+  var snippets = {
+    h2: '\n<h2>Heading</h2>\n',
+    h3: '\n<h3>Sub-heading</h3>\n',
+    p: '\n<p>Paragraph text.</p>\n',
+    ol: '\n<ol><li>First clause</li><li>Second clause</li></ol>\n',
+    table: '\n<table class="grid"><tr><th>Field</th><th>Detail</th></tr><tr><td>&nbsp;</td><td>&nbsp;</td></tr></table>\n',
+    sig: '\n<table class="sig"><tr><td><div class="line">For the School: name / title / date</div></td>' +
+         '<td><div class="line">For EduData Hub: name / title / date</div></td></tr></table>\n',
+    pagebreak: '\n<div style="page-break-after: always;"></div>\n'
+  };
+  document.querySelectorAll('.ob-toolbar button').forEach(function (btn) {
+    btn.addEventListener('click', function () { insert(snippets[btn.dataset.tag] || ''); });
+  });
+  document.querySelectorAll('.ob-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      insert('{% templatetag openvariable %}' + chip.dataset.ph + '{% templatetag closevariable %}');
+    });
+  });
+})();
+</script>
+{% endblock %}

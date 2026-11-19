@@ -70,6 +70,9 @@ class SportTeam(OrganisationScoped):
 
     class Meta:
         ordering = ["sport", "name"]
+        indexes = [
+            models.Index(fields=["school", "sport", "name"], name="sports_team_school_idx"),
+        ]
         constraints = [
             models.UniqueConstraint(fields=["school", "name"], name="unique_sports_team_per_school"),
         ]
@@ -135,6 +138,9 @@ class TeamMember(models.Model):
 
     class Meta:
         ordering = ["-is_captain", "student__name"]
+        indexes = [
+            models.Index(fields=["student"], name="sports_member_student_idx"),
+        ]
         constraints = [
             models.UniqueConstraint(fields=["team", "student"], name="unique_sports_team_member"),
         ]
@@ -168,6 +174,9 @@ class Match(OrganisationScoped):
 
     class Meta:
         ordering = ["date", "time"]
+        indexes = [
+            models.Index(fields=["school", "date"], name="sports_match_school_date_idx"),
+        ]
 
     def __str__(self):
         return f"{self.team.name} vs {self.opponent} ({self.date})"

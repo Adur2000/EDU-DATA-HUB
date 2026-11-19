@@ -1,0 +1,69 @@
+{% load humanize %}
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Contracts expiring ≤ 90 days</h3>
+  <table class="ob-table">
+    <thead><tr><th>Client</th><th>Plan</th><th>Expiry</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for c in expiring %}
+      <tr>
+        <td>{{ c.legal_name }}</td>
+        <td>{{ c.plan.name|default:"—" }}</td>
+        <td>{{ c.end_date|date:"d M Y" }}</td>
+        <td><span class="ob-pill {{ c.status }}">{{ c.get_status_display }}</span></td>
+        <td><a class="ob-btn ghost" href="{% url 'onboarding:application_detail' c.pk %}?section=renewals">Manage</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="5"><div class="ob-empty">No contracts expiring soon.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Renewal &amp; cancellation requests</h3>
+  <table class="ob-table">
+    <thead><tr><th>When</th><th>Client</th><th>Type</th><th>Decision</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in renewals %}
+      <tr>
+        <td>{{ r.created_at|naturaltime }}</td>
+        <td><a href="{% url 'onboarding:application_detail' r.case.pk %}?section=renewals">{{ r.case.legal_name }}</a></td>
+        <td>{{ r.get_request_type_display }}</td>
+        <td>{{ r.decision|default:"—" }}</td>
+        <td><span class="ob-pill {% if r.status == 'approved' or r.status == 'completed' %}approved{% elif r.status == 'rejected' %}rejected{% else %}draft{% endif %}">{{ r.status|title }}</span></td>
+      </tr>
+    {% empty %}<tr><td colspan="5"><div class="ob-empty">No renewal requests.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Change requests</h3>
+  <table class="ob-table">
+    <thead><tr><th>When</th><th>Client</th><th>Description</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for c in change_requests %}
+      <tr><td>{{ c.created_at|naturaltime }}</td>
+        <td>{{ c.case.legal_name }}</td>
+        <td>{{ c.description|truncatechars:90 }}</td>
+        <td>{{ c.status|title }}</td></tr>
+    {% empty %}<tr><td colspan="4"><div class="ob-empty">No change requests.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="ob-card">
+  <h3>Data return &amp; deletion certificates</h3>
+  <table class="ob-table">
+    <thead><tr><th>Client</th><th>Export completed</th><th>Deletion date</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for d in data_returns %}
+      <tr>
+        <td>{{ d.case.legal_name }}</td>
+        <td>{{ d.export_completed_at|date:"d M Y"|default:"—" }}</td>
+        <td>{{ d.deletion_date|date:"d M Y"|default:"—" }}</td>
+        <td><span class="ob-pill {% if d.status == 'certified' %}approved{% else %}draft{% endif %}">{{ d.get_status_display }}</span></td>
+        <td><a class="ob-btn ghost" href="{% url 'onboarding:application_detail' d.case.pk %}?section=data_return">Open</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="5"><div class="ob-empty">No data-return records.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>

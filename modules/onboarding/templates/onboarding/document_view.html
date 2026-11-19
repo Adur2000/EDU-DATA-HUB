@@ -1,0 +1,89 @@
+{% extends "onboarding/ct_base.html" %}
+{% load humanize %}
+{% block title %}{{ document.title }}{% endblock %}
+
+{% block hero %}
+<div class="ob-hero">
+  <h2>{{ document.title }}</h2>
+  <p>{{ document.reference }} · v{{ document.version }} · {{ case.legal_name }} ·
+     <span class="ob-pill {{ document.status }}">{{ document.get_status_display }}</span></p>
+  <div class="flag">
+    <span>Hash: <b>{{ document.content_hash|slice:":16" }}…</b></span>
+    <span>Generated: <b>{{ document.generated_at|date:"d M Y H:i" }}</b></span>
+    {% if document.sent_at %}<span>Sent: <b>{{ document.sent_at|date:"d M Y H:i" }}</b></span>{% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if missing %}
+  <div class="ob-warn" style="margin-bottom:12px;">
+    Unresolved placeholders: {{ missing|join:", " }} — complete the client record or company settings.
+  </div>
+{% endif %}
+
+<div class="ob-actions" style="margin-bottom:12px;">
+  <a class="ob-btn primary" href="{% url 'onboarding:document_pdf' case.pk document.pk %}">⬇ Download PDF</a>
+  <a class="ob-btn ghost" href="{% url 'onboarding:application_detail' case.pk %}?section=documents">← Back to case</a>
+  {% if document.signed_file %}
+    <a class="ob-btn ghost" href="{% url 'onboarding:signed_file_download' case.pk document.pk %}">Signed copy</a>
+  {% endif %}
+  {% if document.status == 'draft' and 'prepare' in ob_rights %}
+  <form method="post" action="{% url 'onboarding:document_regenerate' case.pk document.pk %}">{% csrf_token %}
+    <button class="ob-btn ghost" type="submit">Regenerate new version</button>
+  </form>
+  {% endif %}
+  {% if document.status == 'signed_uploaded' and 'legal' in ob_rights %}
+  <form method="post" action="{% url 'onboarding:document_decide' case.pk document.pk %}">{% csrf_token %}
+    <input type="hidden" name="decision" value="approve">
+    <button class="ob-btn gold" type="submit">Approve</button>
+  </form>
+  <form method="post" action="{% url 'onboarding:document_decide' case.pk document.pk %}">{% csrf_token %}
+    <input type="hidden" name="decision" value="reject">
+    <input type="text" name="reason" placeholder="Reason"
+           style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+    <button class="ob-btn danger" type="submit">Reject</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="ob-doc-shell">
+  <div class="ob-paper">{{ body_html|safe }}</div>
+
+  <div>
+    {% if document.status == 'draft' and 'prepare' in ob_rights %}
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Edit this draft</h3>
+      <div class="ob-note" style="margin-bottom:8px;">
+        Edits apply to this client's copy only. A sent or approved document can never be edited.
+      </div>
+      <form method="post" action="{% url 'onboarding:document_body' case.pk document.pk %}">
+        {% csrf_token %}
+        <textarea name="body" class="ob-editor" style="width:100%;">{{ document.body }}</textarea>
+        <button class="ob-btn primary" type="submit" style="margin-top:8px;">Save draft</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Signatures</h3>
+      {% for s in signatures %}
+        <div style="font-size:12px;padding:6px 0;border-bottom:1px solid #1b2740;">
+          <b>{{ s.name }}</b> — {{ s.get_signer_type_display }}<br>
+          <span style="color:#7c8bab;">{{ s.get_method_display }} · {{ s.signed_at|date:"d M Y H:i" }}
+            {% if s.authority_confirmed %} · authority confirmed{% endif %}</span>
+        </div>
+      {% empty %}<div class="ob-empty">No signatures yet.</div>{% endfor %}
+    </div>
+
+    <div class="ob-card">
+      <h3>Document audit</h3>
+      {% for e in events %}
+        <div style="font-size:11.5px;padding:5px 0;border-bottom:1px solid #1b2740;color:#cbd5e1;">
+          {{ e.action }}<br><span style="color:#7c8bab;">{{ e.actor_label|default:"System" }} · {{ e.created_at|naturaltime }}</span>
+        </div>
+      {% empty %}<div class="ob-empty">No events.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

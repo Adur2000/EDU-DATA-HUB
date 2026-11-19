@@ -226,3 +226,164 @@ class TenantIsolationTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertTrue(Allergy.objects.filter(pk=allergy_b.pk).exists())
+
+
+class ExtendedModuleIsolationTests(TestCase):
+    """Sports, discipline, accommodation and EduSport keep tenants apart.
+
+    These modules were added after the original isolation pass; each one must
+    resolve the caller's school server-side and 404 rather than render another
+    tenant's record when an id is guessed.
+    """
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+
+        from modules.accommodation.models import Dormitory
+        from modules.discipline.models import BehaviorCategory, BehaviorRecord
+        from modules.edusport.models import SportsOrganisationSchoolLink
+        from modules.sports.models import SportTeam
+
+        self.Dormitory = Dormitory
+        self.BehaviorCategory = BehaviorCategory
+        self.BehaviorRecord = BehaviorRecord
+        self.SportTeam = SportTeam
+
+        self.school_a = School.objects.create(name="Alpha Academy")
+        self.school_b = School.objects.create(name="Beta Academy")
+        for school in (self.school_a, self.school_b):
+            school.refresh_from_db()
+            SchoolSubscription.objects.update_or_create(
+                school=school,
+                defaults={"is_active": True,
+                          "end_date": timezone.localdate() + timedelta(days=90)},
+            )
+
+        User = get_user_model()
+        self.admin_a = User.objects.create_user(
+            username="ext-admin-a", password="pw", role="admin", school=self.school_a,
+        )
+        self.admin_b = User.objects.create_user(
+            username="ext-admin-b", password="pw", role="admin", school=self.school_b,
+        )
+
+        self.team_a = SportTeam.objects.create(
+            school=self.school_a, name="Alpha First XI", sport="football",
+        )
+        self.team_b = SportTeam.objects.create(
+            school=self.school_b, name="Beta First XI", sport="football",
+        )
+
+        self.category_a = BehaviorCategory.objects.create(
+            school=self.school_a, name="Merit Award", type="Merit", default_points=5,
+        )
+        self.category_b = BehaviorCategory.objects.create(
+            school=self.school_b, name="Beta Demerit", type="Demerit", default_points=-3,
+        )
+        self.student_a = Student.objects.create(
+            school=self.school_a, student_id="A/900", name="Alpha Learner",
+        )
+        self.student_b = Student.objects.create(
+            school=self.school_b, student_id="B/900", name="Beta Learner",
+        )
+        self.record_b = BehaviorRecord.objects.create(
+            school=self.school_b, student=self.student_b, category=self.category_b,
+            recorded_by=self.admin_b, points=-3, description="Beta private incident",
+        )
+
+        self.dorm_b = Dormitory.objects.create(
+            school=self.school_b, name="Beta Kilimanjaro", gender="Boys",
+        )
+
+        self.link_a = SportsOrganisationSchoolLink.objects.select_related(
+            "organisation").get(school=self.school_a)
+        self.link_b = SportsOrganisationSchoolLink.objects.select_related(
+            "organisation").get(school=self.school_b)
+        self.client.force_login(self.admin_a)
+
+    # ── Sports ───────────────────────────────────────────────────────────────
+
+    def test_sports_team_of_another_school_is_not_reachable(self):
+        own = self.client.get(
+            reverse("module_sports:team_detail", args=[self.team_a.pk])
+        )
+        self.assertEqual(own.status_code, 200)
+
+        foreign = self.client.get(
+            reverse("module_sports:team_detail", args=[self.team_b.pk])
+        )
+        self.assertEqual(foreign.status_code, 404)
+
+    def test_sports_team_list_excludes_other_schools(self):
+        response = self.client.get(reverse("module_sports:teams"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Alpha First XI", body)
+        self.assertNotIn("Beta First XI", body)
+
+    # ── Discipline ───────────────────────────────────────────────────────────
+
+    def test_behavior_record_of_another_school_is_not_reachable(self):
+        record_a = self.BehaviorRecord.objects.create(
+            school=self.school_a, student=self.student_a, category=self.category_a,
+            recorded_by=self.admin_a, points=5, description="Alpha public merit",
+        )
+        own = self.client.get(
+            reverse("module_discipline:record_detail", args=[record_a.pk])
+        )
+        self.assertEqual(own.status_code, 200)
+
+        foreign = self.client.get(
+            reverse("module_discipline:record_detail", args=[self.record_b.pk])
+        )
+        self.assertEqual(foreign.status_code, 404)
+
+    def test_behavior_log_never_lists_another_schools_records(self):
+        response = self.client.get(reverse("module_discipline:log"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Beta private incident", response.content.decode())
+
+    # ── Accommodation ────────────────────────────────────────────────────────
+
+    def test_dormitory_of_another_school_cannot_be_edited(self):
+        response = self.client.post(
+            reverse("module_accommodation:dorm_edit", args=[self.dorm_b.pk]),
+            {"name": "Hijacked", "gender": "Boys"},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.dorm_b.refresh_from_db()
+        self.assertEqual(self.dorm_b.name, "Beta Kilimanjaro")
+
+    def test_bed_allocation_board_excludes_other_schools(self):
+        response = self.client.get(reverse("module_accommodation:bed_allocations"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Beta Kilimanjaro", response.content.decode())
+
+    # ── EduSport ─────────────────────────────────────────────────────────────
+
+    def test_edusport_workspace_counts_only_the_callers_tenant(self):
+        self.SportTeam.objects.create(
+            school=self.school_a, name="Alpha Second XI", sport="football",
+        )
+        self.SportTeam.objects.create(
+            school=self.school_b, name="Beta Lakeside XI", sport="football",
+        )
+        activate = self.client.post(reverse("edusport:activate"), {
+            "school_code": self.school_a.code,
+            "entry_code": self.school_a.ensure_import_secret(),
+        })
+        self.assertIn(activate.status_code, (200, 302))
+
+        response = self.client.get(reverse("edusport:workspace"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["usage"]["teams"], 2)
+        self.assertEqual(
+            response.context["organisation"].pk, self.link_a.organisation_id,
+        )
+
+    def test_school_admin_cannot_open_another_tenants_platform_console(self):
+        response = self.client.get(
+            reverse("edusport:platform_org", args=[self.link_b.organisation_id])
+        )
+        self.assertNotEqual(response.status_code, 200)

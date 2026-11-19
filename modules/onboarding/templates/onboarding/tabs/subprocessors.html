@@ -1,0 +1,43 @@
+{% load humanize %}
+<div class="ob-card">
+  <h3>Subprocessor register <small>{{ active_subprocessors }} active</small></h3>
+  <div class="ob-note" style="margin-bottom:12px;">
+    Only list providers that are actually engaged. Nothing is pre-populated — add each provider and
+    record where it stores data before relying on the register in a DPA.
+  </div>
+  {% if 'legal' in ob_rights %}
+    <div class="ob-actions" style="margin-bottom:12px;">
+      <a class="ob-btn primary" href="{% url 'onboarding:subprocessor_new' %}">＋ Add subprocessor</a>
+    </div>
+  {% endif %}
+  <table class="ob-table">
+    <thead><tr><th>Provider</th><th>Service</th><th>Country</th><th>Data storage</th>
+      <th>Categories</th><th>Status</th><th>Last reviewed</th><th></th></tr></thead>
+    <tbody>
+    {% for s in subprocessors %}
+      <tr>
+        <td><b>{{ s.name }}</b></td>
+        <td>{{ s.service_provided }}</td>
+        <td>{{ s.country }}</td>
+        <td>{{ s.storage_location|default:"—" }}</td>
+        <td>{{ s.data_categories|truncatechars:60|default:"—" }}</td>
+        <td><span class="ob-pill {% if s.status == 'active' %}approved{% elif s.status == 'under_review' %}EXPIRED{% else %}draft{% endif %}">{{ s.get_status_display }}</span></td>
+        <td>{{ s.last_reviewed|date:"d M Y"|default:"—" }}</td>
+        <td>
+          {% if 'legal' in ob_rights %}
+          <a class="ob-btn ghost" href="{% url 'onboarding:subprocessor_edit' s.pk %}">Edit</a>
+          <form method="post" action="{% url 'onboarding:subprocessor_status' s.pk %}" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="status" value="{% if s.status == 'active' %}inactive{% else %}active{% endif %}">
+            <input type="hidden" name="reviewed" value="1">
+            <button class="ob-btn ghost" type="submit">{% if s.status == 'active' %}Deactivate{% else %}Activate{% endif %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8"><div class="ob-empty">No subprocessors recorded.</div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

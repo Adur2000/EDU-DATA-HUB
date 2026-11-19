@@ -1,0 +1,40 @@
+{% load humanize %}
+<div class="ob-card">
+  <h3>Client applications <small>{{ page.paginator.count }} record(s)</small></h3>
+  {% if page.object_list %}
+  <table class="ob-table">
+    <thead>
+      <tr><th>Reference</th><th>Client</th><th>Country</th><th>Plan</th>
+          <th>Status</th><th>Progress</th><th>Updated</th></tr>
+    </thead>
+    <tbody>
+    {% for c in page.object_list %}
+      <tr>
+        <td><a href="{% url 'onboarding:application_detail' c.pk %}">{{ c.reference }}</a></td>
+        <td><b>{{ c.legal_name }}</b>{% if c.trading_name %}<br><small style="color:#7c8bab;">{{ c.trading_name }}</small>{% endif %}
+            {% if c.school %}<br><small style="color:#7c8bab;">school: {{ c.school.name }}</small>{% endif %}</td>
+        <td>{{ c.country }}</td>
+        <td>{{ c.plan.name|default:"—" }}</td>
+        <td><span class="ob-pill {{ c.status }}">{{ c.get_status_display }}</span></td>
+        <td>{{ c.progress }}%</td>
+        <td>{{ c.updated_at|naturaltime }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="ob-actions" style="margin-top:12px;">
+    {% if page.has_previous %}
+      <a class="ob-btn ghost" href="?tab=applications&page={{ page.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}">← Previous</a>
+    {% endif %}
+    <span style="font-size:11.5px;color:#8ea0bd;">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}
+      <a class="ob-btn ghost" href="?tab=applications&page={{ page.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}">Next →</a>
+    {% endif %}
+  </div>
+  {% else %}
+    <div class="ob-empty">No applications match these filters.
+      {% if 'prepare' in ob_rights %}<br><a class="ob-btn gold" style="margin-top:10px;" href="{% url 'onboarding:application_new' %}">＋ Create the first application</a>{% endif %}
+    </div>
+  {% endif %}
+</div>

@@ -1,0 +1,38 @@
+{% load humanize %}
+<div class="ob-card" style="margin-bottom:14px;">
+  <h3>Signing events <small>{{ signatures|length }} record(s)</small></h3>
+  <div class="ob-note" style="margin-bottom:10px;">
+    Every signature row is append-only: it records who signed, under what authority, the document
+    hash and time zone. Electronic acceptance is recorded as evidence, never as automatic approval —
+    the Control Tower still reviews and countersigns.
+  </div>
+  <table class="ob-table">
+    <thead><tr><th>When</th><th>Document</th><th>Client</th><th>Party</th><th>Signatory</th>
+      <th>Method</th><th>Authority</th><th>Hash</th></tr></thead>
+    <tbody>
+    {% for s in signatures %}
+      <tr>
+        <td>{{ s.signed_at|naturaltime }}</td>
+        <td><a href="{% url 'onboarding:document_view' s.document.case.pk s.document.pk %}">{{ s.document.title }}</a></td>
+        <td>{{ s.document.case.legal_name }}</td>
+        <td>{{ s.get_signer_type_display }}</td>
+        <td>{{ s.name }}{% if s.designation %}<br><small style="color:#7c8bab;">{{ s.designation }}</small>{% endif %}</td>
+        <td>{{ s.get_method_display }}</td>
+        <td>{% if s.authority_confirmed %}✅{% else %}—{% endif %}</td>
+        <td><small style="color:#7c8bab;">{{ s.document_hash|slice:":12" }}…</small></td>
+      </tr>
+    {% empty %}<tr><td colspan="8"><div class="ob-empty">No signatures recorded yet.</div></td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="ob-card">
+  <h3>Executed agreements <small>download the final pack</small></h3>
+  {% for c in executed_cases %}
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #1b2740;font-size:12px;">
+      <div><a href="{% url 'onboarding:application_detail' c.pk %}" style="color:#93c5fd;">{{ c.legal_name }}</a>
+        <small style="color:#7c8bab;"> · executed {{ c.executed_at|date:"d M Y" }}</small></div>
+      <a class="ob-btn ghost" href="{% url 'onboarding:pack_pdf' c.pk %}?executed=1">⬇ Executed pack</a>
+    </div>
+  {% empty %}<div class="ob-empty">No agreements executed yet.</div>{% endfor %}
+</div>

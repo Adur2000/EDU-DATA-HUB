@@ -1,0 +1,39 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}Client Onboarding{% endblock %} · EduData Hub Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261119">
+<link rel="stylesheet" href="{% static 'onboarding/onboarding.css' %}?v=20261119">
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="onboarding" %}
+
+<main class="ct-main">
+  <div class="ct-topbar">
+    <div>
+      <h1>🤝 Client Onboarding</h1>
+      <p class="sub">Digital agreements, data protection, signatures and client activation.</p>
+    </div>
+    <div class="ct-tools">
+      <span class="ct-live">LIVE</span>
+      {% include "partials/back_button.html" with theme="light" fallback="/ceo-dashboard/" %}
+      <a class="ct-btn" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for m in messages %}<div class="ct-msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% endif %}
+
+  {% block hero %}{% endblock %}
+
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -160,6 +160,10 @@ class BedAllocation(models.Model):
 
     class Meta:
         ordering = ["-allocated_date"]
+        indexes = [
+            models.Index(fields=["school", "is_active"], name="accom_school_active_idx"),
+            models.Index(fields=["student", "is_active"], name="accom_student_active_idx"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["bed"],

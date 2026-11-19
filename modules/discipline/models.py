@@ -77,6 +77,11 @@ class BehaviorRecord(models.Model):
 
     class Meta:
         ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["school", "-timestamp"], name="discipline_school_recent_idx"),
+            models.Index(fields=["school", "status"], name="discipline_school_status_idx"),
+            models.Index(fields=["student", "-timestamp"], name="discipline_student_recent_idx"),
+        ]
 
     def __str__(self):
         return f"{self.category.name}: {self.student.name} ({self.points:+d})"
@@ -111,6 +116,9 @@ class BehaviorAuditLog(models.Model):
 
     class Meta:
         ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["record", "-timestamp"], name="discipline_audit_record_idx"),
+        ]
 
     def __str__(self):
         return f"{self.action} on {self.record_id} by {self.acted_by}"

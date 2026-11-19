@@ -1,0 +1,106 @@
+{% load humanize %}
+<div class="ob-grid2">
+  <div>
+    <div class="ob-card" style="margin-bottom:14px;">
+      <h3>Company legal details <small>used to resolve contract placeholders</small></h3>
+      <div class="ob-note" style="margin-bottom:12px;">
+        These values are never invented. Leave a field blank and the generator will refuse to emit a
+        document that needs it, listing exactly what is missing.
+      </div>
+      <form method="post" action="{% url 'onboarding:settings_save' %}" class="ob-form">
+        {% csrf_token %}
+        {% for field in settings_form %}
+          <div class="{% if field.name in 'legal_name registered_address retention_summary' %}full{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+        <div class="full ob-actions">
+          {% if 'settings' in ob_rights %}
+            <button class="ob-btn primary" type="submit">Save settings</button>
+          {% else %}
+            <span class="ob-note">Your role can view but not change settings.</span>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+
+    <div class="ob-card">
+      <h3>Onboarding team authority <small>legal / finance / officer</small></h3>
+      <div class="ob-note" style="margin-bottom:10px;">
+        CEO and Super Admin always have full authority. Everyone else only gets the capability tied
+        to their onboarding role — being in the Control Tower is not legal authority.
+      </div>
+      {% if 'settings' in ob_rights %}
+      <form method="post" action="{% url 'onboarding:team_member_save' %}" class="ob-form" style="margin-bottom:12px;">
+        {% csrf_token %}
+        <div>
+          <label>User</label>
+          <select name="user_id" required>
+            {% for u in user_choices %}
+              <option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.role }})</option>
+            {% empty %}
+              <option value="">No eligible users</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Onboarding role</label>
+          <select name="role">
+            <option value="officer">Client Onboarding Officer</option>
+            <option value="legal">Legal / Compliance Administrator</option>
+            <option value="finance">Finance Administrator</option>
+          </select>
+        </div>
+        <div class="full"><button class="ob-btn primary" type="submit">Grant authority</button></div>
+      </form>
+      {% endif %}
+      <table class="ob-table">
+        <thead><tr><th>User</th><th>Role</th><th>Active</th><th></th></tr></thead>
+        <tbody>
+        {% for m in team %}
+          <tr>
+            <td>{{ m.user.get_full_name|default:m.user.username }}</td>
+            <td>{{ m.get_role_display }}</td>
+            <td>{% if m.is_active %}✅{% else %}—{% endif %}</td>
+            <td>
+              {% if 'settings' in ob_rights and m.is_active %}
+              <form method="post" action="{% url 'onboarding:team_member_remove' m.pk %}">
+                {% csrf_token %}<button class="ob-btn ghost" type="submit">Remove</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}<tr><td colspan="4"><div class="ob-empty">Only CEO / Super Admin have onboarding authority.</div></td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <div class="ob-card">
+      <h3>Email templates <small>sent through the existing email service</small></h3>
+      <div class="ob-note" style="margin-bottom:10px;">
+        Placeholders such as <code>{% templatetag openvariable %}school_name{% templatetag closevariable %}</code>,
+        <code>{% templatetag openvariable %}reference{% templatetag closevariable %}</code> and
+        <code>{% templatetag openvariable %}portal_url{% templatetag closevariable %}</code>
+        are resolved from the client record before sending.
+      </div>
+      <table class="ob-table">
+        <thead><tr><th>Template</th><th>Subject</th><th>Active</th><th></th></tr></thead>
+        <tbody>
+        {% for t in email_templates %}
+          <tr>
+            <td>{{ t.label }}</td>
+            <td>{{ t.subject|truncatechars:46 }}</td>
+            <td>{% if t.is_active %}✅{% else %}—{% endif %}</td>
+            <td><a class="ob-btn ghost" href="{% url 'onboarding:email_template_edit' t.key %}">Edit</a></td>
+          </tr>
+        {% empty %}<tr><td colspan="4"><div class="ob-empty">Email templates are created with the first application.</div></td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

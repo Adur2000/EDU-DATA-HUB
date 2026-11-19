@@ -1,0 +1,26 @@
+{% load humanize %}
+<div class="ob-card">
+  <h3>Implementation projects <small>{{ open_tasks }} open task(s)</small></h3>
+  {% for p in projects %}
+    <div style="border:1px solid #1e2a44;border-radius:12px;padding:12px;margin-bottom:12px;background:#0e1829;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <a href="{% url 'onboarding:application_detail' p.case.pk %}?section=implementation"
+             style="color:#93c5fd;font-weight:700;">{{ p.case.legal_name }}</a>
+          <small style="color:#7c8bab;"> · {{ p.case.reference }}</small>
+        </div>
+        <div style="font-size:12px;color:#cbd5e1;">{{ p.percent }}% complete</div>
+      </div>
+      <div class="bar" style="height:7px;background:#1c2942;border-radius:999px;overflow:hidden;margin:8px 0 10px;">
+        <span style="display:block;height:100%;width:{{ p.percent }}%;background:linear-gradient(90deg,#7c3aed,#2563eb);"></span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        {% for t in p.tasks.all %}
+          <span class="ob-pill {% if t.status == 'complete' %}approved{% elif t.status == 'blocked' %}rejected{% elif t.status == 'in_progress' %}SENT_TO_CLIENT{% else %}draft{% endif %}">{{ t.label }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="ob-empty">No implementation projects yet — they are created with each application.</div>
+  {% endfor %}
+</div>
