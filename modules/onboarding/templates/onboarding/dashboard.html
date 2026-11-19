@@ -25,17 +25,17 @@
 <form method="get" class="ob-actions" style="margin-bottom:14px;">
   <input type="hidden" name="tab" value="{{ tab }}">
   <input type="text" name="q" value="{{ q }}" placeholder="Search clients, references, emails…"
-         style="min-width:260px;padding:8px 10px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
-  <select name="status" style="padding:8px 10px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+         style="min-width:260px;padding:8px 10px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
+  <select name="status" style="padding:8px 10px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
     <option value="">All statuses</option>
     {% for value, label in status_choices %}
       <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
   <input type="date" name="date_from" value="{{ date_from }}" title="Created from"
-         style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+         style="padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
   <input type="date" name="date_to" value="{{ date_to }}" title="Created to"
-         style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+         style="padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
   <button class="ob-btn primary" type="submit">Filter</button>
   <a class="ob-btn ghost" href="?tab={{ tab }}">Clear</a>
   {% if 'prepare' in ob_rights %}

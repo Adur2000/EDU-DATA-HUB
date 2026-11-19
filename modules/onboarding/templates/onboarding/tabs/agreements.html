@@ -4,8 +4,8 @@
   <form method="get" class="ob-actions" style="margin-bottom:12px;">
     <input type="hidden" name="tab" value="agreements">
     <input type="text" name="q" value="{{ q }}" placeholder="Document, reference or client"
-           style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
-    <select name="status" style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+           style="padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
+    <select name="status" style="padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
       <option value="">All document statuses</option>
       <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
       <option value="sent" {% if status == 'sent' %}selected{% endif %}>Sent to client</option>
@@ -14,7 +14,7 @@
       <option value="approved" {% if status == 'approved' %}selected{% endif %}>Approved</option>
       <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>Rejected</option>
     </select>
-    <select name="type" style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+    <select name="type" style="padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
       <option value="">All document types</option>
       {% for key, label in doc_types %}<option value="{{ key }}" {% if request.GET.type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>

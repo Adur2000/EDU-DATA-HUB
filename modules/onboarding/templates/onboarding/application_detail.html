@@ -64,7 +64,7 @@
       {% for d in documents %}
         <tr>
           <td><a href="{% url 'onboarding:document_view' case.pk d.pk %}">{{ d.title }}</a>
-              <br><small style="color:#7c8bab;">{{ d.reference }}</small></td>
+              <br><small style="color:#8ea0bd;">{{ d.reference }}</small></td>
           <td>v{{ d.version }}</td>
           <td><span class="ob-pill {{ d.status }}">{{ d.get_status_display }}</span></td>
           <td>{{ d.generated_at|naturaltime }}</td>
@@ -105,7 +105,7 @@
       <h3>Email documents</h3>
       <form method="post" action="{% url 'onboarding:document_send' case.pk %}">
         {% csrf_token %}
-        <label style="font-size:11px;color:#9fb0cc;">Documents</label>
+        <label style="font-size:11px;color:#8ea0bd;">Documents</label>
         <div style="max-height:140px;overflow:auto;font-size:12px;display:grid;gap:3px;margin-bottom:8px;">
           {% for d in documents %}
             {% if d.status == 'draft' or d.status == 'sent' or d.status == 'viewed' %}
@@ -114,11 +114,11 @@
             {% endif %}
           {% endfor %}
         </div>
-        <label style="font-size:11px;color:#9fb0cc;">Subject</label>
+        <label style="font-size:11px;color:#8ea0bd;">Subject</label>
         <input type="text" name="subject" value="EduData Hub – Client Onboarding and Subscription Agreement"
-               style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;margin-bottom:8px;">
-        <label style="font-size:11px;color:#9fb0cc;">Message (leave blank for the template)</label>
-        <textarea name="body" rows="4" style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;"></textarea>
+               style="width:100%;padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;margin-bottom:8px;">
+        <label style="font-size:11px;color:#8ea0bd;">Message (leave blank for the template)</label>
+        <textarea name="body" rows="4" style="width:100%;padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;"></textarea>
         <button class="ob-btn primary" type="submit" style="margin-top:10px;">Send to client</button>
       </form>
     </div>
@@ -131,13 +131,13 @@
             enctype="multipart/form-data" id="signedForm">
         {% csrf_token %}
         <input type="hidden" name="document_id" value="">
-        <label style="font-size:11px;color:#9fb0cc;">Which document was signed?</label>
+        <label style="font-size:11px;color:#8ea0bd;">Which document was signed?</label>
         <select name="doc_pk" id="signedDoc"
-                style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;margin-bottom:8px;">
+                style="width:100%;padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;margin-bottom:8px;">
           {% for d in documents %}<option value="{{ d.pk }}">{{ d.title }} (v{{ d.version }})</option>{% endfor %}
         </select>
         <input type="text" name="signer_name" placeholder="Signatory name" value="{{ case.representative_name }}"
-               style="width:100%;padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;margin-bottom:8px;">
+               style="width:100%;padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;margin-bottom:8px;">
         <input type="file" name="signed_file" accept="application/pdf" required
                style="width:100%;padding:6px;border:1px dashed #33415c;border-radius:9px;color:#cbd5e1;margin-bottom:8px;">
         <button class="ob-btn primary" type="submit">Upload signed copy</button>
@@ -203,28 +203,28 @@
 {% elif section == 'implementation' %}
 <div class="ob-card">
   <h3>Implementation <small>{{ project.percent }}% complete</small></h3>
-  <div class="bar" style="height:9px;background:#1c2942;border-radius:999px;overflow:hidden;margin-bottom:14px;">
-    <span style="display:block;height:100%;width:{{ project.percent }}%;background:linear-gradient(90deg,#7c3aed,#2563eb);"></span>
+  <div class="bar" style="height:9px;background:#0d1526;border-radius:999px;overflow:hidden;margin-bottom:14px;">
+    <span style="display:block;height:100%;width:{{ project.percent }}%;background:linear-gradient(90deg,#4c8dff,#155eef);"></span>
   </div>
   <table class="ob-table">
     <thead><tr><th>Task</th><th>Owner</th><th>Status</th><th>Update</th></tr></thead>
     <tbody>
     {% for t in tasks %}
       <tr>
-        <td>{{ t.label }}{% if t.is_client_task %} <small style="color:#7c8bab;">(client)</small>{% endif %}</td>
+        <td>{{ t.label }}{% if t.is_client_task %} <small style="color:#8ea0bd;">(client)</small>{% endif %}</td>
         <td>{{ t.owner|default:"—" }}</td>
         <td><span class="ob-pill {% if t.status == 'complete' %}approved{% elif t.status == 'blocked' %}rejected{% elif t.status == 'in_progress' %}SENT_TO_CLIENT{% else %}draft{% endif %}">{{ t.get_status_display }}</span></td>
         <td>
           <form method="post" action="{% url 'onboarding:task_update' t.pk %}" class="ob-actions">
             {% csrf_token %}
-            <select name="status" style="padding:6px;border-radius:8px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+            <select name="status" style="padding:6px;border-radius:8px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
               <option value="pending" {% if t.status == 'pending' %}selected{% endif %}>Pending</option>
               <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>In progress</option>
               <option value="complete" {% if t.status == 'complete' %}selected{% endif %}>Complete</option>
               <option value="blocked" {% if t.status == 'blocked' %}selected{% endif %}>Blocked</option>
             </select>
             <input type="text" name="owner" value="{{ t.owner }}" placeholder="Owner"
-                   style="width:120px;padding:6px;border-radius:8px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+                   style="width:120px;padding:6px;border-radius:8px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
             <button class="ob-btn ghost" type="submit">Save</button>
           </form>
         </td>
@@ -244,11 +244,11 @@
   {% if 'prepare' in ob_rights %}
   <form method="post" action="{% url 'onboarding:case_transition' case.pk %}" class="ob-actions" style="margin-top:10px;">
     {% csrf_token %}
-    <select name="status" style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+    <select name="status" style="padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
       {% for s in allowed_next %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
     </select>
     <input type="text" name="note" placeholder="Reason / note"
-           style="padding:8px;border-radius:9px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+           style="padding:8px;border-radius:9px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
     <button class="ob-btn primary" type="submit">Move status</button>
   </form>
   {% endif %}
@@ -258,8 +258,8 @@
   <h3>Signed documents to review</h3>
   {% for d in documents %}
     {% if d.status == 'signed_uploaded' or d.status == 'sent' or d.status == 'viewed' %}
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1b2740;">
-      <div style="font-size:12px;">{{ d.title }} <small style="color:#7c8bab;">v{{ d.version }} · {{ d.get_status_display }}</small></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1e2a44;">
+      <div style="font-size:12px;">{{ d.title }} <small style="color:#8ea0bd;">v{{ d.version }} · {{ d.get_status_display }}</small></div>
       <div class="ob-actions">
         {% if d.signed_file %}<a class="ob-btn ghost" href="{% url 'onboarding:signed_file_download' case.pk d.pk %}">View signed</a>{% endif %}
         {% if 'legal' in ob_rights %}
@@ -330,7 +330,7 @@
             {% if 'approve' in ob_rights %}
             <form method="post" action="{% url 'onboarding:renewal_decide' case.pk r.pk %}" class="ob-actions">
               {% csrf_token %}
-              <select name="decision" style="padding:5px;border-radius:7px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+              <select name="decision" style="padding:5px;border-radius:7px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
                 <option value="approved">Approve</option><option value="rejected">Reject</option><option value="completed">Complete</option>
               </select>
               <button class="ob-btn ghost" type="submit">Save</button>
@@ -365,7 +365,7 @@
         <td>{% if 'approve' in ob_rights %}
           <form method="post" action="{% url 'onboarding:change_request_decide' case.pk c.pk %}" class="ob-actions">
             {% csrf_token %}
-            <select name="decision" style="padding:5px;border-radius:7px;border:1px solid #26344f;background:#0d1728;color:#e5eaf3;">
+            <select name="decision" style="padding:5px;border-radius:7px;border:1px solid #243355;background:#101a30;color:#e5eaf3;">
               <option value="approved">Approve</option><option value="rejected">Reject</option><option value="delivered">Delivered</option>
             </select>
             <button class="ob-btn ghost" type="submit">Save</button>
