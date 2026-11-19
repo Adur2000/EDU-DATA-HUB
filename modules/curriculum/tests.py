@@ -18,7 +18,7 @@ from .models import (
     CalendarDraftRow, Curriculum, CurriculumAdoption,
     CurriculumDocument, CurriculumLevel, CurriculumSection, CurriculumVersion,
     Grade, LearningArea, LessonDelivery, LessonPlan, Resource, ResourceChunk,
-    SchemeEntry, SchemeOfWork,
+    SchemeAdoption, SchemeEntry, SchemeOfWork,
 )
 from .services import (
     build_draft_calendar, generate_calendar_weeks, generate_scheme_entries,
@@ -2739,3 +2739,160 @@ class RetrievalLayerTests(TestCase):
         self.assertTrue(
             any("OPENAI_API_KEY" in m or "up to date" in m for m in messages_list)
         )
+
+
+class PublishSchoolSchemeTests(TestCase):
+    """Control Tower releases a school's finished scheme to every school.
+
+    Publishing must never move or overwrite the school's own copy: it creates
+    (or refreshes) an independent platform template that schools adopt.
+    """
+
+    def setUp(self):
+        self.school = School.objects.create(name="Rachar Comprehensive School")
+        self.other_school = School.objects.create(name="Adopting School")
+        self.ceo = User.objects.create_user(
+            username="publish-ceo", password="test-password", role="ceo"
+        )
+        self.teacher_user = User.objects.create_user(
+            username="publish-teacher", password="test-password", role="teacher",
+            school=self.school, email="publish-teacher@example.test",
+        )
+        self.teacher = Teacher.objects.create(
+            school=self.school, user=self.teacher_user,
+            email=self.teacher_user.email, full_name="Publish Teacher",
+        )
+        self.teacher.teacherpermission.can_access_curriculum = True
+        self.teacher.teacherpermission.save(update_fields=["can_access_curriculum"])
+        curriculum = Curriculum.objects.create(name="CBC Publish", code="cbc-publish")
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        self.grade = Grade.objects.create(
+            level=level, name="Grade 8", code="publish-grade-8"
+        )
+        self.year = AcademicYear.objects.create(school=self.school, name="2030")
+        self.term = Term.objects.create(
+            school=self.school, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(
+            school=self.school, name="Integrated Science"
+        )
+        self.calendar = AcademicCalendar.objects.create(
+            school=self.school, title="2030 Term 1", academic_year=self.year,
+            term=self.term, start_date=date(2030, 1, 7), end_date=date(2030, 1, 18),
+        )
+        self.week = AcademicWeek.objects.create(
+            calendar=self.calendar, number=1,
+            start_date=date(2030, 1, 7), end_date=date(2030, 1, 11),
+        )
+        self.scheme = SchemeOfWork.objects.create(
+            school=self.school, teacher=self.teacher_user,
+            academic_year=self.year, term=self.term, grade=self.grade,
+            subject=self.subject, calendar=self.calendar,
+            title="Grade 8 Integrated Science Scheme", status="submitted",
+            lessons_per_week=2,
+        )
+        for sequence, strand in [(1, "Living Things"), (2, "Living Things")]:
+            SchemeEntry.objects.create(
+                scheme=self.scheme, week=self.week, sequence=sequence,
+                lesson_sequence=sequence, strand=strand, sub_strand="Cells",
+                learning_outcomes=f"Outcome {sequence}",
+                reflection="Teacher's private classroom note",
+            )
+
+    def _publish_url(self):
+        return reverse("module_curriculum:publish_scheme", args=[self.scheme.pk])
+
+    def test_publishing_a_school_scheme_creates_a_platform_template(self):
+        self.client.force_login(self.ceo)
+        response = self.client.post(self._publish_url())
+        self.assertEqual(response.status_code, 302)
+
+        template = SchemeOfWork.objects.get(school__isnull=True, status="published")
+        self.assertEqual(template.title, self.scheme.title)
+        self.assertEqual(template.entries.count(), 2)
+        self.assertEqual(template.published_by, self.ceo)
+        self.assertIsNotNone(template.published_at)
+        # The plan content moves; a school's private reflections never do.
+        self.assertEqual(
+            sorted(template.entries.values_list("strand", flat=True)),
+            ["Living Things", "Living Things"],
+        )
+        self.assertTrue(
+            all(entry.reflection == "" for entry in template.entries.all())
+        )
+
+        # The school keeps its own copy, untouched.
+        self.scheme.refresh_from_db()
+        self.assertEqual(self.scheme.school_id, self.school.pk)
+        self.assertEqual(self.scheme.status, "submitted")
+        self.assertEqual(self.scheme.entries.count(), 2)
+
+        library = self.client.get(reverse("module_curriculum:scheme_library"))
+        self.assertContains(library, self.scheme.title)
+
+    def test_republishing_refreshes_the_template_instead_of_duplicating_it(self):
+        self.client.force_login(self.ceo)
+        self.client.post(self._publish_url())
+        SchemeEntry.objects.create(
+            scheme=self.scheme, week=self.week, sequence=3, lesson_sequence=3,
+            strand="Living Things", sub_strand="Cells",
+            learning_outcomes="Outcome 3",
+        )
+        self.client.post(self._publish_url())
+
+        templates = SchemeOfWork.objects.filter(school__isnull=True, status="published")
+        self.assertEqual(templates.count(), 1)
+        self.assertEqual(templates.first().entries.count(), 3)
+
+    def test_control_centre_lists_ready_school_schemes(self):
+        self.client.force_login(self.ceo)
+        response = self.client.get(reverse("module_curriculum:control_centre"))
+        self.assertContains(response, "School schemes ready to publish")
+        self.assertContains(response, self.scheme.title)
+        self.assertContains(response, "Rachar Comprehensive School")
+
+    def test_draft_school_scheme_is_not_published(self):
+        self.scheme.status = "draft"
+        self.scheme.save(update_fields=["status"])
+        self.client.force_login(self.ceo)
+        self.client.post(self._publish_url())
+        self.assertFalse(
+            SchemeOfWork.objects.filter(school__isnull=True, status="published").exists()
+        )
+
+    def test_school_user_cannot_publish_to_schools(self):
+        self.client.force_login(self.teacher_user)
+        self.client.post(self._publish_url())
+        self.assertFalse(
+            SchemeOfWork.objects.filter(school__isnull=True, status="published").exists()
+        )
+
+    def test_another_school_can_adopt_the_published_template(self):
+        self.client.force_login(self.ceo)
+        self.client.post(self._publish_url())
+        template = SchemeOfWork.objects.get(school__isnull=True, status="published")
+
+        SchoolSubscription.objects.update_or_create(
+            school=self.other_school,
+            defaults={
+                "is_active": True,
+                "end_date": date.today() + timedelta(days=30),
+            },
+        )
+        SchoolFeatureAccess.objects.update_or_create(
+            school=self.other_school, defaults={"curriculum": True}
+        )
+        admin = User.objects.create_user(
+            username="adopting-admin", password="test-password", role="admin",
+            school=self.other_school,
+        )
+        self.client.force_login(admin)
+        response = self.client.post(
+            reverse("module_curriculum:adopt_scheme", args=[template.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        adoption = SchemeAdoption.objects.get(
+            source_scheme=template, school=self.other_school
+        )
+        self.assertEqual(adoption.school_scheme.school_id, self.other_school.pk)
+        self.assertEqual(adoption.school_scheme.entries.count(), 2)

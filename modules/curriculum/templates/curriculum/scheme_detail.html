@@ -66,6 +66,9 @@
       {% if is_control and scheme.school_id is None and scheme.status == 'approved' %}
       <form method="post" action="{% url 'module_curriculum:publish_scheme' scheme.pk %}">{% csrf_token %}<button class="mini primary">Publish template</button></form>
       {% endif %}
+      {% if is_control and scheme.school_id is not None %}
+      <form method="post" action="{% url 'module_curriculum:publish_scheme' scheme.pk %}" onsubmit="return confirm('Publish this scheme to every school? Your school keeps its own copy; schools receive an editable template they can adopt.');">{% csrf_token %}<button class="mini primary">Publish to schools</button></form>
+      {% endif %}
       {% if scheme.status == 'published' and school and not is_control %}
       <form method="post" action="{% url 'module_curriculum:adopt_scheme' scheme.pk %}">{% csrf_token %}<button class="mini primary">Adopt as school copy</button></form>
       {% endif %}

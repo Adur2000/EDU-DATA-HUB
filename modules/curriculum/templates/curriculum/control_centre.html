@@ -169,6 +169,31 @@
       </tbody>
     </table></div>
   </section>
+  <section class="card" id="publish-school-schemes">
+    <div class="section-head">
+      <div><span class="eyebrow">Release to schools</span><h2>School schemes ready to publish</h2><p>Schemes a school has finished and submitted. Publishing creates an official template in the Scheme Library; the school keeps its own independent copy.</p></div>
+      <span class="pill">{{ ready_school_schemes|length }} ready</span>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Scheme</th><th>School</th><th>Grade / subject</th><th>Term</th><th>Lessons</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for scheme in ready_school_schemes %}
+        <tr>
+          <td><b>{{ scheme.title }}</b><br><small>{{ scheme.lessons_per_week }} lesson(s)/week</small></td>
+          <td>{{ scheme.school.name }}</td>
+          <td>{{ scheme.grade.name }} · {{ scheme.subject.name }}</td>
+          <td>{{ scheme.term.name }} {{ scheme.academic_year.name }}</td>
+          <td>{{ scheme.entries.count }}</td>
+          <td><span class="pill warn">{{ scheme.get_status_display }}</span></td>
+          <td class="actions">
+            <a class="mini" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Review</a>
+            <form class="inline" method="post" action="{% url 'module_curriculum:publish_scheme' scheme.pk %}" onsubmit="return confirm('Publish {{ scheme.title|escapejs }} from {{ scheme.school.name|escapejs }} to every school?');">{% csrf_token %}<button class="mini primary">Publish to schools</button></form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="7"><div class="empty"><b>Nothing waiting</b>When a school submits a scheme for review it appears here, ready to publish.</div></td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
 
 {% elif tab == "content" %}
   <section class="workflow" aria-label="Content workflow">

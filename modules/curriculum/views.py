@@ -741,28 +741,152 @@ def regenerate_week(request, pk, week_number):
     )
 
 
+_PUBLISHABLE_STATUSES = {"submitted", "approved", "published"}
+
+
+def _copy_scheme_entries(source, target):
+    """Copy the plan rows of ``source`` onto the platform template ``target``.
+
+    Only the scheme-of-work content moves. Lesson plans, delivery records and
+    reflections belong to the school that wrote them and are never copied, so
+    publishing cannot leak one school's classroom records to others.
+    """
+    source_entries = list(
+        source.entries.prefetch_related("source_sections").order_by("sequence")
+    )
+    target.entries.all().delete()
+    for entry in source_entries:
+        copied = SchemeEntry.objects.create(
+            scheme=target, week=entry.week, sequence=entry.sequence,
+            lesson_sequence=entry.lesson_sequence,
+            strand=entry.strand, sub_strand=entry.sub_strand,
+            learning_outcomes=entry.learning_outcomes,
+            key_inquiry=entry.key_inquiry,
+            activities=entry.activities, resources=entry.resources,
+            reference=entry.reference, assessment=entry.assessment,
+            remarks=entry.remarks, competencies=entry.competencies,
+            values=entry.values, pcis=entry.pcis,
+            # A template is a clean starting point: reflections and the
+            # "teacher edited this" flag are personal to the source school.
+            reflection="", manually_edited=False,
+        )
+        copied.source_sections.set(entry.source_sections.all())
+    return len(source_entries)
+
+
 @curriculum_control
 @require_POST
 def publish_scheme(request, pk):
-    scheme = get_object_or_404(SchemeOfWork, pk=pk)
-    if scheme.school_id is not None:
-        messages.error(request, "Only platform-wide schemes can be published as templates.")
+    """Publish a finished scheme to schools.
+
+    A platform-wide scheme is published in place. A school's scheme keeps its
+    own editable copy and gains an independent platform template, which every
+    school can then adopt from the Scheme Library.
+    """
+    scheme = get_object_or_404(
+        SchemeOfWork.objects.select_related(
+            "school", "academic_year", "term", "grade", "subject"
+        ),
+        pk=pk,
+    )
+    if scheme.school_id is None:
+        if scheme.status == "published":
+            messages.info(request, "This scheme is already published to schools.")
+            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+        if scheme.status not in {"approved", "published"}:
+            messages.error(request, "Approve the scheme before publishing it to schools.")
+            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+        scheme.status = "published"
+        scheme.published_by = request.user
+        scheme.published_at = timezone.now()
+        scheme.save(update_fields=["status", "published_by", "published_at", "updated_at"])
+        log_event(
+            request.user, None, f"Published curriculum scheme: {scheme.title}",
+            action_type=EVENT_TYPE_UPDATE, module="curriculum",
+            model_name="SchemeOfWork", object_id=scheme.pk, request=request,
+            url_name="module_curriculum:publish_scheme",
+        )
+        messages.success(request, "Scheme published as a reusable school template.")
         return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
-    if scheme.status not in {"approved", "published"}:
-        messages.error(request, "Approve the scheme before publishing it to schools.")
+
+    # A school scheme: it must at least have been submitted for review, so an
+    # untouched draft can never reach every school by one click.
+    if scheme.status not in _PUBLISHABLE_STATUSES:
+        messages.error(
+            request,
+            "Mark the scheme as Submitted or Approved before publishing it to "
+            "schools.",
+        )
         return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
-    scheme.status = "published"
-    scheme.published_by = request.user
-    scheme.published_at = timezone.now()
-    scheme.save(update_fields=["status", "published_by", "published_at", "updated_at"])
+
+    # Same curriculum slot = same official template, so re-publishing refreshes
+    # the existing template instead of creating duplicates in the library.
+    template = SchemeOfWork.objects.filter(
+        school__isnull=True, status="published",
+        title=scheme.title, grade=scheme.grade, subject=scheme.subject,
+        term=scheme.term, academic_year=scheme.academic_year,
+    ).first()
+    created = template is None
+    provenance = (
+        f"Published to schools from {scheme.school.name} scheme #{scheme.pk}. "
+        f"{scheme.generation_notes}"
+    ).strip()
+    with transaction.atomic():
+        if created:
+            template = SchemeOfWork.objects.create(
+                school=None,
+                teacher=scheme.teacher,
+                academic_year=scheme.academic_year,
+                term=scheme.term,
+                grade=scheme.grade,
+                subject=scheme.subject,
+                calendar=scheme.calendar,
+                title=scheme.title,
+                status="published",
+                lessons_per_week=scheme.lessons_per_week,
+                lesson_overrides=scheme.lesson_overrides,
+                generation_method=scheme.generation_method,
+                generation_notes=provenance,
+                published_by=request.user,
+                published_at=timezone.now(),
+            )
+        else:
+            template.teacher = scheme.teacher
+            template.calendar = scheme.calendar
+            template.lessons_per_week = scheme.lessons_per_week
+            template.lesson_overrides = scheme.lesson_overrides
+            template.generation_method = scheme.generation_method
+            template.generation_notes = provenance
+            template.published_by = request.user
+            template.published_at = timezone.now()
+            template.save(update_fields=[
+                "teacher", "calendar", "lessons_per_week", "lesson_overrides",
+                "generation_method", "generation_notes", "published_by",
+                "published_at", "updated_at",
+            ])
+        entry_count = _copy_scheme_entries(scheme, template)
+
     log_event(
-        request.user, None, f"Published curriculum scheme: {scheme.title}",
+        request.user, None, f"Published curriculum scheme: {template.title}",
         action_type=EVENT_TYPE_UPDATE, module="curriculum",
-        model_name="SchemeOfWork", object_id=scheme.pk, request=request,
+        model_name="SchemeOfWork", object_id=template.pk, request=request,
         url_name="module_curriculum:publish_scheme",
     )
-    messages.success(request, "Scheme published as a reusable school template.")
-    return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    if created:
+        messages.success(
+            request,
+            f"“{scheme.title}” published to every school with {entry_count} "
+            "lesson(s). Schools can now adopt it from the Scheme Library; "
+            "your school keeps its own copy.",
+        )
+    else:
+        messages.success(
+            request,
+            f"Published template for “{scheme.title}” refreshed from "
+            f"{scheme.school.name} ({entry_count} lesson(s)). Schools that "
+            "already adopted it keep their independent copies.",
+        )
+    return redirect("module_curriculum:scheme_detail", pk=template.pk)
 
 
 @curriculum_gate
@@ -1304,6 +1428,15 @@ def control_centre(request, tab="library"):
         ).select_related(
             "academic_year", "term", "grade", "subject"
         ).order_by("-created_at")[:40]
+        # Finished school schemes the Control Tower can release to every
+        # school. Drafts and rejected schemes are deliberately excluded here
+        # (and re-checked in publish_scheme) so an unfinished plan cannot be
+        # pushed platform-wide by one click.
+        context["ready_school_schemes"] = SchemeOfWork.objects.filter(
+            school__isnull=False, status__in=["submitted", "approved"]
+        ).select_related(
+            "school", "grade", "subject", "term", "academic_year"
+        ).order_by("-updated_at")[:40]
     elif tab == "content":
         context["documents"] = CurriculumDocument.objects.select_related(
             "curriculum_version__curriculum", "grade", "learning_area"
