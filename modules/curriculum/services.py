@@ -1517,6 +1517,26 @@ def validate_delivery_status_transition(current_status, new_status):
         )
 
 
+def _label_strand_runs(rows):
+    """Print a strand name only on the first lesson of its run.
+
+    Printed KICD schemes fill the strand cell once and leave it blank until
+    the next strand starts, so ``strand_label`` repeats the entry's strand
+    only when it differs from the lesson printed above it. Stored rows keep
+    their strand; break weeks do not interrupt a run.
+    """
+    current = None
+    for row in rows:
+        entry = row.get("entry")
+        if entry is None:
+            continue
+        strand = (entry.strand or "").strip()
+        key = strand.casefold()
+        row["strand_label"] = "" if key == current else strand
+        current = key
+    return rows
+
+
 def scheme_rows(scheme):
     """Grid rows for a scheme, aligned 1:1 with the calendar's weeks.
 
@@ -1533,10 +1553,10 @@ def scheme_rows(scheme):
         .order_by("week__number", "lesson_sequence", "sequence")
     )
     if not weeks:
-        return [
+        return _label_strand_runs([
             {"kind": "lesson", "week": entry.week, "entry": entry}
             for entry in entries
-        ]
+        ])
     entries_by_week = {}
     for entry in entries:
         if entry.week_id:
@@ -1552,7 +1572,7 @@ def scheme_rows(scheme):
     for entry in entries:  # entries not bound to this calendar (safety net)
         if entry.pk not in used:
             rows.append({"kind": "lesson", "week": entry.week, "entry": entry})
-    return rows
+    return _label_strand_runs(rows)
 
 
 def populate_lesson_plan(lesson, user=None):
@@ -1724,7 +1744,8 @@ def scheme_docx(scheme, tsc_number=""):
                 + outcomes
             )
         values = (
-            str(week_no), str(entry.lesson_sequence), entry.strand,
+            str(week_no), str(entry.lesson_sequence),
+            row_data.get("strand_label", entry.strand),
             entry.sub_strand, outcomes, entry.key_inquiry, entry.activities,
             resources, entry.assessment, entry.reflection,
         )

@@ -64,7 +64,7 @@
     <tr class="{% cycle 'alt' '' %}">
       <td class="wk">{{ week.number|default:entry.sequence }}</td>
       <td class="ls">{{ entry.lesson_sequence }}</td>
-      <td class="strand">{{ entry.strand }}</td>
+      <td class="strand">{{ row.strand_label }}</td>
       <td>{{ entry.sub_strand }}</td>
       <td class="outcomes">{% if entry.outcomes_has_stem %}{{ entry.learning_outcomes }}{% else %}<b><i>By the end of the lesson the learner should be able to:</i></b><br>{{ entry.learning_outcomes }}{% endif %}</td>
       <td>{{ entry.key_inquiry }}</td>

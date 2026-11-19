@@ -102,7 +102,7 @@
       <tr class="{% cycle 'alt' '' %}">
         <td class="wk">{{ week.number|default:entry.sequence }}</td>
         <td class="lsn">{{ entry.lesson_sequence }}</td>
-        <td class="strand">{{ entry.strand|default:"—" }}</td>
+        <td class="strand">{{ row.strand_label }}</td>
         <td>{{ entry.sub_strand|default:"—" }}</td>
         <td class="outcomes">{{ entry.learning_outcomes|linebreaksbr|default:"—" }}</td>
         <td>{{ entry.key_inquiry|linebreaksbr|default:"—" }}</td>

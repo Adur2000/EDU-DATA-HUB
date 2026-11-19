@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Keep the EduData Hub preview server alive for as long as this machine lives.
+#
+# The preview VM can lose the web server (restart, idle kill, out of memory).
+# This script supervises it: whenever waitress exits it is started again a few
+# seconds later, and every start/stop is written to the log.
+#
+#   scripts/dev_preview.sh start    # start (or restart) in the background
+#   scripts/dev_preview.sh status   # is the supervisor and server running?
+#   scripts/dev_preview.sh stop     # stop supervisor, then the server
+#   scripts/dev_preview.sh run      # run in the foreground
+#   scripts/dev_preview.sh logs     # show the last lines of the log
+set -u
+cd "$(dirname "$0")/.."
+ROOT=$(pwd)
+PORT=${PORT:-3000}
+RUN_DIR=${DEV_RUN_DIR:-/tmp/edudata-run}
+PID_FILE="$RUN_DIR/supervisor.pid"
+LOG="$RUN_DIR/dev.log"
+if [ -x "$ROOT/.venv/bin/python" ]; then
+  PYTHON=${PYTHON:-$ROOT/.venv/bin/python}
+else
+  PYTHON=${PYTHON:-python3}
+fi
+export PORT PYTHON
+
+mkdir -p "$RUN_DIR"
+
+# Development defaults: any host may reach the preview and Django runs without
+# the production secret. Real deployments set these themselves, so only fill
+# in values that are missing.
+export DJANGO_DEBUG=${DJANGO_DEBUG:-1}
+export DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-insecure-preview-key-do-not-use-in-production}
+export DJANGO_SERVE_MEDIA_FILES=${DJANGO_SERVE_MEDIA_FILES:-1}
+
+ensure_deps() {
+  if "$PYTHON" -c "import django, waitress" >/dev/null 2>&1; then
+    return 0
+  fi
+  echo "[supervisor] installing Python dependencies" >>"$LOG"
+  if [ ! -x "$ROOT/.venv/bin/python" ]; then
+    python3 -m venv "$ROOT/.venv" >>"$LOG" 2>&1
+  fi
+  PYTHON="$ROOT/.venv/bin/python"
+  "$PYTHON" -m pip install -q -r "$ROOT/requirements.txt" waitress >>"$LOG" 2>&1
+}
+
+serve_forever() {
+  trap 'exit 0' TERM INT
+  ensure_deps
+  while true; do
+    "$PYTHON" manage.py migrate --noinput >>"$LOG" 2>&1
+    echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') starting server on 0.0.0.0:$PORT" >>"$LOG"
+    "$PYTHON" -m waitress --listen="0.0.0.0:$PORT" --threads=8 srms.wsgi:application >>"$LOG" 2>&1
+    code=$?
+    echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') server exited ($code); restarting in 3s" >>"$LOG"
+    sleep 3
+  done
+}
+
+running_pid() {
+  [ -f "$PID_FILE" ] || return 1
+  pid=$(cat "$PID_FILE" 2>/dev/null || true)
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  echo "$pid"
+}
+
+case "${1:-status}" in
+  start)
+    if pid=$(running_pid); then
+      echo "Preview supervisor already running (pid $pid)"
+    else
+      setsid nohup bash -c "$(declare -f ensure_deps serve_forever); PORT=$PORT PYTHON=$PYTHON ROOT=$ROOT LOG=$LOG serve_forever" \
+        >>"$LOG" 2>&1 &
+      echo $! >"$PID_FILE"
+      sleep 1
+      echo "Preview supervisor started (pid $(cat "$PID_FILE")) on port $PORT"
+    fi
+    ;;
+  stop)
+    if pid=$(running_pid); then
+      kill "$pid" 2>/dev/null
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.5
+      done
+      pkill -P "$pid" 2>/dev/null
+      rm -f "$PID_FILE"
+      echo "Preview supervisor stopped"
+    else
+      rm -f "$PID_FILE"
+      echo "Preview supervisor was not running"
+    fi
+    ;;
+  restart)
+    "$0" stop
+    "$0" start
+    ;;
+  status)
+    if pid=$(running_pid); then
+      echo "Preview supervisor running (pid $pid)"
+    else
+      echo "Preview supervisor is not running"
+    fi
+    if command -v ss >/dev/null 2>&1; then
+      ss -ltnp 2>/dev/null | grep ":$PORT " || echo "Nothing is listening on port $PORT"
+    fi
+    ;;
+  run)
+    echo "Serving on 0.0.0.0:$PORT (Ctrl+C to stop); logging to $LOG"
+    serve_forever
+    ;;
+  logs)
+    tail -n "${2:-40}" "$LOG"
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|status|run|logs}" >&2
+    exit 2
+    ;;
+esac

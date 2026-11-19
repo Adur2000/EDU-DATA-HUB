@@ -479,6 +479,25 @@ class SchemeExportTests(LessonLevelFixture):
         self.assertNotEqual(second_at, -1)
         self.assertLess(first_at, second_at)
 
+    def test_strand_name_prints_only_on_the_first_lesson_of_its_run(self):
+        rows = [row for row in scheme_rows(self.scheme) if row["entry"]]
+        self.assertGreater(len(rows), 1)
+        self.assertEqual(rows[0]["strand_label"], rows[0]["entry"].strand)
+        starts = 0
+        previous = None
+        for row in rows:
+            strand = (row["entry"].strand or "").strip()
+            if strand.casefold() != (previous or "").casefold():
+                self.assertEqual(row["strand_label"], strand)
+                starts += 1
+            else:
+                self.assertEqual(row["strand_label"], "")
+            previous = strand
+        self.assertGreaterEqual(starts, 1)
+        self.assertEqual(
+            sum(1 for row in rows if row["strand_label"]), starts
+        )
+
     def test_reflection_is_blank_in_docx_until_teacher_writes_one(self):
         entry = self.scheme.entries.order_by("sequence").first()
         entry.reflection = "Teacher reflection after delivery."
@@ -569,6 +588,26 @@ class PublishingAndAdoptionTests(LessonLevelFixture):
         remaining = self.scheme.entries.get(week__number=1)
         self.assertEqual(remaining.lesson_sequence, 1)
         self.assertEqual(self.scheme.lesson_overrides, {"1": 1})
+
+    def test_saving_week_counts_never_wipes_weeks_missing_from_the_form(self):
+        self.scheme.lesson_overrides = {"1": 3, "2": 1}
+        self.scheme.save(update_fields=["lesson_overrides"])
+        self.client.force_login(self.teacher_user)
+        response = self.client.post(
+            reverse("module_curriculum:update_week_lesson_counts", args=[self.scheme.pk]),
+            {"week_1": "4"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.scheme.refresh_from_db()
+        self.assertEqual(self.scheme.lesson_overrides, {"1": 4, "2": 1})
+
+        # Posting the default for one week clears only that week's override.
+        self.client.post(
+            reverse("module_curriculum:update_week_lesson_counts", args=[self.scheme.pk]),
+            {"week_2": str(self.scheme.lessons_per_week)},
+        )
+        self.scheme.refresh_from_db()
+        self.assertEqual(self.scheme.lesson_overrides, {"1": 4})
 
     def test_duplicate_adoption_returns_existing_copy(self):
         self.platform.status = "published"

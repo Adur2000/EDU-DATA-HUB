@@ -610,26 +610,52 @@ def update_week_lesson_counts(request, pk):
     if scheme.calendar_id is None:
         messages.error(request, "This scheme has no calendar to configure.")
         return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
-    overrides = {}
-    for week in scheme.calendar.weeks.filter(is_instructional=True):
-        raw = request.POST.get(f"week_{week.number}")
-        if raw in (None, ""):
+    weeks = {
+        week.number: week for week in scheme.calendar.weeks.all()
+    }
+    # Keep every saved count; only weeks that are on this form are updated.
+    # A partial post must never wipe the teacher's other week counts.
+    overrides = {
+        str(number): count
+        for number, count in (scheme.lesson_overrides or {}).items()
+        if str(number).isdigit() and int(number) in weeks
+        and not weeks[int(number)].is_break
+    }
+    posted = {}
+    errors = []
+    for number in sorted(weeks):
+        raw = request.POST.get(f"week_{number}")
+        if raw is None:
+            continue
+        raw = str(raw).strip()
+        if raw == "":
             continue
         try:
             count = int(raw)
         except (TypeError, ValueError):
-            messages.error(request, f"Week {week.number} needs a whole number from 0 to 10.")
-            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+            errors.append(f"Week {number} needs a whole number from 0 to 10.")
+            continue
         if count < 0 or count > 10:
-            messages.error(request, f"Week {week.number} must be between 0 and 10 lessons.")
-            return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
-        if count != scheme.lessons_per_week:
-            overrides[str(week.number)] = count
+            errors.append(f"Week {number} must be between 0 and 10 lessons.")
+            continue
+        posted[number] = count
+    if errors:
+        messages.error(request, " ".join(errors))
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    if not posted:
+        messages.info(request, "No week lesson counts were changed.")
+        return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
+    for number, count in posted.items():
+        if count == scheme.lessons_per_week:
+            overrides.pop(str(number), None)
+        else:
+            overrides[str(number)] = count
     scheme.lesson_overrides = overrides
     scheme.save(update_fields=["lesson_overrides", "updated_at"])
     messages.success(
         request,
-        "Week lesson counts saved. Regenerate the scheme to apply them — "
+        "Week lesson counts saved: "
+        f"{len(posted)} week(s) set. Regenerate the scheme to apply them — "
         "teacher-edited lessons and reflections are protected.",
     )
     return redirect("module_curriculum:scheme_detail", pk=scheme.pk)
