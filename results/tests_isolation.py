@@ -142,6 +142,77 @@ class TenantIsolationTests(TestCase):
         )
         self.assertEqual(forbidden.status_code, 404)
 
+    def test_school_linked_account_keeps_tower_style_role_inside_its_school(self):
+        """A role name must never widen the tenant boundary.
+
+        Health, transport, ERP and communication resolve the tenant from the
+        account's school first; only a genuinely school-less Control Tower
+        account reads across schools. An account created with a Control
+        Tower-style role but attached to a school stays pinned to it.
+        """
+        branch_ceo = self._user("ceo-branch", "ceo", self.school_b)
+        passport_a = HealthPassport.objects.create(
+            school=self.school_a, student=self.student_a, created_by=self.admin_a,
+        )
+
+        self.client.force_login(branch_ceo)
+        response = self.client.get(
+            reverse("module_health:passport_detail", args=[passport_a.pk])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    # ── Audit analytics ──────────────────────────────────────────────────────
+
+    def test_audit_analytics_are_control_tower_only(self):
+        for name, args in (
+            ("audit_overview", []),
+            ("audit_school_detail", [self.school_b.pk]),
+            ("audit_user_timeline", [self.admin_b.pk]),
+        ):
+            with self.subTest(name=name):
+                response = self.client.get(reverse(name, args=args))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, reverse("activity_log"))
+
+    def test_audit_school_csv_of_another_school_is_refused(self):
+        response = self.client.get(
+            reverse("audit_school_csv", args=[self.school_b.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+
+    # ── Messaging ────────────────────────────────────────────────────────────
+
+    def test_conversation_of_another_school_is_not_reachable(self):
+        from modules.communication.models import Conversation
+
+        foreign = Conversation.objects.create(
+            school=self.school_b, title="Beta staff room",
+            conversation_type="group", created_by=self.admin_b,
+        )
+        response = self.client.get(
+            reverse("module_communication:conversation_detail", args=[foreign.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(
+            foreign.messages.exists()
+        )
+
+    # ── Control Tower dashboard ──────────────────────────────────────────────
+
+    def test_control_tower_dashboard_still_renders_for_platform_owner(self):
+        from django.contrib.auth import get_user_model
+
+        owner = get_user_model().objects.create_superuser(
+            username="platform-owner", password="test-password",
+            email="owner@example.test",
+        )
+        self.client.force_login(owner)
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Alpha Academy", body)
+        self.assertIn("Beta Academy", body)
+
     def test_health_child_record_of_another_school_cannot_be_deleted(self):
         passport_b = HealthPassport.objects.create(
             school=self.school_b, student=self.student_b, created_by=self.admin_b,

@@ -201,6 +201,20 @@ TEMPLATES = [
     },
 ]
 
+# Production pages reuse compiled templates instead of re-reading and
+# re-parsing every include from disk on each request. Development keeps the
+# live-reloading loaders so edits show up immediately.
+if not DEBUG:
+    # APP_DIRS and an explicit 'loaders' list are mutually exclusive; the
+    # app-directories loader below takes over what APP_DIRS used to do.
+    TEMPLATES[0].pop('APP_DIRS', None)
+    TEMPLATES[0]['OPTIONS']['loaders'] = [
+        ('django.template.loaders.cached.Loader', [
+            'django.template.loaders.filesystem.Loader',
+            'django.template.loaders.app_directories.Loader',
+        ]),
+    ]
+
 WSGI_APPLICATION = 'srms.wsgi.application'
 
 # Database. Railway injects DATABASE_URL for the PostgreSQL plugin; without it

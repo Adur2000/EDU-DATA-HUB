@@ -405,8 +405,16 @@ def alumni_verify(request, alumni_id):
             else:
                 messages.error(request, f"No current student found with ID '{sid}'. Try teacher verification.")
         else:
-            teacher = Teacher.objects.filter(id=teacher_id).first() if teacher_id else \
-                Teacher.objects.filter(user=request.user).first()
+            # A verifier must belong to this school; a guessed ID from another
+            # tenant is rejected rather than written onto the record.
+            teacher = (
+                Teacher.objects.filter(id=teacher_id, school=school).first()
+                if teacher_id and school is not None
+                else Teacher.objects.filter(id=teacher_id).first() if teacher_id
+                else Teacher.objects.filter(user=request.user, school=school).first()
+                if school is not None
+                else Teacher.objects.filter(user=request.user).first()
+            )
             alumni.verified_by = teacher
             alumni.verification_status = "teacher"
             alumni.verification_notes = notes or "Verified by a teacher"

@@ -44,7 +44,11 @@ def subscription_required(view_func):
         if not school:
             return redirect("no_school")
 
-        sub = SchoolSubscription.objects.filter(school=school).first()
+        # PlanLimitMiddleware already resolved this for the request. Reusing
+        # it avoids a second identical subscription query on every page.
+        sub = getattr(request, "school_subscription", None)
+        if sub is None:
+            sub = SchoolSubscription.objects.filter(school=school).first()
 
         if not sub or not sub.is_valid():
             # Grace window: a recently expired subscription (≤ GRACE_DAYS)

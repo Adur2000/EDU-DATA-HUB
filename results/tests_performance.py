@@ -155,3 +155,49 @@ class PerformanceBudgetTests(TuitionBase):
         for name in BUDGETS:
             resp = self.client.get(reverse(name))
             self.assertEqual(resp.status_code, 200, name)
+
+class ControlTowerPerformanceTests(TuitionBase):
+    """The Control Tower dashboard must not grow a query per school.
+
+    The leaderboard is built from grouped aggregates, so 12 schools cost the
+    same handful of queries as two. This budget is the guard against anyone
+    reintroducing the per-school loop (~11 extra queries per tenant).
+    """
+
+    def test_control_tower_dashboard_budget_across_many_schools(self):
+        from datetime import date, timedelta
+
+        from django.contrib.auth import get_user_model
+
+        from .models import School, SchoolSubscription
+
+        for i in range(12):
+            school = School.objects.create(name=f"Tower Perf School {i:02d}")
+            SchoolSubscription.objects.update_or_create(
+                school=school,
+                defaults={"is_active": True,
+                          "end_date": date.today() + timedelta(days=60)},
+            )
+
+        owner = get_user_model().objects.create_superuser(
+            username="tower-perf-owner", password="test-password",
+            email="tower-perf@example.test",
+        )
+        self.client.force_login(owner)
+        url = reverse("dashboard")
+        self.client.get(url)  # warm-up (template + cache)
+        t0 = time.perf_counter()
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(url)
+        ms = (time.perf_counter() - t0) * 1000
+
+        budget = 90
+        self.assertEqual(resp.status_code, 200)
+        self.assertLessEqual(
+            len(ctx), budget,
+            f"control tower dashboard: {len(ctx)} queries exceeds {budget} "
+            f"({ms:.0f}ms) — a per-school loop probably came back.\nFirst: "
+            + "\n".join(q["sql"][:160] for q in ctx.captured_queries[:12]),
+        )
+        print(f"PERF {'control_tower_dashboard':28s} {len(ctx):3d}/{budget} "
+              f"queries {ms:6.1f} ms  (12 schools)")

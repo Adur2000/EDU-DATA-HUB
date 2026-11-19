@@ -28,9 +28,18 @@ from .models import (
 
 
 def get_school(request):
-    if request.user.role in ("super_admin", "ceo"):
+    """The requester's *tenant* school, or None for Control Tower.
+
+    An account attached to a school is always pinned to that school, even if
+    it carries a Control-Tower-sounding role: only accounts with no school at
+    all (the real Control Tower) may read across tenants.
+    """
+    school = getattr(request.user, "school", None)
+    if school is not None:
+        return school
+    if getattr(request.user, "is_superuser", False) or request.user.role in ("super_admin", "ceo"):
         return None
-    return getattr(request.user, "school", None)
+    return None
 
 
 def _scoped_student(pk, school):

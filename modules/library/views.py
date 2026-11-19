@@ -1126,7 +1126,12 @@ def academic(request):
         teacher = None
         teacher_id = request.POST.get("teacher_id")
         if teacher_id:
-            teacher = Teacher.objects.filter(pk=teacher_id).first()
+            # Never attach another school's teacher to this school's record.
+            teacher = (
+                Teacher.objects.filter(pk=teacher_id, school=school).first()
+                if school is not None
+                else Teacher.objects.filter(pk=teacher_id).first()
+            )
         student_class = None
         class_id = request.POST.get("class_id")
         if class_id:

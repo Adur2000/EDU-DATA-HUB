@@ -110,17 +110,22 @@ class ActiveUserMiddleware:
                         ).update(last_activity=_now(), is_online=True)
                         return response
                     module = audit.module_for_request(request) or ""
-                    ActiveSession.objects.update_or_create(
-                        user=user,
-                        session_key=session_key,
-                        defaults={
-                            "last_activity": _now(),
-                            "is_online": True,
-                            "module": module[:40],
-                            "path": path[:255],
-                            "ip_address": request.META.get("REMOTE_ADDR"),
-                        },
-                    )
+                    # UPDATE first, CREATE only for the first hit of a new
+                    # session: update_or_create() costs a SELECT + UPDATE on
+                    # every single authenticated page load.
+                    fields = {
+                        "last_activity": _now(),
+                        "is_online": True,
+                        "module": module[:40],
+                        "path": path[:255],
+                        "ip_address": request.META.get("REMOTE_ADDR"),
+                    }
+                    if not ActiveSession.objects.filter(
+                        user=user, session_key=session_key,
+                    ).update(**fields):
+                        ActiveSession.objects.create(
+                            user=user, session_key=session_key, **fields,
+                        )
                 except Exception:
                     pass
         return response

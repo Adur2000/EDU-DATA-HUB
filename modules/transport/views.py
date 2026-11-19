@@ -44,10 +44,15 @@ logger = logging.getLogger(__name__)
 
 
 def get_school(request):
-    """Return the school for this user (None for super_admin/ceo)."""
-    if request.user.role in ("super_admin", "ceo"):
-        return None
-    return getattr(request.user, "school", None)
+    """Return the tenant school for this user (None for Control Tower).
+
+    An account attached to a school stays pinned to that school whatever its
+    role; only accounts without a school read across tenants.
+    """
+    school = getattr(request.user, "school", None)
+    if school is not None:
+        return school
+    return None
 
 
 def _vehicle_in_scope(pk, school):

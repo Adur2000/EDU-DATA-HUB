@@ -39,9 +39,15 @@ from .whatsapp_views import (  # noqa: F401
 
 
 def get_school(request):
-    if request.user.role in ("super_admin", "ceo"):
-        return None
-    return getattr(request.user, "school", None)
+    """The requester's tenant school, or None for Control Tower.
+
+    A school-linked account is always pinned to its own school; only an
+    account without a school may read across tenants.
+    """
+    school = getattr(request.user, "school", None)
+    if school is not None:
+        return school
+    return None
 
 
 # ─── RECIPIENTS (school users + staff + Control Tower) ──────────────────────

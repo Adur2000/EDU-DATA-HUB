@@ -58,6 +58,7 @@ from .forms import StudentForm, TeacherForm, ExamForm, ResultForm,UserForm, Scho
 import datetime, json,calendar
 from .utils import get_school
 from django.db.models import Avg, Sum, Count, F
+from django.core.cache import cache
 from django.core.paginator import Paginator
 import json
 from django.template.loader import get_template
@@ -3387,295 +3388,6 @@ def dashboard(request):
 
     if user.is_superuser and not _superuser_wants_school_admin:
 
-        # =====================================================
-        # GLOBAL DATA
-        # =====================================================
-
-        schools = School.objects.all()
-        subscriptions = SchoolSubscription.objects.all()
-
-        total_schools = schools.count()
-        total_students = Student.objects.count()
-        total_teachers = Teacher.objects.count()
-        total_results = Result.objects.count()
-
-        total_revenue = Fee.objects.aggregate(
-            total=Sum("amount")
-        )["total"] or 0
-
-        active_subscriptions = subscriptions.filter(
-            is_active=True
-        ).count()
-
-        expired_subscriptions = subscriptions.filter(
-            is_active=False
-        ).count()
-
-        active_schools = subscriptions.filter(
-            is_active=True
-        ).values("school").distinct().count()
-
-        inactive_schools = total_schools - active_schools
-
-        # =====================================================
-        # ACTIVE USERS
-        # =====================================================
-
-        sessions = Session.objects.filter(
-            expire_date__gte=timezone.now()
-        )
-
-        user_ids = []
-
-        for session in sessions:
-            data = session.get_decoded()
-
-            if data.get("_auth_user_id"):
-                user_ids.append(
-                    data.get("_auth_user_id")
-                )
-
-        User = get_user_model()
-
-        active_users = User.objects.filter(
-            id__in=user_ids
-        ).count()
-
-        # =====================================================
-        # STUDENT TREND
-        # =====================================================
-
-        student_trend = (
-            Student.objects
-            .annotate(month=TruncMonth("created_at"))
-            .values("month")
-            .annotate(total=Count("id"))
-            .order_by("month")
-        )
-
-        student_months = [
-            x["month"].strftime("%b %Y")
-            for x in student_trend
-            if x["month"]
-        ]
-
-        student_counts = [
-            x["total"]
-            for x in student_trend
-        ]
-
-        # =====================================================
-        # REVENUE TREND
-        # =====================================================
-
-        revenue_trend = (
-            Fee.objects
-            .annotate(month=TruncMonth("date_paid"))
-            .values("month")
-            .annotate(total=Sum("amount"))
-            .order_by("month")
-        )
-
-        revenue_months = [
-            x["month"].strftime("%b %Y")
-            for x in revenue_trend
-            if x["month"]
-        ]
-
-        revenue_values = [
-            float(x["total"] or 0)
-            for x in revenue_trend
-        ]
-
-        # =====================================================
-        # ATTENDANCE
-        # =====================================================
-
-        present_count = Attendance.objects.filter(
-            status="Present"
-        ).count()
-
-        absent_count = Attendance.objects.filter(
-            status="Absent"
-        ).count()
-
-        total_attendance = present_count + absent_count
-
-        attendance_rate = 0
-
-        if total_attendance > 0:
-            attendance_rate = round(
-                (present_count / total_attendance) * 100,
-                2
-            )
-
-        # =====================================================
-        # EXAMS
-        # =====================================================
-
-        average_marks = Result.objects.aggregate(
-            avg=Avg("marks")
-        )["avg"] or 0
-
-        pass_count = Result.objects.filter(
-            marks__gte=50
-        ).count()
-
-        fail_count = Result.objects.filter(
-            marks__lt=50
-        ).count()
-
-        total_exam_records = pass_count + fail_count
-
-        pass_rate = 0
-
-        if total_exam_records > 0:
-            pass_rate = round(
-                (pass_count / total_exam_records) * 100,
-                2
-            )
-
-        # =====================================================
-        # SCHOOL PERFORMANCE TABLE
-        # =====================================================
-
-        school_data = []
-
-        for school in schools:
-
-            students = Student.objects.filter(
-                school=school
-            ).count()
-
-            teachers = Teacher.objects.filter(
-                school=school
-            ).count()
-
-            revenue = Fee.objects.filter(
-                school=school
-            ).aggregate(
-                total=Sum("amount")
-            )["total"] or 0
-
-            results = Result.objects.filter(
-                school=school
-            )
-
-            avg_score = results.aggregate(
-                avg=Avg("marks")
-            )["avg"] or 0
-
-            attendance = Attendance.objects.filter(
-                student__school=school
-            )
-
-            present = attendance.filter(
-                status="Present"
-            ).count()
-
-            absent = attendance.filter(
-                status="Absent"
-            ).count()
-
-            school_data.append({
-
-                "school": school,
-
-                "students": students,
-
-                "teachers": teachers,
-
-                "revenue": revenue,
-
-                "avg_score": round(avg_score, 1),
-
-                "present": present,
-
-                "absent": absent,
-
-            })
-
-        # =====================================================
-        # TOP SCHOOL
-        # =====================================================
-
-        top_school = None
-        top_score = 0
-
-        for item in school_data:
-
-            if item["avg_score"] > top_score:
-
-                top_score = item["avg_score"]
-
-                top_school = item["school"]
-
-        # =====================================================
-        # WEAKEST SCHOOL
-        # =====================================================
-
-        weakest_school = None
-
-        if school_data:
-
-            weakest_school = min(
-                school_data,
-                key=lambda x: x["avg_score"]
-            )["school"]
-
-        # =====================================================
-        # HIGH GROWTH SCHOOL
-        # =====================================================
-
-        highest_growth_school = max(
-            school_data,
-            key=lambda x: x["students"],
-            default=None
-        )
-
-        # =====================================================
-        # AT RISK SCHOOLS
-        # =====================================================
-
-        at_risk_schools = []
-
-        for item in school_data:
-
-            if item["avg_score"] < 40:
-
-                at_risk_schools.append(
-                    item["school"].name
-                )
-
-        # =====================================================
-        # AI INSIGHTS
-        # =====================================================
-
-        ai_insights = {
-
-            "top_school":
-                top_school.name
-                if top_school else "N/A",
-
-            "weakest_school":
-                weakest_school.name
-                if weakest_school else "N/A",
-
-            "highest_growth":
-                highest_growth_school["school"].name
-                if highest_growth_school else "N/A",
-
-            "schools_at_risk":
-                len(at_risk_schools),
-
-            "revenue_forecast":
-                round(float(total_revenue) * 1.12, 2),
-
-            "churn_prediction":
-                expired_subscriptions
-
-        }
-
         # =============================================================
         # CONTROL TOWER - scoped, real data across all schools
         # Every KPI, chart, table and insight below is computed live from
@@ -3702,7 +3414,9 @@ def dashboard(request):
             return qs.filter(school_id=school_filter) if school_filter else qs
 
         schools_qs = School.objects.filter(id=school_filter) if school_filter else School.objects.all()
-        schools_qs = schools_qs.order_by("name")
+        # select_related: the leaderboard and the renewal card both read the
+        # school's subscription, which used to cost one query per school.
+        schools_qs = schools_qs.select_related("schoolsubscription").order_by("name")
 
         # ---- Scoped headline KPIs (live numbers) ----
         total_schools = schools_qs.count()
@@ -3756,15 +3470,22 @@ def dashboard(request):
         pass_rate = round((_pass_c / _tot_res) * 100, 2) if _tot_res else 0
 
         # ---- Active users (scoped by school) ----
-        _uid_set = set()
-        for _s in Session.objects.filter(expire_date__gte=timezone.now()):
-            _d = _s.get_decoded()
-            if _d.get("_auth_user_id"):
-                _uid_set.add(_d.get("_auth_user_id"))
-        _active_qs = User.objects.filter(id__in=_uid_set)
-        if school_filter:
-            _active_qs = _active_qs.filter(school_id=school_filter)
-        active_users = _active_qs.count()
+        # Decoding session blobs is pure Python over every live session row,
+        # so the result is cached for a minute per scope instead of paying
+        # that cost on every Control Tower refresh.
+        _active_key = f"ct:active-users:{school_filter or 'all'}"
+        active_users = cache.get(_active_key)
+        if active_users is None:
+            _uid_set = set()
+            for _s in Session.objects.filter(expire_date__gte=timezone.now()):
+                _d = _s.get_decoded()
+                if _d.get("_auth_user_id"):
+                    _uid_set.add(_d.get("_auth_user_id"))
+            _active_qs = User.objects.filter(id__in=_uid_set)
+            if school_filter:
+                _active_qs = _active_qs.filter(school_id=school_filter)
+            active_users = _active_qs.count()
+            cache.set(_active_key, active_users, 60)
 
         # ---- Trends (scoped + period-filtered, matches the KPI strip) ----
         _trend_students = _scoped(Student.objects.all())
@@ -3785,31 +3506,62 @@ def dashboard(request):
         revenue_values = [float(x["total"] or 0) for x in revenue_trend]
 
         # ---- School leaderboard (scoped, enriched with live module data) ----
+        # Grouped queries, one per metric across every school in scope. The
+        # previous per-school loop cost ~11 SQL round trips per school, which
+        # is exactly what made the Control Tower slow down as it grew.
+        _sid = list(schools_qs.values_list("id", flat=True))
+
+        def _by_school(qs, aggregate, key="school_id"):
+            return {
+                row[key]: row["total"] or 0
+                for row in qs.values(key).annotate(total=aggregate)
+            }
+
+        _students_by = _by_school(Student.objects.filter(school_id__in=_sid), Count("id"))
+        _teachers_by = _by_school(Teacher.objects.filter(school_id__in=_sid), Count("id"))
+        _fees_by = _by_school(Fee.objects.filter(school_id__in=_sid), Sum("amount"))
+        _invoices_by = _by_school(Invoice.objects.filter(school_id__in=_sid), Sum("grand_total"))
+        _expenses_by = _by_school(Expense.objects.filter(school_id__in=_sid), Sum("amount"))
+        _results_group = Result.objects.filter(school_id__in=_sid)
+        _results_by = _by_school(_results_group, Count("id"))
+        _avg_by = _by_school(_results_group, Avg("marks"))
+        _pass_by = _by_school(_results_group.filter(marks__gte=50), Count("id"))
+        _attendance_group = Attendance.objects.filter(student__school_id__in=_sid)
+        _present_by = _by_school(
+            _attendance_group.filter(status="Present"), Count("id"),
+            key="student__school_id",
+        )
+        _absent_by = _by_school(
+            _attendance_group.filter(status="Absent"), Count("id"),
+            key="student__school_id",
+        )
+        _controls_by = {
+            row.school_id: row
+            for row in SchoolControl.objects.filter(school_id__in=_sid)
+        }
+
         school_data = []
         for school in schools_qs:
-            _students = Student.objects.filter(school=school).count()
-            _teachers = Teacher.objects.filter(school=school).count()
-            _revenue = float(Fee.objects.filter(school=school).aggregate(t=Sum("amount"))["t"] or 0)
-            _inv = float(Invoice.objects.filter(school=school).aggregate(t=Sum("grand_total"))["t"] or 0)
-            _exp = float(Expense.objects.filter(school=school).aggregate(t=Sum("amount"))["t"] or 0)
-            _res = Result.objects.filter(school=school)
-            _res_count = _res.count()
-            _avg = float(_res.aggregate(avg=Avg("marks"))["avg"] or 0)
-            _att = Attendance.objects.filter(student__school=school)
-            _pres = _att.filter(status="Present").count()
-            _abs = _att.filter(status="Absent").count()
+            _school_id = school.pk
+            _revenue = float(_fees_by.get(_school_id, 0) or 0)
+            _inv = float(_invoices_by.get(_school_id, 0) or 0)
+            _exp = float(_expenses_by.get(_school_id, 0) or 0)
+            _res_count = _results_by.get(_school_id, 0)
+            _avg = float(_avg_by.get(_school_id, 0) or 0)
+            _pres = _present_by.get(_school_id, 0)
+            _abs = _absent_by.get(_school_id, 0)
             _sub = getattr(school, "schoolsubscription", None)
-            _ctrl = SchoolControl.objects.filter(school=school).first()
+            _ctrl = _controls_by.get(_school_id)
             school_data.append({
                 "school": school,
-                "students": _students,
-                "teachers": _teachers,
+                "students": _students_by.get(_school_id, 0),
+                "teachers": _teachers_by.get(_school_id, 0),
                 "revenue": _revenue,
                 "avg_score": round(_avg, 1),
                 "present": _pres,
                 "absent": _abs,
                 "attendance_rate": round((_pres / (_pres + _abs)) * 100, 1) if (_pres + _abs) else 0,
-                "pass_rate": round((_res.filter(marks__gte=50).count() / _res_count) * 100, 1) if _res_count else 0,
+                "pass_rate": round((_pass_by.get(_school_id, 0) / _res_count) * 100, 1) if _res_count else 0,
                 "invoiced": _inv,
                 "collected": _revenue,
                 "balance": _inv - _revenue,
@@ -3852,9 +3604,9 @@ def dashboard(request):
         # ---- Finance per school (scoped, real net position) ----
         finance_rows = []
         for s in schools_qs:
-            inv = float(Invoice.objects.filter(school=s).aggregate(t=Sum("grand_total"))["t"] or 0)
-            col = float(Fee.objects.filter(school=s).aggregate(t=Sum("amount"))["t"] or 0)
-            exp = float(Expense.objects.filter(school=s).aggregate(t=Sum("amount"))["t"] or 0)
+            inv = float(_invoices_by.get(s.pk, 0) or 0)
+            col = float(_fees_by.get(s.pk, 0) or 0)
+            exp = float(_expenses_by.get(s.pk, 0) or 0)
             finance_rows.append({
                 "school": s, "invoiced": inv, "collected": col,
                 "balance": inv - col, "expenses": exp, "net": col - exp,
