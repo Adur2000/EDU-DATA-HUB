@@ -902,15 +902,34 @@ def teacher_dashboard_data(user):
         if teacher else Timetable.objects.none()
     )
     class_ids = set(classes.values_list("id", flat=True)) | set(taught_rows.values_list("class_obj_id", flat=True))
-    my_classes = SchoolClass.objects.filter(id__in=class_ids, school=school).select_related("stream")
+    my_classes = list(
+        SchoolClass.objects.filter(id__in=class_ids, school=school).select_related("stream")
+    )
+    # Two grouped queries instead of a student list plus an attendance count
+    # per class; a teacher with a dozen classes was paying ~30 queries on the
+    # first page they open every morning.
+    class_sizes = dict(
+        Student.objects.filter(student_class_id__in=class_ids)
+        .values_list("student_class_id")
+        .annotate(n=Count("id"))
+    )
+    class_attendance = {
+        row["student__student_class_id"]: row
+        for row in Attendance.objects.filter(student__student_class_id__in=class_ids)
+        .values("student__student_class_id")
+        .annotate(total=Count("id"), present=Count("id", filter=Q(status="Present")))
+    }
     data["my_classes"] = []
     for c in my_classes:
-        students = list(Student.objects.filter(student_class=c))
-        att_rate = _attendance_rate(Attendance.objects.filter(student__in=students))
+        att_row = class_attendance.get(c.id)
+        att_rate = (
+            round(att_row["present"] / att_row["total"] * 100, 1)
+            if att_row and att_row["total"] else None
+        )
         data["my_classes"].append({
             "obj": c,
             "label": str(c),
-            "count": len(students),
+            "count": class_sizes.get(c.id, 0),
             "attendance": att_rate,
         })
 
@@ -1112,13 +1131,12 @@ def parent_dashboard_data(user, selected_student_id=None):
     try:
         from . import hr_feedback
 
-        data["feedback_summary"] = hr_feedback.status_summary(
+        feedback_summary = hr_feedback.status_summary(
             school_obj, submitted_by=user, source_portal="parent_portal"
         )
+        data["feedback_summary"] = feedback_summary
         data["feedback_unread"] = hr_feedback.unread_responses(user)
-        data["feedback_recent"] = hr_feedback.status_summary(
-            school_obj, submitted_by=user, source_portal="parent_portal"
-        )["recent"]
+        data["feedback_recent"] = feedback_summary["recent"]
     except Exception:
         data["feedback_summary"] = {}
         data["feedback_unread"] = 0
@@ -1209,15 +1227,25 @@ def student_dashboard_data(user):
             # history, labelled honestly instead of a blank 0%.
             att, attendance_scope = att_all, "All year"
     data["attendance_scope"] = attendance_scope
+    # One aggregate for the whole attendance card (it used to run five).
+    att_counts = att.aggregate(
+        total=Count("id"),
+        present=Count("id", filter=Q(status="Present")),
+        absent=Count("id", filter=Q(status="Absent")),
+        late=Count("id", filter=Q(status="Late")),
+    )
+    att_total = att_counts["total"] or 0
     data["kpis"] = {
         "classes_today": len({s["subject"] for s in data["schedule"]}),
-        "attendance_rate": _attendance_rate(att),
+        "attendance_rate": (
+            round(att_counts["present"] / att_total * 100, 1) if att_total else None
+        ),
         "attendance_counts": {
-            "present": att.filter(status="Present").count(),
-            "absent": att.filter(status="Absent").count(),
-            "late": att.filter(status="Late").count(),
+            "present": att_counts["present"],
+            "absent": att_counts["absent"],
+            "late": att_counts["late"],
         },
-        "attendance_total": att.count(),
+        "attendance_total": att_total,
     }
     data["attendance_term"] = term
 

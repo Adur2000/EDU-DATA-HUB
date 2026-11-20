@@ -1242,8 +1242,8 @@ def school_module_locked(user, key):
     if getattr(user, "is_superuser", False):
         return False
     try:
-        from .models import SchoolFeatureAccess
-        fa = SchoolFeatureAccess.objects.filter(school=school).first()
+        from .feature_access import access_row
+        fa = access_row(school)
         return fa is not None and not getattr(fa, key, True)
     except Exception:
         return False

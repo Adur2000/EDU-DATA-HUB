@@ -32,6 +32,9 @@ mkdir -p "$RUN_DIR"
 export DJANGO_DEBUG=${DJANGO_DEBUG:-1}
 export DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-insecure-preview-key-do-not-use-in-production}
 export DJANGO_SERVE_MEDIA_FILES=${DJANGO_SERVE_MEDIA_FILES:-1}
+# Compile templates once instead of re-reading every include per request. The
+# supervisor restarts the server after a template edit, so nothing goes stale.
+export DJANGO_CACHE_TEMPLATES=${DJANGO_CACHE_TEMPLATES:-1}
 
 ensure_deps() {
   if "$PYTHON" -c "import django, waitress" >/dev/null 2>&1; then
@@ -45,11 +48,23 @@ ensure_deps() {
   "$PYTHON" -m pip install -q -r "$ROOT/requirements.txt" waitress >>"$LOG" 2>&1
 }
 
+# Probe /healthz. Three outcomes are distinguished so the watchdog can never
+# mistake a broken probe for a broken server (that bug restarted a healthy
+# worker every 50 seconds, which showed up as intermittent "502 application
+# isn't responding" and slow first loads after every restart):
+#   0 = healthy, 1 = the app answered with an error, 2 = probe could not run
 healthy() {
   "$PYTHON" - "$PORT" <<'PY' >/dev/null 2>&1
-import sys, urllib.request
+import sys, urllib.error, urllib.request
 port = sys.argv[1]
-urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5).read()
+try:
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5) as resp:
+        resp.read()
+    sys.exit(0)
+except urllib.error.HTTPError:
+    sys.exit(1)          # the app is up but unhappy -> counts as a failure
+except Exception:
+    sys.exit(2)          # could not probe at all -> do not blame the app
 PY
 }
 
@@ -69,8 +84,14 @@ serve_forever() {
     while kill -0 "$server" 2>/dev/null; do
       sleep 15
       kill -0 "$server" 2>/dev/null || break
-      if healthy; then
+      healthy
+      probe=$?
+      if [ "$probe" -eq 0 ]; then
         fails=0
+      elif [ "$probe" -eq 2 ]; then
+        # Probe itself could not run (interpreter missing, timeout). Log it
+        # but never kill the worker for it.
+        echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') health probe unavailable; keeping server" >>"$LOG"
       else
         fails=$((fails + 1))
         echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') health probe failed ($fails/3)" >>"$LOG"
@@ -101,7 +122,9 @@ case "${1:-status}" in
     if pid=$(running_pid); then
       echo "Preview supervisor already running (pid $pid)"
     else
-      setsid nohup bash -c "$(declare -f ensure_deps serve_forever); PORT=$PORT PYTHON=$PYTHON ROOT=$ROOT LOG=$LOG serve_forever" \
+      # healthy must be exported too: serve_forever calls it, and a child bash
+      # only sees the functions passed here.
+      setsid nohup bash -c "$(declare -f ensure_deps healthy serve_forever); PORT=$PORT PYTHON=$PYTHON ROOT=$ROOT LOG=$LOG serve_forever" \
         >>"$LOG" 2>&1 &
       echo $! >"$PID_FILE"
       sleep 1

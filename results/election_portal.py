@@ -49,7 +49,8 @@ def elections_available(user) -> bool:
     school = _school_for(user)
     if school is None:
         return False
-    access = SchoolFeatureAccess.objects.filter(school=school).first()
+    from .feature_access import access_row
+    access = access_row(school)
     return access is None or access.elections
 
 

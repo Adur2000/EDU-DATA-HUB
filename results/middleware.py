@@ -12,6 +12,27 @@ from django.utils.timezone import now as _now
 from .models import SystemEvent
 from .models import ActiveSession
 from . import audit
+from . import feature_access
+
+
+class FeatureAccessCacheMiddleware:
+    """Read a school's feature/plan row once per request, not once per call.
+
+    The sidebar, the module locks, the Elections entry and the tuition
+    entitlement all need the same row; the teacher dashboard used to fetch it
+    nine times in one page load. The cache is reset at the end of the request,
+    so CEO edits apply on the next page load.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        token = feature_access.start_cache()
+        try:
+            return self.get_response(request)
+        finally:
+            feature_access.reset_cache(token)
 
 
 class NoStoreHTMLMiddleware:

@@ -79,7 +79,11 @@ def entitlement_for(school):
     """
     if school is None:
         return _DENIED_NO_WORKSPACE
-    return entitlement_map([school]).get(school.pk) or _DENIED_NO_WORKSPACE
+    from .feature_access import cached_entitlement
+    return cached_entitlement(
+        school,
+        lambda s: entitlement_map([s]).get(s.pk) or _DENIED_NO_WORKSPACE,
+    )
 
 
 _DENIED_NO_WORKSPACE = {

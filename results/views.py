@@ -814,7 +814,8 @@ def _school_feature_access(user):
     school = getattr(user, "school", None)
     if school is None:
         return None
-    return SchoolFeatureAccess.objects.filter(school=school).first()
+    from .feature_access import access_row
+    return access_row(school)
 
 
 def _sidebar_perms(user):
@@ -989,19 +990,34 @@ def ceo_school_control(request, school_id=None):
         control = None
         sub = None
 
-    # Per-school summary rows for the picker table
+    # Per-school summary rows for the picker table. Three batched reads
+    # instead of three queries per school: the old get_or_create loop meant 62
+    # queries for 18 schools and grew linearly with the customer list.
+    school_ids = list(schools_qs.values_list("id", flat=True))
+    access_by_school = {
+        a.school_id: a for a in SchoolFeatureAccess.objects.filter(
+            school_id__in=school_ids)
+    }
+    control_by_school = {
+        c.school_id: c for c in SchoolControl.objects.filter(
+            school_id__in=school_ids)
+    }
+    subs_by_school = {
+        s.school_id: s for s in SchoolSubscription.objects.filter(
+            school_id__in=school_ids)
+    }
     rows = []
     for s in schools_qs:
-        a, _ = SchoolFeatureAccess.objects.get_or_create(school=s)
-        c, _ = SchoolControl.objects.get_or_create(school=s)
-        sub2 = getattr(s, "schoolsubscription", None)
+        a = access_by_school.get(s.id)
+        c = control_by_school.get(s.id)
+        sub2 = subs_by_school.get(s.id)
         rows.append({
             "school": s,
-            "enabled": len(a.enabled_modules()),
+            "enabled": len(a.enabled_modules()) if a else 0,
             "total": 29,
             "plan": sub2.plan_type if sub2 else "trial",
             "active": sub2.is_active if sub2 else False,
-            "suspended": c.is_suspended,
+            "suspended": c.is_suspended if c else False,
         })
 
     return render(request, "results/ceo_school_control.html", {
@@ -9005,7 +9021,9 @@ def add_user(request):
 def user_list(request):
     # Platform-wide account directory: Control Tower only. A school admin's
     # own users live under Account Management (already school-scoped).
-    users = User.objects.all()
+    # The directory renders user.school.name for every row; fetching the
+    # school with each user keeps that to one query instead of one per login.
+    users = User.objects.select_related("school").order_by("school__name", "username")
     return render(request, "results/user_list.html", {"users": users})
 
 

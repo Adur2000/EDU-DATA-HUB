@@ -163,6 +163,9 @@ MIDDLEWARE = [
     'django.middleware.http.ConditionalGetMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
+    # Per-request cache for the signed-in school's feature/plan row: the
+    # sidebar, module locks, Elections and tuition checks all ask for it.
+    'results.middleware.FeatureAccessCacheMiddleware',
     # Authenticated HTML must never be replayed from a cache with an old
     # CSRF token (mobile back-forward cache / CDN HTML caching).
     'results.middleware.NoStoreHTMLMiddleware',
@@ -209,8 +212,11 @@ TEMPLATES = [
 
 # Production pages reuse compiled templates instead of re-reading and
 # re-parsing every include from disk on each request. Development keeps the
-# live-reloading loaders so edits show up immediately.
-if not DEBUG:
+# live-reloading loaders so edits show up immediately, unless
+# DJANGO_CACHE_TEMPLATES=1 asks for the cached loaders anyway (the preview
+# server does: it restarts after template edits, and re-parsing dozens of
+# includes on every page load is what made the preview feel slow).
+if env_bool('DJANGO_CACHE_TEMPLATES', not DEBUG):
     # APP_DIRS and an explicit 'loaders' list are mutually exclusive; the
     # app-directories loader below takes over what APP_DIRS used to do.
     TEMPLATES[0].pop('APP_DIRS', None)
