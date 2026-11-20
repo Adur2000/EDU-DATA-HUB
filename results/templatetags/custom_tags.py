@@ -39,23 +39,27 @@ def data_uri(filefield):
 def user_avatar(user):
     """Data URI for a user's picture, whichever model holds the upload.
 
-    ``User.image`` is what Edit Profile saves, but accounts created from a
-    staff/teacher record store the picture on ``UserProfile.image``. Reading
-    only one of them made the header show the placeholder for some admins
-    even though their photo had been uploaded.
+    Kept for PDFs and print views, which cannot fetch an extra resource.
+    HTML pages use ``user_avatar_url`` so the browser caches the picture once
+    instead of carrying a base64 copy of it in every response.
     """
-    if not user:
+    from results.avatars import avatar_bytes
+    found = avatar_bytes(user)
+    if not found:
         return ""
-    candidates = [getattr(user, "image", None)]
-    try:
-        candidates.append(getattr(getattr(user, "userprofile"), "image", None))
-    except Exception:
-        pass
-    for field in candidates:
-        uri = data_uri(field)
-        if uri:
-            return uri
-    return ""
+    import base64
+    payload, mime = found
+    return f"data:{mime};base64," + base64.b64encode(payload).decode()
+
+
+@register.filter
+def user_avatar_url(user):
+    """Cacheable URL for the user's picture, or "" when there is none."""
+    from results.avatars import avatar_field
+    if not user or not avatar_field(user):
+        return ""
+    from django.urls import reverse
+    return reverse("my_avatar")
 
 
 @register.filter

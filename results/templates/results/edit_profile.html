@@ -6,7 +6,7 @@
 <h2>Edit Profile</h2>
 
 <!-- Current Profile Picture -->
-{% with avatar=user|user_avatar %}
+{% with avatar=user|user_avatar_url %}
 {% if avatar %}
     <img src="{{ avatar }}" width="120"
          alt="{{ user|display_name }}"

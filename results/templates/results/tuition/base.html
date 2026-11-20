@@ -668,11 +668,13 @@
       </a>
       <div class="tr-user" id="trUser" role="button" tabindex="0" aria-haspopup="true"
            aria-expanded="false" title="Profile menu">
-        {% if request.user.image %}
-          <img src="{{ request.user.image|data_uri }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
+        {% with avatar=request.user|user_avatar_url %}
+        {% if avatar %}
+          <img src="{{ avatar }}" alt="{{ request.user|display_name }}">
         {% else %}
           <div class="tr-avatar-ph">{{ request.user.username|first|upper }}</div>
         {% endif %}
+        {% endwith %}
         <div class="tr-user-meta">
           <b>{{ request.user.get_full_name|default:request.user.username }}</b>
           <small>{{ tuition_role_badge|default:request.user.role|default:"staff" }}</small>
@@ -683,11 +685,13 @@
              behaviour as the School Admin profile dropdown -->
         <div class="tr-menu" id="trUserMenu">
           <div class="tr-menu-head">
-            {% if request.user.image %}
-              <img src="{{ request.user.image|data_uri }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
+            {% with avatar=request.user|user_avatar_url %}
+            {% if avatar %}
+              <img src="{{ avatar }}" alt="{{ request.user|display_name }}">
             {% else %}
               <div class="tr-avatar-ph">{{ request.user.username|first|upper }}</div>
             {% endif %}
+            {% endwith %}
             <div>
               <b>{{ request.user.get_full_name|default:request.user.username }}</b>
               <small>{{ tuition_role_badge|default:request.user.role|default:"staff" }} · {{ school.name|default:"No workspace" }}</small>

@@ -274,11 +274,13 @@
                     {% if unread %}<span class="badge-count">{{ unread }}</span>{% endif %}
                 </a>
                 <div class="p-user">
-                    {% if request.user.image %}
-                        <img src="{{ request.user.image|data_uri }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
+                    {% with avatar=request.user|user_avatar_url %}
+                    {% if avatar %}
+                        <img src="{{ avatar }}" alt="{{ request.user|display_name }}">
                     {% else %}
                         <span class="p-avatar">{{ request.user.first_name|default:request.user.username|first|upper }}</span>
                     {% endif %}
+                    {% endwith %}
                     <div class="meta">
                         <b>{{ request.user.get_full_name|default:request.user.username }}</b>
                         <span>{{ portal_role|title }}</span>

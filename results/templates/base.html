@@ -586,7 +586,7 @@
         <button onclick="openContextualHelp()" title="Help for this page" style="border:1px solid #cbd7e6;background:#fff;border-radius:99px;width:34px;height:34px;font-weight:800;color:#2563eb;cursor:pointer">?</button>
         {% endif %}
 
-        {% with avatar=user|user_avatar %}
+        {% with avatar=user|user_avatar_url %}
         <div class="profile" onclick="toggleProfile()">
 
             {% if avatar %}

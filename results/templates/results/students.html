@@ -65,11 +65,11 @@
                     </td>
 
                     <td class="money">
-                        KES {{ student.fee_paid|default:0 }}
+                        KES {{ student.fee_paid_value|default:0|floatformat:0 }}
                     </td>
 
                     <td class="money due">
-                        KES {{ student.balance|default:0 }}
+                        KES {{ student.fee_balance_value|default:0|floatformat:0 }}
                     </td>
 
                 </tr>

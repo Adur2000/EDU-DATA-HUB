@@ -9213,8 +9213,28 @@ def students(request):
 
     schools = School.objects.all() if is_control else School.objects.filter(pk=school_id)
 
+    # The fee columns used to call Student.total_paid / .balance per row, i.e.
+    # two aggregate queries per student — a 500-student page fired 1000
+    # queries. Same totals, batched into two group-by queries for the page.
+    from .models import Fee as _Fee, Invoice as _Invoice
+    page_students = list(students_qs.order_by("name"))
+    student_ids = [s.id for s in page_students]
+    invoiced = dict(
+        _Invoice.objects.filter(student_id__in=student_ids)
+        .values("student_id").annotate(t=Sum("grand_total"))
+        .values_list("student_id", "t")
+    )
+    paid = dict(
+        _Fee.objects.filter(student_id__in=student_ids)
+        .values("student_id").annotate(t=Sum("amount"))
+        .values_list("student_id", "t")
+    )
+    for student in page_students:
+        student.fee_paid_value = paid.get(student.id) or 0
+        student.fee_balance_value = (invoiced.get(student.id) or 0) - student.fee_paid_value
+
     return render(request, "results/students.html", {
-        "students": students_qs,
+        "students": page_students,
         "schools": schools,
         "selected_school": school_id,
     })
@@ -10856,6 +10876,25 @@ def attendance_reports(request):
 
 
 @login_required
+@login_required
+def my_avatar(request):
+    """Serve the signed-in user's profile picture.
+
+    Pages link here instead of inlining the file as a base64 data URI: a
+    120 KB photo used to add ~160 KB to every single response because base64
+    is incompressible, and the browser now downloads it once and reuses it.
+    """
+    from .avatars import avatar_bytes
+    found = avatar_bytes(request.user)
+    if not found:
+        raise Http404("No profile picture")
+    payload, mime = found
+    response = HttpResponse(payload, content_type=mime)
+    response["Cache-Control"] = "private, max-age=3600"
+    response["Content-Length"] = str(len(payload))
+    return response
+
+
 def edit_profile(request):
     if request.method == "POST":
         print(request.POST)
