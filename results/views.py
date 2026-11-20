@@ -10876,7 +10876,6 @@ def attendance_reports(request):
 
 
 @login_required
-@login_required
 def my_avatar(request):
     """Serve the signed-in user's profile picture.
 
@@ -10895,6 +10894,7 @@ def my_avatar(request):
     return response
 
 
+@login_required
 def edit_profile(request):
     if request.method == "POST":
         print(request.POST)
