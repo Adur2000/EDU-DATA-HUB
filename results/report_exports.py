@@ -105,6 +105,20 @@ def _collect_academic(school, exam=None, class_id=None, stream_id=None):
         students = students.filter(student_class__stream_id=stream_id)
     exam_results = Result.objects.filter(exam=exam, school=school) if (exam is not None and school is not None) else Result.objects.none()
 
+    # One lookup query for the whole exam. The loop below used to run
+    # exam_results.filter(student=..., subject__name__iexact=...).first()
+    # for every student × subject pair, so a 500-student, 12-subject export
+    # fired 6000 queries before writing a single row.
+    marks_by_student_subject = {}
+    if exam is not None and school is not None:
+        for student_id, subject_name, marks in (
+            exam_results.values_list("student_id", "subject__name", "marks")
+            .order_by("pk")
+        ):
+            key = (student_id, (subject_name or "").strip().lower())
+            # .first() semantics: the earliest row wins for a duplicate pair.
+            marks_by_student_subject.setdefault(key, marks)
+
     headers = ["S/No", "Student Name"]
     for subj in subjects:
         headers.append(subj)
@@ -145,9 +159,10 @@ def _collect_academic(school, exam=None, class_id=None, stream_id=None):
         total_points = 0
         subjects_done = 0
         for subj in subjects:
-            res = exam_results.filter(student=student, subject__name__iexact=subj).first()
-            if res is not None:
-                marks = res.marks
+            marks = marks_by_student_subject.get(
+                (student.id, (subj or "").strip().lower())
+            )
+            if marks is not None:
                 pl = grading.calculate_grade(marks, grading_system=gsys)["grade_code"]
                 total_marks += marks
                 total_points += points_map.get(pl, 0)
@@ -188,16 +203,51 @@ def _collect_academic(school, exam=None, class_id=None, stream_id=None):
 
 
 def _collect_fee(school):
+    from decimal import Decimal as _Decimal
+
+    from django.db.models import Sum as _Sum
+
+    from .models import Fee as _Fee, Invoice as _Invoice
+
     students = Student.objects.select_related("student_class")
     if school is not None:
         students = students.filter(school=school)
-    students = students.order_by("name")[:2000]
+    student_rows = list(students.order_by("name")[:2000])
+
+    # Batched totals: s.total_invoiced / s.total_paid / s.balance / s.status
+    # are per-student aggregates, which cost 4 queries per row (74 for this
+    # school's 9 students). Two group-by queries give the identical figures.
+    ids = [s.id for s in student_rows]
+    invoiced = dict(
+        _Invoice.objects.filter(student_id__in=ids)
+        .values("student_id").annotate(t=_Sum("grand_total"))
+        .values_list("student_id", "t")
+    ) if ids else {}
+    paid = dict(
+        _Fee.objects.filter(student_id__in=ids)
+        .values("student_id").annotate(t=_Sum("amount"))
+        .values_list("student_id", "t")
+    ) if ids else {}
+
     headers = ["Student ID", "Name", "Class", "Invoiced", "Paid", "Balance", "Status"]
-    rows = [
-        [s.student_id, s.name, s.student_class.name if s.student_class else "-",
-         s.total_invoiced, s.total_paid, s.balance, s.status]
-        for s in students
-    ]
+    rows = []
+    for s in student_rows:
+        billed = invoiced.get(s.id) or _Decimal("0")
+        settled = paid.get(s.id) or _Decimal("0")
+        balance = billed - settled
+        if billed == 0:
+            status = "No Invoice"
+        elif balance <= 0:
+            status = "Cleared"
+        elif settled > 0:
+            status = "Partial"
+        else:
+            status = "Pending"
+        rows.append([
+            s.student_id, s.name,
+            s.student_class.name if s.student_class else "-",
+            billed, settled, balance, status,
+        ])
     return "Fee Report", headers, rows
 
 

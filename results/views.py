@@ -824,12 +824,18 @@ def _sidebar_perms(user):
     matrix trims what the school may see. Non-admin users see only what
     their school admin granted them.
 
-    Always fresh (no object-level cache) so permission edits apply on the
-    next render. Callers that need it repeatedly should fetch it ONCE and
-    pass it down (portal_nav threads it through _perm_nav).
+    Cached on the user instance for the rest of THIS request only: the
+    permission context processor and the page's own view both ask for it, and
+    without the cache every page paid for the same school/feature/suspension
+    reads twice. Permission edits still apply on the very next request.
     """
     if not user.is_authenticated:
         return {}
+    cached = getattr(user, "_sidebar_perms_cache", None)
+    if cached is not None:
+        # Copy so a caller mutating its copy cannot affect the rest of the
+        # request; the cached mapping itself is never handed out.
+        return dict(cached)
     if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin", "CEO"):
         perms = {key: True for key, _ in _PERM_FIELDS}
         perms["curriculum"] = True
@@ -843,8 +849,9 @@ def _sidebar_perms(user):
         if school is not None:
             control = SchoolControl.objects.filter(school=school).only("is_suspended").first()
             if control is not None and control.is_suspended:
-                return {key: False for key in perms}
-        return perms
+                perms = {key: False for key in perms}
+        user._sidebar_perms_cache = perms
+        return dict(perms)
     perm = _perm_record_for(user)
     if perm is None:
         return {}
@@ -863,7 +870,8 @@ def _sidebar_perms(user):
             feature = _KEY_TO_FEATURE.get(key)
             if feature and not getattr(access, feature, True):
                 perms[key] = False
-    return perms
+    user._sidebar_perms_cache = perms
+    return dict(perms)
 
 
 # =========================================================

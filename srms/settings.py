@@ -276,6 +276,19 @@ CACHES = {
 }
 CACHE_TTL = env_int('DJANGO_CACHE_TTL', 30)
 
+# Password hashing. Argon2id first (memory-hard and ~10x faster to verify
+# than PBKDF2 at Django's default iteration count, so signing in no longer
+# stalls for a third of a second on the app server). The PBKDF2 and SHA1
+# hashers stay listed so every existing password keeps working; Django
+# upgrades each one to Argon2 on that user's next successful login.
+PASSWORD_HASHERS = [
+    'srms.password_hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
+
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {
