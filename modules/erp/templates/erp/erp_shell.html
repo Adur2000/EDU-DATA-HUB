@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% load static %}
 {% block body_class %}school-theme{% endblock %}
+{% load static %}
 {% block content %}
 <style>
 /* ============================================================
    ERP & Operations — blue/green design system (module-scoped)
    ============================================================ */
 .erp{
-  /* School-admin palette: every colour resolves through the shared module
-     tokens, so ERP matches the School Admin dashboard in light and dark mode
-     instead of carrying its own blue skin. */
+  /* School-admin palette: the tokens resolve through the shared module
+     variables, so ERP follows the School Admin shell in light and dark mode
+     without repainting any individual rule. */
   --brand-deep:var(--sa-deep); --brand:var(--sa-brand); --brand-tint:var(--sa-tint);
   --blue:var(--sa-info); --page:var(--sa-page); --card:var(--sa-card);
   --border:var(--sa-border); --text:var(--sa-text); --text-muted:var(--sa-muted);
@@ -25,7 +25,7 @@
 .erp a{color:var(--brand)}
 
 /* ── Header — brand gradient, same identity as the other dashboards ── */
-.erp-head{background:linear-gradient(120deg,#0B3A4A 0%,#0F766E 62%,#0B5F58 100%);
+.erp-head{background:linear-gradient(120deg,#0E2A4D 0%,#155EEF 62%,#087F5B 100%);
   color:#fff;border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;
   display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
   box-shadow:0 4px 18px rgba(18,48,90,.18)}
@@ -34,8 +34,8 @@
 .erp-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .erp-head .btn-outline{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
 .erp-head .btn-outline:hover{background:rgba(255,255,255,.24);border-color:#fff;color:#fff}
-.erp-head .btn-primary{background:#fff;color:#0B3A4A}
-.erp-head .btn-primary:hover{background:#EAF2FF;color:#0B3A4A}
+.erp-head .btn-primary{background:#fff;color:#12305A}
+.erp-head .btn-primary:hover{background:#EAF2FF;color:#12305A}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 16px;
   border-radius:10px;border:1px solid transparent;font-size:14px;font-weight:500;font-family:inherit;

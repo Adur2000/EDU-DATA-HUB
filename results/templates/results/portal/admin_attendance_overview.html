@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% load custom_tags %}
 {% block body_class %}school-theme{% endblock %}
+{% load custom_tags %}
 {% block content %}
 <style>
   .pm-wrap{max-width:1450px;margin:18px auto;padding:0 16px 40px;}
-  .pm-hdr{background:linear-gradient(135deg,#0B3A4A,#0F766E);color:#fff;border-radius:12px;padding:16px 22px;margin-bottom:14px;}
+  .pm-hdr{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-radius:12px;padding:16px 22px;margin-bottom:14px;}
   .pm-hdr h2{margin:0;font-size:15.5pt;display:flex;align-items:center;gap:10px;}
-  .pm-hdr .sub{color:#CFE7EA;font-size:9.5pt;margin-top:3px;}
+  .pm-hdr .sub{color:#c7d7ee;font-size:9.5pt;margin-top:3px;}
   .pm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
-  .pm-tab{padding:9px 18px;border-radius:8px;border:1px solid #DCE7EA;background:#fff;color:#374151;font-weight:600;font-size:10pt;text-decoration:none;}
+  .pm-tab{padding:9px 18px;border-radius:8px;border:1px solid #d7dce5;background:#fff;color:#374151;font-weight:600;font-size:10pt;text-decoration:none;}
   .pm-tab.active{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-color:transparent;}
-  .pm-card{background:#fff;border:1px solid #DCE7EA;border-radius:12px;padding:18px;margin-bottom:16px;}
+  .pm-card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:16px;}
   table.pm-t{width:100%;border-collapse:collapse;font-size:9.5pt;}
-  table.pm-t th{background:#f1f5f9;color:#2E4652;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
-  table.pm-t td{padding:8px 10px;border-bottom:1px solid #F2F7F8;}
+  table.pm-t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
+  table.pm-t td{padding:8px 10px;border-bottom:1px solid #eef2f7;}
   .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
   /* Responsive: Step 4 — auto-fit 1-col tablet -> 1-col phone */
   @media (min-width: 768px) and (max-width: 1079px) {
@@ -22,23 +22,23 @@
   @media (max-width: 767px) {
     .pm-grid { grid-template-columns: 1fr; gap: 8px; }
   }
-  .pm-stat{background:#fff;border:1px solid #DCE7EA;border-radius:12px;padding:14px;text-align:center;}
-  .pm-stat b{display:block;font-size:17pt;color:#0B3A4A;}
-  .pm-stat span{font-size:8.5pt;color:#5B7480;text-transform:uppercase;}
+  .pm-stat{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:14px;text-align:center;}
+  .pm-stat b{display:block;font-size:17pt;color:#1e3c72;}
+  .pm-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;}
   .pm-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:8pt;font-weight:700;}
   .st-Present{background:#dcfce7;color:#166534;} .st-Absent{background:#fee2e2;color:#991b1b;}
-  .st-Late{background:#fef3c7;color:#92400e;} .st-OffDuty{background:#e2e8f0;color:#2E4652;}
+  .st-Late{background:#fef3c7;color:#92400e;} .st-OffDuty{background:#e2e8f0;color:#334155;}
   .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;}
-  select,input[type=date]{padding:8px 10px;border:1px solid #DCE7EA;border-radius:8px;}
+  select,input[type=date]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
   .pm-empty{padding:28px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
-  .pm-mark{background:#fff;border:1px solid #DCE7EA;border-radius:12px;padding:18px;margin-bottom:16px;}
-  .pm-mark h3{margin:0 0 12px;font-size:11.5pt;color:#0B3A4A;display:flex;align-items:center;gap:8px;}
-  .pm-mark select,.pm-mark input[type=date]{padding:8px 10px;border:1px solid #DCE7EA;border-radius:8px;}
-  .pm-rowbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #F2F7F8;}
-  .pm-rowbar label{display:flex;flex-direction:column;gap:4px;font-size:8.5pt;font-weight:700;color:#5B7480;text-transform:uppercase;}
-  table.pm-m td{padding:6px 10px;border-bottom:1px solid #F2F7F8;font-size:9.5pt;}
+  .pm-mark{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:16px;}
+  .pm-mark h3{margin:0 0 12px;font-size:11.5pt;color:#1e3c72;display:flex;align-items:center;gap:8px;}
+  .pm-mark select,.pm-mark input[type=date]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  .pm-rowbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #eef2f7;}
+  .pm-rowbar label{display:flex;flex-direction:column;gap:4px;font-size:8.5pt;font-weight:700;color:#64748b;text-transform:uppercase;}
+  table.pm-m td{padding:6px 10px;border-bottom:1px solid #eef2f7;font-size:9.5pt;}
   .pm-quick{display:flex;gap:6px;}
-  .pm-quick button{border:1px solid #DCE7EA;background:#f8fafc;border-radius:6px;padding:4px 10px;font-size:8.5pt;cursor:pointer;color:#2E4652;font-weight:600;}
+  .pm-quick button{border:1px solid #d7dce5;background:#f8fafc;border-radius:6px;padding:4px 10px;font-size:8.5pt;cursor:pointer;color:#334155;font-weight:600;}
   .pm-quick button:hover{background:#eef2ff;border-color:#c7d2fe;}
 </style>
 
@@ -113,11 +113,11 @@
                 <td>{{ st.name }}</td>
                 <td>
                   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#2E4652;display:flex;gap:4px;align-items:center;">
+                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#334155;display:flex;gap:4px;align-items:center;">
                       <input type="radio" name="status_{{ st.id }}" value="Present" {% if existing_marks|get_item:st.id == 'Present' %}checked{% endif %}> Present</label>
-                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#2E4652;display:flex;gap:4px;align-items:center;">
+                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#334155;display:flex;gap:4px;align-items:center;">
                       <input type="radio" name="status_{{ st.id }}" value="Absent" {% if existing_marks|get_item:st.id == 'Absent' %}checked{% endif %}> Absent</label>
-                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#2E4652;display:flex;gap:4px;align-items:center;">
+                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#334155;display:flex;gap:4px;align-items:center;">
                       <input type="radio" name="status_{{ st.id }}" value="Late" {% if existing_marks|get_item:st.id == 'Late' %}checked{% endif %}> Late</label>
                   </div>
                 </td>
@@ -127,7 +127,7 @@
           </table>
           <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <button class="btn" type="submit">💾 Save Register ({{ day|date:'d M Y' }})</button>
-            <span style="font-size:8.5pt;color:#5B7480;">Marked for the selected date — re-saving updates existing records.</span>
+            <span style="font-size:8.5pt;color:#64748b;">Marked for the selected date — re-saving updates existing records.</span>
           </div>
         </form>
         {% else %}

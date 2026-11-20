@@ -77,3 +77,75 @@ body.school-theme .acd-btn {
     border-radius: 8px;
     font-family: inherit;
 }
+
+/* ============================================================================
+   Module accents
+   ----------------------------------------------------------------------------
+   Only identity colours are repainted here — each module's status/danger/
+   success/warning colours stay exactly as designed. Selectors are scoped to
+   the shell classes that carry the module's brand, so nothing else moves.
+   ========================================================================== */
+
+/* Transport & Fleet */
+body.school-theme .hdr {
+    background: linear-gradient(135deg, var(--sa-deep), var(--sa-brand));
+    box-shadow: 0 3px 12px rgba(11, 58, 74, .22);
+}
+body.school-theme .hdr h2 { color: #fff; }
+body.school-theme .btn-primary { background: var(--sa-brand); color: #fff; }
+body.school-theme .btn-primary:hover { background: var(--sa-brand-hover); }
+body.school-theme .btn-info { background: var(--sa-info); color: #fff; }
+body.school-theme .btn-info:hover { background: var(--sa-deep); }
+body.school-theme .tab-btn.active {
+    color: var(--sa-brand);
+    border-bottom-color: var(--sa-brand);
+}
+body.school-theme th { background: var(--sa-deep); color: #fff; }
+body.school-theme .kpi.blue { border-left-color: var(--sa-brand); }
+body.school-theme .kpi.teal { border-left-color: var(--sa-brand-light); }
+
+/* Health & Medical */
+body.school-theme .kpi-card { border-left-color: var(--sa-brand); }
+body.school-theme .btn-primary { background: var(--sa-brand); color: #fff; }
+body.school-theme .tab-btn.active,
+body.school-theme .tab-btn:hover { color: var(--sa-brand); border-color: var(--sa-brand); }
+
+/* Discipline & Behavior */
+body.school-theme .disc-sidebar { background: var(--sa-deep); }
+body.school-theme .disc-sidebar-brand { color: var(--sa-brand-light); }
+body.school-theme .disc-nav.disc-active {
+    background: var(--sa-brand);
+    border-left-color: var(--sa-brand-light);
+}
+body.school-theme .btn-amber,
+body.school-theme .btn-amber:hover { background: var(--sa-brand); color: #fff; }
+body.school-theme .btn-amber:hover { background: var(--sa-brand-hover); }
+body.school-theme .disc-tab-active,
+body.school-theme .disc-tab-active:hover {
+    background: var(--sa-brand);
+    border-color: var(--sa-brand);
+    color: #fff;
+}
+body.school-theme .disc-tab:hover { border-color: var(--sa-brand); color: var(--sa-brand); }
+
+/* Library */
+body.school-theme .library-head {
+    background: linear-gradient(105deg, var(--sa-deep) 0%, #123F48 55%, var(--sa-brand) 140%);
+}
+body.school-theme .library-btn.primary { background: var(--sa-brand); }
+body.school-theme .lib-nav a.active { background: var(--sa-brand); }
+body.school-theme .library-kpi { border-left-color: var(--sa-brand); }
+body.school-theme .library-kpi a { color: var(--sa-brand); }
+
+/* Alumni & Fundraising */
+body.school-theme .alum-btn.primary,
+body.school-theme .alum-btn.dark { background: var(--sa-brand); }
+body.school-theme .alum-btn.dark:hover { background: var(--sa-brand-hover); }
+body.school-theme .kpi-card { border-top-color: var(--sa-brand); }
+body.school-theme .alum-btn.gold { background: var(--sa-brand-light); color: #06302C; }
+
+/* Tuition Room shell (variables it already consumes) */
+body.school-theme {
+    --sidebar-accent: #0F766E;
+    --brand-grad: linear-gradient(135deg, #0B3A4A, #0F766E);
+}
