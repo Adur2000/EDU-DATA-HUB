@@ -3186,6 +3186,100 @@ class LeaveRequest(models.Model):
                 f"({self.start_date} to {self.end_date})")
 
 
+class StatutoryRule(models.Model):
+    """An effective-dated payroll rule set for one school.
+
+    Payroll is derived from these tables, never typed by hand: the salary
+    structure turns a contract's basic salary into allowances, and the
+    statutory tables turn gross pay into PAYE, NSSF, SHIF and the housing
+    levy. Adding a new rule set with a later ``effective_from`` changes every
+    payslip calculated on or after that date while leaving older payslips
+    exactly as they were. A rule with no school is the platform default.
+    """
+
+    # Kenya PAYE monthly bands. ``up_to`` = upper bound of the slice; the last
+    # slice has no upper bound. Rates are percentages.
+    DEFAULT_PAYE_BANDS = [
+        {"up_to": "24000", "rate": "10"},
+        {"up_to": "32333", "rate": "25"},
+        {"up_to": "500000", "rate": "30"},
+        {"up_to": "800000", "rate": "32.5"},
+        {"up_to": None, "rate": "35"},
+    ]
+    DEFAULT_PERSONAL_RELIEF = Decimal("2400.00")
+    DEFAULT_NSSF_RATE = Decimal("6.00")          # percent of pensionable pay
+    DEFAULT_NSSF_CEILING = Decimal("18000.00")    # upper earnings limit
+    DEFAULT_SHIF_RATE = Decimal("2.75")           # percent of gross pay
+    DEFAULT_HOUSING_LEVY_RATE = Decimal("1.50")   # percent of gross pay
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="statutory_rules",
+        help_text="Empty = platform default rule set.",
+    )
+    name = models.CharField(max_length=80, blank=True, default="")
+    effective_from = models.DateField()
+    paye_bands = models.JSONField(default=list, blank=True)
+    personal_relief = models.DecimalField(max_digits=10, decimal_places=2,
+                                          default=DEFAULT_PERSONAL_RELIEF)
+    nssf_rate = models.DecimalField(max_digits=5, decimal_places=2,
+                                    default=DEFAULT_NSSF_RATE)
+    nssf_ceiling = models.DecimalField(max_digits=12, decimal_places=2,
+                                       default=DEFAULT_NSSF_CEILING)
+    shif_rate = models.DecimalField(max_digits=5, decimal_places=2,
+                                    default=DEFAULT_SHIF_RATE)
+    housing_levy_rate = models.DecimalField(max_digits=5, decimal_places=2,
+                                            default=DEFAULT_HOUSING_LEVY_RATE)
+    # Salary structure applied automatically to every contract.
+    house_allowance_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, default=0,
+        help_text="Percent of basic salary paid as house allowance.")
+    transport_allowance = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0,
+        help_text="Fixed monthly transport allowance.")
+    medical_allowance = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0,
+        help_text="Fixed monthly medical allowance.")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-effective_from", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "effective_from"],
+                name="uniq_statutory_rule_per_school_date",
+            )
+        ]
+
+    def __str__(self):
+        return f"{(self.name or 'Statutory rules')} from {self.effective_from}"
+
+    @property
+    def effective_paye_bands(self):
+        return self.paye_bands or self.DEFAULT_PAYE_BANDS
+
+    @classmethod
+    def for_period(cls, school, on_date=None):
+        """The rule set in force on ``on_date`` (school rule, else default)."""
+        on_date = on_date or timezone.localdate()
+        if school is not None:
+            rule = (
+                cls.objects
+                .filter(school=school, is_active=True, effective_from__lte=on_date)
+                .order_by("-effective_from", "-id")
+                .first()
+            )
+            if rule is not None:
+                return rule
+        return (
+            cls.objects
+            .filter(school__isnull=True, is_active=True, effective_from__lte=on_date)
+            .order_by("-effective_from", "-id")
+            .first()
+        )
+
+
 class PayrollRecord(models.Model):
     """One employee's payslip for one month of one school.
 
@@ -3221,6 +3315,22 @@ class PayrollRecord(models.Model):
         related_name="records",
     )
     notes             = models.TextField(blank=True, null=True)
+    # Every line shown on the payslip, in display order. Kept alongside the
+    # money columns so a slip can show SHIF and the housing levy separately
+    # while the dashboard keeps summing the same few fields.
+    earnings_breakdown   = models.JSONField(default=list, blank=True)
+    deductions_breakdown = models.JSONField(default=list, blank=True)
+    statutory_rule    = models.ForeignKey(
+        "StatutoryRule", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="payslips",
+    )
+    payment_mode      = models.CharField(max_length=40, default="Bank Transfer")
+    payment_reference = models.CharField(max_length=60, blank=True, default="")
+    verification_code = models.CharField(max_length=32, blank=True, default="",
+                                        db_index=True)
+    finalised_at      = models.DateTimeField(null=True, blank=True)
+    payslip_pdf       = models.FileField(upload_to="payslips/", null=True,
+                                         blank=True)
     created_by        = models.ForeignKey("User", on_delete=models.SET_NULL,
                                           null=True, blank=True,
                                           related_name="created_payrolls")
@@ -3272,6 +3382,11 @@ class PayrollRun(models.Model):
     start_date = models.DateField()
     end_date = models.DateField()
     is_closed = models.BooleanField(default=False)
+    finalised_at = models.DateTimeField(null=True, blank=True)
+    finalised_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="payroll_runs_finalised",
+    )
     created_by = models.ForeignKey(
         "User", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="payroll_runs_created",
@@ -3309,6 +3424,7 @@ class SalaryAdvance(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     reason = models.TextField(blank=True)
     installments = models.PositiveIntegerField(default=1)
+    repaid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
     requested_at = models.DateTimeField(auto_now_add=True)
     decided_by = models.ForeignKey(
@@ -3321,6 +3437,10 @@ class SalaryAdvance(models.Model):
 
     def __str__(self):
         return f"{self.user} advance {self.amount}"
+
+    @property
+    def outstanding(self):
+        return max(self.amount - (self.repaid_amount or 0), Decimal("0.00"))
 
 
 class StaffDepartment(models.Model):

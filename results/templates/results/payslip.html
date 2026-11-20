@@ -1,76 +1,305 @@
-{% extends "base.html" %}
-{% block content %}
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payslip — {{ employee_name }} — {{ period_label }}</title>
 <style>
-@media print{.no-print{display:none!important;} body{background:#fff;}}
-body{background:#f0f2f5;}
-.payslip-wrap{max-width:800px;margin:30px auto;background:#fff;border-radius:10px;box-shadow:0 2px 15px rgba(0,0,0,.1);overflow:hidden;}
-.ps-header{background:linear-gradient(135deg,#1a3a4a,#2a7d9c);color:#fff;padding:24px 30px;}
-.ps-header h2{margin:0 0 4px;font-size:18pt;}
-.ps-header .sub{opacity:.85;font-size:10pt;}
-.ps-body{padding:24px 30px;}
-.ps-meta{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;padding:16px;background:#f8f9fa;border-radius:8px;}
-.ps-meta .item strong{display:block;color:#888;font-size:8.5pt;text-transform:uppercase;margin-bottom:2px;}
-.ps-meta .item span{font-size:11pt;color:#1e3a5f;font-weight:600;}
-table{width:100%;border-collapse:collapse;margin-bottom:16px;}
-th{background:#1a3a4a;color:#fff;padding:10px 14px;text-align:left;font-size:10pt;}
-td{padding:9px 14px;border-bottom:1px solid #e9ecef;font-size:10pt;}
-.total-row td{font-weight:700;background:#f8f9fa;font-size:11pt;}
-.net-row td{background:#1a3a4a;color:#fff;font-size:13pt;font-weight:700;padding:14px;}
-.btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;}
-.btn-primary{background:#185a9d;color:#fff;}.btn-secondary{background:#6c757d;color:#fff;}
-.ps-footer{padding:16px 30px;background:#f8f9fa;border-top:1px solid #e9ecef;display:flex;gap:10px;justify-content:space-between;align-items:center;}
+  @page { size: A4; margin: 9mm 10mm; }
+  body {
+    margin: 0; padding: 0; background: #eef2f6;
+    font-family: Helvetica, Arial, sans-serif; color: #1d2b38;
+    font-size: 9pt;
+  }
+  .ps-page {
+    width: 100%; max-width: 820px; margin: 0 auto; background: #ffffff;
+    padding: 10px 12px 0;
+  }
+  .ps-brand-table { width: 100%; border-collapse: collapse; }
+  .ps-brand-table td { vertical-align: middle; padding: 0; }
+  .ps-logo { height: 52px; }
+  .ps-school { text-align: right; border-left: 2px solid #123a5a; padding-left: 14px; }
+  .ps-school-name { font-size: 14pt; font-weight: bold; color: #123a5a; margin: 0; }
+  .ps-school-tag { font-size: 8pt; color: #16794f; font-style: italic; }
+  .ps-title-bar {
+    width: 100%; border-collapse: collapse; margin-top: 8px;
+    background-color: #123a5a; color: #ffffff;
+  }
+  .ps-title-bar td { padding: 9px 12px; vertical-align: middle; }
+  .ps-title { font-size: 17pt; font-weight: bold; letter-spacing: .3px; }
+  .ps-title small { display: block; font-size: 8.5pt; font-weight: normal; color: #cfe2d7; }
+  .ps-period { text-align: right; font-size: 9pt; }
+  .ps-period b { font-size: 10pt; }
+  .ps-gap { height: 8px; }
+  .ps-cards { width: 100%; border-collapse: separate; border-spacing: 8px 0; }
+  .ps-cards td { vertical-align: top; padding: 0; }
+  .ps-box { border: 1px solid #cfdae4; background-color: #f7fafc; }
+  .ps-box-head {
+    background-color: #e8eef4; color: #123a5a; font-weight: bold;
+    font-size: 9pt; padding: 5px 9px; border-bottom: 1px solid #cfdae4;
+  }
+  .ps-box-body { padding: 7px 9px; }
+  .ps-photo-cell { width: 96px; padding: 0 !important; vertical-align: middle !important; }
+  .ps-photo {
+    width: 88px; height: 96px; border: 2px solid #cfdae4;
+    background-color: #e8eef4; text-align: center;
+  }
+  .ps-photo-initial {
+    font-size: 26pt; font-weight: bold; color: #123a5a;
+    line-height: 96px;
+  }
+  .ps-detail-table { width: 100%; border-collapse: collapse; }
+  .ps-detail-table td { padding: 2px 0; font-size: 9pt; vertical-align: top; }
+  .ps-detail-table td.label { color: #5b6b7b; width: 38%; }
+  .ps-detail-table td.value { font-weight: bold; color: #1d2b38; }
+  .ps-status-box { border: 2px solid #16794f; background-color: #eef8f2; }
+  .ps-status-head { background-color: #16794f; color: #fff; font-weight: bold; padding: 5px 9px; }
+  .ps-check {
+    display: inline-block; width: 26px; height: 26px; line-height: 26px;
+    text-align: center; background-color: #16794f; color: #fff;
+    font-size: 15pt; font-weight: bold; margin-right: 6px;
+  }
+  .ps-badge {
+    display: inline-block; background-color: #16794f; color: #fff;
+    font-weight: bold; font-size: 9pt; padding: 3px 10px;
+  }
+  .ps-badge.wait { background-color: #b7791f; }
+  .ps-badge.info { background-color: #1f5f8b; }
+  .ps-lines { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .ps-lines th {
+    background-color: #123a5a; color: #ffffff; text-align: left;
+    padding: 6px 8px; font-size: 9pt;
+  }
+  .ps-lines th.amount { text-align: right; }
+  .ps-lines td { padding: 5px 8px; border-bottom: 1px solid #dfe7ee; font-size: 9pt; }
+  .ps-lines td.amount { text-align: right; white-space: nowrap; }
+  .ps-lines tr.total td {
+    font-weight: bold; font-size: 9.5pt;
+    border-top: 1px solid #cfdae4; border-bottom: 2px solid #cfdae4;
+  }
+  .ps-lines tr.total.earn td { background-color: #eef8f2; color: #145c3c; }
+  .ps-lines tr.total.deduct td { background-color: #fdeeec; color: #a12b21; }
+  .ps-net-box { border: 2px solid #16794f; background-color: #eef8f2; padding: 9px 10px; }
+  .ps-net-label { font-size: 11pt; font-weight: bold; color: #145c3c; }
+  .ps-net-amount { font-size: 20pt; font-weight: bold; color: #145c3c; }
+  .ps-net-words { font-size: 7.5pt; color: #145c3c; font-weight: bold; }
+  .ps-summary-table { width: 100%; border-collapse: collapse; }
+  .ps-summary-table td { padding: 3px 0; font-size: 8.5pt; }
+  .ps-summary-table td.amount { text-align: right; font-weight: bold; white-space: nowrap; }
+  .ps-qr-cell { text-align: center; }
+  .ps-qr { width: 78px; height: 78px; }
+  .ps-qr-note { font-size: 6.5pt; color: #5b6b7b; }
+  .ps-info { border: 1px solid #cfdae4; background-color: #f7fafc; padding: 7px 10px; margin-top: 8px; }
+  .ps-info-title { font-weight: bold; color: #123a5a; font-size: 9pt; margin-bottom: 3px; }
+  .ps-info ul { margin: 0; padding-left: 14px; }
+  .ps-info li { font-size: 7.5pt; color: #3d4c5a; padding: 1px 0; }
+  .ps-sign { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .ps-sign td { width: 50%; vertical-align: bottom; padding: 0 14px; text-align: center; }
+  .ps-sign-line { border-top: 1px solid #1d2b38; margin-top: 24px; padding-top: 4px; font-size: 8pt; }
+  .ps-sign-line b { display: block; font-size: 8.5pt; }
+  .ps-sign-line span { color: #5b6b7b; font-size: 7.5pt; }
+  .ps-footer {
+    margin-top: 10px; background-color: #123a5a; color: #ffffff;
+    font-size: 7.5pt; padding: 7px 10px;
+  }
+  .ps-footer table { width: 100%; border-collapse: collapse; }
+  .ps-footer td { padding: 0; color: #fff; }
+  .ps-footer td.right { text-align: right; font-style: italic; color: #bfe3cc; }
+  .ps-actions { max-width: 820px; margin: 10px auto 18px; text-align: center; }
+  .ps-btn {
+    display: inline-block; padding: 8px 16px; margin: 0 4px; background-color: #123a5a;
+    color: #ffffff; text-decoration: none; font-weight: bold; font-size: 9pt;
+    border: 1px solid #123a5a;
+  }
+  .ps-btn.light { background-color: #ffffff; color: #123a5a; }
+  @media print {
+    body { background: #ffffff; }
+    .ps-page { padding: 0; }
+    .ps-actions { display: none; }
+  }
 </style>
+</head>
+<body>
+<div class="ps-page">
 
-<div class="payslip-wrap">
-  <div class="ps-header">
-    <h2>{{ record.school.name }}</h2>
-    <div class="sub">Pay Slip — {{ month_name }} {{ record.year }}</div>
+  <table class="ps-brand-table">
+    <tr>
+      <td style="width:46%"><img class="ps-logo" src="{{ logo_src }}" alt="EduData Hub"></td>
+      <td class="ps-school">
+        <p class="ps-school-name">{{ record.school.name }}</p>
+        <div class="ps-school-tag">Learn &bull; Excel &bull; Transform</div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="ps-title-bar">
+    <tr>
+      <td>
+        <div class="ps-title">Payslip<small>Monthly Salary Statement</small></div>
+      </td>
+      <td class="ps-period">
+        <b>Payroll Period: {{ period_label }}</b><br>
+        Period: {{ period_range }}
+      </td>
+    </tr>
+  </table>
+  <div class="ps-gap"></div>
+
+  <table class="ps-cards">
+    <tr>
+      <td style="width:58%">
+        <table style="width:100%;border-collapse:collapse;border:1px solid #cfdae4;background-color:#f7fafc">
+          <tr><td colspan="3" class="ps-box-head" style="background-color:#e8eef4">Employee Details</td></tr>
+          <tr>
+            <td class="ps-photo-cell">
+              {% if photo_src %}
+                <img class="ps-photo" src="{{ photo_src }}" alt="{{ employee_name }}">
+              {% else %}
+                <div class="ps-photo"><div class="ps-photo-initial">{{ employee_initial }}</div></div>
+              {% endif %}
+            </td>
+            <td style="padding:6px 8px" colspan="2">
+              <table class="ps-detail-table">
+                <tr><td class="label">Name</td><td class="value">: {{ employee_name }}</td></tr>
+                <tr><td class="label">Payroll No</td><td class="value">: {{ payroll_number }}</td></tr>
+                <tr><td class="label">Department</td><td class="value">: {{ department }}</td></tr>
+                <tr><td class="label">Job Title</td><td class="value">: {{ job_title|default:"—" }}</td></tr>
+                <tr><td class="label">Employment Status</td><td class="value">: {{ employment_status }}</td></tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+      <td style="width:42%">
+        <div class="ps-status-box">
+          <div class="ps-status-head">Payment Status</div>
+          <div class="ps-box-body">
+            <div style="margin-bottom:6px">
+              <span class="ps-check">{% if pdf_mode %}OK{% else %}&#10003;{% endif %}</span>
+              <span class="ps-badge {{ status_tone }}">{{ status_label }}</span>
+            </div>
+            <table class="ps-detail-table">
+              <tr><td class="label">Payment Date</td><td class="value">: {% if payment_date %}{{ payment_date|date:"d M Y" }}{% else %}—{% endif %}</td></tr>
+              <tr><td class="label">Payment Mode</td><td class="value">: {{ payment_mode }}</td></tr>
+              <tr><td class="label">Transaction No</td><td class="value">: {{ payment_reference }}</td></tr>
+            </table>
+          </div>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="ps-cards" style="margin-top:8px">
+    <tr>
+      <td style="width:50%">
+        <table class="ps-lines">
+          <thead>
+            <tr><th>Earnings</th><th class="amount">Amount (KSh)</th></tr>
+          </thead>
+          <tbody>
+            {% for line in earnings %}
+              <tr><td>{{ line.label }}</td><td class="amount">{{ line.amount|floatformat:2 }}</td></tr>
+            {% empty %}
+              <tr><td colspan="2">No earnings recorded.</td></tr>
+            {% endfor %}
+            <tr class="total earn">
+              <td>Total Gross Earnings</td>
+              <td class="amount">{{ record.gross_salary|floatformat:2 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </td>
+      <td style="width:50%">
+        <table class="ps-lines">
+          <thead>
+            <tr><th>Deductions</th><th class="amount">Amount (KSh)</th></tr>
+          </thead>
+          <tbody>
+            {% for line in deductions %}
+              <tr><td>{{ line.label }}</td><td class="amount">{{ line.amount|floatformat:2 }}</td></tr>
+            {% empty %}
+              <tr><td colspan="2">No deductions recorded.</td></tr>
+            {% endfor %}
+            <tr class="total deduct">
+              <td>Total Deductions</td>
+              <td class="amount">{{ record.total_deductions|floatformat:2 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <table class="ps-cards" style="margin-top:8px">
+    <tr>
+      <td style="width:48%">
+        <div class="ps-net-box">
+          <table style="width:100%;border-collapse:collapse">
+            <tr>
+              <td style="width:34px"><span class="ps-check">{% if pdf_mode %}OK{% else %}&#10003;{% endif %}</span></td>
+              <td>
+                <div class="ps-net-label">Net Pay</div>
+                <div class="ps-net-amount">KSh {{ record.net_salary|floatformat:2 }}</div>
+                <div class="ps-net-words">({{ net_in_words }})</div>
+              </td>
+            </tr>
+          </table>
+        </div>
+      </td>
+      <td style="width:34%">
+        <table style="width:100%;border-collapse:collapse;border:1px solid #cfdae4">
+          <tr><td colspan="2" class="ps-box-head">Summary</td></tr>
+          <tr><td colspan="2" style="padding:5px 9px">
+            <table class="ps-summary-table">
+              <tr><td>Gross Earnings</td><td class="amount">: KSh {{ record.gross_salary|floatformat:2 }}</td></tr>
+              <tr><td>Total Deductions</td><td class="amount">: KSh {{ record.total_deductions|floatformat:2 }}</td></tr>
+              <tr><td>Net Pay</td><td class="amount">: KSh {{ record.net_salary|floatformat:2 }}</td></tr>
+            </table>
+          </td></tr>
+        </table>
+      </td>
+      <td style="width:18%" class="ps-qr-cell">
+        <img class="ps-qr" src="{{ qr_src }}" alt="Payslip verification code">
+        <div class="ps-qr-note">Scan to verify this payslip<br>Ref {{ record.verification_code }}</div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="ps-info">
+    <div class="ps-info-title">Key Information</div>
+    <ul>
+      <li>This payslip is automatically generated by the EduData Hub Payroll System.</li>
+      <li>For any queries, contact the HR Department of {{ record.school.name }}.</li>
+      <li>Keep this payslip for your records and verify it with the QR code above.</li>
+    </ul>
   </div>
-  <div class="ps-body">
-    <div class="ps-meta">
-      <div class="item"><strong>Employee</strong><span>{{ record.user.get_full_name|default:record.user.username }}</span></div>
-      <div class="item"><strong>Payroll No.</strong><span>{{ record.payroll_number|default:"—" }}</span></div>
-      <div class="item"><strong>TSC No.</strong><span>{{ record.tsc_number|default:"—" }}</span></div>
-      <div class="item"><strong>Pay Period</strong><span>{{ month_name }} {{ record.year }}</span></div>
-      <div class="item"><strong>Generated</strong><span>{{ record.created_at|date:"d M Y" }}</span></div>
-      <div class="item"><strong>Status</strong><span>{% if record.is_paid %}✅ Paid{% else %}⏳ Pending{% endif %}</span></div>
-    </div>
 
+  <table class="ps-sign">
+    <tr>
+      <td>
+        <div class="ps-sign-line"><b>Payroll Officer</b><span>Date: {% if record.finalised_at %}{{ record.finalised_at|date:"d/m/Y" }}{% else %}{{ generated_on|date:"d/m/Y" }}{% endif %}</span></div>
+      </td>
+      <td>
+        <div class="ps-sign-line"><b>Authorised Signatory</b><span>Date: {% if record.finalised_at %}{{ record.finalised_at|date:"d/m/Y" }}{% else %}{{ generated_on|date:"d/m/Y" }}{% endif %}</span></div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="ps-footer">
     <table>
-      <thead><tr><th colspan="2">Earnings</th><th style="text-align:right;">Amount (KES)</th></tr></thead>
-      <tbody>
-        <tr><td colspan="2">Basic Salary</td><td style="text-align:right;">{{ record.basic_salary|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">House Allowance</td><td style="text-align:right;">{{ record.house_allowance|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">Transport Allowance</td><td style="text-align:right;">{{ record.transport_allow|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">Medical Allowance</td><td style="text-align:right;">{{ record.medical_allowance|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">Other Allowances</td><td style="text-align:right;">{{ record.other_allowances|floatformat:2 }}</td></tr>
-        <tr class="total-row"><td colspan="2">Gross Salary</td><td style="text-align:right;">{{ record.gross_salary|floatformat:2 }}</td></tr>
-      </tbody>
+      <tr>
+        <td>https://edudatahub.app &nbsp;|&nbsp; support@edudatahub.app &nbsp;|&nbsp; +254 700 123 456</td>
+        <td class="right">Empowering Education Through Technology</td>
+      </tr>
     </table>
-
-    <table>
-      <thead><tr><th colspan="2">Deductions</th><th style="text-align:right;">Amount (KES)</th></tr></thead>
-      <tbody>
-        <tr><td colspan="2">NHIF</td><td style="text-align:right;">{{ record.nhif|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">NSSF</td><td style="text-align:right;">{{ record.nssf|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">PAYE (Tax)</td><td style="text-align:right;">{{ record.paye|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">SACCO / Loan</td><td style="text-align:right;">{{ record.sacco_loan|floatformat:2 }}</td></tr>
-        <tr><td colspan="2">Other Deductions</td><td style="text-align:right;">{{ record.other_deductions|floatformat:2 }}</td></tr>
-        <tr class="total-row"><td colspan="2">Total Deductions</td><td style="text-align:right;">{{ record.total_deductions|floatformat:2 }}</td></tr>
-      </tbody>
-    </table>
-
-    <table>
-      <tbody>
-        <tr class="net-row"><td colspan="2">NET PAY</td><td style="text-align:right;">KES {{ record.net_salary|floatformat:2 }}</td></tr>
-      </tbody>
-    </table>
-
-    {% if record.notes %}<p style="color:#555;font-size:9.5pt;"><em>Note: {{ record.notes }}</em></p>{% endif %}
-  </div>
-  <div class="ps-footer no-print">
-    <a href="{% url 'hr_dashboard' %}" class="btn btn-secondary">← HR Dashboard</a>
-    <button onclick="window.print()" class="btn btn-primary">🖨️ Print Payslip</button>
   </div>
 </div>
-{% endblock %}
+
+{% if not pdf_mode %}
+<div class="ps-actions">
+  <a class="ps-btn light" href="{% url 'payslip_pdf' record.pk %}">Download PDF</a>
+  <a class="ps-btn light" href="javascript:window.close()">Close</a>
+  <a class="ps-btn" href="javascript:window.print()">Print payslip</a>
+</div>
+{% endif %}
+</body>
+</html>

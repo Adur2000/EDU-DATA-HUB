@@ -4,15 +4,38 @@
     {% if run %}
       <p class="hrw-note" style="margin-top:0">
         {{ run.start_date|date:"d M Y" }} – {{ run.end_date|date:"d M Y" }} ·
-        {% if run.is_closed %}<span class="hrw-pill muted">Closed</span>{% else %}<span class="hrw-pill ok">Open</span>{% endif %}
+        {% if run.is_closed %}<span class="hrw-pill muted">Finalised</span>{% else %}<span class="hrw-pill ok">Open</span>{% endif %}
       </p>
     {% else %}
       <p class="hrw-empty">Create a payroll run to snapshot every active contract into this period.</p>
     {% endif %}
-    <div class="hrw-toolbar" style="margin:10px 0 0">
-      <a class="hrw-btn" href="{% url 'payroll_runs' %}">Create / calculate payroll run</a>
-      <a class="hrw-btn ghost" href="{% url 'hr_dashboard' %}">Payslip entry</a>
-      <a class="hrw-btn ghost" href="{% url 'payroll_reports' %}">Payroll reports</a>
+    <p class="hrw-note" style="margin-top:0">
+      Payroll is calculated automatically from each contract's salary, the
+      effective statutory rules and approved advances. There is nothing to type.
+    </p>
+    <div class="hrw-toolbar" style="margin:10px 0 0;flex-wrap:wrap">
+      {% if run and not run.is_closed %}
+      <form method="post" action="{% url 'hr_payroll_calculate' %}" style="display:inline">
+        {% csrf_token %}
+        <input type="hidden" name="run_id" value="{{ run.id }}">
+        <button type="submit" class="hrw-btn">Calculate payslips automatically</button>
+      </form>
+      {% else %}
+      <form method="post" action="{% url 'hr_payroll_calculate' %}" style="display:inline">
+        {% csrf_token %}
+        <input type="hidden" name="year" value="{{ period.year }}">
+        <input type="hidden" name="month" value="{{ period.month }}">
+        <button type="submit" class="hrw-btn">Calculate this period automatically</button>
+      </form>
+      {% endif %}
+      {% if run and not run.is_closed %}
+      <form method="post" action="{% url 'hr_payroll_finalise' run.id %}" style="display:inline">
+        {% csrf_token %}
+        <button type="submit" class="hrw-btn ghost">Finalise &amp; notify</button>
+      </form>
+      {% endif %}
+      <a class="hrw-btn ghost" href="{% url 'payroll_runs' %}">Payroll runs</a>
+      <a class="hrw-btn ghost" href="{% url 'hr_dashboard' %}">Classic HR dashboard</a>
     </div>
   </div>
 
@@ -23,9 +46,20 @@
         <tr><td>Contracts with a salary</td><td class="num">{{ readiness.ready }}</td></tr>
         <tr><td>Contracts missing details</td><td class="num">{{ readiness.unready }}</td></tr>
         <tr><td>Approved advances in recovery</td><td class="num">{{ readiness.advance_employees }}</td></tr>
+        <tr><td>Advance recovery this month</td><td class="num">KES {{ readiness.advance_monthly|floatformat:0 }}</td></tr>
       </tbody>
     </table>
-    <p class="hrw-note">A payslip is only generated once HR enters or calculates the record; final payslips stay locked until the run is closed.</p>
+    <p class="hrw-note">
+      {% if rule %}
+        Statutory rules from {{ rule.effective_from|date:"d M Y" }} — PAYE bands,
+        NSSF {{ rule.nssf_rate }}% (cap KES {{ rule.nssf_ceiling|floatformat:0 }}),
+        SHIF {{ rule.shif_rate }}%, housing levy {{ rule.housing_levy_rate }}%.
+      {% else %}
+        Platform statutory defaults — PAYE bands, 6% NSSF (cap KES 18,000),
+        2.75% SHIF and 1.5% housing levy.
+      {% endif %}
+      <a href="{% url 'hr_workspace_slug' 'statutory-deductions' %}" data-hr-link data-slug="statutory-deductions">Manage rule sets</a>
+    </p>
   </div>
 </section>
 
@@ -37,7 +71,7 @@
       <thead><tr>
         <th>Employee</th><th>Payroll no.</th><th>Department</th>
         <th class="num">Basic</th><th class="num">Gross</th><th class="num">Deductions</th>
-        <th class="num">Advance</th><th class="num">Net</th><th>Status</th>
+        <th class="num">Advance</th><th class="num">Net</th><th>Status</th><th>Payslip</th>
       </tr></thead>
       <tbody>
         {% for row in rows %}
@@ -50,13 +84,21 @@
           <td class="num">{{ row.deductions|floatformat:0 }}</td>
           <td class="num">{{ row.advance|floatformat:0 }}</td>
           <td class="num"><strong>{{ row.net|floatformat:0 }}</strong></td>
-          <td>{% if row.paid %}<span class="hrw-pill ok">Paid</span>{% else %}<span class="hrw-pill wait">Pending</span>{% endif %}</td>
+          <td>
+            {% if row.paid %}<span class="hrw-pill ok">Paid</span>
+            {% elif row.finalised %}<span class="hrw-pill info">Finalised</span>
+            {% else %}<span class="hrw-pill wait">Draft</span>{% endif %}
+          </td>
+          <td style="white-space:nowrap">
+            <a href="{% url 'payslip_view' row.id %}" target="_blank" rel="noopener">View</a>
+            <a href="{% url 'payslip_pdf' row.id %}">PDF</a>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p class="hrw-empty">No payslips recorded for this period yet. Nothing is generated automatically until a payroll run is calculated.</p>
+  <p class="hrw-empty">No payslips for this period yet. Use “Calculate this period automatically” above — payslips are generated from contracts, rules and advances, never typed.</p>
   {% endif %}
 </section>

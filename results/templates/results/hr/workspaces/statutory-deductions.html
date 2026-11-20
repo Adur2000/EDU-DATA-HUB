@@ -13,8 +13,80 @@
   </div>
 
   <div class="hrw-card">
-    <h2>Recent remittance base</h2>
-    {% if trend %}
+    <h2>Rule set in force</h2>
+    {% if rule %}
+    <table class="hrw-table">
+      <tbody>
+        <tr><td>Effective from</td><td class="num">{{ rule.effective_from|date:"d M Y" }}</td></tr>
+        <tr><td>PAYE personal relief</td><td class="num">KES {{ rule.personal_relief|floatformat:2 }}</td></tr>
+        <tr><td>NSSF (employee)</td><td class="num">{{ rule.nssf_rate }}% · cap KES {{ rule.nssf_ceiling|floatformat:0 }}</td></tr>
+        <tr><td>SHIF</td><td class="num">{{ rule.shif_rate }}% of gross</td></tr>
+        <tr><td>Housing levy</td><td class="num">{{ rule.housing_levy_rate }}% of gross</td></tr>
+        <tr><td>House allowance</td><td class="num">{{ rule.house_allowance_rate }}% of basic</td></tr>
+        <tr><td>Transport allowance</td><td class="num">KES {{ rule.transport_allowance|floatformat:0 }}</td></tr>
+        <tr><td>Medical allowance</td><td class="num">KES {{ rule.medical_allowance|floatformat:0 }}</td></tr>
+      </tbody>
+    </table>
+    {% else %}
+    <p class="hrw-empty">No school rule set yet — payslips use the platform statutory defaults (PAYE bands, 6% NSSF with an 18,000 cap, 2.75% SHIF, 1.5% housing levy). Add a rule set to make it yours.</p>
+    {% endif %}
+    {% if rules %}
+    <p class="hrw-note">Rule sets on file:
+      {% for item in rules %}{{ item.effective_from|date:"d M Y" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="hrw-card">
+  <h2>Add an effective-dated rule set</h2>
+  <p class="hrw-note" style="margin-top:0">
+    Rule sets are added, never edited, so a payslip calculated under an older
+    set keeps its original figures. Payslips calculated on or after the
+    effective date use the newest set automatically.
+  </p>
+  <form method="post" action="{% url 'statutory_rule_save' %}" class="hrw-form-grid">
+    {% csrf_token %}
+    <label>Name
+      <input type="text" name="name" maxlength="80" placeholder="e.g. Finance Act 2026">
+    </label>
+    <label>Effective from
+      <input type="date" name="effective_from" required>
+    </label>
+    <label>PAYE personal relief (KES)
+      <input type="number" step="0.01" min="0" name="personal_relief" value="{{ rule.personal_relief|default:2400 }}">
+    </label>
+    <label>NSSF rate (%)
+      <input type="number" step="0.01" min="0" name="nssf_rate" value="{{ rule.nssf_rate|default:6 }}">
+    </label>
+    <label>NSSF ceiling (KES)
+      <input type="number" step="0.01" min="0" name="nssf_ceiling" value="{{ rule.nssf_ceiling|default:18000 }}">
+    </label>
+    <label>SHIF rate (%)
+      <input type="number" step="0.01" min="0" name="shif_rate" value="{{ rule.shif_rate|default:2.75 }}">
+    </label>
+    <label>Housing levy (%)
+      <input type="number" step="0.01" min="0" name="housing_levy_rate" value="{{ rule.housing_levy_rate|default:1.5 }}">
+    </label>
+    <label>House allowance (% of basic)
+      <input type="number" step="0.01" min="0" name="house_allowance_rate" value="{{ rule.house_allowance_rate|default:0 }}">
+    </label>
+    <label>Transport allowance (KES)
+      <input type="number" step="0.01" min="0" name="transport_allowance" value="{{ rule.transport_allowance|default:0 }}">
+    </label>
+    <label>Medical allowance (KES)
+      <input type="number" step="0.01" min="0" name="medical_allowance" value="{{ rule.medical_allowance|default:0 }}">
+    </label>
+    <div class="hrw-form-actions">
+      <button type="submit" class="hrw-btn">Save rule set</button>
+    </div>
+  </form>
+</section>
+
+<section class="hrw-card">
+  <h2>Recent remittance base</h2>
+  {% if trend %}
+  <div style="overflow:auto">
     <table class="hrw-table">
       <thead><tr><th>Period</th><th class="num">PAYE</th><th class="num">NSSF</th><th class="num">SHIF</th><th class="num">Total</th></tr></thead>
       <tbody>
@@ -23,6 +95,6 @@
       {% endfor %}
       </tbody>
     </table>
-    {% else %}<p class="hrw-empty">No statutory amounts recorded yet.</p>{% endif %}
   </div>
+  {% else %}<p class="hrw-empty">No statutory amounts recorded yet. Calculate a payroll run to populate this.</p>{% endif %}
 </section>

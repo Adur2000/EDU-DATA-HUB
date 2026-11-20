@@ -1,0 +1,51 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payslip verification</title>
+<style>
+  body { margin: 0; background: #eef2f6; font-family: Helvetica, Arial, sans-serif; color: #1d2b38; }
+  .v-wrap { max-width: 520px; margin: 60px auto; background: #fff; border: 1px solid #cfdae4; }
+  .v-head { background: #123a5a; color: #fff; padding: 18px 22px; }
+  .v-head h1 { margin: 0; font-size: 1.15rem; }
+  .v-head p { margin: 4px 0 0; font-size: 12px; color: #cfe2d7; }
+  .v-body { padding: 20px 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 8px 0; border-bottom: 1px solid #eef2f6; }
+  td.label { color: #5b6b7b; width: 45%; }
+  td.value { font-weight: bold; text-align: right; }
+  .ok { display: inline-block; background: #eef8f2; border: 1px solid #16794f; color: #145c3c;
+        padding: 8px 12px; font-weight: bold; font-size: 13px; margin-bottom: 14px; }
+  .bad { display: inline-block; background: #fdeeec; border: 1px solid #a12b21; color: #a12b21;
+         padding: 8px 12px; font-weight: bold; font-size: 13px; }
+  .v-note { font-size: 11px; color: #7e96a1; margin-top: 16px; }
+  .v-code { font-family: monospace; font-size: 11px; color: #5b6b7b; }
+</style>
+</head>
+<body>
+<div class="v-wrap">
+  <div class="v-head">
+    <h1>Payslip verification</h1>
+    <p>EduData Hub Payroll System</p>
+  </div>
+  <div class="v-body">
+    {% if summary %}
+      <div class="ok">&#10003; This payslip was issued by {{ summary.school.name }}</div>
+      <table>
+        <tr><td class="label">Employee</td><td class="value">{{ summary.employee }}</td></tr>
+        <tr><td class="label">Employer</td><td class="value">{{ summary.school.name }}</td></tr>
+        <tr><td class="label">Pay period</td><td class="value">{{ summary.period }}</td></tr>
+        <tr><td class="label">Net pay</td><td class="value">KSh {{ summary.net|floatformat:2 }}</td></tr>
+        <tr><td class="label">Issued</td><td class="value">{{ summary.issued|date:"d M Y" }}</td></tr>
+        <tr><td class="label">Status</td><td class="value">{{ summary.status }}</td></tr>
+      </table>
+      <p class="v-note">Verification code <span class="v-code">{{ code }}</span>. Only the facts printed on the payslip are shown here; no personal or banking details are published.</p>
+    {% else %}
+      <div class="bad">This payslip could not be verified</div>
+      <p class="v-note">No payslip matches the code <span class="v-code">{{ code|default:"(none supplied)" }}</span>. Ask the employee to share the payslip again, or contact the HR department that issued it.</p>
+    {% endif %}
+  </div>
+</div>
+</body>
+</html>

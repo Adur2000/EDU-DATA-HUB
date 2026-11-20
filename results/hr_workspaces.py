@@ -31,6 +31,7 @@ from .models import (
     SalaryAdvance,
     StaffDepartment,
     StaffRecord,
+    StatutoryRule,
     SuggestionFeedback,
 )
 from .views import get_school, require_perm
@@ -114,6 +115,7 @@ def _payroll_rows(school, year, month, contracts, limit=30):
     for record in records:
         contract = contracts.get(record.user_id)
         rows.append({
+            "id": record.pk,
             "employee": record.user.get_full_name() or record.user.username,
             "payroll_number": getattr(contract, "payroll_number", "") or "—",
             "department": getattr(contract, "department", "") or "Unassigned",
@@ -123,6 +125,8 @@ def _payroll_rows(school, year, month, contracts, limit=30):
             "advance": record.sacco_loan,
             "net": record.net_salary,
             "paid": record.is_paid,
+            "finalised": record.finalised_at,
+            "has_pdf": bool(record.payslip_pdf),
         })
     return rows
 
@@ -164,8 +168,14 @@ def _payroll_centre(school):
             _kpi("Net payroll", f"KES {totals['net']:,.0f}", f"Advance recovery KES {advance_monthly:,.0f}/month", "brand"),
         ],
         "run": run,
+        "rule": StatutoryRule.for_period(school, timezone.localdate()),
         "rows": _payroll_rows(school, now.year, now.month, contracts),
-        "readiness": {"ready": ready, "unready": unready, "advance_employees": advances.count()},
+        "readiness": {
+            "ready": ready, "unready": unready,
+            "advance_employees": advances.count(),
+            "advance_monthly": advance_monthly,
+        },
+        "period": {"year": now.year, "month": now.month},
     }
 
 
@@ -305,7 +315,12 @@ def _statutory(school):
         ],
         "lines": lines,
         "trend": trend,
-        "note": "Amounts come from the payslips already calculated for each period. Change the statutory tables only through a new effective-dated rule set.",
+        "rule": StatutoryRule.for_period(school, timezone.localdate()),
+        "rules": list(
+            StatutoryRule.objects.filter(school=school)
+            .order_by("-effective_from", "-id")
+        ),
+        "note": "Amounts come from the payslips already calculated for each period. Change the statutory tables only by adding a new effective-dated rule set.",
     }
 
 

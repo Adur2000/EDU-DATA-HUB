@@ -17,6 +17,15 @@
         </div>
         <div class="hr-page-actions">
             {% if not run.is_closed %}
+            <form method="post" action="{% url 'hr_payroll_calculate' %}">
+                {% csrf_token %}
+                <input type="hidden" name="run_id" value="{{ run.id }}">
+                <button type="submit" class="hr-btn">Recalculate all</button>
+            </form>
+            <form method="post" action="{% url 'hr_payroll_finalise' run.id %}">
+                {% csrf_token %}
+                <button type="submit" class="hr-btn primary" onclick="return confirm('Finalise this run? Payslip PDFs are generated, records become read-only and the school is notified.');">Finalise &amp; notify</button>
+            </form>
             <form method="post" action="{% url 'payroll_run_close' run.id %}">
                 {% csrf_token %}
                 <button type="submit" class="hr-btn" onclick="return confirm('Close this run? Records become read-only.');">Close run</button>
@@ -79,7 +88,7 @@
         <div class="hr-panel-head">
             <div>
                 <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Staff payslips</div>
-                <div class="hr-panel-sub">Every record in {{ run.name }}</div>
+                <div class="hr-panel-sub">Every record in {{ run.name }}{% if run.finalised_at %} · issued {{ run.finalised_at|date:"d M Y H:i" }}{% endif %}</div>
             </div>
             <span class="hr-badge grey">{{ records_count }} payslip{{ records_count|pluralize }}</span>
         </div>
@@ -97,7 +106,10 @@
                         <td>KES {{ pr.total_deductions|floatformat:0 }}</td>
                         <td class="strong">KES {{ pr.net_salary|floatformat:0 }}</td>
                         <td>{% if pr.is_paid %}<span class="pill-paid">Paid</span>{% else %}<span class="pill-unpaid">Pending</span>{% endif %}</td>
-                        <td><a href="{% url 'payslip_view' pr.id %}" class="btn-view" target="_blank">Payslip</a></td>
+                        <td>
+                            <a href="{% url 'payslip_view' pr.id %}" class="btn-view" target="_blank">Payslip</a>
+                            <a href="{% url 'payslip_pdf' pr.id %}" class="btn-view">PDF</a>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

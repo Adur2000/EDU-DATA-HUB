@@ -48,8 +48,10 @@ from .models import (
     SalaryAdvance,
     StaffDepartment,
     StaffRecord,
+    StatutoryRule,
     resolve_staff_user)
 from .models import ResultUpload
+from . import hr_payroll
 from collections import Counter
 import io
 from .forms import ElectionForm
@@ -16292,9 +16294,16 @@ def payroll_run_create(request):
                 record.payroll_run = run
                 record.save(update_fields=["payroll_run"])
             created += 1
+    # A run is never left as a pile of blank payslips: the engine fills the
+    # earnings, statutory deductions and advance recoveries immediately.
+    stats = hr_payroll.calculate_run(run, user=request.user)
     messages.success(
         request,
-        f"Payroll run \"{name}\" created with {created} staff record(s).",
+        (
+            f"Payroll run \"{name}\" created with {created} staff record(s) "
+            f"and {stats['created'] + stats['updated']} payslip(s) "
+            "calculated automatically."
+        ),
     )
     return redirect("payroll_runs")
 
@@ -16377,15 +16386,28 @@ def payroll_run_delete(request, pk):
 @login_required
 @require_perm("can_manage_hr")
 def payroll_run_close(request, pk):
+    """Close (finalise) a run, or re-open it for corrections.
+
+    Closing is the finalisation step: payslips are numbered, rendered to PDF
+    and stored, and the school is notified — not just a boolean flip.
+    """
     school = get_school(request.user)
     run = get_object_or_404(PayrollRun, pk=pk, school=school)
     if request.method == "POST":
-        run.is_closed = not run.is_closed
-        run.save(update_fields=["is_closed"])
-        messages.success(
-            request,
-            f'Payroll run "{run.name}" {"closed" if run.is_closed else "re-opened"}.',
-        )
+        if run.is_closed:
+            run.is_closed = False
+            run.save(update_fields=["is_closed"])
+            messages.success(request, f'Payroll run "{run.name}" re-opened.')
+        else:
+            result = hr_payroll.finalise_run(run, user=request.user)
+            messages.success(
+                request,
+                (
+                    f'Payroll run "{run.name}" finalised — '
+                    f"{result['generated']} payslip PDF(s) generated and the "
+                    "school notified."
+                ),
+            )
     return redirect("payroll_runs")
 
 
@@ -16641,27 +16663,80 @@ def generate_payroll(request):
     return redirect("hr_dashboard")
 
 
+def _payslip_for_user(request, pk):
+    """The payslip, if this user may read it; otherwise redirect/raise.
+
+    HR officers see every payslip in their school; an employee may only ever
+    read their own. Every lookup is school-scoped, so a foreign pk 404s.
+    """
+    school = get_school(request.user)
+    if school is None:
+        raise Http404("Payslips are only available inside a school.")
+    record = get_object_or_404(PayrollRecord, pk=pk, school=school)
+    allowed = (
+        record.user_id == request.user.id
+        or has_perm_flag(request.user, "can_manage_hr")
+    )
+    if allowed:
+        return record
+    messages.error(request, "You do not have permission to view this payslip.")
+    if getattr(request.user, "role", None) == "teacher":
+        return redirect("teacher_dashboard")
+    return redirect("login")
+
+
 @login_required
 def payslip_view(request, pk):
-    import calendar as cal
-    school = get_school(request.user)
-    record = get_object_or_404(PayrollRecord, pk=pk, school=school)
-    # HR officers see every payslip; an employee may only ever read their own.
-    if record.user_id != request.user.id and not has_perm_flag(request.user, "can_manage_hr"):
-        messages.error(request, "You do not have permission to view this payslip.")
-        if getattr(request.user, "role", None) == "teacher":
-            return redirect("teacher_dashboard")
-        return redirect("login")
-    from .models import StaffRecord
-    sr = StaffRecord.objects.filter(
-        user=record.user, school=record.school,
-    ).select_related("teacher").first()
-    record.payroll_number = sr.payroll_number if sr else None
-    record.tsc_number = sr.teacher.tsc_number if sr and sr.teacher_id else None
-    return render(request, "results/payslip.html", {
-        "record":     record,
-        "month_name": cal.month_name[record.month],
-    })
+    record = _payslip_for_user(request, pk)
+    if not isinstance(record, PayrollRecord):
+        return record
+    context = hr_payroll.payslip_context(record, request=request)
+    return render(request, "results/payslip.html", context)
+
+
+@login_required
+def payslip_pdf(request, pk):
+    """Download (or store on first view) the rendered payslip PDF."""
+    record = _payslip_for_user(request, pk)
+    if not isinstance(record, PayrollRecord):
+        return record
+    payee = (
+        (record.user.get_full_name() or record.user.username)
+        .replace(" ", "-")
+    )
+    filename = f"payslip-{payee}-{record.year}-{record.month:02d}.pdf"
+    if record.payslip_pdf:
+        return FileResponse(
+            record.payslip_pdf.open("rb"), as_attachment=True,
+            filename=filename, content_type="application/pdf",
+        )
+    try:
+        pdf = hr_payroll.payslip_pdf_bytes(record, request=request)
+    except RuntimeError:
+        messages.error(request, "The payslip PDF could not be generated.")
+        return redirect("payslip_view", pk=record.pk)
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
+def payslip_verify_redirect(request):
+    return redirect("payslip_verify", code=request.GET.get("code", ""))
+
+
+def payslip_verify(request, code):
+    """Public check behind the payslip QR: employer, period, net and status.
+
+    Only the employee's initials and the money already printed on the slip are
+    shown; the code itself is unguessable and nothing can be edited here.
+    """
+    summary = hr_payroll.public_payslip_summary(code)
+    if summary is None:
+        return render(request, "results/payslip_verify.html",
+                      {"summary": None, "code": code}, status=404)
+    return render(request, "results/payslip_verify.html",
+                  {"summary": summary, "code": code})
 
 
 @login_required
@@ -16678,11 +16753,155 @@ def mark_payroll_paid(request, pk):
             "before changing its payment status.",
         )
         return redirect("payroll_runs")
-    pr.is_paid = True
-    pr.paid_at = timezone.now()
-    pr.save()
-    messages.success(request, "Payroll record marked as paid.")
+    hr_payroll.mark_record_paid(pr)
+    messages.success(
+        request,
+        "Payroll record marked as paid and its payment reference stamped.",
+    )
     return redirect("hr_dashboard")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_payroll_calculate(request):
+    """Automatically calculate every payslip for a run (or for one month).
+
+    HR adds contracts, rules and approved advances — the engine produces the
+    payslips, statutory deductions and advance recoveries.
+    """
+    if request.method != "POST":
+        return redirect("hr_workspace_slug", slug="payroll-centre")
+    school = get_school(request.user)
+    run_id = request.POST.get("run_id") or None
+
+    if run_id:
+        run = get_object_or_404(PayrollRun, pk=run_id, school=school)
+        if run.is_closed:
+            messages.error(
+                request,
+                "This payroll run is closed. Re-open it before recalculating.",
+            )
+            return redirect("payroll_run_detail", pk=run.pk)
+        stats = hr_payroll.calculate_run(run, user=request.user)
+        redirect_to = "payroll_run_detail"
+        redirect_kwargs = {"pk": run.pk}
+    else:
+        now = timezone.now()
+        try:
+            year = int(request.POST.get("year") or now.year)
+            month = int(request.POST.get("month") or now.month)
+        except (TypeError, ValueError):
+            year, month = now.year, now.month
+        if not 1 <= month <= 12:
+            month = now.month
+        stats = hr_payroll.calculate_period(
+            school, year, month, user=request.user)
+        redirect_to = "hr_workspace_slug"
+        redirect_kwargs = {"slug": "payroll-centre"}
+
+    messages.success(
+        request,
+        (
+            f"Payroll calculated automatically — {stats['created']} created, "
+            f"{stats['updated']} recalculated, gross KES "
+            f"{stats['gross']:,.2f}, net KES {stats['net']:,.2f}."
+        ),
+    )
+    if stats["skipped"]:
+        messages.warning(
+            request,
+            (
+                f"{stats['skipped']} active contract(s) have no basic salary "
+                "and were skipped."
+            ),
+        )
+    if stats["locked"]:
+        messages.warning(
+            request,
+            f"{stats['locked']} payslip(s) are in a closed run and were left "
+            "untouched.",
+        )
+    return redirect(redirect_to, **redirect_kwargs)
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_payroll_finalise(request, pk):
+    """Close a run: issue numbered payslips, generate PDFs and notify."""
+    if request.method != "POST":
+        return redirect("payroll_runs")
+    school = get_school(request.user)
+    run = get_object_or_404(PayrollRun, pk=pk, school=school)
+    if run.records.count() == 0:
+        messages.error(
+            request,
+            "Calculate this run's payslips before finalising it.",
+        )
+        return redirect("payroll_run_detail", pk=run.pk)
+    result = hr_payroll.finalise_run(run, user=request.user)
+    messages.success(
+        request,
+        (
+            f"Payroll finalised — {result['generated']} payslip PDF(s) "
+            f"generated and the school notified."
+        ),
+    )
+    return redirect("payroll_run_detail", pk=run.pk)
+
+
+@login_required
+@require_perm("can_manage_hr")
+def statutory_rule_save(request):
+    """Add an effective-dated rule set (a new record, never an edit in place)."""
+    if request.method != "POST":
+        return redirect("hr_workspace_slug", slug="statutory-deductions")
+    school = get_school(request.user)
+
+    def _num(key, default):
+        try:
+            value = Decimal(str(request.POST.get(key, "") or default))
+        except Exception:
+            return Decimal(str(default))
+        return max(value, Decimal("0"))
+
+    try:
+        effective_from = dt.date.fromisoformat(
+            request.POST.get("effective_from", ""))
+    except (TypeError, ValueError):
+        messages.error(request, "Choose the date this rule set takes effect.")
+        return redirect("hr_workspace_slug", slug="statutory-deductions")
+
+    if StatutoryRule.objects.filter(
+        school=school, effective_from=effective_from
+    ).exists():
+        messages.error(
+            request,
+            f"A rule set already exists for {effective_from:%d %b %Y}. "
+            "Choose a different effective date.",
+        )
+        return redirect("hr_workspace_slug", slug="statutory-deductions")
+
+    StatutoryRule.objects.create(
+        school=school,
+        name=request.POST.get("name", "").strip()
+        or f"Rules from {effective_from:%b %Y}",
+        effective_from=effective_from,
+        personal_relief=_num("personal_relief", 2400),
+        nssf_rate=_num("nssf_rate", 6),
+        nssf_ceiling=_num("nssf_ceiling", 18000),
+        shif_rate=_num("shif_rate", 2.75),
+        housing_levy_rate=_num("housing_levy_rate", 1.5),
+        house_allowance_rate=_num("house_allowance_rate", 0),
+        transport_allowance=_num("transport_allowance", 0),
+        medical_allowance=_num("medical_allowance", 0),
+        created_at=timezone.now(),
+    )
+    messages.success(
+        request,
+        f"New statutory rule set saved effective {effective_from:%d %b %Y}. "
+        "Payslips calculated from that date use it automatically.",
+    )
+    return redirect("hr_workspace_slug", slug="statutory-deductions")
 
 
 # ═══════════════════════════════════════════════════════════════════════
