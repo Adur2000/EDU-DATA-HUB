@@ -1,18 +1,19 @@
 {% extends "base.html" %}
 {% load static %}
+{% block body_class %}school-theme{% endblock %}
 {% block content %}
 <style>
 /* ============================================================
    ERP & Operations — blue/green design system (module-scoped)
    ============================================================ */
 .erp{
-  /* Company palette: every colour is a brand token, so this module follows the
-     same blue/green/navy system (and the same body.dark-mode theme) as every
-     other dashboard instead of carrying its own teal skin. */
-  --brand-deep:var(--brand-blue-dark); --brand:var(--brand-blue); --brand-tint:var(--brand-blue-light);
-  --blue:var(--brand-blue-secondary); --page:var(--surface-page); --card:var(--surface-card);
-  --border:var(--border-default); --text:var(--text-primary); --text-muted:var(--text-secondary);
-  --success:var(--status-success); --warning:var(--status-warning); --danger:var(--status-danger);
+  /* School-admin palette: every colour resolves through the shared module
+     tokens, so ERP matches the School Admin dashboard in light and dark mode
+     instead of carrying its own blue skin. */
+  --brand-deep:var(--sa-deep); --brand:var(--sa-brand); --brand-tint:var(--sa-tint);
+  --blue:var(--sa-info); --page:var(--sa-page); --card:var(--sa-card);
+  --border:var(--sa-border); --text:var(--sa-text); --text-muted:var(--sa-muted);
+  --success:var(--sa-success); --warning:var(--sa-warning); --danger:var(--sa-danger);
   --radius:12px;
   margin:0 -20px -20px; padding:18px 0 40px; background:var(--page); color:var(--text);
   font-size:16px; font-weight:400; line-height:1.5;
@@ -24,7 +25,7 @@
 .erp a{color:var(--brand)}
 
 /* ── Header — brand gradient, same identity as the other dashboards ── */
-.erp-head{background:linear-gradient(120deg,#0E2A4D 0%,#155EEF 62%,#087F5B 100%);
+.erp-head{background:linear-gradient(120deg,#0B3A4A 0%,#0F766E 62%,#0B5F58 100%);
   color:#fff;border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;
   display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
   box-shadow:0 4px 18px rgba(18,48,90,.18)}
@@ -33,8 +34,8 @@
 .erp-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .erp-head .btn-outline{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
 .erp-head .btn-outline:hover{background:rgba(255,255,255,.24);border-color:#fff;color:#fff}
-.erp-head .btn-primary{background:#fff;color:#12305A}
-.erp-head .btn-primary:hover{background:#EAF2FF;color:#12305A}
+.erp-head .btn-primary{background:#fff;color:#0B3A4A}
+.erp-head .btn-primary:hover{background:#EAF2FF;color:#0B3A4A}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 16px;
   border-radius:10px;border:1px solid transparent;font-size:14px;font-weight:500;font-family:inherit;

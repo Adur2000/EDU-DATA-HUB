@@ -1,11 +1,12 @@
 {# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
 {% extends shell_base|default:"base.html" %}
+{% block body_class %}school-theme{% endblock %}
 {% block portal_content %}{% block content %}
 
 <style>
 
 body{
-    background: linear-gradient(135deg,#1e3c72,#2a5298);
+    background: linear-gradient(135deg,#0B3A4A,#2a5298);
     min-height:100vh;
 }
 
@@ -46,9 +47,9 @@ body{
 .empty-note{background:#fff;color:#334155;border-radius:10px;padding:14px 16px;
     font-size:13.5px;line-height:1.5;margin:0 0 12px;}
 
-.btn-green{ background:#10b981; }
-.btn-blue{ background:#6366f1; }
-.btn-orange{ background:#f59e0b; }
+.btn-green{ background:#15803D; }
+.btn-blue{ background:#0F766E; }
+.btn-orange{ background:#B45309; }
 
 /* ================= BREAK LEGEND ================= */
 .break-legend{
@@ -126,7 +127,7 @@ body{
     font-weight:900;
     letter-spacing:.08em;
     text-transform:uppercase;
-    color:#e2e8f0;
+    color:#DCE7EA;
     display:flex;
     align-items:center;
     gap:8px;
@@ -150,12 +151,12 @@ body{
     margin-bottom:6px;
     border-radius:7px;
     background:rgba(255,255,255,.055);
-    border-left:3px solid #94a3b8;
+    border-left:3px solid #7E96A1;
 }
-.break-setting-row.tea{border-left-color:#f59e0b;}
-.break-setting-row.large{border-left-color:#6366f1;}
-.break-setting-row.games{border-left-color:#10b981;}
-.break-setting-row.remedial{border-left-color:#94a3b8;}
+.break-setting-row.tea{border-left-color:#B45309;}
+.break-setting-row.large{border-left-color:#0F766E;}
+.break-setting-row.games{border-left-color:#15803D;}
+.break-setting-row.remedial{border-left-color:#7E96A1;}
 .break-check{
     display:inline-flex;
     align-items:center;
@@ -168,7 +169,7 @@ body{
 .break-check input{
     width:15px;
     height:15px;
-    accent-color:#10b981;
+    accent-color:#15803D;
     cursor:pointer;
 }
 .break-setting-name{
@@ -177,7 +178,7 @@ body{
     font-weight:900;
     letter-spacing:.05em;
     text-transform:uppercase;
-    color:#e2e8f0;
+    color:#DCE7EA;
     padding-bottom:5px;
 }
 .break-time-field{
@@ -213,7 +214,7 @@ body{
     border:0;
     border-radius:7px;
     padding:8px 13px;
-    background:#10b981;
+    background:#15803D;
     color:#fff;
     font:inherit;
     font-size:10px;
@@ -224,7 +225,7 @@ body{
 }
 .break-settings-actions span{
     font-size:9.5px;
-    color:#94a3b8;
+    color:#7E96A1;
     font-weight:600;
 }
 
@@ -272,7 +273,7 @@ th, td{
 }
 
 th{
-    background:#0f172a;
+    background:#0B3A4A;
     color:white;
 }
 
@@ -282,8 +283,8 @@ th{
     position:sticky;
     left:0;
     z-index:2;
-    background:#f1f5f9;
-    color:#0f172a;
+    background:#F2F7F8;
+    color:#0B3A4A;
     font-weight:800;
 }
 
@@ -313,14 +314,14 @@ th{
     line-height:1;
     text-transform:uppercase;
 }
-.break-head.break-tea{background:linear-gradient(180deg,#b45309,#f59e0b);}
+.break-head.break-tea{background:linear-gradient(180deg,#b45309,#B45309);}
 .break-head.break-large{background:linear-gradient(180deg,#312e81,#4f46e5);}
-.break-head.break-games{background:linear-gradient(180deg,#047857,#10b981);}
+.break-head.break-games{background:linear-gradient(180deg,#047857,#15803D);}
 .break-head.break-remedial{
     color:#334155;
-    background:repeating-linear-gradient(135deg,#f8fafc 0 6px,#e2e8f0 6px 12px);
-    border-left:2px dashed #94a3b8 !important;
-    border-right:2px dashed #94a3b8 !important;
+    background:repeating-linear-gradient(135deg,#f8fafc 0 6px,#DCE7EA 6px 12px);
+    border-left:2px dashed #7E96A1 !important;
+    border-right:2px dashed #7E96A1 !important;
 }
 
 /* One rowspan cell per break column: the band is continuous from Monday
@@ -333,23 +334,23 @@ th{
 }
 .break-cell.break-tea{
     background:linear-gradient(180deg,#fef3c7 0%,#fffbeb 46%,#fde68a 100%);
-    border-left-color:#f59e0b;
-    border-right-color:#f59e0b;
+    border-left-color:#B45309;
+    border-right-color:#B45309;
 }
 .break-cell.break-large{
     background:linear-gradient(180deg,#e0e7ff 0%,#eef2ff 46%,#c7d2fe 100%);
-    border-left-color:#6366f1;
-    border-right-color:#6366f1;
+    border-left-color:#0F766E;
+    border-right-color:#0F766E;
 }
 .break-cell.break-games{
     background:linear-gradient(180deg,#d1fae5 0%,#ecfdf5 46%,#a7f3d0 100%);
-    border-left-color:#10b981;
-    border-right-color:#10b981;
+    border-left-color:#15803D;
+    border-right-color:#15803D;
 }
 .break-cell.break-remedial{
-    background:repeating-linear-gradient(135deg,#f8fafc 0 8px,#e2e8f0 8px 16px);
-    border-left:2px dashed #94a3b8;
-    border-right:2px dashed #94a3b8;
+    background:repeating-linear-gradient(135deg,#f8fafc 0 8px,#DCE7EA 8px 16px);
+    border-left:2px dashed #7E96A1;
+    border-right:2px dashed #7E96A1;
 }
 .break-spine{
     display:inline-block;
@@ -365,9 +366,9 @@ th{
 }
 
 .time{
-    background:#f1f5f9;
+    background:#F2F7F8;
     font-weight:bold;
-    color:#0f172a;
+    color:#0B3A4A;
 }
 
 /* ================= CELL ================= */
@@ -379,7 +380,7 @@ th{
 
 /* ================= LESSON ================= */
 .lesson{
-    background:#1e3c72;
+    background:#0B3A4A;
     color:white;
     padding:5px 4px;
     border-radius:5px;

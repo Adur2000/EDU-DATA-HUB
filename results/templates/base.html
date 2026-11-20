@@ -532,7 +532,7 @@
     <link rel="stylesheet" href="{% static 'css/eye_comfort.css' %}?v=20261115">
 </head>
 
-<body class="app-shell">
+<body class="app-shell {% block body_class %}{% endblock %}">
 
 <!-- ================= TOP NAV ================= -->
 {% if ticker and ticker.enabled %}
@@ -711,5 +711,8 @@ function closeLockModal(){
   if (root) { root.style.display = "none"; root.innerHTML = ""; }
 }
 </script>
+{# School-admin modules load this last so they all share one palette and one
+   card/button language with the School Admin dashboard. #}
+<link rel="stylesheet" href="{% static 'css/school_theme.css' %}">
 </body>
 </html>

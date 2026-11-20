@@ -1,0 +1,79 @@
+/* ============================================================================
+   School-admin module shell
+   ----------------------------------------------------------------------------
+   One palette and one component language for every dashboard reached from the
+   School Admin sidebar, so a module page never looks like a different product.
+   Values mirror the School Admin dashboard exactly:
+
+       deep #0B3A4A · brand #0F766E · hover #0B5F58 · light #14B8A6
+       page #F2F7F8 · card #FFFFFF · border #DCE7EA · text #12303A
+       muted #5B7480 · success #15803D · warning #B45309 · danger #B91C1C
+
+   Loaded last (after each page's own <style>) and scoped to
+   ``body.school-theme`` so Control Tower and portal shells are untouched.
+   ========================================================================== */
+
+body.school-theme {
+    --sa-deep: #0B3A4A;
+    --sa-brand: #0F766E;
+    --sa-brand-hover: #0B5F58;
+    --sa-brand-light: #14B8A6;
+    --sa-tint: #E1F4F1;
+    --sa-page: #F2F7F8;
+    --sa-card: #FFFFFF;
+    --sa-border: #DCE7EA;
+    --sa-text: #12303A;
+    --sa-muted: #5B7480;
+    --sa-success: #15803D;
+    --sa-warning: #B45309;
+    --sa-danger: #B91C1C;
+    --sa-info: #1D6FA5;
+    --sa-radius: 12px;
+
+    background: var(--sa-page);
+    color: var(--sa-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+body.school-theme.dark-mode {
+    --sa-page: #0C1D23;
+    --sa-card: #12303A;
+    --sa-border: #1F4654;
+    --sa-text: #E6F2F4;
+    --sa-muted: #9FC3CB;
+    --sa-tint: #123F48;
+    --sa-brand: #14B8A6;
+    --sa-brand-hover: #2DD4BF;
+    --sa-brand-light: #2DD4BF;
+    --sa-deep: #E6F2F4;
+    --sa-success: #34D399;
+    --sa-warning: #FBBF24;
+    --sa-danger: #F87171;
+    background: var(--sa-page);
+    color: var(--sa-text);
+}
+
+/* One card geometry across modules. */
+body.school-theme .card,
+body.school-theme .kpi-card,
+body.school-theme .kpi,
+body.school-theme .stat,
+body.school-theme .section-card,
+body.school-theme .alum-card,
+body.school-theme .library-card,
+body.school-theme .disc-card,
+body.school-theme .acd-card {
+    border-radius: var(--sa-radius);
+}
+
+/* Shared button geometry — colours stay the module's own classes, which now
+   use this same palette. */
+body.school-theme .btn,
+body.school-theme .library-btn,
+body.school-theme .alum-btn,
+body.school-theme .acd-btn {
+    border-radius: 8px;
+    font-family: inherit;
+}

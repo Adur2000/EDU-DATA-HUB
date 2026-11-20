@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% block body_class %}school-theme{% endblock %}
 
 {% block content %}
 <style>
@@ -18,12 +19,12 @@
     padding: 16px 14px;
     text-align: center;
     box-shadow: 0 2px 8px rgba(0,0,0,.07);
-    border-left: 4px solid #2575fc;
+    border-left: 4px solid #0F766E;
   }
-  .kpi-card.danger  { border-left-color: #dc3545; }
-  .kpi-card.warning { border-left-color: #ffc107; }
-  .kpi-card.success { border-left-color: #28a745; }
-  .kpi-card.purple  { border-left-color: #6f42c1; }
+  .kpi-card.danger  { border-left-color: #B91C1C; }
+  .kpi-card.warning { border-left-color: #B45309; }
+  .kpi-card.success { border-left-color: #15803D; }
+  .kpi-card.purple  { border-left-color: #6D4AB8; }
   .kpi-number { font-size: 2rem; font-weight: 800; color: #333; line-height: 1; }
   .kpi-label  { font-size: 0.72rem; color: #666; margin-top: 4px; }
   body.dark-mode .kpi-card  { background: #2a2a2a; }
@@ -35,13 +36,13 @@
     flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 18px;
-    border-bottom: 2px solid #dee2e6;
+    border-bottom: 2px solid #DCE7EA;
     padding-bottom: 6px;
   }
   .tab-btn {
     padding: 7px 16px;
     border: none;
-    background: #e9ecef;
+    background: #E7EFF1;
     border-radius: 6px 6px 0 0;
     cursor: pointer;
     font-size: 0.82rem;
@@ -49,7 +50,7 @@
     color: #495057;
     transition: .2s;
   }
-  .tab-btn.active, .tab-btn:hover { background: #2575fc; color: #fff; }
+  .tab-btn.active, .tab-btn:hover { background: #0F766E; color: #fff; }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
 
@@ -70,7 +71,7 @@
 
   /* ── Tables ── */
   .data-table { width: 100%; border-collapse: collapse; font-size: .83rem; }
-  .data-table th { background: #f0f4ff; padding: 9px 10px; text-align: left; font-weight: 700; border-bottom: 2px solid #dee2e6; }
+  .data-table th { background: #f0f4ff; padding: 9px 10px; text-align: left; font-weight: 700; border-bottom: 2px solid #DCE7EA; }
   .data-table td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
   .data-table tr:hover { background: #f8f9ff; }
   body.dark-mode .data-table th { background: #333; }
@@ -89,7 +90,7 @@
   .section-title {
     font-size: 1rem;
     font-weight: 700;
-    color: #2575fc;
+    color: #0F766E;
     margin-bottom: 12px;
     display: flex;
     align-items: center;
@@ -99,7 +100,7 @@
   /* ── Alert bar ── */
   .alert-bar {
     background: #fff3cd;
-    border: 1px solid #ffc107;
+    border: 1px solid #B45309;
     border-radius: 8px;
     padding: 10px 16px;
     margin-bottom: 14px;
@@ -107,7 +108,7 @@
     font-weight: 600;
     color: #856404;
   }
-  .alert-bar.danger { background: #f8d7da; border-color: #dc3545; color: #721c24; }
+  .alert-bar.danger { background: #f8d7da; border-color: #B91C1C; color: #721c24; }
 
   /* ── Modals ── */
   .modal-overlay {
@@ -135,7 +136,7 @@
   .modal-title {
     font-size: 1.1rem;
     font-weight: 700;
-    color: #2575fc;
+    color: #0F766E;
     margin-bottom: 18px;
   }
   .form-group { margin-bottom: 13px; }
@@ -151,21 +152,21 @@
   }
   body.dark-mode .form-control { background: #333; color: #eee; border-color: #555; }
   .btn { padding: 8px 18px; border-radius: 6px; border: none; cursor: pointer; font-size: .84rem; font-weight: 600; }
-  .btn-primary { background: #2575fc; color: #fff; }
-  .btn-danger  { background: #dc3545; color: #fff; }
-  .btn-success { background: #28a745; color: #fff; }
-  .btn-warning { background: #ffc107; color: #333; }
+  .btn-primary { background: #0F766E; color: #fff; }
+  .btn-danger  { background: #B91C1C; color: #fff; }
+  .btn-success { background: #15803D; color: #fff; }
+  .btn-warning { background: #B45309; color: #333; }
   .btn-sm { padding: 4px 10px; font-size: .75rem; }
 
   /* ── Urgency colors ── */
-  .urgency-non_urgent { color: #28a745; }
-  .urgency-urgent     { color: #ffc107; }
-  .urgency-emergency  { color: #dc3545; font-weight: 800; }
+  .urgency-non_urgent { color: #15803D; }
+  .urgency-urgent     { color: #B45309; }
+  .urgency-emergency  { color: #B91C1C; font-weight: 800; }
 
   /* ── Wellness risk ── */
-  .risk-high   { color: #dc3545; font-weight: 700; }
-  .risk-medium { color: #ffc107; font-weight: 600; }
-  .risk-low    { color: #28a745; }
+  .risk-high   { color: #B91C1C; font-weight: 700; }
+  .risk-medium { color: #B45309; font-weight: 600; }
+  .risk-low    { color: #15803D; }
 
   @media(max-width:600px){
     .kpi-grid { grid-template-columns: repeat(2,1fr); }
@@ -178,14 +179,14 @@
   <!-- ── Header ── -->
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
     <div>
-      <h2 style="margin:0;font-size:1.4rem;color:#2575fc;">🏥 Health &amp; Medical Records</h2>
+      <h2 style="margin:0;font-size:1.4rem;color:#0F766E;">🏥 Health &amp; Medical Records</h2>
       <p style="margin:2px 0 0;font-size:.82rem;color:#888;">{{ today|date:"l, j F Y" }}</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-primary btn-sm" onclick="openModal('addVisitModal')">➕ Log Clinic Visit</button>
       <button class="btn btn-success btn-sm" onclick="openModal('addMedModal')">💊 Add Medication</button>
       <button class="btn btn-warning btn-sm" onclick="openModal('addWellnessModal')">🧠 Wellness Check-in</button>
-      <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('anonReportModal')">📩 Anonymous Report</button>
+      <button class="btn btn-sm" style="background:#6D4AB8;color:#fff;" onclick="openModal('anonReportModal')">📩 Anonymous Report</button>
     </div>
   </div>
 
@@ -301,7 +302,7 @@
         {% for s in students_without_passport|slice:":30" %}
         <form method="post" action="{% url 'module_health:passport_create' s.pk %}" style="display:inline;">
           {% csrf_token %}
-          <button type="submit" class="btn btn-sm" style="background:#e9ecef;color:#333;">{{ s.name }}</button>
+          <button type="submit" class="btn btn-sm" style="background:#E7EFF1;color:#333;">{{ s.name }}</button>
         </form>
         {% endfor %}
       </div>
@@ -314,8 +315,8 @@
   <div id="tab-clinic" class="tab-panel">
 
     {% if urgency_visits %}
-    <div class="section-card" style="border-left:4px solid #dc3545;">
-      <div class="section-title" style="color:#dc3545;">🚨 Urgent / Emergency Visits</div>
+    <div class="section-card" style="border-left:4px solid #B91C1C;">
+      <div class="section-title" style="color:#B91C1C;">🚨 Urgent / Emergency Visits</div>
       <div style="overflow-x:auto;">
         <table class="data-table">
           <thead><tr><th>Student</th><th>Date/Time</th><th>Urgency</th><th>Symptoms</th><th>Actions</th></tr></thead>
@@ -391,7 +392,7 @@
   <div id="tab-medication" class="tab-panel">
 
     {% if low_stock_meds %}
-    <div class="section-card" style="border-left:4px solid #ffc107;">
+    <div class="section-card" style="border-left:4px solid #B45309;">
       <div class="section-title" style="color:#856404;">⚠ Medication Alerts</div>
       <div style="overflow-x:auto;">
         <table class="data-table">
@@ -502,7 +503,7 @@
       <div class="section-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div class="section-title" style="margin:0;">📅 Upcoming Appointments</div>
-          <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('addApptModal')">➕ Schedule</button>
+          <button class="btn btn-sm" style="background:#6D4AB8;color:#fff;" onclick="openModal('addApptModal')">➕ Schedule</button>
         </div>
         {% if pending_appointments %}
         <table class="data-table">
@@ -530,7 +531,7 @@
     <div class="section-card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div class="section-title" style="margin:0;">📩 Anonymous Reports</div>
-        <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('anonReportModal')">Submit Report</button>
+        <button class="btn btn-sm" style="background:#6D4AB8;color:#fff;" onclick="openModal('anonReportModal')">Submit Report</button>
       </div>
       {% if new_anonymous %}
       <table class="data-table">
@@ -570,7 +571,7 @@
               <td>{{ d.diagnosis|truncatechars:60 }}</td>
               <td>
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="background:#2575fc;height:10px;border-radius:4px;width:{{ d.count|add:0 }}0px;min-width:10px;"></div>
+                  <div style="background:#0F766E;height:10px;border-radius:4px;width:{{ d.count|add:0 }}0px;min-width:10px;"></div>
                   <strong>{{ d.count }}</strong>
                 </div>
               </td>
@@ -591,10 +592,10 @@
             <tr><td>Students without Passport</td><td><strong>{{ students_without_passport.count }}</strong></td></tr>
             <tr><td>Total Clinic Visits</td><td><strong>{{ recent_visits|length }}</strong></td></tr>
             <tr><td>Medications in Stock</td><td><strong>{{ medication.count }}</strong></td></tr>
-            <tr><td>Low Stock Medications</td><td><strong style="color:#dc3545;">{{ low_stock_count }}</strong></td></tr>
-            <tr><td>Wellness Check-ins Flagged</td><td><strong style="color:{% if flagged_checkins %}#dc3545{% else %}#28a745{% endif %};">{{ flagged_checkins }}</strong></td></tr>
+            <tr><td>Low Stock Medications</td><td><strong style="color:#B91C1C;">{{ low_stock_count }}</strong></td></tr>
+            <tr><td>Wellness Check-ins Flagged</td><td><strong style="color:{% if flagged_checkins %}#B91C1C{% else %}#15803D{% endif %};">{{ flagged_checkins }}</strong></td></tr>
             <tr><td>Counselor Appointments (upcoming)</td><td><strong>{{ upcoming_appointments }}</strong></td></tr>
-            <tr><td>Anonymous Reports (new)</td><td><strong style="color:{% if new_reports %}#dc3545{% else %}#28a745{% endif %};">{{ new_reports }}</strong></td></tr>
+            <tr><td>Anonymous Reports (new)</td><td><strong style="color:{% if new_reports %}#B91C1C{% else %}#15803D{% endif %};">{{ new_reports }}</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -703,7 +704,7 @@
         <input type="date" name="follow_up_date" class="form-control">
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addVisitModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('addVisitModal')">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Visit</button>
       </div>
     </form>
@@ -729,7 +730,7 @@
       <div class="form-group"><label>Storage Location</label><input type="text" name="location" class="form-control" placeholder="e.g. Cabinet A, Fridge"></div>
       <div class="form-group"><label>Notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addMedModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('addMedModal')">Cancel</button>
         <button type="submit" class="btn btn-success">Add Medication</button>
       </div>
     </form>
@@ -754,7 +755,7 @@
       <div class="form-group"><label>Manufacturer</label><input type="text" id="editMedMfr" name="manufacturer" class="form-control"></div>
       <div class="form-group"><label>Storage Location</label><input type="text" id="editMedLoc" name="location" class="form-control"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('editMedModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('editMedModal')">Cancel</button>
         <button type="submit" class="btn btn-warning">Update</button>
       </div>
     </form>
@@ -769,7 +770,7 @@
       {% csrf_token %}
       <div class="form-group"><label>Quantity to Add *</label><input type="number" name="quantity" class="form-control" required min="1"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('restockModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('restockModal')">Cancel</button>
         <button type="submit" class="btn btn-success">Restock</button>
       </div>
     </form>
@@ -825,7 +826,7 @@
       </div>
       <div class="form-group"><label>Additional notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addWellnessModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('addWellnessModal')">Cancel</button>
         <button type="submit" class="btn btn-warning">Submit Check-in</button>
       </div>
     </form>
@@ -847,8 +848,8 @@
       </div>
       <div class="form-group"><label>Appointment Date &amp; Time *</label><input type="datetime-local" name="appointment_datetime" class="form-control" required></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addApptModal')">Cancel</button>
-        <button type="submit" class="btn btn-sm" style="background:#6f42c1;color:#fff;">Schedule</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('addApptModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm" style="background:#6D4AB8;color:#fff;">Schedule</button>
       </div>
     </form>
   </div>
@@ -866,7 +867,7 @@
         <label><input type="checkbox" name="follow_up_required"> Follow-up required?</label>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('completeApptModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('completeApptModal')">Cancel</button>
         <button type="submit" class="btn btn-success">Mark Complete</button>
       </div>
     </form>
@@ -893,8 +894,8 @@
       </div>
       <div class="form-group"><label>Describe the concern *</label><textarea name="content" class="form-control" rows="4" required></textarea></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('anonReportModal')">Cancel</button>
-        <button type="submit" class="btn btn-sm" style="background:#6f42c1;color:#fff;">Submit Anonymously</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('anonReportModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm" style="background:#6D4AB8;color:#fff;">Submit Anonymously</button>
       </div>
     </form>
   </div>
@@ -915,7 +916,7 @@
       </div>
       <div class="form-group"><label>Admin Notes</label><textarea name="admin_notes" class="form-control" rows="3"></textarea></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('reviewReportModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('reviewReportModal')">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Review</button>
       </div>
     </form>
@@ -951,7 +952,7 @@
       <div class="form-group"><label>Relationship</label><input type="text" name="relationship" class="form-control" placeholder="e.g. Mother, Father"></div>
       <div class="form-group"><label>Notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addConsentModal')">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background:#E7EFF1;" onclick="closeModal('addConsentModal')">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Consent</button>
       </div>
     </form>

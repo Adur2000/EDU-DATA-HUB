@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% block body_class %}school-theme{% endblock %}
 
 {% block content %}
 <style>
   .sat-wrap{max-width:1220px;margin:0 auto;padding:6px 2px 30px;}
-  .sat-head{background:linear-gradient(105deg,#12344D,#173B57 60%,#0F766E 145%);
+  .sat-head{background:linear-gradient(105deg,#0B3A4A,#0B3A4A 60%,#0F766E 145%);
     color:#fff;border-radius:14px;padding:18px 20px;margin-bottom:16px;
     display:flex;align-items:center;gap:16px;flex-wrap:wrap;
     box-shadow:0 14px 30px -24px rgba(18,52,77,.9);}
@@ -15,7 +16,7 @@
   .sat-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
     border-radius:8px;padding:8px 13px;font-size:.8rem;font-weight:700;
     text-decoration:none;min-height:38px;}
-  .sat-btn.light{background:#fff;color:#173B57;}
+  .sat-btn.light{background:#fff;color:#0B3A4A;}
   .sat-btn.ghost{background:rgba(255,255,255,.10);color:#fff;border:1px solid rgba(255,255,255,.35);}
   .sat-note{background:#F1FAF8;border:1px solid #BFE6E0;color:#0B5F58;
     border-radius:10px;padding:11px 14px;font-size:.78rem;line-height:1.55;margin-bottom:16px;}
@@ -27,15 +28,15 @@
   .sat-top .icon{width:34px;height:34px;border-radius:9px;background:#E1F4F1;color:#0B5F58;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex:0 0 34px;}
   .sat-top h3{margin:0;font-size:.9rem;color:#12303A;font-weight:800;line-height:1.25;}
-  .sat-key{display:block;margin-top:2px;font-size:.6rem;color:#94A3B8;
+  .sat-key{display:block;margin-top:2px;font-size:.6rem;color:#7E96A1;
     text-transform:uppercase;letter-spacing:.06em;font-weight:800;}
   .sat-tbl{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:.7rem;}
-  .sat-tbl th{text-align:left;background:#F4F8F9;color:#475569;padding:6px 7px;
+  .sat-tbl th{text-align:left;background:#F4F8F9;color:#3F5866;padding:6px 7px;
     font-size:.6rem;text-transform:uppercase;letter-spacing:.04em;font-weight:800;}
-  .sat-tbl td{padding:5px 7px;border-bottom:1px solid #EDF2F4;color:#475569;vertical-align:top;}
+  .sat-tbl td{padding:5px 7px;border-bottom:1px solid #EDF2F4;color:#3F5866;vertical-align:top;}
   .sat-tbl tr:last-child td{border-bottom:0;}
-  .sat-req{color:#15803D;font-weight:800;}.sat-opt{color:#94A3B8;}
-  .sat-notes{font-size:.7rem;color:#64748B;line-height:1.5;margin:0 0 10px;}
+  .sat-req{color:#15803D;font-weight:800;}.sat-opt{color:#7E96A1;}
+  .sat-notes{font-size:.7rem;color:#5B7480;line-height:1.5;margin:0 0 10px;}
   .sat-dl{margin-top:auto;display:inline-flex;align-items:center;justify-content:center;
     background:#0F766E;color:#fff;text-decoration:none;border-radius:8px;
     padding:8px 12px;font-size:.76rem;font-weight:700;min-height:38px;}
