@@ -1,0 +1,44 @@
+<section class="hrw-card">
+  <div class="hrw-toolbar">
+    <form method="get" action="{% url 'hr_workspace_slug' 'employees' %}" data-hr-form style="display:flex;gap:8px">
+      <input type="search" name="q" value="{{ query }}" placeholder="Name, payroll number or email" aria-label="Search employees">
+      <button class="hrw-btn" type="submit">Search</button>
+    </form>
+    <a class="hrw-btn ghost" href="{% url 'teachers_and_staff' %}">Add / edit staff</a>
+  </div>
+
+  {% if rows %}
+  <div style="overflow:auto">
+    <table class="hrw-table">
+      <thead><tr><th>Employee</th><th>Payroll no.</th><th>Department</th><th>Job title</th><th>Contract</th><th>Started</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>
+            <span style="display:inline-flex;align-items:center;gap:8px">
+              {% if row.photo %}<img class="hrw-avatar" src="{{ row.photo.url }}" alt="">{% else %}<span class="hrw-avatar">{{ row.name|slice:":2"|upper }}</span>{% endif %}
+              {{ row.name }}
+            </span>
+          </td>
+          <td>{{ row.payroll_number }}</td>
+          <td>{{ row.department }}</td>
+          <td>{{ row.job_title }}</td>
+          <td>{% if row.active %}<span class="hrw-pill ok">Active</span>{% else %}<span class="hrw-pill wait">No contract</span>{% endif %}</td>
+          <td>{{ row.started|date:"d M Y"|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page.paginator.num_pages > 1 %}
+  <nav class="hrw-pager" aria-label="Pages">
+    {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}" data-hr-link data-slug="employees">Previous</a>{% endif %}
+    <span class="cur">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?page={{ page.next_page_number }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}" data-hr-link data-slug="employees">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="hrw-empty">No staff record matches that search.</p>
+  {% endif %}
+</section>

@@ -24,6 +24,7 @@ from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
 from . import portal_views
 from . import hr_feedback_views
+from . import hr_workspaces
 from . import password_reset_views
 from . import password_policy
 from . import portal_modules
@@ -512,6 +513,10 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("maintenance/<int:pk>/complete/",      views.complete_maintenance, name="complete_maintenance"),
 
     # ── MODULE 1: HR & PAYROLL ───────────────────────────────────────────
+    # Single-page workspace: /hr/workspace/<slug>/ is a real URL per tab, so
+    # bookmarks and refresh work; the shell swaps only the central panel.
+    path("hr/workspace/",                        hr_workspaces.hr_workspace, name="hr_workspace"),
+    path("hr/workspace/<slug:slug>/",            hr_workspaces.hr_workspace, name="hr_workspace_slug"),
     path("hr/",                                  views.hr_dashboard,         name="hr_dashboard"),
     path("hr/performance-reviews/",              views.hr_performance_reviews, name="hr_performance_reviews"),
     path("hr/performance-reviews/add/",          views.hr_review_add,        name="hr_review_add"),

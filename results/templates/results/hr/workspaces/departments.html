@@ -1,0 +1,32 @@
+<section class="hrw-card">
+  <h2>Department directory</h2>
+  {% if rows or extra %}
+  <div style="overflow:auto">
+    <table class="hrw-table">
+      <thead><tr><th>Department</th><th>Head</th><th class="num">Headcount</th><th class="num">Monthly basic</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{% if row.head %}{{ row.head.get_full_name|default:row.head.username }}{% else %}<span class="hrw-pill muted">Unassigned</span>{% endif %}</td>
+          <td class="num">{{ row.headcount }}</td>
+          <td class="num">KES {{ row.monthly_cost|floatformat:0 }}</td>
+        </tr>
+      {% endfor %}
+      {% for row in extra %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td><span class="hrw-pill muted">Not configured</span></td>
+          <td class="num">{{ row.headcount }}</td>
+          <td class="num">KES {{ row.monthly_cost|floatformat:0 }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="hrw-empty">No departments configured yet.</p>{% endif %}
+  <div class="hrw-toolbar" style="margin-top:12px">
+    <a class="hrw-btn ghost" href="{% url 'department_add' %}">Add department</a>
+    <a class="hrw-btn ghost" href="{% url 'teachers_and_staff' %}">Assign staff</a>
+  </div>
+</section>

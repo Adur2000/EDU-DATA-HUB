@@ -1,0 +1,31 @@
+<section class="hrw-card">
+  <h2>Advance register</h2>
+  {% if rows %}
+  <div style="overflow:auto">
+    <table class="hrw-table">
+      <thead><tr><th>Employee</th><th class="num">Amount</th><th class="num">Instalments</th><th class="num">Monthly</th><th>Status</th><th>Requested</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.employee }}</td>
+          <td class="num">KES {{ row.amount|floatformat:0 }}</td>
+          <td class="num">{{ row.installments }}</td>
+          <td class="num">KES {{ row.monthly|floatformat:0 }}</td>
+          <td>
+            {% if row.status == "Approved" %}<span class="hrw-pill ok">{{ row.status }}</span>
+            {% elif row.status == "Pending" %}<span class="hrw-pill wait">{{ row.status }}</span>
+            {% else %}<span class="hrw-pill muted">{{ row.status }}</span>{% endif %}
+          </td>
+          <td>{{ row.requested|date:"d M Y" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="hrw-empty">No salary advances recorded.</p>{% endif %}
+  <p class="hrw-note">Approved advances are recovered from the employee's payslip through the loan line, so a single payroll run can never deduct the same instalment twice.</p>
+  <div class="hrw-toolbar" style="margin-top:10px">
+    <a class="hrw-btn" href="{% url 'salary_advance_add' %}">Add advance</a>
+    <a class="hrw-btn ghost" href="{% url 'hr_dashboard' %}">Approve / decide</a>
+  </div>
+</section>

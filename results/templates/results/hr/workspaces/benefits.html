@@ -1,0 +1,14 @@
+<section class="hrw-card">
+  <h2>Benefit cost by line this period</h2>
+  {% if rows %}
+  <table class="hrw-table">
+    <thead><tr><th>Benefit</th><th class="num">Employees</th><th class="num">Cost</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr><td>{{ row.label }}</td><td class="num">{{ row.employees }}</td><td class="num">KES {{ row.amount|floatformat:0 }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="hrw-empty">No benefit allowances recorded this period.</p>{% endif %}
+  <p class="hrw-note">Benefits are carried as allowances on each contract and flow into gross pay through the existing payroll calculation.</p>
+</section>

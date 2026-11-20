@@ -1,0 +1,19 @@
+<section class="hrw-card">
+  <h2>Components in this payroll period</h2>
+  <div style="overflow:auto">
+    <table class="hrw-table">
+      <thead><tr><th>Component</th><th>Type</th><th class="num">Employees</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+      {% for row in components %}
+        <tr>
+          <td>{{ row.label }}</td>
+          <td>{% if row.kind == "earning" %}<span class="hrw-pill ok">Earning</span>{% else %}<span class="hrw-pill muted">Deduction</span>{% endif %}</td>
+          <td class="num">{{ row.count }}</td>
+          <td class="num">KES {{ row.amount|floatformat:0 }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hrw-note">Amounts are the totals recorded on this period's payslips. Components are edited per employee on the payslip, so the calculation stays reproducible.</p>
+</section>

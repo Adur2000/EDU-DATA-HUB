@@ -1,0 +1,16 @@
+<div class="hrw-panel" id="hrPanelBody">
+  <header class="hrw-head">
+    <div>
+      <p class="hrw-eyebrow">HR &amp; Payroll</p>
+      <h1>{{ title }}</h1>
+      <p class="hrw-sub">{{ subtitle }}</p>
+    </div>
+    <div class="hrw-head-actions">
+      <a class="hrw-btn ghost" href="{% url 'payroll_runs' %}">Payroll runs</a>
+      <a class="hrw-btn" href="{% url 'hr_dashboard' %}">Classic HR dashboard</a>
+    </div>
+  </header>
+
+  {% include "results/hr/workspaces/_kpis.html" %}
+  {% include "results/hr/workspaces/"|add:slug|add:".html" %}
+</div>

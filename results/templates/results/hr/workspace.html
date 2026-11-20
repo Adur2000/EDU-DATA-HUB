@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %}school-theme{% endblock %}
+
+{% block content %}
+<style>
+  /* ===== HR workspace shell =============================================
+     One palette for the whole module, pulled from the School Admin shell. */
+  .hrw{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:calc(100vh - 96px);
+    background:#F2F7F8;color:#12303A;font-family:inherit}
+  .hrw-side{background:#0B3A4A;color:#D9EBEE;display:flex;flex-direction:column;
+    position:sticky;top:0;align-self:start;height:calc(100vh - 40px);overflow:hidden;z-index:20}
+  .hrw-brand{display:flex;align-items:center;gap:9px;padding:16px 16px 14px;
+    border-bottom:1px solid rgba(255,255,255,.12);flex:0 0 auto}
+  .hrw-brand img{width:34px;height:34px;object-fit:contain}
+  .hrw-brand b{font-size:14px;letter-spacing:-.01em;color:#fff;line-height:1.15;display:block}
+  .hrw-brand span{font-size:10.5px;color:#9FC3CB;letter-spacing:.06em;text-transform:uppercase}
+  .hrw-nav{overflow-y:auto;padding:8px 0 18px;flex:1 1 auto;scrollbar-width:thin;
+    scrollbar-color:rgba(255,255,255,.25) transparent}
+  .hrw-nav::-webkit-scrollbar{width:5px}
+  .hrw-nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:4px}
+  .hrw-group{padding:12px 16px 5px;font-size:9.5px;font-weight:800;letter-spacing:.13em;
+    text-transform:uppercase;color:#7DD3FC}
+  .hrw-nav a{display:flex;align-items:center;gap:9px;margin:1px 8px;padding:8px 9px;
+    border-radius:8px;color:#D9EBEE;text-decoration:none;font-size:12.8px;font-weight:500;
+    transition:background .14s,color .14s;white-space:nowrap}
+  .hrw-nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+  .hrw-nav a.is-active{background:#0F766E;color:#fff;font-weight:600}
+  .hrw-nav a .ic{width:16px;height:16px;flex:0 0 16px;stroke:currentColor;fill:none;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .hrw-side-foot{padding:10px 14px;border-top:1px solid rgba(255,255,255,.12);
+    font-size:11px;color:#9FC3CB}
+  .hrw-side-foot a{color:#7DD3FC;text-decoration:none}
+  .hrw.is-collapsed{grid-template-columns:68px minmax(0,1fr)}
+  .hrw.is-collapsed .hrw-brand b,.hrw.is-collapsed .hrw-brand span,
+  .hrw.is-collapsed .hrw-nav a span,.hrw.is-collapsed .hrw-group,
+  .hrw.is-collapsed .hrw-side-foot{display:none}
+  .hrw.is-collapsed .hrw-nav a{justify-content:center;padding:9px 0}
+  .hrw-main{min-width:0;display:flex;flex-direction:column}
+  .hrw-top{display:flex;align-items:center;gap:10px;padding:10px 18px;background:#fff;
+    border-bottom:1px solid #DCE7EA;position:sticky;top:0;z-index:15}
+  .hrw-burger{border:1px solid #DCE7EA;background:#fff;border-radius:8px;width:34px;height:34px;
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#0B3A4A}
+  .hrw-search{display:flex;align-items:center;gap:7px;flex:1 1 auto;max-width:520px;
+    background:#F5F9FA;border:1px solid #DCE7EA;border-radius:9px;padding:0 10px;height:36px}
+  .hrw-search input{border:0;background:transparent;outline:0;width:100%;font:inherit;
+    font-size:13px;color:#12303A}
+  .hrw-top-spacer{flex:1 1 auto}
+  .hrw-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #DCE7EA;
+    background:#fff;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:600;
+    color:#0B3A4A;text-decoration:none;cursor:pointer}
+  .hrw-bell{position:relative}
+  .hrw-bell b{position:absolute;top:-6px;right:-6px;background:#B91C1C;color:#fff;
+    border-radius:999px;font-size:9.5px;padding:1px 5px;font-weight:800}
+  .hrw-alerts{position:absolute;right:0;top:42px;width:330px;background:#fff;border:1px solid #DCE7EA;
+    border-radius:12px;box-shadow:0 18px 40px -22px rgba(11,58,74,.55);padding:8px;display:none;z-index:40}
+  .hrw-alerts.open{display:block}
+  .hrw-alerts a{display:block;padding:9px 10px;border-radius:8px;font-size:12.5px;
+    color:#12303A;text-decoration:none}
+  .hrw-alerts a:hover{background:#E1F4F1;color:#0B5F58}
+  .hrw-alerts p{margin:6px 10px;font-size:12px;color:#5B7480}
+  .hrw-user{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#12303A}
+  .hrw-user i{width:30px;height:30px;border-radius:50%;background:#E1F4F1;color:#0B5F58;
+    display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:800}
+
+  .hrw-body{padding:18px 20px 42px;min-height:60vh;position:relative}
+  .hrw-loading-bar{position:absolute;left:0;right:0;top:0;height:2px;background:transparent}
+  body.hrw-loading .hrw-loading-bar{background:linear-gradient(90deg,#0F766E,#14B8A6,#0F766E);
+    animation:hrw-slide 1.1s linear infinite;background-size:200% 100%}
+  @keyframes hrw-slide{0%{background-position:0 0}100%{background-position:200% 0}}
+  body.hrw-loading .hrw-body{opacity:.55;transition:opacity .15s}
+  .hrw-error{display:flex;align-items:center;gap:10px;background:#FEF2F2;border:1px solid #FECACA;
+    color:#7F1D1D;border-radius:10px;padding:11px 14px;font-size:13px;margin-bottom:14px}
+
+  .hrw-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+    flex-wrap:wrap;margin-bottom:14px}
+  .hrw-eyebrow{margin:0 0 3px;font-size:10px;font-weight:800;letter-spacing:.14em;
+    text-transform:uppercase;color:#0F766E}
+  .hrw-head h1{margin:0;font-size:1.5rem;letter-spacing:-.02em;color:#0B3A4A}
+  .hrw-sub{margin:4px 0 0;font-size:12.8px;color:#5B7480}
+  .hrw-head-actions{display:flex;gap:7px;flex-wrap:wrap}
+  .hrw-btn{display:inline-flex;align-items:center;gap:6px;background:#0F766E;color:#fff;
+    border:1px solid #0F766E;border-radius:9px;padding:8px 13px;font-size:12.5px;font-weight:700;
+    text-decoration:none;cursor:pointer}
+  .hrw-btn:hover{background:#0B5F58;border-color:#0B5F58;color:#fff}
+  .hrw-btn.ghost{background:#fff;color:#0B3A4A;border-color:#DCE7EA}
+  .hrw-btn.ghost:hover{background:#F2F7F8;color:#0F766E}
+
+  .hrw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+  .hrw-kpi{background:#fff;border:1px solid #DCE7EA;border-radius:12px;padding:13px 15px;
+    display:flex;flex-direction:column;gap:2px;box-shadow:0 1px 2px rgba(11,58,74,.04)}
+  .hrw-kpi-label{font-size:11px;font-weight:700;letter-spacing:.03em;color:#5B7480;text-transform:uppercase}
+  .hrw-kpi strong{font-size:1.32rem;line-height:1.2;letter-spacing:-.01em;color:#0B3A4A}
+  .hrw-kpi-note{font-size:11.5px;color:#7E96A1}
+  .hrw-kpi.tone-brand{border-left:3px solid #0F766E}
+  .hrw-kpi.tone-ok{border-left:3px solid #15803D}
+  .hrw-kpi.tone-warn{border-left:3px solid #B45309}
+
+  .hrw-card{background:#fff;border:1px solid #DCE7EA;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+  .hrw-card h2{margin:0 0 12px;font-size:14px;color:#0B3A4A;letter-spacing:-.01em}
+  .hrw-card h2 .hrw-muted{font-weight:600;color:#7E96A1;font-size:11.5px;margin-left:6px}
+  .hrw-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .hrw-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .hrw-table th{background:#F2F7F8;color:#0B3A4A;text-align:left;padding:8px 10px;
+    border-bottom:1px solid #DCE7EA;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .hrw-table td{padding:8px 10px;border-bottom:1px solid #EEF4F6;color:#12303A;vertical-align:middle}
+  .hrw-table tr:last-child td{border-bottom:0}
+  .hrw-table td.num,.hrw-table th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .hrw-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:700}
+  .hrw-pill.ok{background:#DCFCE7;color:#14532D}
+  .hrw-pill.wait{background:#FEF3C7;color:#78350F}
+  .hrw-pill.muted{background:#E7EFF1;color:#3F5866}
+  .hrw-empty{padding:22px;text-align:center;color:#7E96A1;font-size:12.5px}
+  .hrw-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;background:#E1F4F1;
+    display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#0B5F58}
+  .hrw-bar{height:6px;border-radius:999px;background:#E7EFF1;overflow:hidden;min-width:70px}
+  .hrw-bar i{display:block;height:100%;background:#0F766E;border-radius:999px}
+  .hrw-note{font-size:11.5px;color:#7E96A1;margin:8px 0 0}
+  .hrw-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .hrw-toolbar input[type=search]{border:1px solid #DCE7EA;border-radius:8px;padding:7px 10px;
+    font:inherit;font-size:12.5px;min-width:220px;background:#fff}
+  .hrw-pager{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;font-size:12px}
+  .hrw-pager a,.hrw-pager span{border:1px solid #DCE7EA;border-radius:7px;padding:5px 9px;
+    color:#0B3A4A;text-decoration:none;background:#fff}
+  .hrw-pager .cur{background:#0F766E;color:#fff;border-color:#0F766E}
+  @media (max-width:960px){
+    .hrw{grid-template-columns:1fr}
+    .hrw-side{position:fixed;inset:0 auto 0 0;width:264px;height:100vh;transform:translateX(-100%);
+      transition:transform .2s;box-shadow:0 0 0 100vmax rgba(11,58,74,0)}
+    .hrw.side-open .hrw-side{transform:none;box-shadow:0 20px 60px rgba(11,58,74,.45)}
+    .hrw-body{padding:14px}
+  }
+</style>
+
+<div class="hrw" id="hrWorkspace">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="hr-i-wallet" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h2M2 10h20"/></symbol>
+    <symbol id="hr-i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l3-4 3 3 4-6"/></symbol>
+    <symbol id="hr-i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="5"/><path d="M18 8a5 5 0 1 1-5 5"/><path d="M3 18a5 5 0 0 0 5 3h2"/></symbol>
+    <symbol id="hr-i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="hr-i-landmark" viewBox="0 0 24 24"><path d="M3 10h18M5 10v9M9 10v9M15 10v9M19 10v9M3 21h18M12 3l9 5H3l9-5z"/></symbol>
+    <symbol id="hr-i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="hr-i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></symbol>
+    <symbol id="hr-i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="hr-i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3"/></symbol>
+    <symbol id="hr-i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="hr-i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></symbol>
+    <symbol id="hr-i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10z"/></symbol>
+    <symbol id="hr-i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10 21h4"/></symbol>
+    <symbol id="hr-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  </svg>
+
+  <aside class="hrw-side" id="hrSidebar">
+    <div class="hrw-brand">
+      <img src="{% static 'images/EduData Hub logo design.png' %}" alt="">
+      <div><b>Payroll Workspace</b><span>{{ school.name|default:"HR &amp; Payroll" }}</span></div>
+    </div>
+    <nav class="hrw-nav" aria-label="HR workspaces">
+      {% for group in groups %}
+        <p class="hrw-group">{{ group }}</p>
+        {% for item in nav %}{% if item.group == group %}
+          <a href="{% url 'hr_workspace_slug' item.slug %}"
+             data-hr-link data-slug="{{ item.slug }}"
+             class="{% if item.slug == slug %}is-active{% endif %}">
+            <svg class="ic" aria-hidden="true"><use href="#hr-i-{{ item.icon }}"/></svg>
+            <span>{{ item.label }}</span>
+          </a>
+        {% endif %}{% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="hrw-side-foot">
+      <a href="{% url 'hr_dashboard' %}">Legacy HR dashboard</a> · <a href="{% url 'dashboard' %}">School admin</a>
+    </div>
+  </aside>
+
+  <div class="hrw-main">
+    <header class="hrw-top">
+      <button class="hrw-burger" type="button" id="hrBurger" aria-label="Toggle navigation">☰</button>
+      <form class="hrw-search" id="hrSearch" role="search" action="{% url 'hr_workspace_slug' 'employees' %}">
+        <svg class="ic" width="15" height="15" style="stroke:#5B7480;fill:none;stroke-width:1.8"><use href="#hr-i-search"/></svg>
+        <input type="search" name="q" placeholder="Search employees, payroll numbers…" aria-label="Search HR" value="{% if query %}{{ query }}{% endif %}">
+      </form>
+      <span class="hrw-top-spacer"></span>
+      <div class="hrw-bell">
+        <button class="hrw-chip" type="button" id="hrBell" aria-expanded="false">
+          <svg class="ic" width="15" height="15" style="stroke:currentColor;fill:none;stroke-width:1.8"><use href="#hr-i-bell"/></svg>
+          Actions {% if alerts %}<b>{{ alerts|length }}</b>{% endif %}
+        </button>
+        <div class="hrw-alerts" id="hrAlerts">
+          {% for alert in alerts %}
+            <a href="{% url 'hr_workspace_slug' alert.slug %}" data-hr-link data-slug="{{ alert.slug }}">{{ alert.label }}</a>
+          {% empty %}
+            <p>No pending HR actions. Everything is up to date.</p>
+          {% endfor %}
+        </div>
+      </div>
+      <a class="hrw-chip" href="{% url 'payroll_runs' %}">Payroll runs</a>
+      <span class="hrw-user"><i>{{ request.user.username|slice:":2"|upper }}</i>{{ request.user.get_full_name|default:request.user.username }}</span>
+    </header>
+
+    <div class="hrw-body">
+      <div class="hrw-loading-bar" aria-hidden="true"></div>
+      <div id="hrPanel">
+        {% include "results/hr/workspaces/_panel.html" %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var shell = document.getElementById('hrWorkspace');
+  var panel = document.getElementById('hrPanel');
+  var sidebar = document.getElementById('hrSidebar');
+  var links = Array.prototype.slice.call(document.querySelectorAll('[data-hr-link]'));
+  var scrollMemory = {};
+  var lastRequest = null;
+
+  function panelUrl(href) {
+    return href + (href.indexOf('?') === -1 ? '?' : '&') + 'panel=1';
+  }
+
+  function setActive(slug) {
+    links.forEach(function (link) {
+      link.classList.toggle('is-active', link.dataset.slug === slug);
+    });
+  }
+
+  function slugFrom(href) {
+    var path = href.split('?')[0].replace(/\/+$/, '');
+    return path.split('/').pop();
+  }
+
+  function showError(message, retryHref) {
+    var box = document.createElement('div');
+    box.className = 'hrw-error';
+    box.innerHTML = '<strong>Could not load that workspace.</strong> ' + message;
+    var retry = document.createElement('button');
+    retry.className = 'hrw-btn ghost';
+    retry.type = 'button';
+    retry.textContent = 'Try again';
+    retry.onclick = function () { load(retryHref, { replace: true }); };
+    box.appendChild(retry);
+    panel.insertBefore(box, panel.firstChild);
+  }
+
+  function load(href, options) {
+    options = options || {};
+    if (lastRequest) { lastRequest.abort(); }
+    var controller = new AbortController();
+    lastRequest = controller;
+    document.body.classList.add('hrw-loading');
+    setActive(slugFrom(href));
+    fetch(panelUrl(href), {
+      credentials: 'same-origin',
+      headers: { 'X-HR-Panel': '1', 'X-Requested-With': 'fetch' },
+      signal: controller.signal
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('The server answered ' + response.status + '.'); }
+      return response.text();
+    }).then(function (html) {
+      scrollMemory[window.location.pathname] = window.scrollY;
+      panel.innerHTML = html;
+      if (options.replace) {
+        history.replaceState({ hr: slugFrom(href) }, '', href);
+      } else if (options.push !== false) {
+        history.pushState({ hr: slugFrom(href) }, '', href);
+      }
+      setActive(slugFrom(href));
+      var target = scrollMemory[href] || 0;
+      window.scrollTo(0, target);
+      document.title = (panel.querySelector('h1') || {}).textContent || 'HR Workspace';
+      if (window.innerWidth < 960) { shell.classList.remove('side-open'); }
+    }).catch(function (error) {
+      if (error.name === 'AbortError') { return; }
+      showError(error.message || 'Network error.', href);
+    }).then(function () {
+      document.body.classList.remove('hrw-loading');
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest ? event.target.closest('a[data-hr-link]') : null;
+    if (!link) { return; }
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) { return; }
+    event.preventDefault();
+    load(link.getAttribute('href'));
+  });
+
+  window.addEventListener('popstate', function () {
+    load(window.location.pathname + window.location.search, { push: false });
+  });
+
+  var search = document.getElementById('hrSearch');
+  if (search) {
+    search.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var value = search.querySelector('input').value.trim();
+      load(search.action + (value ? '?q=' + encodeURIComponent(value) : ''));
+    });
+  }
+
+  var bell = document.getElementById('hrBell');
+  var alerts = document.getElementById('hrAlerts');
+  if (bell && alerts) {
+    bell.addEventListener('click', function () {
+      var open = alerts.classList.toggle('open');
+      bell.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', function (event) {
+      if (!alerts.contains(event.target) && event.target !== bell) { alerts.classList.remove('open'); }
+    });
+  }
+
+  document.getElementById('hrBurger').addEventListener('click', function () {
+    if (window.innerWidth < 960) { shell.classList.toggle('side-open'); }
+    else { shell.classList.toggle('is-collapsed'); }
+  });
+
+  // Remember where the sidebar was scrolled when the page is reloaded.
+  var nav = sidebar.querySelector('.hrw-nav');
+  var stored = window.sessionStorage && sessionStorage.getItem('hrNavScroll');
+  if (stored) { nav.scrollTop = parseInt(stored, 10) || 0; }
+  nav.addEventListener('scroll', function () {
+    if (window.sessionStorage) { sessionStorage.setItem('hrNavScroll', String(nav.scrollTop)); }
+  });
+})();
+</script>
+{% endblock %}

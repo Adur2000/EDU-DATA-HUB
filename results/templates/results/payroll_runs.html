@@ -22,6 +22,7 @@
             <span class="hr-date-chip">◷ {{ current_year }}</span>
             <button type="button" class="hr-btn primary" onclick="document.getElementById('runPayrollModal').classList.add('open')">+ Run payroll</button>
             <a href="{% url 'payroll_reports' %}" class="hr-btn">Reports</a>
+            <a href="{% url 'hr_workspace' %}" class="hr-btn">Open HR workspace</a>
             <a href="{% url 'hr_dashboard' %}" class="hr-btn">HR dashboard</a>
         </div>
     </div>

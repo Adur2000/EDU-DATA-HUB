@@ -1,0 +1,35 @@
+<section class="hrw-grid">
+  <div class="hrw-card">
+    <h2>Open submissions</h2>
+    {% if rows %}
+    <div style="overflow:auto">
+      <table class="hrw-table">
+        <thead><tr><th>Reference</th><th>Title</th><th>Kind</th><th>Status</th><th>Assigned</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.reference }}</td>
+            <td>{{ row.title }}{% if row.wants_confidential %} <span class="hrw-pill muted">Confidential</span>{% endif %}</td>
+            <td>{{ row.get_kind_display }}</td>
+            <td>{{ row.get_status_display }}</td>
+            <td>{{ row.assigned_to.get_full_name|default:"—" }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="hrw-empty">No submissions yet.</p>{% endif %}
+    <div class="hrw-toolbar" style="margin-top:12px">
+      <a class="hrw-btn" href="{% url 'hr_feedback_inbox' %}">Open feedback inbox</a>
+    </div>
+  </div>
+
+  <div class="hrw-card">
+    <h2>Breakdown</h2>
+    <table class="hrw-table">
+      <tbody>
+      {% for row in by_status %}<tr><td>{{ row.status|title }}</td><td class="num">{{ row.count }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

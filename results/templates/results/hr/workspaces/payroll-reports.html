@@ -1,0 +1,42 @@
+<section class="hrw-grid">
+  <div class="hrw-card">
+    <h2>Monthly payroll history</h2>
+    {% if monthly %}
+    <div style="overflow:auto">
+      <table class="hrw-table">
+        <thead><tr><th>Period</th><th class="num">Payslips</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net</th></tr></thead>
+        <tbody>
+          {% for row in monthly %}
+          <tr>
+            <td>{{ row.label }}</td>
+            <td class="num">{{ row.count }}</td>
+            <td class="num">{{ row.gross|floatformat:0 }}</td>
+            <td class="num">{{ row.deductions|floatformat:0 }}</td>
+            <td class="num">{{ row.net|floatformat:0 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="hrw-empty">No payroll has been recorded yet.</p>{% endif %}
+  </div>
+
+  <div class="hrw-card">
+    <h2>Departmental cost <span class="hrw-muted">this period</span></h2>
+    {% if departments %}
+      <table class="hrw-table">
+        <tbody>
+        {% for row in departments %}
+          <tr>
+            <td>{{ row.label }} <span class="hrw-muted">· {{ row.count }} staff</span></td>
+            <td class="num">KES {{ row.net|floatformat:0 }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}<p class="hrw-empty">No departmental payroll for this period.</p>{% endif %}
+    <div class="hrw-toolbar" style="margin:12px 0 0">
+      <a class="hrw-btn ghost" href="{% url 'payroll_reports' %}">Open printable report</a>
+    </div>
+  </div>
+</section>

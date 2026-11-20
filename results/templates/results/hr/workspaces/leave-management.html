@@ -1,0 +1,39 @@
+<section class="hrw-grid">
+  <div class="hrw-card">
+    <h2>Pending applications</h2>
+    {% if pending %}
+    <table class="hrw-table">
+      <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th class="num">Days</th></tr></thead>
+      <tbody>
+      {% for row in pending %}
+        <tr><td>{{ row.user.get_full_name|default:row.user.username }}</td><td>{{ row.get_leave_type_display }}</td>
+        <td>{{ row.start_date|date:"d M" }} – {{ row.end_date|date:"d M Y" }}</td><td class="num">{{ row.days_count }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="hrw-empty">No leave applications are waiting.</p>{% endif %}
+    <div class="hrw-toolbar" style="margin-top:12px"><a class="hrw-btn" href="{% url 'hr_dashboard' %}">Review and approve</a></div>
+  </div>
+
+  <div class="hrw-card">
+    <h2>On leave today</h2>
+    {% if on_leave %}
+    <table class="hrw-table">
+      <tbody>
+      {% for row in on_leave %}
+        <tr><td>{{ row.user.get_full_name|default:row.user.username }}</td><td>{{ row.get_leave_type_display }}</td><td class="num">until {{ row.end_date|date:"d M" }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="hrw-empty">Full staff availability today.</p>{% endif %}
+  </div>
+</section>
+
+{% if balances %}
+<section class="hrw-card">
+  <h2>Leave policy days <span class="hrw-muted">this year</span></h2>
+  <table class="hrw-table">
+    <tbody>{% for row in balances %}<tr><td>{{ row.leave_type }}</td><td class="num">{{ row.days }} days</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}

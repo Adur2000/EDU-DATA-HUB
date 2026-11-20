@@ -1,0 +1,62 @@
+<section class="hrw-grid">
+  <div class="hrw-card">
+    <h2>Processing run <span class="hrw-muted">{% if run %}{{ run.name }}{% else %}No run created yet{% endif %}</span></h2>
+    {% if run %}
+      <p class="hrw-note" style="margin-top:0">
+        {{ run.start_date|date:"d M Y" }} – {{ run.end_date|date:"d M Y" }} ·
+        {% if run.is_closed %}<span class="hrw-pill muted">Closed</span>{% else %}<span class="hrw-pill ok">Open</span>{% endif %}
+      </p>
+    {% else %}
+      <p class="hrw-empty">Create a payroll run to snapshot every active contract into this period.</p>
+    {% endif %}
+    <div class="hrw-toolbar" style="margin:10px 0 0">
+      <a class="hrw-btn" href="{% url 'payroll_runs' %}">Create / calculate payroll run</a>
+      <a class="hrw-btn ghost" href="{% url 'hr_dashboard' %}">Payslip entry</a>
+      <a class="hrw-btn ghost" href="{% url 'payroll_reports' %}">Payroll reports</a>
+    </div>
+  </div>
+
+  <div class="hrw-card">
+    <h2>Readiness check</h2>
+    <table class="hrw-table">
+      <tbody>
+        <tr><td>Contracts with a salary</td><td class="num">{{ readiness.ready }}</td></tr>
+        <tr><td>Contracts missing details</td><td class="num">{{ readiness.unready }}</td></tr>
+        <tr><td>Approved advances in recovery</td><td class="num">{{ readiness.advance_employees }}</td></tr>
+      </tbody>
+    </table>
+    <p class="hrw-note">A payslip is only generated once HR enters or calculates the record; final payslips stay locked until the run is closed.</p>
+  </div>
+</section>
+
+<section class="hrw-card">
+  <h2>Payslips this period <span class="hrw-muted">{{ rows|length }} shown</span></h2>
+  {% if rows %}
+  <div style="overflow:auto">
+    <table class="hrw-table">
+      <thead><tr>
+        <th>Employee</th><th>Payroll no.</th><th>Department</th>
+        <th class="num">Basic</th><th class="num">Gross</th><th class="num">Deductions</th>
+        <th class="num">Advance</th><th class="num">Net</th><th>Status</th>
+      </tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.employee }}</td>
+          <td>{{ row.payroll_number }}</td>
+          <td>{{ row.department }}</td>
+          <td class="num">{{ row.basic|floatformat:0 }}</td>
+          <td class="num">{{ row.gross|floatformat:0 }}</td>
+          <td class="num">{{ row.deductions|floatformat:0 }}</td>
+          <td class="num">{{ row.advance|floatformat:0 }}</td>
+          <td class="num"><strong>{{ row.net|floatformat:0 }}</strong></td>
+          <td>{% if row.paid %}<span class="hrw-pill ok">Paid</span>{% else %}<span class="hrw-pill wait">Pending</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hrw-empty">No payslips recorded for this period yet. Nothing is generated automatically until a payroll run is calculated.</p>
+  {% endif %}
+</section>

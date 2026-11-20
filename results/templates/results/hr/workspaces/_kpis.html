@@ -1,0 +1,11 @@
+{% if cards %}
+<section class="hrw-kpis" aria-label="Summary">
+  {% for card in cards %}
+  <article class="hrw-kpi{% if card.tone %} tone-{{ card.tone }}{% endif %}">
+    <span class="hrw-kpi-label">{{ card.label }}</span>
+    <strong>{{ card.value }}</strong>
+    {% if card.note %}<span class="hrw-kpi-note">{{ card.note }}</span>{% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}

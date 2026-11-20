@@ -1,0 +1,28 @@
+<section class="hrw-grid">
+  <div class="hrw-card">
+    <h2>This period</h2>
+    <table class="hrw-table">
+      <thead><tr><th>Obligation</th><th class="num">Employees</th><th class="num">This period</th><th class="num">Year to date</th></tr></thead>
+      <tbody>
+      {% for row in lines %}
+        <tr><td>{{ row.label }}</td><td class="num">{{ row.employees }}</td><td class="num">KES {{ row.amount|floatformat:0 }}</td><td class="num">KES {{ row.ytd|floatformat:0 }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="hrw-note">{{ note }}</p>
+  </div>
+
+  <div class="hrw-card">
+    <h2>Recent remittance base</h2>
+    {% if trend %}
+    <table class="hrw-table">
+      <thead><tr><th>Period</th><th class="num">PAYE</th><th class="num">NSSF</th><th class="num">SHIF</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for row in trend %}
+        <tr><td>{{ row.label }}</td><td class="num">{{ row.paye|floatformat:0 }}</td><td class="num">{{ row.nssf|floatformat:0 }}</td><td class="num">{{ row.nhif|floatformat:0 }}</td><td class="num">{{ row.total|floatformat:0 }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="hrw-empty">No statutory amounts recorded yet.</p>{% endif %}
+  </div>
+</section>

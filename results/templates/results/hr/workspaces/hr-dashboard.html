@@ -1,0 +1,45 @@
+<section class="hrw-grid">
+  <div class="hrw-card">
+    <h2>Department distribution</h2>
+    {% if departments %}
+      <table class="hrw-table">
+        <tbody>
+        {% for row in departments %}
+          <tr><td>{{ row.label }}</td><td class="num">{{ row.count }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}<p class="hrw-empty">No active contracts yet.</p>{% endif %}
+  </div>
+
+  <div class="hrw-card">
+    <h2>On leave today</h2>
+    {% if on_leave %}
+      <table class="hrw-table">
+        <tbody>
+        {% for request_row in on_leave %}
+          <tr>
+            <td>{{ request_row.user.get_full_name|default:request_row.user.username }}</td>
+            <td>{{ request_row.get_leave_type_display }}</td>
+            <td class="num">{{ request_row.start_date|date:"d M" }} – {{ request_row.end_date|date:"d M" }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}<p class="hrw-empty">Everyone is available today.</p>{% endif %}
+  </div>
+</section>
+
+<section class="hrw-card">
+  <h2>Newest staff records</h2>
+  {% if recent_staff %}
+  <table class="hrw-table">
+    <thead><tr><th>Name</th><th>Role</th><th>Payroll no.</th><th>Added</th></tr></thead>
+    <tbody>
+    {% for member in recent_staff %}
+      <tr><td>{{ member.name }}</td><td>{{ member.get_role_display }}</td><td>{{ member.payroll_number|default:"—" }}</td><td>{{ member.created_at|date:"d M Y" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="hrw-empty">No staff records yet.</p>{% endif %}
+</section>

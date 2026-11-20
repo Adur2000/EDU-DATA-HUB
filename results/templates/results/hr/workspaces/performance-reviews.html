@@ -1,0 +1,36 @@
+<section class="hrw-card">
+  <h2>Latest reviews</h2>
+  {% if rows %}
+  <div style="overflow:auto">
+    <table class="hrw-table">
+      <thead><tr><th>Employee</th><th>Period</th><th>Overall</th><th>Reviewed by</th><th>Date</th><th>Acknowledgement</th></tr></thead>
+      <tbody>
+      {% for review in rows %}
+        <tr>
+          <td>{{ review.staff.name }}</td>
+          <td>{{ review.review_period }}</td>
+          <td>{{ review.get_overall_rating_display|default:review.overall_rating }}</td>
+          <td>{{ review.reviewed_by.get_full_name|default:"—" }}</td>
+          <td>{{ review.review_date|date:"d M Y" }}</td>
+          <td>{% if review.staff_acknowledged %}<span class="hrw-pill ok">Acknowledged</span>{% else %}<span class="hrw-pill wait">Pending</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="hrw-empty">No performance reviews recorded yet.</p>{% endif %}
+  <div class="hrw-toolbar" style="margin-top:12px">
+    <a class="hrw-btn" href="{% url 'hr_performance_reviews' %}">Open review workspace</a>
+  </div>
+</section>
+
+{% if ratings %}
+<section class="hrw-card">
+  <h2>Rating mix</h2>
+  <table class="hrw-table">
+    <tbody>
+    {% for row in ratings %}<tr><td>{{ row.label }}</td><td class="num">{{ row.count }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
