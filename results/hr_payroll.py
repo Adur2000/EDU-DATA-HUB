@@ -504,13 +504,27 @@ def payslip_context(record, request=None, pdf_mode=False):
     contract = _contract_for(record)
     earnings, deductions = payslip_lines(record)
 
-    logo_url = getattr(settings, "STATIC_URL", "/static/") + "images/EduData Hub logo design.png"
-    if pdf_mode:
-        logo_src = os.path.join(
-            settings.BASE_DIR, "results", "static", "images",
-            "EduData Hub logo design.png")
-    else:
-        logo_src = logo_url
+    # The payslip belongs to the school, so it carries the school's own logo
+    # and contact details — never the platform's control-tower branding.
+    school = record.school
+    logo_src = ""
+    if school.logo:
+        try:
+            if pdf_mode:
+                path = school.logo.path
+                if os.path.exists(path):
+                    logo_src = path
+            elif school.logo.storage.exists(school.logo.name):
+                with school.logo.open("rb") as handle:
+                    payload = handle.read()
+                suffix = os.path.splitext(school.logo.name)[1].lower()
+                mime = "image/png" if suffix == ".png" else "image/jpeg"
+                logo_src = (
+                    f"data:{mime};base64,"
+                    + base64.b64encode(payload).decode()
+                )
+        except (ValueError, OSError):
+            logo_src = ""
 
     photo_src = ""
     if staff is not None and staff.photo:
@@ -560,6 +574,10 @@ def payslip_context(record, request=None, pdf_mode=False):
         "employee_initial": _initial(
             (staff.name if staff else "")
             or record.user.get_full_name() or record.user.username),
+        "school_name": school.name,
+        "school_address": (school.address or "").strip(),
+        "school_phone": (school.phone or "").strip(),
+        "school_email": (school.email or "").strip(),
         "job_title": getattr(contract, "job_title", "") or (
             staff.get_role_display() if staff else ""),
         "department": getattr(contract, "department", "") or "—",

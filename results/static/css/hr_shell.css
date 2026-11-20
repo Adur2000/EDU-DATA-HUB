@@ -327,16 +327,16 @@
 .hr-kpi-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 9px;
+    margin-bottom: 12px;
 }
 
 .hr-kpi-card {
     position: relative;
     overflow: hidden;
-    padding: 14px 15px 13px;
+    padding: 9px 11px 10px;
     border: 1px solid var(--hr-line);
-    border-radius: 14px;
+    border-radius: 10px;
     background: var(--hr-card);
     box-shadow: 0 4px 14px rgba(15, 42, 58, .035);
 }
@@ -358,37 +358,37 @@
 }
 
 .hr-kpi-icon {
-    width: 31px;
-    height: 31px;
+    width: 24px;
+    height: 24px;
     display: grid;
     place-items: center;
-    border-radius: 9px;
+    border-radius: 7px;
     background: var(--kpi-bg, var(--hr-teal-soft));
     color: var(--kpi-accent, var(--hr-teal));
-    font-size: 14px;
+    font-size: 11px;
     font-weight: 800;
 }
 
 .hr-kpi-hint {
     color: #91a0af;
-    font-size: 9.5px;
+    font-size: 8.5px;
     font-weight: 700;
     text-align: right;
 }
 
 .hr-kpi-value {
-    margin-top: 11px;
+    margin-top: 7px;
     color: var(--hr-ink);
-    font-size: clamp(17px, 1.5vw, 21px);
+    font-size: clamp(15px, 1.15vw, 18px);
     font-weight: 900;
-    letter-spacing: -.025em;
+    letter-spacing: -.02em;
     line-height: 1.1;
 }
 
 .hr-kpi-label {
-    margin-top: 4px;
+    margin-top: 2px;
     color: #6a7c8d;
-    font-size: 9.5px;
+    font-size: 8.5px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: .065em;

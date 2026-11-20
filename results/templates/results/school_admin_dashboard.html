@@ -84,7 +84,7 @@
       {% else %}
       <li class="locked-module" title="{{ tuition_entitlement.reason|default:'Not included in your current plan.' }}"><a href="{% url 'tuition_access_denied' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-receipt"/></svg><span class="nav-label">Tuition Management</span> <span class="lock-ic">🔒</span></a></li>
       {% endif %}
-      {% if sidebar_perms.hr %}<li><a href="{% url 'payroll_runs' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-cash"/></svg><span class="nav-label">Payroll &amp; HR</span></a></li>{% endif %}
+      {% if sidebar_perms.hr %}<li><a href="{% url 'hr_workspace' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-cash"/></svg><span class="nav-label">Payroll &amp; HR</span></a></li>{% endif %}
       {% if sidebar_perms.accounts %}<li><a href="{% url 'account_management' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-lock"/></svg><span class="nav-label">Account Management</span></a></li>{% endif %}
       {# Assets + ERP are one module: one entry when either grant is held, one locked entry otherwise. #}
       {% if sidebar_perms.erp or sidebar_perms.assets %}<li><a href="{% url 'module_erp:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="nav-label">ERP &amp; Operations</span></a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-factory"/></svg><span class="nav-label">ERP &amp; Operations</span> <span class="lock-ic">🔒</span></a></li>{% endif %}

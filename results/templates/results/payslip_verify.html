@@ -27,7 +27,7 @@
 <div class="v-wrap">
   <div class="v-head">
     <h1>Payslip verification</h1>
-    <p>EduData Hub Payroll System</p>
+    <p>{% if summary %}{{ summary.school.name }} payroll{% else %}School payroll verification{% endif %}</p>
   </div>
   <div class="v-body">
     {% if summary %}

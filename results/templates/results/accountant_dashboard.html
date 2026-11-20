@@ -271,7 +271,7 @@ td.left{text-align:left;}
         {% if tab_flags.invoices %}<a class="qa" href="{% url 'generate_invoice' %}"><span class="ic">🧾</span>Generate Invoice</a>{% endif %}
         {% if tab_flags.expenses %}<a class="qa" href="#expenses" onclick="jumpTab('expenses')"><span class="ic">💸</span>Add Expense</a>{% endif %}
         {% if tab_flags.budgets %}<a class="qa" href="#budgets" onclick="jumpTab('budgets')"><span class="ic">📋</span>Budgets</a>{% endif %}
-        {% if tab_flags.payroll %}<a class="qa" href="{% url 'hr_dashboard' %}"><span class="ic">🧑‍💼</span>Payroll</a>{% endif %}
+        {% if tab_flags.payroll %}<a class="qa" href="{% url 'hr_workspace' %}"><span class="ic">🧑‍💼</span>Payroll</a>{% endif %}
         {% if tab_flags.reports %}<a class="qa" href="#reports" onclick="jumpTab('reports')"><span class="ic">📑</span>Reports</a>{% endif %}
       </div>
     </div>

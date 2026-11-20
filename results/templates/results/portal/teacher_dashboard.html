@@ -205,7 +205,7 @@
     {% if sidebar_perms.accommodation %}<a class="tb-q" href="{% url 'module_accommodation:bed_allocations' %}"><span class="i">{% nav_icon "bed" %}</span><span>Accommodation</span></a>{% endif %}
     {% if sidebar_perms.health %}<a class="tb-q" href="{% url 'module_health:dashboard' %}"><span class="i">{% nav_icon "heart" %}</span><span>Health &amp; Medical</span></a>{% endif %}
     {% if sidebar_perms.accountant %}<a class="tb-q" href="{% url 'accountant_dashboard' %}"><span class="i">{% nav_icon "wallet" %}</span><span>Accountant Dashboard</span></a>{% endif %}
-    {% if sidebar_perms.hr %}<a class="tb-q" href="{% url 'payroll_runs' %}"><span class="i">{% nav_icon "briefcase" %}</span><span>HR &amp; Payroll</span></a>{% endif %}
+    {% if sidebar_perms.hr %}<a class="tb-q" href="{% url 'hr_workspace' %}"><span class="i">{% nav_icon "briefcase" %}</span><span>HR &amp; Payroll</span></a>{% endif %}
     {% if sidebar_perms.transport %}<a class="tb-q" href="{% url 'module_transport:dashboard' %}"><span class="i">{% nav_icon "bus" %}</span><span>Transport &amp; Fleet</span></a>{% endif %}
     {% if sidebar_perms.erp or sidebar_perms.assets %}<a class="tb-q" href="{% url 'module_erp:dashboard' %}"><span class="i">{% nav_icon "factory" %}</span><span>ERP &amp; Operations</span></a>{% endif %}
     {% if sidebar_perms.upload or sidebar_perms.results or sidebar_perms.exams %}<a class="tb-q" href="{% url 'academic_hub' %}"><span class="i">{% nav_icon "book" %}</span><span>Academic Hub</span></a>{% endif %}
