@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block body_class %} school-theme{% endblock %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
+{% block content %}
+<div class="hr-layout">
+{% include "results/hr_includes/sub_sidebar.html" with active="biometric" %}
+
+<main class="hr-main">
+<div class="hr-page">
+
+    <div class="hr-page-head">
+        <div>
+            <div class="hr-eyebrow">Attendance intelligence</div>
+            <h1>Biometric Attendance</h1>
+            <p>
+                {{ school.name }} · Check-ins, portal logins/logouts and approved
+                off-duty days for every teacher and staff member, in one place.
+            </p>
+        </div>
+        <div class="hr-page-actions">
+            <span class="hr-date-chip">◷ {{ range_label }}</span>
+            <a href="{% url 'hr_biometric_pdf' %}{% if querystring %}?{{ querystring }}{% endif %}" class="hr-btn primary">⇩ Export PDF</a>
+            <a href="{% url 'hr_dashboard' %}#biometric" class="hr-btn">Import scans</a>
+            <a href="{% url 'hr_dashboard' %}" class="hr-btn">HR dashboard</a>
+        </div>
+    </div>
+
+    <form method="get" class="hr-panel" style="margin-bottom:12px;">
+        <div class="hr-panel-body">
+            <div class="hr-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">
+                <div class="hr-field">
+                    <label for="f-from">From</label>
+                    <input type="date" id="f-from" name="from" value="{{ filters.start|date:'Y-m-d' }}">
+                </div>
+                <div class="hr-field">
+                    <label for="f-to">To</label>
+                    <input type="date" id="f-to" name="to" value="{{ filters.end|date:'Y-m-d' }}">
+                </div>
+                <div class="hr-field">
+                    <label for="f-q">Name</label>
+                    <input type="search" id="f-q" name="q" value="{{ filters.q }}" placeholder="Teacher or staff name">
+                </div>
+                <div class="hr-field">
+                    <label for="f-payroll">Payroll number</label>
+                    <input type="search" id="f-payroll" name="payroll" value="{{ filters.payroll }}" placeholder="e.g. EDH-00123">
+                </div>
+                <div class="hr-field">
+                    <label for="f-dept">Department</label>
+                    <select id="f-dept" name="department">
+                        <option value="">All departments</option>
+                        {% for dept in departments %}
+                        <option value="{{ dept }}" {% if filters.department == dept %}selected{% endif %}>{{ dept }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="hr-field">
+                    <label for="f-id">ID number</label>
+                    <input type="search" id="f-id" name="id_number" value="{{ filters.id_number }}" placeholder="National ID">
+                </div>
+                <div class="hr-field">
+                    <label for="f-kind">Person</label>
+                    <select id="f-kind" name="kind">
+                        <option value="all" {% if filters.kind == "all" %}selected{% endif %}>Teachers and staff</option>
+                        <option value="teacher" {% if filters.kind == "teacher" %}selected{% endif %}>Teachers only</option>
+                        <option value="staff" {% if filters.kind == "staff" %}selected{% endif %}>Staff only</option>
+                    </select>
+                </div>
+                <div class="hr-field" style="display:flex;gap:8px;">
+                    <button type="submit" class="hr-btn primary">Apply filters</button>
+                    <a href="{% url 'hr_biometric' %}" class="hr-btn">Reset</a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div class="hr-kpi-grid five">
+        <div class="hr-kpi-card teal">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">◎</span><span class="hr-kpi-hint">{{ kind_counts.teachers }} teachers</span></div>
+            <div class="hr-kpi-value">{{ people_count }}</div>
+            <div class="hr-kpi-label">People in scope</div>
+        </div>
+        <div class="hr-kpi-card blue">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">✓</span><span class="hr-kpi-hint">Today</span></div>
+            <div class="hr-kpi-value">{{ present_today }}</div>
+            <div class="hr-kpi-label">Present today</div>
+        </div>
+        <div class="hr-kpi-card amber">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">◷</span><span class="hr-kpi-hint">Approved leave</span></div>
+            <div class="hr-kpi-value">{{ on_leave_today }}</div>
+            <div class="hr-kpi-label">Off duty today</div>
+        </div>
+        <div class="hr-kpi-card violet">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">▤</span><span class="hr-kpi-hint">In range</span></div>
+            <div class="hr-kpi-value">{{ events|length }}</div>
+            <div class="hr-kpi-label">Attendance events</div>
+        </div>
+        <div class="hr-kpi-card ink">
+            <div class="hr-kpi-top"><span class="hr-kpi-icon">≡</span><span class="hr-kpi-hint">{{ kind_counts.staff }} staff</span></div>
+            <div class="hr-kpi-value">{% if has_scans %}Live{% else %}Portal{% endif %}</div>
+            <div class="hr-kpi-label">Sources connected</div>
+        </div>
+    </div>
+
+    <section class="hr-panel" style="margin-bottom:12px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot"></span> Attendance history</div>
+                <div class="hr-panel-sub">Events per day · {{ range_label }}</div>
+            </div>
+            <a class="hr-panel-link" href="{% url 'hr_biometric_pdf' %}{% if querystring %}?{{ querystring }}{% endif %}">Download PDF →</a>
+        </div>
+        <div class="hr-panel-body">
+            <div style="display:flex;align-items:flex-end;gap:6px;height:120px;">
+                {% for day in trend %}
+                <div style="flex:1;text-align:center;">
+                    <div title="{{ day.count }} event(s)"
+                         style="height:{{ day.width }}px;min-height:4px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#14b8a6,#0f766e);"></div>
+                    <div style="font-size:9.5px;color:#7e96a1;margin-top:4px;">{{ day.date|date:"d/m" }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="hr-panel-sub" style="margin:10px 0 0;">
+                {% if has_scans %}Biometric scans imported for this school.{% else %}No biometric scans in this range — attendance is coming from portal logins and approved leave.{% endif %}
+                {% if not has_portal %} No portal login records in this range either.{% endif %}
+            </p>
+        </div>
+    </section>
+
+    <section class="hr-panel" style="margin-bottom:12px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Person summary</div>
+                <div class="hr-panel-sub">{{ rows|length }} people matched the filters</div>
+            </div>
+            <span class="hr-badge grey">{{ rows|length }} record{{ rows|length|pluralize }}</span>
+        </div>
+        {% if rows %}
+        <div class="hr-table-wrap">
+            <table class="hr-table">
+                <thead><tr>
+                    <th>Name</th><th>Payroll no.</th><th>ID number</th><th>Department</th>
+                    <th>Type</th><th class="num">Days present</th><th class="num">Off duty</th>
+                    <th class="num">First in</th><th class="num">Last out</th><th class="num">Events</th>
+                </tr></thead>
+                <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td class="strong">{{ row.name }}</td>
+                        <td>{{ row.payroll }}</td>
+                        <td>{{ row.id_number }}</td>
+                        <td>{{ row.department }}</td>
+                        <td>{% if row.kind == "Teacher" %}<span class="hr-badge green">Teacher</span>{% else %}<span class="hr-badge grey">Staff</span>{% endif %}</td>
+                        <td class="num">{{ row.days_present }}</td>
+                        <td class="num">{{ row.off_duty }}</td>
+                        <td class="num">{{ row.first_seen|date:"H:i"|default:"—" }}</td>
+                        <td class="num">{{ row.last_seen|date:"H:i"|default:"—" }}</td>
+                        <td class="num">{{ row.events }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="hr-empty" style="padding:30px 16px;">
+            <strong>No attendance matches these filters</strong>
+            Widen the dates or clear the payroll/department filters.
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="hr-panel">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#be123c;box-shadow:0 0 0 4px #fff1f2;"></span> Daily attendance log</div>
+                <div class="hr-panel-sub">Newest first · showing up to {{ event_limit }} of {{ events|length }} events</div>
+            </div>
+        </div>
+        {% if events %}
+        <div class="hr-table-wrap">
+            <table class="hr-table">
+                <thead><tr>
+                    <th>Date</th><th>Time</th><th>Name</th><th>Type</th><th>Payroll no.</th>
+                    <th>Department</th><th>Source</th><th>Action</th><th>Device / note</th>
+                </tr></thead>
+                <tbody>
+                {% for row in events|slice:":400" %}
+                    <tr>
+                        <td>{{ row.date|date:"d M Y" }}</td>
+                        <td>{{ row.time|date:"H:i" }}</td>
+                        <td class="strong">{{ row.name }}</td>
+                        <td>{{ row.kind }}</td>
+                        <td>{{ row.payroll }}</td>
+                        <td>{{ row.department }}</td>
+                        <td>{{ row.source }}</td>
+                        <td>
+                            {% if row.action == "Check-in" or row.action == "Login" %}<span class="hr-badge green">{{ row.action }}</span>
+                            {% elif row.action == "Check-out" or row.action == "Logout" %}<span class="hr-badge amber">{{ row.action }}</span>
+                            {% else %}<span class="hr-badge grey">{{ row.action }}</span>{% endif %}
+                        </td>
+                        <td>{{ row.device }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="hr-empty" style="padding:30px 16px;">
+            <strong>Nothing recorded in this period</strong>
+            Import a biometric CSV or ask staff to use the portal login to start the record.
+        </div>
+        {% endif %}
+    </section>
+</div>
+</main>
+</div>
+{% endblock %}

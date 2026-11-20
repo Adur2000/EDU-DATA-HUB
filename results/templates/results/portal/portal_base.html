@@ -1,5 +1,5 @@
 {# Shared authenticated portal layout: Teacher / Parent / Student #}
-{% load static portal_icons %}
+{% load static portal_icons custom_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -275,7 +275,7 @@
                 </a>
                 <div class="p-user">
                     {% if request.user.image %}
-                        <img src="{{ request.user.image.url }}" alt="">
+                        <img src="{{ request.user.image|data_uri }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
                     {% else %}
                         <span class="p-avatar">{{ request.user.first_name|default:request.user.username|first|upper }}</span>
                     {% endif %}

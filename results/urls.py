@@ -25,6 +25,7 @@ from .finance_hub import finance as finance_hub
 from . import portal_views
 from . import hr_feedback_views
 from . import hr_workspaces
+from . import hr_biometric
 from . import password_reset_views
 from . import password_policy
 from . import portal_modules
@@ -547,7 +548,9 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("hr/advances/add/",                     views.salary_advance_add,   name="salary_advance_add"),
     path("hr/advances/<int:pk>/decide/",         views.salary_advance_decide, name="salary_advance_decide"),
     path("hr/departments/add/",                  views.department_add,       name="department_add"),
-    path("hr/departments/<int:pk>/delete/",      views.department_delete,    name="department_delete"),    path("hr/biometric/import/",                 views.biometric_import,          name="biometric_import"),
+    path("hr/departments/<int:pk>/delete/",      views.department_delete,    name="department_delete"),    path("hr/biometric/",                        hr_biometric.biometric_dashboard, name="hr_biometric"),
+    path("hr/biometric/pdf/",                    hr_biometric.biometric_pdf,       name="hr_biometric_pdf"),
+    path("hr/biometric/import/",                 views.biometric_import,          name="biometric_import"),
 
     # ── MODULE 1c: SUGGESTIONS & FEEDBACK (teacher/parent → HR inbox) ───
     path("hr/feedback/",                 hr_feedback_views.hr_feedback_inbox,

@@ -5,6 +5,37 @@ register = template.Library()
 
 
 @register.filter
+def data_uri(filefield):
+    """Inline an ImageField as a data URI so it always renders.
+
+    Uploaded avatars and logos live under MEDIA_ROOT, which is not served on
+    every deployment (protected media answers 404 outside DEBUG). Inlining
+    the bytes keeps the header, tables and PDFs showing the real picture
+    instead of a broken-image icon.
+    """
+    import base64
+    import os
+
+    if not filefield:
+        return ""
+    try:
+        if not filefield.storage.exists(filefield.name):
+            return ""
+        with filefield.open("rb") as handle:
+            payload = handle.read()
+    except (ValueError, OSError, AttributeError):
+        return ""
+    suffix = os.path.splitext(filefield.name)[1].lower()
+    mime = {
+        ".png": "image/png",
+        ".gif": "image/gif",
+        ".webp": "image/webp",
+        ".svg": "image/svg+xml",
+    }.get(suffix, "image/jpeg")
+    return f"data:{mime};base64," + base64.b64encode(payload).decode()
+
+
+@register.filter
 def get_item(dictionary, key):
     """Safely get a value from a dictionary by key."""
     if isinstance(dictionary, dict):

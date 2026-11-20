@@ -30,6 +30,7 @@ HR_PAGES = (
     "payroll_reports",
     "hr_feedback_inbox",
     "hr_feedback_settings",
+    "hr_biometric",
 )
 
 
@@ -54,7 +55,9 @@ class AppShellThemeTests(TestCase):
             self.assertEqual(resp.status_code, 200, name)
             body = resp.content.decode()
             self.assertIn("css/app_shell_theme.css?v=20261114", body, name)
-            self.assertIn('class="app-shell"', body, name)
+            # The shell may carry extra classes (e.g. the shared school theme),
+            # so match the base class rather than the whole attribute.
+            self.assertIn('class="app-shell', body, name)
 
     def test_analytics_preview_stretches_to_fill_the_builder(self):
         css = (Path(settings.BASE_DIR) / "results" / "static" / "css"

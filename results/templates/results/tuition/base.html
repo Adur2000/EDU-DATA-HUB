@@ -1,4 +1,4 @@
-{% load static %}
+{% load static custom_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -669,7 +669,7 @@
       <div class="tr-user" id="trUser" role="button" tabindex="0" aria-haspopup="true"
            aria-expanded="false" title="Profile menu">
         {% if request.user.image %}
-          <img src="{{ request.user.image.url }}" alt="">
+          <img src="{{ request.user.image|data_uri }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
         {% else %}
           <div class="tr-avatar-ph">{{ request.user.username|first|upper }}</div>
         {% endif %}
@@ -684,7 +684,7 @@
         <div class="tr-menu" id="trUserMenu">
           <div class="tr-menu-head">
             {% if request.user.image %}
-              <img src="{{ request.user.image.url }}" alt="">
+              <img src="{{ request.user.image|data_uri }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
             {% else %}
               <div class="tr-avatar-ph">{{ request.user.username|first|upper }}</div>
             {% endif %}

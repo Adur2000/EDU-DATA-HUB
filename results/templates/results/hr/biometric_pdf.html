@@ -1,0 +1,124 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attendance — {{ school.name }} — {{ range_label }}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  body { font-family: Helvetica, Arial, sans-serif; color: #12303a; font-size: 8.5pt; }
+  .head { border-bottom: 3px solid #123a5a; padding-bottom: 6px; margin-bottom: 10px; }
+  .head table { width: 100%; border-collapse: collapse; }
+  .head td { vertical-align: bottom; padding: 0; }
+  .school { font-size: 15pt; font-weight: bold; color: #123a5a; }
+  .tag { font-size: 8pt; color: #16794f; }
+  .title { font-size: 12pt; font-weight: bold; color: #123a5a; text-align: right; }
+  .period { font-size: 8.5pt; color: #5b6b7b; text-align: right; }
+  .filters { font-size: 7.5pt; color: #5b6b7b; margin: 4px 0 10px; }
+  .cards { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin-bottom: 10px; }
+  .cards td { border: 1px solid #cfdae4; background-color: #f4f8fa; padding: 6px 9px; width: 20%; }
+  .card-label { font-size: 7pt; text-transform: uppercase; color: #5b6b7b; letter-spacing: .05em; }
+  .card-value { font-size: 13pt; font-weight: bold; color: #123a5a; }
+  h2 { font-size: 9.5pt; color: #123a5a; margin: 12px 0 4px; }
+  table.data { width: 100%; border-collapse: collapse; }
+  table.data th { background-color: #123a5a; color: #fff; text-align: left; padding: 4px 5px; font-size: 7.5pt; }
+  table.data td { padding: 3px 5px; border-bottom: 1px solid #dfe7ee; font-size: 7.5pt; }
+  table.data tr:nth-child(even) td { background-color: #f7fafc; }
+  .num { text-align: right; }
+  .foot { margin-top: 10px; border-top: 1px solid #cfdae4; padding-top: 5px; font-size: 7pt; color: #7e96a1; }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <table>
+    <tr>
+      <td>
+        <div class="school">{{ school.name }}</div>
+        <div class="tag">Biometric &amp; Portal Attendance</div>
+      </td>
+      <td>
+        <div class="title">Attendance Report</div>
+        <div class="period">{{ range_label }}</div>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<div class="filters">
+  Filters —
+  Dates: {{ filters.start|date:"d M Y" }} to {{ filters.end|date:"d M Y" }}
+  · Name: {{ filters.q|default:"any" }}
+  · Payroll no: {{ filters.payroll|default:"any" }}
+  · Department: {{ filters.department|default:"all" }}
+  · ID number: {{ filters.id_number|default:"any" }}
+  · Person: {{ filters.kind }}
+</div>
+
+<table class="cards">
+  <tr>
+    <td><div class="card-label">People in scope</div><div class="card-value">{{ people_count }}</div></td>
+    <td><div class="card-label">Present today</div><div class="card-value">{{ present_today }}</div></td>
+    <td><div class="card-label">Off duty today</div><div class="card-value">{{ on_leave_today }}</div></td>
+    <td><div class="card-label">Events in range</div><div class="card-value">{{ events|length }}</div></td>
+    <td><div class="card-label">Teachers / Staff</div><div class="card-value">{{ kind_counts.teachers }} / {{ kind_counts.staff }}</div></td>
+  </tr>
+</table>
+
+<h2>Person summary</h2>
+<table class="data">
+  <thead><tr>
+    <th>Name</th><th>Payroll no.</th><th>ID number</th><th>Department</th><th>Type</th>
+    <th class="num">Days present</th><th class="num">Off duty</th><th class="num">First in</th>
+    <th class="num">Last out</th><th class="num">Events</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.name }}</td>
+      <td>{{ row.payroll }}</td>
+      <td>{{ row.id_number }}</td>
+      <td>{{ row.department }}</td>
+      <td>{{ row.kind }}</td>
+      <td class="num">{{ row.days_present }}</td>
+      <td class="num">{{ row.off_duty }}</td>
+      <td class="num">{{ row.first_seen|date:"H:i"|default:"—" }}</td>
+      <td class="num">{{ row.last_seen|date:"H:i"|default:"—" }}</td>
+      <td class="num">{{ row.events }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="10">No attendance matches these filters.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Daily attendance log</h2>
+<table class="data">
+  <thead><tr>
+    <th>Date</th><th>Time</th><th>Name</th><th>Type</th><th>Payroll no.</th>
+    <th>Department</th><th>Source</th><th>Action</th><th>Device / note</th>
+  </tr></thead>
+  <tbody>
+  {% for row in events|slice:":1200" %}
+    <tr>
+      <td>{{ row.date|date:"d M Y" }}</td>
+      <td>{{ row.time|date:"H:i" }}</td>
+      <td>{{ row.name }}</td>
+      <td>{{ row.kind }}</td>
+      <td>{{ row.payroll }}</td>
+      <td>{{ row.department }}</td>
+      <td>{{ row.source }}</td>
+      <td>{{ row.action }}</td>
+      <td>{{ row.device }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="9">No attendance events in this period.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="foot">
+  Generated {{ generated_on|date:"d M Y H:i" }} by {{ school.name }} HR &amp; Payroll · EduData Hub.
+  Figures are limited to the filters printed above.
+</div>
+</body>
+</html>

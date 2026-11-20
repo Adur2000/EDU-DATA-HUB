@@ -149,3 +149,39 @@ body.school-theme {
     --sidebar-accent: #0F766E;
     --brand-grad: linear-gradient(135deg, #0B3A4A, #0F766E);
 }
+
+/* ============================================================================
+   Compact metric cards
+   ----------------------------------------------------------------------------
+   One smaller card geometry for every school-admin surface (dashboard,
+   accountant, HR, tuition and the module dashboards) so a screen shows more
+   data while keeping the shared card language.
+   ========================================================================== */
+body.school-theme .kpi,
+body.school-theme .kpi-card,
+body.school-theme .ana-stat,
+body.school-theme .chart-card,
+body.school-theme .table-card,
+body.school-theme .stat-card,
+body.school-theme .metric-card,
+body.school-theme .section-card {
+    border-radius: 10px;
+}
+
+body.school-theme .kpi { padding: 10px 12px; }
+body.school-theme .kpi .n { font-size: 15pt; }
+body.school-theme .kpi .ic { font-size: 13pt; }
+body.school-theme .kpi .l { font-size: 8pt; }
+body.school-theme .kpi-strip { gap: 10px; margin-bottom: 14px; }
+
+body.school-theme .ana-stat { padding: 8px 10px; gap: 8px; }
+body.school-theme .ana-stat-ic {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+    border-radius: 8px;
+}
+body.school-theme .ana-stat-body strong { font-size: 14px; }
+body.school-theme .ana-stat-body p { font-size: 11px; }
+body.school-theme .ana-card-title,
+body.school-theme .ana-card-title-lg { font-size: 13.5px; margin-bottom: 9px; }
