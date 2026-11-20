@@ -139,6 +139,18 @@ case "${1:-status}" in
         sleep 0.5
       done
       pkill -P "$pid" 2>/dev/null
+      # The server is a grandchild (bash -c -> python). An orphaned one keeps
+      # the SQLite database open in WAL mode, and rolling that journal back
+      # later silently discarded committed writes (a changed password came
+      # back). Take the whole tree down, and anything still holding our port
+      # that runs from this checkout.
+      for child in $(pgrep -P "$pid" 2>/dev/null); do
+        pkill -P "$child" 2>/dev/null
+      done
+      port_pid=$(ss -ltnp 2>/dev/null | grep ":$PORT " | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2)
+      if [ -n "${port_pid:-}" ] && [ "$(readlink -f "/proc/$port_pid/cwd" 2>/dev/null)" = "$ROOT" ]; then
+        kill "$port_pid" 2>/dev/null
+      fi
       rm -f "$PID_FILE"
       echo "Preview supervisor stopped"
     else

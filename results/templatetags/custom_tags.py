@@ -55,11 +55,15 @@ def user_avatar(user):
 @register.filter
 def user_avatar_url(user):
     """Cacheable URL for the user's picture, or "" when there is none."""
-    from results.avatars import avatar_field
+    from results.avatars import avatar_field, avatar_version
     if not user or not avatar_field(user):
         return ""
     from django.urls import reverse
-    return reverse("my_avatar")
+    # The version changes with the file: browsers can cache the picture hard,
+    # and a new upload (or a different signed-in account) gets a new URL.
+    version = avatar_version(user)
+    url = reverse("my_avatar")
+    return f"{url}?v={version}" if version else url
 
 
 @register.filter

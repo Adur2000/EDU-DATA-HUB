@@ -1,7 +1,7 @@
 
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, HttpResponse, HttpResponseForbidden
-from django.http import Http404, JsonResponse
+from django.http import Http404, JsonResponse, HttpResponseNotModified
 from .importers import IMPORT_FORMATS, import_workbook, make_template
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import NoReverseMatch, reverse
@@ -10909,14 +10909,22 @@ def my_avatar(request):
     120 KB photo used to add ~160 KB to every single response because base64
     is incompressible, and the browser now downloads it once and reuses it.
     """
-    from .avatars import avatar_bytes
-    found = avatar_bytes(request.user)
+    from .avatars import avatar_thumbnail, avatar_version
+    found = avatar_thumbnail(request.user)
     if not found:
         raise Http404("No profile picture")
     payload, mime = found
-    response = HttpResponse(payload, content_type=mime)
-    response["Cache-Control"] = "private, max-age=3600"
-    response["Content-Length"] = str(len(payload))
+    etag = '"%s"' % (avatar_version(request.user) or "none")
+    # A versioned URL plus a validator means a repeat visit costs a 304 and a
+    # fresh upload is picked up immediately instead of after the old hour-long
+    # cache expired (which also served the previous account's photo here).
+    if request.headers.get("If-None-Match") == etag:
+        response = HttpResponseNotModified()
+    else:
+        response = HttpResponse(payload, content_type=mime)
+        response["Content-Length"] = str(len(payload))
+    response["ETag"] = etag
+    response["Cache-Control"] = "private, max-age=604800"
     return response
 
 
