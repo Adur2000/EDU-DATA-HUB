@@ -1087,7 +1087,24 @@ def update_scheme_status(request, pk):
                     "before this scheme is considered classroom-ready.",
                 )
     else:
-        messages.error(request, "That status change is not allowed.")
+        permissions = request.curriculum_permissions
+        role = (getattr(request.user, "role", "") or "").lower()
+        if (
+            status == "approved"
+            and scheme.teacher_id == request.user.id
+            and not (permissions["control"] or role == "admin")
+        ):
+            messages.error(
+                request,
+                "You cannot approve a scheme you authored. Ask a school admin "
+                "or another curriculum manager to review it.",
+            )
+        elif status == "rejected" and not request.POST.get("rejection_reason", "").strip():
+            messages.error(
+                request, "A rejection needs a reason so the teacher can correct it."
+            )
+        else:
+            messages.error(request, "That status change is not allowed.")
     return redirect("module_curriculum:scheme_detail", pk=pk)
 
 
@@ -1296,6 +1313,11 @@ def _transition_status(record, target, actor, can_manage, rejection_reason,
     rejection_reason = rejection_reason.strip()
     with transaction.atomic():
         current = type(record).objects.select_for_update().get(pk=record.pk)
+        # Re-selecting the status a record already has is a no-op, not an
+        # error — the workflow dropdown always offers "Return to draft" and
+        # "Submit for review", including while the record is already there.
+        if target == current.status:
+            return True
         owner_submit = (
             current.teacher_id == actor.id
             and current.status in {"draft", "rejected"}
@@ -1304,17 +1326,22 @@ def _transition_status(record, target, actor, can_manage, rejection_reason,
         manager_review = can_manage and (
             (current.status == "submitted" and target in {"approved", "rejected"})
             or (
-                current.status in {"submitted", "approved", "rejected"}
+                current.status in {"submitted", "approved", "rejected", "published"}
                 and target == "draft"
             )
         )
-        # Nobody signs off on their own work. Control Tower is the exception
-        # only because it is the sole reviewer of platform-wide content it
-        # authored itself — there is nobody else to approve it.
+        # School leadership is the school's sign-off authority, so a school
+        # admin may approve a scheme they authored — a small school has one
+        # admin, who also adopts and edits the scheme, and refusing that left
+        # it stuck at "submitted" with nobody able to approve it. Everyone
+        # else keeps the independence rule: a teacher, including a delegated
+        # teacher-manager, cannot sign off on their own work. Control Tower is
+        # likewise the only reviewer of platform-wide content it authored.
+        school_leader = (getattr(actor, "role", "") or "").lower() == "admin"
         self_approval = (
             target == "approved"
             and current.teacher_id == actor.id
-            and not can_control
+            and not (can_control or school_leader)
         )
         if (
             not (owner_submit or manager_review)

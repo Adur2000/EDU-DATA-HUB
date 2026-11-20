@@ -259,6 +259,76 @@ class CurriculumPermissionTests(TestCase):
         )
 
 
+class SchemeStatusWorkflowTests(CurriculumPermissionTests):
+    """A school's own approver must be able to move its scheme forward.
+
+    A school admin is often both the author and the reviewer of the scheme the
+    school adopted, so the reviewer check must accept them; a teacher without
+    management rights still cannot sign off on their own work.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.admin = User.objects.create_user(
+            username="scheme-admin", password="test-password", role="admin",
+            school=self.school,
+        )
+        self.admin_scheme = SchemeOfWork.objects.create(
+            school=self.school, teacher=self.admin,
+            academic_year=self.year, term=self.term, grade=self.grade,
+            subject=self.subject, title="Admin Owned Scheme",
+        )
+
+    def _post(self, target, reason=""):
+        return self.client.post(
+            reverse("module_curriculum:update_scheme_status", args=[self.admin_scheme.pk]),
+            {"status": target, "rejection_reason": reason}, follow=True,
+        )
+
+    @staticmethod
+    def _messages(response):
+        if response.context and "messages" in response.context:
+            return [str(message) for message in response.context["messages"]]
+        return []
+
+    def test_school_admin_can_submit_then_approve_their_own_scheme(self):
+        self.client.force_login(self.admin)
+        self._post("submitted")
+        self.admin_scheme.refresh_from_db()
+        self.assertEqual(self.admin_scheme.status, "submitted")
+        response = self._post("approved")
+        self.admin_scheme.refresh_from_db()
+        self.assertEqual(self.admin_scheme.status, "approved")
+        self.assertEqual(self.admin_scheme.approved_by_id, self.admin.pk)
+        self.assertNotIn("That status change is not allowed.", self._messages(response))
+
+    def test_return_to_draft_works_and_reselecting_it_is_not_an_error(self):
+        self.admin_scheme.status = "submitted"
+        self.admin_scheme.save(update_fields=["status"])
+        self.client.force_login(self.admin)
+        self._post("draft")
+        self.admin_scheme.refresh_from_db()
+        self.assertEqual(self.admin_scheme.status, "draft")
+        response = self._post("draft")
+        self.admin_scheme.refresh_from_db()
+        self.assertEqual(self.admin_scheme.status, "draft")
+        self.assertNotIn("That status change is not allowed.", self._messages(response))
+
+    def test_teacher_still_cannot_approve_their_own_scheme(self):
+        self.own_scheme.status = "submitted"
+        self.own_scheme.save(update_fields=["status"])
+        self.client.force_login(self.teacher_user)
+        response = self.client.post(
+            reverse("module_curriculum:update_scheme_status", args=[self.own_scheme.pk]),
+            {"status": "approved"}, follow=True,
+        )
+        self.own_scheme.refresh_from_db()
+        self.assertEqual(self.own_scheme.status, "submitted")
+        self.assertTrue(
+            any("cannot approve" in message for message in self._messages(response))
+        )
+
+
 class ControlTowerCentreTests(TestCase):
     """Control Tower centre tabs, human review gate, resources, adoption."""
 
@@ -1921,7 +1991,12 @@ class IntegrityHardeningTests(TestCase):
         self.assertEqual(self.own_scheme.status, "submitted")
         self.assertIsNone(self.own_scheme.approved_by)
 
-    def test_admin_author_cannot_approve_own_scheme(self):
+    def test_admin_author_may_approve_own_scheme(self):
+        """The school admin is the sign-off authority, even over own work.
+
+        A small school has one admin, who adopts and edits the scheme too; the
+        old rule left such a scheme permanently stuck at "submitted".
+        """
         scheme = SchemeOfWork.objects.create(
             school=self.school, teacher=self.admin,
             academic_year=self.year, term=self.term,
@@ -1934,7 +2009,8 @@ class IntegrityHardeningTests(TestCase):
         self.assertEqual(scheme.status, "submitted")
         self.client.post(url, {"status": "approved"})
         scheme.refresh_from_db()
-        self.assertEqual(scheme.status, "submitted")
+        self.assertEqual(scheme.status, "approved")
+        self.assertEqual(scheme.approved_by_id, self.admin.pk)
         # Return-to-draft on one's own work stays allowed (demotion only).
         self.client.post(url, {"status": "draft"})
         scheme.refresh_from_db()

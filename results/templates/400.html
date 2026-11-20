@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Bad request · EduData Hub</title>
+<style>
+  :root{--ink:#0f172a;--text:#334155;--muted:#64748b;--line:#e2e8f0;--accent:#0f766e}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;
+       background:radial-gradient(900px 380px at 85% -12%,rgba(15,118,110,.07),transparent 62%),#f3f6fa;
+       color:var(--text);font:14px/1.55 Inter,"Segoe UI",system-ui,-apple-system,sans-serif}
+  .card{max-width:620px;width:100%;background:#fff;border:1px solid var(--line);border-radius:14px;
+        padding:28px 30px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px rgba(15,23,42,.06)}
+  .code{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+  h1{margin:6px 0 8px;font-size:22px;color:var(--ink);letter-spacing:-.02em}
+  p{margin:0 0 10px;color:var(--text)}
+  ul{margin:0 0 18px;padding-left:18px;color:var(--muted);font-size:13px}
+  li{margin:3px 0}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  a.btn{display:inline-block;text-decoration:none;border-radius:9px;padding:9px 15px;font-weight:700;font-size:13px;
+        border:1px solid #d7e0ea;background:#fff;color:#334155}
+  a.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  a.btn:hover{opacity:.92}
+  .hint{margin-top:16px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="code">Error 400 · Bad request</div>
+    <h1>That request could not be accepted</h1>
+    <p>The server refused this request, so nothing was changed. This is almost always one of:</p>
+    <ul>
+      <li>the link points at a host name or domain this deployment does not serve;</li>
+      <li>the link was cut short, or an old bookmark/form was resubmitted;</li>
+      <li>the page stayed open long enough for its security token to expire.</li>
+    </ul>
+    <div class="actions">
+      <a class="btn primary" href="/dashboard/">Back to my dashboard</a>
+      <a class="btn" href="/">Home page</a>
+    </div>
+    <p class="hint">If this keeps happening on preview links, restart the preview server
+      (<code>bash scripts/dev_preview.sh ensure</code>) and open the address it prints.</p>
+  </main>
+</body>
+</html>

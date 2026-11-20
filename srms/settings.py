@@ -54,6 +54,11 @@ if os.environ.get('RAILWAY_ENVIRONMENT') or os.environ.get('RAILWAY_PROJECT_ID')
     ALLOWED_HOSTS.append('healthcheck.railway.app')
 if DEBUG:
     ALLOWED_HOSTS.append('*')  # local / preview development only
+# With no host configuration at all Django rejects every request with a blank
+# "Bad Request (400)" page. Keep a working loopback default instead of that
+# dead end; production always supplies DJANGO_ALLOWED_HOSTS explicitly.
+if not ALLOWED_HOSTS:
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]']
 ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS))
 
 # Final production domain used for canonical URLs, Open Graph tags and the

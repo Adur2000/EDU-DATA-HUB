@@ -45,13 +45,43 @@ ensure_deps() {
   "$PYTHON" -m pip install -q -r "$ROOT/requirements.txt" waitress >>"$LOG" 2>&1
 }
 
+healthy() {
+  "$PYTHON" - "$PORT" <<'PY' >/dev/null 2>&1
+import sys, urllib.request
+port = sys.argv[1]
+urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5).read()
+PY
+}
+
 serve_forever() {
   trap 'exit 0' TERM INT
   ensure_deps
   while true; do
     "$PYTHON" manage.py migrate --noinput >>"$LOG" 2>&1
     echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') starting server on 0.0.0.0:$PORT" >>"$LOG"
-    "$PYTHON" -m waitress --listen="0.0.0.0:$PORT" --threads=8 srms.wsgi:application >>"$LOG" 2>&1
+    "$PYTHON" -m waitress --listen="0.0.0.0:$PORT" --threads=8 srms.wsgi:application >>"$LOG" 2>&1 &
+    server=$!
+
+    # Watchdog: a process that is still alive but no longer answering is the
+    # "application isn't responding" state. Three failed probes in a row and
+    # the worker is replaced instead of leaving the preview dark.
+    fails=0
+    while kill -0 "$server" 2>/dev/null; do
+      sleep 15
+      kill -0 "$server" 2>/dev/null || break
+      if healthy; then
+        fails=0
+      else
+        fails=$((fails + 1))
+        echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') health probe failed ($fails/3)" >>"$LOG"
+        if [ "$fails" -ge 3 ]; then
+          echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') restarting unresponsive server" >>"$LOG"
+          kill "$server" 2>/dev/null
+          break
+        fi
+      fi
+    done
+    wait "$server" 2>/dev/null
     code=$?
     echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') server exited ($code); restarting in 3s" >>"$LOG"
     sleep 3
@@ -97,6 +127,22 @@ case "${1:-status}" in
     "$0" stop
     "$0" start
     ;;
+  ensure)
+    # Idempotent: safe to run from a boot hook, a timer or by hand. Starts the
+    # supervisor only when it is missing, and replaces it when it is alive but
+    # the port no longer answers.
+    if ! pid=$(running_pid); then
+      "$0" start
+    elif ! healthy; then
+      echo "Preview supervisor pid $pid is not answering; restarting"
+      "$0" restart
+    else
+      echo "Preview supervisor healthy (pid $pid) on port $PORT"
+    fi
+    ;;
+  health)
+    if healthy; then echo "OK http://127.0.0.1:$PORT/healthz"; else echo "UNHEALTHY http://127.0.0.1:$PORT/healthz"; exit 1; fi
+    ;;
   status)
     if pid=$(running_pid); then
       echo "Preview supervisor running (pid $pid)"
@@ -115,7 +161,7 @@ case "${1:-status}" in
     tail -n "${2:-40}" "$LOG"
     ;;
   *)
-    echo "Usage: $0 {start|stop|restart|status|run|logs}" >&2
+    echo "Usage: $0 {start|stop|restart|ensure|health|status|run|logs}" >&2
     exit 2
     ;;
 esac
