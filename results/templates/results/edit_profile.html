@@ -6,10 +6,13 @@
 <h2>Edit Profile</h2>
 
 <!-- Current Profile Picture -->
-{% if user.image %}
-    <img src="{{ user.image|data_uri }}" width="120" 
+{% with avatar=user|user_avatar %}
+{% if avatar %}
+    <img src="{{ avatar }}" width="120"
+         alt="{{ user|display_name }}"
          style="border-radius:50%; margin-bottom:15px;">
 {% endif %}
+{% endwith %}
 
 <form method="post" enctype="multipart/form-data">
     {% csrf_token %}

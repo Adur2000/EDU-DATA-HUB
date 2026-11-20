@@ -36,6 +36,57 @@ def data_uri(filefield):
 
 
 @register.filter
+def user_avatar(user):
+    """Data URI for a user's picture, whichever model holds the upload.
+
+    ``User.image`` is what Edit Profile saves, but accounts created from a
+    staff/teacher record store the picture on ``UserProfile.image``. Reading
+    only one of them made the header show the placeholder for some admins
+    even though their photo had been uploaded.
+    """
+    if not user:
+        return ""
+    candidates = [getattr(user, "image", None)]
+    try:
+        candidates.append(getattr(getattr(user, "userprofile"), "image", None))
+    except Exception:
+        pass
+    for field in candidates:
+        uri = data_uri(field)
+        if uri:
+            return uri
+    return ""
+
+
+@register.filter
+def display_name(user):
+    """The name to greet a user by, never an empty string.
+
+    Order: account first/last name, then the staff record name, then the
+    login handle (capitalised) so a header never reads like a raw username.
+    """
+    if not user:
+        return ""
+    full = ""
+    get_full_name = getattr(user, "get_full_name", None)
+    if callable(get_full_name):
+        full = (get_full_name() or "").strip()
+    if full:
+        return full
+    for relation in ("staff_record", "userprofile"):
+        try:
+            obj = getattr(user, relation)
+        except Exception:
+            continue
+        for field in ("name", "full_name"):
+            value = (getattr(obj, field, "") or "").strip()
+            if value:
+                return value
+    handle = (getattr(user, "username", "") or "").strip()
+    return handle.capitalize() if handle.islower() else handle
+
+
+@register.filter
 def get_item(dictionary, key):
     """Safely get a value from a dictionary by key."""
     if isinstance(dictionary, dict):

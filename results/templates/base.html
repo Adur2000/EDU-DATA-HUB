@@ -586,17 +586,18 @@
         <button onclick="openContextualHelp()" title="Help for this page" style="border:1px solid #cbd7e6;background:#fff;border-radius:99px;width:34px;height:34px;font-weight:800;color:#2563eb;cursor:pointer">?</button>
         {% endif %}
 
+        {% with avatar=user|user_avatar %}
         <div class="profile" onclick="toggleProfile()">
 
-            {% if user.image %}
-                <img src="{{ user.image|data_uri }}" alt="{{ user.get_full_name|default:user.username }}">
+            {% if avatar %}
+                <img src="{{ avatar }}" alt="{{ user|display_name }}">
             {% else %}
-                <img src="{% static 'images/default-avatar.png' %}" alt="{{ user.get_full_name|default:user.username }}">
+                <img src="{% static 'images/default-avatar.png' %}" alt="{{ user|display_name }}">
             {% endif %}
 
             <div class="profile-details">
 
-                <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
+                <p><strong>Name:</strong> {{ user|display_name }}</p>
                 <p><strong>Role:</strong> {{ user.role|default:"Not set" }}</p>
 
                 <p>
@@ -617,6 +618,7 @@
             </div>
 
         </div>
+        {% endwith %}
 
         <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}

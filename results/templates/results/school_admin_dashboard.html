@@ -432,7 +432,7 @@ a.locked-link:hover { opacity: 1; }
 
         <h1 style="margin:0; font-size:22px; font-weight:bold;">
             WELCOME,
-            {{ request.user.get_full_name|default:request.user.username|default:"ADMIN" }}
+            {{ request.user|display_name|default:"ADMIN" }}
         </h1>
 
         <p style="margin:2px 0 0; font-size:13px; color:#555;">

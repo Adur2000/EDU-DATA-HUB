@@ -86,23 +86,14 @@ body.school-theme .acd-btn {
    the shell classes that carry the module's brand, so nothing else moves.
    ========================================================================== */
 
-/* Transport & Fleet */
-body.school-theme .hdr {
-    background: linear-gradient(135deg, var(--sa-deep), var(--sa-brand));
-    box-shadow: 0 3px 12px rgba(11, 58, 74, .22);
-}
-body.school-theme .hdr h2 { color: #fff; }
+/* Shared actions — the module keeps its own classes, only the fill is
+   brought onto the school palette. Table headers are deliberately NOT
+   repainted here: every report, statement, receipt and export styles its own
+   <th>, and a global `th` rule turned those tables dark teal. */
 body.school-theme .btn-primary { background: var(--sa-brand); color: #fff; }
 body.school-theme .btn-primary:hover { background: var(--sa-brand-hover); }
 body.school-theme .btn-info { background: var(--sa-info); color: #fff; }
 body.school-theme .btn-info:hover { background: var(--sa-deep); }
-body.school-theme .tab-btn.active {
-    color: var(--sa-brand);
-    border-bottom-color: var(--sa-brand);
-}
-body.school-theme th { background: var(--sa-deep); color: #fff; }
-body.school-theme .kpi.blue { border-left-color: var(--sa-brand); }
-body.school-theme .kpi.teal { border-left-color: var(--sa-brand-light); }
 
 /* Health & Medical */
 body.school-theme .kpi-card { border-left-color: var(--sa-brand); }
@@ -154,8 +145,12 @@ body.school-theme {
    Compact metric cards
    ----------------------------------------------------------------------------
    One smaller card geometry for every school-admin surface (dashboard,
-   accountant, HR, tuition and the module dashboards) so a screen shows more
+   accountant, HR, tuition and    the module dashboards) so a screen shows more
    data while keeping the shared card language.
+
+   Only metric/card components are resized. Nothing here targets `table`,
+   `thead`, `th` or `td`, so lists, reports and print views keep their own
+   table layout.
    ========================================================================== */
 body.school-theme .kpi,
 body.school-theme .kpi-card,
