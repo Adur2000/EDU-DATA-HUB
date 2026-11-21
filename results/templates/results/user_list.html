@@ -1,75 +1,252 @@
-{% extends "base.html" %}{% block body_class %} school-theme{% endblock %}
-{% block content %}
-<div class="container mt-4">
+{% load static custom_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Management — Control Tower · EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261121">
+<style>
+  .um-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:0;}
+  .um-field{display:flex;flex-direction:column;gap:5px;}
+  .um-field label{font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#64748b;}
+  .um-field .ct-select,.um-field .ct-input{min-height:36px;}
+  .um-field.grow{flex:1 1 260px;}
+  .um-field.grow .ct-input{width:100%;}
+  .um-panel{padding:14px 16px;}
+  .um-roles{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 0;}
+  .um-role{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:700;text-decoration:none;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;transition:border-color .15s,color .15s,background .15s;}
+  .um-role:hover{color:#0f766e;border-color:#99f6e4;background:#f0fdfa;}
+  .um-role.active{color:#0f766e;background:#ccfbf1;border-color:#0f766e;}
+  .um-role b{color:#0f172a;font-variant-numeric:tabular-nums;}
+  .um-role .dot{width:7px;height:7px;border-radius:50%;background:#0f766e;flex:none;}
+  .um-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 0 10px;border-bottom:1px solid #eef2f7;}
+  .um-head h3{margin:0;font-size:13.5px;color:#0f172a;}
+  .um-head .meta{font-size:11.5px;color:#64748b;}
+  .um-head .meta b{color:#0f172a;font-variant-numeric:tabular-nums;}
+  .ct-table-wrap{overflow-x:auto;}
+  .um-person{display:flex;align-items:center;gap:10px;min-width:200px;}
+  .um-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;border:1px solid #e2e8f0;background:#f1f5f9;}
+  .um-initials{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;font-weight:800;font-size:12.5px;color:#fff;letter-spacing:.3px;background:linear-gradient(135deg,#0f766e,#0e7490);border:1px solid #99f6e4;}
+  .um-person .n{font-weight:800;color:#0f172a;line-height:1.25;font-size:12.5px;}
+  .um-person .e{color:#64748b;font-size:11px;word-break:break-word;}
+  .um-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;}
+  .um-ceo{background:#fffbeb;color:#b45309;border:1px solid #fde68a;}
+  .um-super{background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc;}
+  .um-admin{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}
+  .um-teacher{background:#ecfdf5;color:#15803d;border:1px solid #bbf7d0;}
+  .um-staff{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;}
+  .um-student{background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;}
+  .um-parent{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;}
+  .um-school{display:flex;flex-direction:column;line-height:1.3;max-width:220px;}
+  .um-school b{color:#1e293b;font-weight:700;font-size:12px;}
+  .um-school small{color:#64748b;font-size:10.5px;}
+  .um-when{display:flex;flex-direction:column;line-height:1.3;white-space:nowrap;}
+  .um-when b{color:#1e293b;font-weight:700;font-size:12px;}
+  .um-when small{color:#64748b;font-size:10.5px;}
+  .um-actions{display:flex;gap:6px;justify-content:flex-end;}
+  .um-actions .ct-btn{padding:4px 10px;font-size:11.5px;}
+  .um-empty{text-align:center;padding:46px 20px;color:#64748b;}
+  .um-empty .big{font-size:26px;display:block;margin-bottom:8px;}
+  .um-empty b{color:#0f172a;display:block;margin-bottom:4px;font-size:13px;}
+  .um-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:#64748b;}
+  .um-pager .links{display:flex;gap:6px;align-items:center;}
+  .um-pager .ct-btn{padding:5px 11px;font-size:11.5px;}
+  @media(max-width:900px){
+    .um-field.grow{flex-basis:100%;}
+    .um-actions{justify-content:flex-start;}
+  }
+</style>
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="add_user" %}
 
-  <!-- Header -->
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="text-primary">👥 User Management</h3>
-    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">← Back to Dashboard</a>
-  </div>
-
-  <!-- School Filter -->
-  <form method="get" class="mb-3 d-flex align-items-center">
-    <label for="school" class="me-2 fw-bold">School:</label>
-    <select name="school" id="school" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
-      <option value="">-- All Schools --</option>
-      {% for school in schools %}
-        <option value="{{ school.id }}" {% if selected_school == school.id|stringformat:"s" %}selected{% endif %}>
-          {{ school.name }}
-        </option>
-      {% endfor %}
-    </select>
-  </form>
-
-  <!-- Add User Button -->
-  <div class="mb-3">
-    <a href="{% url 'add_user' %}" class="btn btn-success">➕ Add User</a>
-  </div>
-
-  <!-- Table Card -->
-  <div class="card shadow-sm">
-    <div class="card-body">
-      <table class="table table-bordered table-hover align-middle text-center">
-        <thead class="table-dark">
-          <tr>
-            <th>#</th>
-            <th>Username</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>School</th>
-            <th>Last Activity</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for user in users %}
-          <tr>
-            <td>{{ forloop.counter }}</td>
-            <td class="fw-bold">{{ user.username }}</td>
-            <td>{{ user.email }}</td>
-            <td><span class="badge bg-info text-dark">{{ user.role }}</span></td>
-            <td>
-              {% if user.school %}
-                {{ user.school.name }}
-              {% else %}
-                <span class="text-muted">—</span>
-              {% endif %}
-            </td>
-            <td>{{ user.last_activity|date:"Y-m-d H:i" }}</td>
-            <td>
-              <a href="{% url 'edit_user' user.id %}" class="btn btn-sm btn-warning me-1">✏️ Edit</a>
-              <a href="{% url 'delete_user' user.id %}" class="btn btn-sm btn-danger"
-                 onclick="return confirm('Are you sure you want to delete this user?');">🗑️ Delete</a>
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="7" class="text-muted">No users found.</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>👥 User Management</h1>
+            <p class="sub">Every account on the platform — see who belongs where, then add, edit or remove access</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="light" fallback="/ceo/users/" %}
+            <a class="ct-btn ghost" href="{% url 'add_user' %}">➕ Add User</a>
+        </div>
     </div>
-  </div>
-</div>
-{% endblock %}
+
+    <!-- DIRECTORY TOTALS -->
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi blue">
+            <div class="k-label">Total accounts</div>
+            <div class="k-value">{{ total_users }}</div>
+            <div><span class="k-delta flat">in the directory</span></div>
+        </div>
+        <div class="ct-kpi green">
+            <div class="k-label">School accounts</div>
+            <div class="k-value">{{ school_accounts }}</div>
+            <div><span class="k-delta flat">assigned to a school</span></div>
+        </div>
+        <div class="ct-kpi cyan">
+            <div class="k-label">Head office</div>
+            <div class="k-value">{{ central_accounts }}</div>
+            <div><span class="k-delta flat">platform-wide access</span></div>
+        </div>
+        <div class="ct-kpi" style="--ct-accent:#818cf8;">
+            <div class="k-label">Schools covered</div>
+            <div class="k-value">{{ schools_covered }}</div>
+            <div><span class="k-delta flat">with at least one login</span></div>
+        </div>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="ct-panel um-panel">
+        <form method="get" class="um-toolbar" role="search" aria-label="Filter the user directory">
+            <div class="um-field">
+                <label for="filter-school">Filter by school</label>
+                <select name="school" id="filter-school" class="ct-select" onchange="this.form.submit()">
+                    <option value="">All schools</option>
+                    {% for school in schools %}
+                    <option value="{{ school.id }}" {% if selected_school == school.id|stringformat:"s" %}selected{% endif %}>{{ school.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="um-field">
+                <label for="filter-role">Filter by role</label>
+                <select name="role" id="filter-role" class="ct-select" onchange="this.form.submit()">
+                    <option value="">All roles</option>
+                    {% for value, label in roles %}
+                    <option value="{{ value }}" {% if selected_role == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="um-field grow">
+                <label for="filter-q">Search</label>
+                <input type="text" name="q" id="filter-q" class="ct-input" placeholder="Username, name, email or school…" value="{{ q }}">
+            </div>
+            <button type="submit" class="ct-btn gold">Apply filters</button>
+            {% if selected_school or selected_role or q %}
+            <a class="ct-btn ghost" href="{% url 'user_list' %}">Clear</a>
+            {% endif %}
+        </form>
+
+        {% if role_summary %}
+        <div class="um-roles" aria-label="Accounts by role">
+            {% for role in role_summary %}
+            <a class="um-role {% if selected_role == role.value %}active{% endif %}"
+               href="?role={{ role.value }}{% if selected_school %}&school={{ selected_school }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               title="Show only {{ role.label }} accounts">
+                <span class="dot" aria-hidden="true"></span>{{ role.label }} <b>{{ role.count }}</b>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- DIRECTORY -->
+    <div class="ct-panel" style="padding:0;overflow:hidden;">
+        <div class="um-head" style="padding:14px 16px 12px;">
+            <h3>{% if selected_school or selected_role or q %}Filtered accounts{% else %}All accounts{% endif %}</h3>
+            <span class="meta">
+                Showing <b>{{ filtered_count }}</b> of <b>{{ total_users }}</b>
+                {% if selected_school or selected_role or q %} — filtered{% else %} — sorted by school and username{% endif %}
+            </span>
+        </div>
+
+        <div class="ct-table-wrap">
+            <table class="ct-table ct-tbl">
+                <thead>
+                    <tr>
+                        <th>Account</th>
+                        <th>Role</th>
+                        <th>School</th>
+                        <th>Last activity</th>
+                        <th style="text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>
+                            <div class="um-person">
+                                {% with avatar=user|user_avatar_url %}
+                                    <span class="um-initials"{% if avatar %} style="display:none"{% endif %}>{{ user.username|first|upper }}</span>
+                                    {% if avatar %}
+                                    <img class="um-avatar" src="{{ avatar }}" alt="{{ user.username }}"
+                                         onerror="this.style.display='none';this.previousElementSibling.style.display='inline-flex';">
+                                    {% endif %}
+                                {% endwith %}
+                                <div>
+                                    <div class="n">{{ user.get_full_name|default:user.username }}</div>
+                                    <div class="e">@{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="um-badge um-{{ user.role|lower|default:'staff' }}">{{ user.get_role_display|default:user.role|default:"No role" }}</span>
+                        </td>
+                        <td>
+                            {% if user.school %}
+                            <div class="um-school">
+                                <b>{{ user.school.name }}</b>
+                                {% if user.school.code %}<small>{{ user.school.code }}</small>{% endif %}
+                            </div>
+                            {% else %}
+                            <div class="um-school">
+                                <b>Head office</b>
+                                <small>platform-wide</small>
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if user.last_activity %}
+                            <div class="um-when">
+                                <b>{{ user.last_activity|date:"d M Y" }}</b>
+                                <small>{{ user.last_activity|date:"H:i" }}</small>
+                            </div>
+                            {% else %}
+                            <div class="um-when"><small>Never signed in</small></div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="um-actions">
+                                <a class="ct-btn ghost" href="{% url 'edit_user' user.id %}">✏️ Edit</a>
+                                <a class="ct-btn red" href="{% url 'delete_user' user.id %}"
+                                   onclick="return confirm('Delete the account “{{ user.username|escapejs }}”? This cannot be undone.');">🗑 Delete</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">
+                            <div class="um-empty">
+                                <span class="big" aria-hidden="true">🔍</span>
+                                <b>No accounts match these filters</b>
+                                Try another school or role, or clear the filters to see the whole directory.
+                                <div style="margin-top:12px;"><a class="ct-btn ghost" href="{% url 'user_list' %}">Clear filters</a></div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="um-pager">
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        <div class="links">
+            {% if page_obj.has_previous %}
+            <a class="ct-btn ghost" href="?page={{ page_obj.previous_page_number }}{% if selected_school %}&school={{ selected_school }}{% endif %}{% if selected_role %}&role={{ selected_role }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">← Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <a class="ct-btn ghost" href="?page={{ page_obj.next_page_number }}{% if selected_school %}&school={{ selected_school }}{% endif %}{% if selected_role %}&role={{ selected_role }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}">Next →</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</main>
+</body>
+</html>

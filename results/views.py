@@ -9023,8 +9023,62 @@ def user_list(request):
     # own users live under Account Management (already school-scoped).
     # The directory renders user.school.name for every row; fetching the
     # school with each user keeps that to one query instead of one per login.
-    users = User.objects.select_related("school").order_by("school__name", "username")
-    return render(request, "results/user_list.html", {"users": users})
+    directory = User.objects.select_related("school")
+    role_choices = User.ROLES
+    valid_roles = {value for value, _label in role_choices}
+
+    selected_school = (request.GET.get("school") or "").strip()
+    selected_role = (request.GET.get("role") or "").strip()
+    query = (request.GET.get("q") or "").strip()
+
+    users = directory.order_by("school__name", "username")
+    if selected_school.isdigit():
+        users = users.filter(school_id=int(selected_school))
+    if selected_role in valid_roles:
+        users = users.filter(role=selected_role)
+    if query:
+        users = users.filter(
+            Q(username__icontains=query)
+            | Q(email__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(school__name__icontains=query)
+        )
+
+    # The KPI strip describes the whole directory even while the table below is
+    # narrowed by the filters, so an operator never loses sight of the totals.
+    totals = directory.aggregate(
+        total=Count("id"),
+        school_accounts=Count("id", filter=Q(school__isnull=False)),
+        central_accounts=Count("id", filter=Q(school__isnull=True)),
+    )
+    role_rows = {
+        row["role"]: row["count"]
+        for row in directory.values("role").annotate(count=Count("id"))
+    }
+    role_summary = [
+        {"value": value, "label": label, "count": role_rows[value]}
+        for value, label in role_choices
+        if role_rows.get(value)
+    ]
+
+    page_obj = Paginator(users, 25).get_page(request.GET.get("page"))
+    return render(request, "results/user_list.html", {
+        "users": page_obj.object_list,
+        "page_obj": page_obj,
+        "schools": School.objects.order_by("name"),
+        "roles": role_choices,
+        "role_summary": role_summary,
+        "total_users": totals["total"],
+        "school_accounts": totals["school_accounts"],
+        "central_accounts": totals["central_accounts"],
+        "schools_covered": directory.filter(school__isnull=False)
+        .values("school_id").distinct().count(),
+        "selected_school": selected_school,
+        "selected_role": selected_role,
+        "q": query,
+        "filtered_count": page_obj.paginator.count,
+    })
 
 
 
