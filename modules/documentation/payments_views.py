@@ -78,6 +78,14 @@ def payment_settings(request):
     except Exception:  # pragma: no cover - never block the settings page
         daraja_available = False
 
+    # Subscription & Offers Centre — claims are handled before the billing
+    # actions below so a claim can never fall through into a renewal flow.
+    from results.offer_claims import handle_school_claim_post, school_offer_context
+
+    _claim_response = handle_school_claim_post(request)
+    if _claim_response is not None:
+        return _claim_response
+
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "save_client_payments":
@@ -198,6 +206,7 @@ def payment_settings(request):
     )
 
     return render(request, "documentation/payment_settings.html", {
+        **school_offer_context(school),
         "school": school,
         "subscription": subscription,
         "plan_label": plan_label,

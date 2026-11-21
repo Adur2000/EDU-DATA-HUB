@@ -161,9 +161,9 @@
   <header class="ps-hero">
     <div class="ps-hero-inner">
       <div>
-        <span class="ps-eyebrow">Settings · Billing &amp; collections</span>
-        <h1>Payment Settings</h1>
-        <p>Manage your school identity, subscription, renewal and the payment details your parents and students use.</p>
+        <span class="ps-eyebrow">Settings · Subscription &amp; offers</span>
+        <h1>Subscription &amp; Offers Centre</h1>
+        <p>Track your subscription, discover promotions your school qualifies for, claim them and follow every claim through approval — all in one place.</p>
       </div>
       <span class="ps-hero-badge {% if status_badge == 'Expired' %}is-bad{% elif status_badge != 'Active' %}is-warn{% endif %}">
         <span class="dot"></span>{{ status_badge }} subscription
@@ -200,6 +200,8 @@
     </div>
   </div>
   {% endif %}
+
+  {% include "documentation/_offers_centre.html" %}
 
   <section class="ps-top-grid">
     <div class="ps-identity">
@@ -426,6 +428,7 @@
       </table>
     </div>
   </section>
+  </div><!-- /so-pane billing -->
 </main>
 
 <script>

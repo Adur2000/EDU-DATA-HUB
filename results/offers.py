@@ -666,13 +666,19 @@ ALLOWED_ACTIONS = {
 
 def handle_offers(request):
     """Handle every offer action and export. Returns a response or None."""
+    from . import offer_claims as _claims
+
     user = request.user
+    if request.GET.get("offers_export") == "claims":
+        return _claims.export_claims(request)
     if request.GET.get("offers_export"):
         return _export(request)
 
     if request.method != "POST":
         return None
     action = request.POST.get("action", "")
+    if action.startswith("offer_claim_"):
+        return _claims.handle_claim_decision(request)
     if action not in ALLOWED_ACTIONS:
         return None
 
@@ -1028,6 +1034,8 @@ def _lifecycle_state(campaign):
 
 
 def build_context(request):
+    from .offer_claims import claims_context as _claims_context
+
     campaigns = list(OfferCampaign.objects.all())
     campaign_rows = []
     for c in campaigns:
@@ -1196,7 +1204,9 @@ def build_context(request):
         "offer_rules": list(selected_campaign.rules.all()) if selected_campaign else [],
         "offer_explanation": _explain(selected_campaign) if selected_campaign else "",
         "offer_audit": AuditLog.objects.filter(
-            action_type="offer_campaign").order_by("-timestamp")[:20],
+            action_type__in=("offer_campaign", "offer_claim")
+        ).order_by("-timestamp")[:20],
+        **_claims_context(request),
         "offer_new": request.GET.get("new") == "1",
         "offer_nav": "offers",
     }

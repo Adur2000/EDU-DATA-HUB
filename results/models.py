@@ -5735,3 +5735,158 @@ class OfferRedemption(models.Model):
 
     def __str__(self):
         return f"{self.campaign.code} · {self.school} · {self.final_amount}"
+
+
+class OfferClaim(models.Model):
+    """A school's request to redeem a Control Tower campaign.
+
+    The claim is the school-side half of the promotions workflow: submitting
+    one never changes a subscription or a price. Only an authorised Control
+    Tower approval creates an ``OfferBenefit`` (or schedules one).
+    """
+
+    STATUS_CHOICES = [
+        ("submitted", "Submitted"),
+        ("under_review", "Under review"),
+        ("info_required", "Additional information required"),
+        ("approved", "Approved"),
+        ("scheduled", "Scheduled"),
+        ("active", "Active"),
+        ("rejected", "Rejected"),
+        ("withdrawn", "Withdrawn"),
+        ("expired", "Expired"),
+        ("cancelled", "Cancelled"),
+    ]
+    ACTIVATION_CHOICES = [
+        ("immediate", "Start immediately after approval"),
+        ("scheduled", "Start on a chosen date"),
+        ("next_renewal", "Apply at next renewal"),
+    ]
+    OPEN_STATUSES = ("submitted", "under_review", "info_required",
+                     "approved", "scheduled", "active")
+
+    reference = models.CharField(max_length=24, unique=True)
+    campaign = models.ForeignKey("OfferCampaign", on_delete=models.PROTECT,
+                                 related_name="claims")
+    school = models.ForeignKey("School", on_delete=models.CASCADE,
+                               related_name="offer_claims")
+    evaluation = models.ForeignKey("OfferEvaluation", on_delete=models.SET_NULL,
+                                   null=True, blank=True,
+                                   related_name="claims")
+    rule_version = models.IntegerField(default=1)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES,
+                              default="submitted", db_index=True)
+
+    activation_method = models.CharField(max_length=20, choices=ACTIVATION_CHOICES,
+                                         default="immediate")
+    requested_date = models.DateField(null=True, blank=True)
+    approved_start_date = models.DateField(null=True, blank=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+
+    plan = models.ForeignKey("SubscriptionPlan", on_delete=models.SET_NULL,
+                             null=True, blank=True)
+    plan_name = models.CharField(max_length=120, blank=True, default="")
+    original_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    final_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    school_note = models.TextField(blank=True, default="")
+    control_note = models.TextField(blank=True, default="")
+    decision_by = models.ForeignKey(settings.AUTH_USER_MODEL,
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="offer_claim_decisions")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    info_requested_at = models.DateTimeField(null=True, blank=True)
+    reservation_expires_at = models.DateField(null=True, blank=True)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="offer_claims_created")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["campaign", "school"],
+                condition=~models.Q(status__in=("rejected", "withdrawn",
+                                                "cancelled", "expired")),
+                name="unique_open_claim_per_school",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["school", "-created_at"],
+                         name="offerclaim_school_created_idx"),
+            models.Index(fields=["status", "-created_at"],
+                         name="offerclaim_status_created_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.reference} — {self.school} / {self.campaign}"
+
+    @property
+    def status_class(self):
+        return {
+            "active": "ok", "approved": "ok", "scheduled": "info",
+            "submitted": "warn", "under_review": "warn",
+            "info_required": "warn", "rejected": "bad", "expired": "muted",
+            "withdrawn": "muted", "cancelled": "muted",
+        }.get(self.status, "neutral")
+
+    @property
+    def can_withdraw(self):
+        return self.status in ("submitted", "under_review", "info_required")
+
+    @property
+    def is_pending(self):
+        return self.status in ("submitted", "under_review", "info_required")
+
+
+class OfferBenefit(models.Model):
+    """An approved promotional benefit owned by a school."""
+
+    STATE_CHOICES = [
+        ("scheduled", "Scheduled"),
+        ("active", "Active"),
+        ("completed", "Completed"),
+        ("cancelled", "Cancelled"),
+        ("failed", "Activation failed"),
+    ]
+
+    claim = models.OneToOneField("OfferClaim", on_delete=models.CASCADE,
+                                 related_name="benefit")
+    campaign = models.ForeignKey("OfferCampaign", on_delete=models.PROTECT,
+                                 related_name="benefits")
+    school = models.ForeignKey("School", on_delete=models.CASCADE,
+                               related_name="offer_benefits")
+    plan = models.ForeignKey("SubscriptionPlan", on_delete=models.SET_NULL,
+                             null=True, blank=True, related_name="offer_benefits")
+    state = models.CharField(max_length=12, choices=STATE_CHOICES,
+                             default="scheduled", db_index=True)
+    starts_on = models.DateField()
+    ends_on = models.DateField(null=True, blank=True)
+    original_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    promo_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    activated_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-starts_on"]
+        constraints = [
+            models.UniqueConstraint(fields=["campaign", "school"],
+                                    name="one_benefit_per_school_campaign"),
+        ]
+
+    def __str__(self):
+        return f"{self.school} · {self.campaign.code} · {self.state}"
+
+    @property
+    def is_current(self):
+        from django.utils import timezone as _tz
+        today = _tz.localdate()
+        return (self.state == "active" and self.starts_on <= today
+                and (self.ends_on is None or self.ends_on >= today))

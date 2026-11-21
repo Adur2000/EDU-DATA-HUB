@@ -1,0 +1,513 @@
+{% comment %}
+School Subscription & Offers Centre — the offer sections that sit inside the
+existing Payment Settings page. Everything is server-rendered from the same
+eligibility snapshots the Control Tower uses; the tab strip only toggles
+already-rendered panes, so switching sections never reloads the page.
+{% endcomment %}
+<style>
+  .so-nav{display:flex;flex-wrap:wrap;gap:6px;background:#fff;border:1px solid var(--ps-line);
+    border-radius:12px;padding:6px;margin:0 0 14px;box-shadow:var(--ps-shadow)}
+  .so-nav button{border:0;background:transparent;color:#64748b;font:800 11.5px/1 inherit;
+    padding:9px 13px;border-radius:8px;cursor:pointer;white-space:nowrap}
+  .so-nav button:hover{background:#f0fdfa;color:#0f766e}
+  .so-nav button.active{background:#0f766e;color:#fff;box-shadow:0 4px 12px rgba(15,118,110,.18)}
+  .so-pane{display:none}
+  .so-pane.active{display:block}
+  .so-hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px;margin-bottom:14px}
+  .so-card{background:#fff;border:1px solid var(--ps-line);border-radius:14px;padding:18px 19px;
+    box-shadow:var(--ps-shadow)}
+  .so-card.soft{background:linear-gradient(160deg,#f8fbfd,#eef7f6);border-color:#d6e7e5}
+  .so-card h3{margin:0 0 3px;font-size:15px;letter-spacing:-.015em}
+  .so-card .so-sub{margin:0 0 12px;color:var(--ps-muted);font-size:11.5px}
+  .so-plan-name{font-size:23px;font-weight:800;letter-spacing:-.03em;margin:0 0 4px;color:#0f3d48}
+  .so-days{font-size:13px;font-weight:800;color:#0f5f59;margin-bottom:12px}
+  .so-days.bad{color:#b91c1c}
+  .so-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+  .so-stat{border:1px solid #e8eef4;background:#fbfdff;border-radius:10px;padding:9px 11px;min-width:0}
+  .so-stat span{display:block;font-size:9px;font-weight:800;letter-spacing:.09em;
+    text-transform:uppercase;color:#7b8aa0;margin-bottom:3px}
+  .so-stat b{font-size:12.5px;color:#172033;display:block;overflow:hidden;text-overflow:ellipsis}
+  .so-stat.good b{color:#15803d}
+  .so-stat.warn b{color:#b45309}
+  .so-banner{display:flex;gap:10px;align-items:center;border-radius:11px;padding:12px 14px;
+    background:#f0fdfa;border:1px solid #99f6e4;color:#0f5f59;font-size:12.5px;margin-bottom:14px;
+    flex-wrap:wrap}
+  .so-banner b{color:#0f3d48}
+  .so-offer{background:#fff;border:1px solid var(--ps-line);border-radius:14px;box-shadow:var(--ps-shadow);
+    padding:17px 18px;margin-bottom:12px;position:relative;overflow:hidden}
+  .so-offer:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;
+    background:linear-gradient(180deg,#0f766e,#14b8a6)}
+  .so-offer-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+  .so-offer-head h4{margin:0;font-size:15px;color:#172033}
+  .so-offer-head p{margin:3px 0 0;font-size:11.5px;color:var(--ps-muted);max-width:560px}
+  .so-price-row{display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;margin:10px 0}
+  .so-price{font-size:22px;font-weight:800;letter-spacing:-.03em;color:#0f3d48;white-space:nowrap}
+  .so-price small{font-size:11px;font-weight:800;color:#7b8aa0;margin-right:2px}
+  .so-was{font-size:12px;color:#94a3b8;text-decoration:line-through;white-space:nowrap}
+  .so-price-row{row-gap:6px}
+  .so-save{font-size:11px;font-weight:800;color:#15803d;background:#ecfdf5;border:1px solid #bbf7d0;
+    border-radius:20px;padding:3px 9px}
+  .so-offer-meta{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .so-tag{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+    background:#f8fafc;border:1px solid #e2e8f0;border-radius:20px;padding:3px 9px;color:#475569}
+  .so-elig{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:9px;padding:9px 11px;
+    font-size:11.5px;color:#475569;margin-bottom:10px}
+  .so-elig b{color:#0f3d48}
+  .so-claim{border-top:1px solid #eef2f7;padding-top:11px}
+  .so-claim summary{cursor:pointer;font-size:12px;font-weight:800;color:#0f766e;list-style:none}
+  .so-claim summary::-webkit-details-marker{display:none}
+  .so-claim summary:before{content:"+ ";}
+  .so-claim[open] summary:before{content:"− ";}
+  .so-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:11px}
+  .so-form .full{grid-column:1/-1}
+  .so-form label{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;
+    text-transform:uppercase;color:#7b8aa0;margin-bottom:4px}
+  .so-form input,.so-form select,.so-form textarea{width:100%;border:1px solid #cbd7e6;border-radius:9px;
+    padding:8px 10px;font:inherit;font-size:12.5px;background:#fff;color:#172033}
+  .so-form textarea{min-height:58px;resize:vertical}
+  .so-form input:disabled{background:#f1f5f9;color:#94a3b8}
+  .so-form .hint{font-size:10.5px;color:#94a3b8;margin-top:3px}
+  .so-confirm{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;color:#40516c;
+    font-weight:600;grid-column:1/-1;text-transform:none;letter-spacing:0}
+  .so-confirm input{margin-top:2px;accent-color:#0f766e;width:auto}
+  .so-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:9px;margin-bottom:14px}
+  .so-kpi{background:#fff;border:1px solid var(--ps-line);border-radius:11px;padding:11px 12px;
+    box-shadow:var(--ps-shadow)}
+  .so-kpi span{display:block;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    color:#7b8aa0;margin-bottom:3px}
+  .so-kpi b{font-size:18px;font-weight:800;color:#0f172a;line-height:1.1;display:block}
+  .so-kpi.good b{color:#15803d}.so-kpi.warn b{color:#b45309}.so-kpi.bad b{color:#b91c1c}
+  .so-progress{height:7px;background:#eef2f7;border-radius:20px;overflow:hidden;margin:8px 0 3px}
+  .so-progress i{display:block;height:100%;border-radius:20px;
+    background:linear-gradient(90deg,#0f766e,#2dd4bf)}
+  .so-progress-lbl{display:flex;justify-content:space-between;font-size:10.5px;color:#7b8aa0;
+    font-weight:700;margin-bottom:2px}
+  .so-conditions{list-style:none;margin:8px 0 0;padding:0;font-size:11.5px}
+  .so-conditions li{display:flex;gap:7px;padding:4px 0;border-bottom:1px dashed #eef2f7;color:#475569}
+  .so-conditions li:last-child{border-bottom:none}
+  .so-conditions .mark{font-weight:800;flex:0 0 auto}
+  .so-conditions .mark.p{color:#15803d}.so-conditions .mark.f{color:#b91c1c}.so-conditions .mark.u{color:#b45309}
+  .so-cond-actual{color:#94a3b8;font-size:10.5px}
+  .so-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  @media (max-width:900px){ .so-hero{grid-template-columns:1fr} }
+  @media (max-width:620px){
+    .so-nav{overflow-x:auto;flex-wrap:nowrap}
+    .so-stats,.so-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+</style>
+
+<nav class="so-nav" id="soNav">
+  <button type="button" class="active" data-pane="overview">Overview</button>
+  <button type="button" data-pane="current">My current offers</button>
+  <button type="button" data-pane="available">Available offers</button>
+  <button type="button" data-pane="unlock">Unlock more offers</button>
+  <button type="button" data-pane="claims">My claims</button>
+  <button type="button" data-pane="wallet">Offer wallet</button>
+  <button type="button" data-pane="billing">Billing &amp; history</button>
+</nav>
+
+<!-- ═══════════ OVERVIEW ═══════════ -->
+<div class="so-pane active" data-pane="overview">
+  <div class="so-hero">
+    <div class="so-card soft">
+      <div class="ps-card-head">
+        <div>
+          <h3>Subscription overview</h3>
+          <p class="so-sub">Your current product, plan and what you pay after promotions.</p>
+        </div>
+        <span class="ps-chip {{ offer_overview.status_class }}">{{ offer_overview.status }}</span>
+      </div>
+      <p class="so-plan-name">{{ offer_overview.plan_name }}</p>
+      <div class="so-days {% if offer_overview.days_left <= 7 %}bad{% endif %}">
+        {% if offer_overview.subscription and offer_overview.days_left %}
+        ⏳ {{ offer_overview.days_left }} day{{ offer_overview.days_left|pluralize }} remaining
+        {% elif offer_overview.subscription %}⏳ Renewal due today{% else %}No active subscription{% endif %}
+      </div>
+      <div class="so-stats">
+        <div class="so-stat"><span>Product</span><b>{% if school.tenant_mode == "tuition_only" %}Tuition Management{% else %}School Administration{% endif %}</b></div>
+        <div class="so-stat"><span>Billing cycle</span><b>{{ offer_overview.billing_cycle }}</b></div>
+        <div class="so-stat"><span>Started</span><b>{{ offer_overview.start_date|date:"d M Y"|default:"—" }}</b></div>
+        <div class="so-stat"><span>Expires</span><b>{{ offer_overview.end_date|date:"d M Y"|default:"—" }}</b></div>
+        <div class="so-stat"><span>Plan price</span><b>KES {{ offer_overview.price|floatformat:0 }}</b></div>
+        <div class="so-stat good"><span>Promo discount</span><b>− KES {{ offer_overview.discount|floatformat:0 }}</b></div>
+        <div class="so-stat good"><span>Current payable</span><b>KES {{ offer_overview.payable|floatformat:0 }}</b></div>
+        <div class="so-stat"><span>Active offer</span><b>{% if offer_overview.active_benefit %}{{ offer_overview.active_benefit.campaign.name|truncatechars:26 }}{% else %}None{% endif %}</b></div>
+      </div>
+    </div>
+    <div class="so-card">
+      <h3>Your offer wallet</h3>
+      <p class="so-sub">Only redeemed offers count as realised savings.</p>
+      <div class="so-kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0">
+        <div class="so-kpi good"><span>Available now</span><b>{{ offer_wallet.available }}</b></div>
+        <div class="so-kpi warn"><span>Pending claims</span><b>{{ offer_wallet.pending }}</b></div>
+        <div class="so-kpi"><span>Scheduled</span><b>{{ offer_wallet.scheduled }}</b></div>
+        <div class="so-kpi"><span>Active benefits</span><b>{{ offer_wallet.active }}</b></div>
+        <div class="so-kpi good"><span>Savings received</span><b>KES {{ offer_wallet.savings|floatformat:0 }}</b></div>
+        <div class="so-kpi"><span>Active value</span><b>KES {{ offer_wallet.active_value|floatformat:0 }}</b></div>
+      </div>
+    </div>
+  </div>
+
+  {% if offer_available %}
+  <div class="so-banner">
+    🎁 <b>{{ offer_available|length }} offer{{ offer_available|length|pluralize }} available</b>
+    <span>— your school qualifies right now. Claims are reviewed by the Control Tower before activation.</span>
+    <button type="button" class="ps-btn" style="margin-left:auto" onclick="soShow('available')">View offers</button>
+  </div>
+  {% endif %}
+
+  {% if offer_overview.active_benefit %}
+  <div class="so-offer">
+    <div class="so-offer-head">
+      <div>
+        <h4>🎉 {{ offer_overview.active_benefit.campaign.name }} is active</h4>
+        <p>{{ offer_overview.active_benefit.campaign.description|default:"Your approved promotional benefit is applied to this school." }}</p>
+      </div>
+      <span class="ps-chip ok">Active</span>
+    </div>
+    <div class="so-offer-meta">
+      <span class="so-tag">{{ offer_overview.active_benefit.campaign.code }}</span>
+      <span class="so-tag">{{ offer_overview.active_benefit.campaign.discount_label }}</span>
+      <span class="so-tag">Until {{ offer_overview.active_benefit.ends_on|date:"d M Y"|default:"no end date" }}</span>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ═══════════ CURRENT OFFERS ═══════════ -->
+<div class="so-pane" data-pane="current">
+  <div class="ps-panel">
+    <div class="ps-panel-head">
+      <div><h2>My current offers</h2><p>Promotional benefits already applied or scheduled for {{ school.name }}. Nothing appears as active before its activation date.</p></div>
+      <span class="ps-chip neutral">{{ offer_wallet.active }} active · {{ offer_wallet.scheduled }} scheduled</span>
+    </div>
+    {% for b in offer_wallet.benefits %}
+    <div class="so-offer">
+      <div class="so-offer-head">
+        <div>
+          <h4>{{ b.campaign.name }}</h4>
+          <p>{{ b.campaign.description|default:"Promotional benefit" }}</p>
+        </div>
+        <span class="ps-chip {% if b.state == 'active' %}ok{% elif b.state == 'scheduled' %}warn{% elif b.state == 'failed' %}bad{% else %}neutral{% endif %}">
+          {% if b.state == 'failed' %}Activation failed{% else %}{{ b.get_state_display }}{% endif %}
+        </span>
+      </div>
+      <div class="so-price-row">
+        <span class="so-price"><small>KES</small>{{ b.promo_amount|floatformat:0 }}</span>
+        <span class="so-was">KES {{ b.original_amount|floatformat:0 }}</span>
+        <span class="so-save">Save KES {{ b.discount_amount|floatformat:0 }}</span>
+      </div>
+      <div class="so-offer-meta">
+        <span class="so-tag">{{ b.campaign.code }}</span>
+        <span class="so-tag">{{ b.campaign.discount_label }}</span>
+        <span class="so-tag">{{ b.plan.name|default:"Any plan" }}</span>
+        <span class="so-tag">Starts {{ b.starts_on|date:"d M Y" }}</span>
+        <span class="so-tag">{% if b.ends_on %}Ends {{ b.ends_on|date:"d M Y" }}{% else %}No end date{% endif %}</span>
+        <span class="so-tag">Claim {{ b.claim.reference }}</span>
+      </div>
+      {% if b.state == 'active' %}
+      <div class="so-elig">✅ This benefit is applied to your subscription and recorded against claim {{ b.claim.reference }}.</div>
+      {% elif b.state == 'scheduled' %}
+      <div class="so-elig">🗓 Approved and scheduled. It activates automatically on {{ b.starts_on|date:"d M Y" }} — no action needed.</div>
+      {% elif b.state == 'failed' %}
+      <div class="so-elig">⚠️ Activation failed: {{ b.note|default:"contact support" }}. The Control Tower has been notified.</div>
+      {% endif %}
+      {% if b.campaign.terms %}
+      <details class="so-claim"><summary>Terms and conditions</summary>
+        <div class="so-elig" style="margin-top:8px;white-space:pre-line">{{ b.campaign.terms }}</div>
+      </details>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="ps-empty">
+      No offers are active on your account yet.<br><br>
+      <button type="button" class="ps-btn" onclick="soShow('available')">Explore available offers</button>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ═══════════ AVAILABLE OFFERS ═══════════ -->
+<div class="so-pane" data-pane="available">
+  <div class="ps-panel">
+    <div class="ps-panel-head">
+      <div><h2>Available offers</h2><p>Only campaigns the Control Tower's eligibility engine has approved for {{ school.name }} appear here. Eligibility is re-checked when you submit a claim.</p></div>
+      <span class="ps-chip {% if offer_available %}ok{% else %}neutral{% endif %}">{{ offer_available|length }} available</span>
+    </div>
+
+    {% for row in offer_available %}
+    <div class="so-offer">
+      <div class="so-offer-head">
+        <div>
+          <h4>{{ row.campaign.name }}</h4>
+          <p>{{ row.campaign.description|default:"Promotional offer" }}</p>
+        </div>
+        <span class="ps-chip ok">Eligible</span>
+      </div>
+      <div class="so-price-row">
+        <span class="so-price"><small>KES</small>{{ row.final|floatformat:0 }}</span>
+        <span class="so-was">KES {{ row.original|floatformat:0 }}</span>
+        <span class="so-save">You save KES {{ row.savings|floatformat:0 }}</span>
+      </div>
+      <div class="so-offer-meta">
+        <span class="so-tag">{{ row.campaign.code }}</span>
+        <span class="so-tag">{{ row.campaign.discount_label }}</span>
+        <span class="so-tag">{{ row.campaign.get_product_scope_display }}</span>
+        <span class="so-tag">{{ row.plan_name|default:"Any plan" }}</span>
+        <span class="so-tag">{% if row.days_left is not None %}{{ row.days_left }} day{{ row.days_left|pluralize }} left{% else %}No expiry{% endif %}</span>
+        {% if row.campaign.max_redemptions %}<span class="so-tag">{{ row.campaign.max_redemptions }} total redemptions</span>{% endif %}
+      </div>
+      <div class="so-elig">
+        <b>Why your school qualifies:</b> {{ row.evaluation.reason }}
+        {% if row.campaign.min_purchase %}<br>Minimum qualifying purchase: KES {{ row.campaign.min_purchase|floatformat:0 }}.{% endif %}
+      </div>
+      <details class="so-claim">
+        <summary>Claim this offer</summary>
+        <form method="post" action="{% url 'module_documentation:payment_settings' %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_claim_submit">
+          <input type="hidden" name="campaign_id" value="{{ row.campaign.pk }}">
+          <div class="so-form">
+            <div>
+              <label>Activation option</label>
+              <select name="activation_method" onchange="soToggleDate(this)">
+                <option value="immediate">Start immediately after approval</option>
+                <option value="scheduled">Start on a chosen date</option>
+                <option value="next_renewal">Apply at next renewal</option>
+              </select>
+            </div>
+            <div>
+              <label>Preferred activation date</label>
+              <input type="date" name="requested_date"
+                     min="{% now 'Y-m-d' %}"
+                     {% if row.campaign.ends_at %}max="{{ row.campaign.ends_at|date:'Y-m-d' }}"{% endif %}
+                     disabled>
+              <div class="hint">Required only for “start on a chosen date”.</div>
+            </div>
+            <div class="full">
+              <label>Message to the Control Tower (optional)</label>
+              <textarea name="note" maxlength="2000" placeholder="Anything the approval team should know?"></textarea>
+            </div>
+            <label class="so-confirm">
+              <input type="checkbox" required>
+              <span>I confirm the eligibility details above are correct and that this claim does not change my subscription until it is approved.</span>
+            </label>
+          </div>
+          <div class="so-actions">
+            <button type="submit" class="ps-btn">Claim this offer</button>
+            <span class="ps-hint" style="margin:0">Your claim reference is issued instantly and appears in My claims.</span>
+          </div>
+        </form>
+        {% if row.campaign.terms %}
+        <details class="so-claim" style="margin-top:9px"><summary>Offer terms</summary>
+          <div class="so-elig" style="margin-top:8px;white-space:pre-line">{{ row.campaign.terms }}</div>
+        </details>
+        {% endif %}
+      </details>
+    </div>
+    {% empty %}
+    <div class="ps-empty">No offers are available for your school right now. Check Unlock more offers to see what would qualify you for future promotions.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ═══════════ UNLOCK MORE ═══════════ -->
+<div class="so-pane" data-pane="unlock">
+  <div class="ps-panel">
+    <div class="ps-panel-head">
+      <div><h2>Unlock more offers</h2><p>Promotions your school does not qualify for yet, with the exact condition still outstanding — read from the same eligibility engine the Control Tower uses.</p></div>
+      <span class="ps-chip neutral">{{ offer_unlock|length }} opportunit{{ offer_unlock|length|pluralize:"y,ies" }}</span>
+    </div>
+
+    {% for row in offer_unlock %}
+    <div class="so-offer">
+      <div class="so-offer-head">
+        <div>
+          <h4>{{ row.campaign.name }}</h4>
+          <p>{{ row.campaign.description|default:"Promotional offer" }}</p>
+        </div>
+        <span class="ps-chip {% if row.status == 'almost' %}warn{% elif row.status == 'verification' %}neutral{% else %}bad{% endif %}">{{ row.status_label }}</span>
+      </div>
+      <div class="so-offer-meta">
+        <span class="so-tag">{{ row.campaign.code }}</span>
+        <span class="so-tag">Potential saving KES {{ row.discount|floatformat:0 }}</span>
+        <span class="so-tag">{{ row.campaign.discount_label }}</span>
+        {% if row.campaign.ends_at %}<span class="so-tag">Offer ends {{ row.campaign.ends_at|date:"d M Y" }}</span>{% endif %}
+      </div>
+
+      {% if row.progress %}
+      <div class="so-progress-lbl"><span>Progress</span><span>{{ row.progress.percent }}%</span></div>
+      <div class="so-progress"><i style="width:{{ row.progress.percent }}%"></i></div>
+      {% endif %}
+
+      <ul class="so-conditions">
+        {% for c in row.rules %}
+        <li>
+          <span class="mark {% if c.state == 'pass' %}p{% elif c.state == 'fail' %}f{% else %}u{% endif %}">
+            {% if c.state == 'pass' %}✓{% elif c.state == 'fail' %}✕{% else %}?{% endif %}
+          </span>
+          <span>
+            <b>{{ c.condition }}</b> {{ c.operator }} {{ c.value|default:"—" }}
+            <span class="so-cond-actual">· now: {{ c.actual }}</span>
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="so-elig" style="margin-top:9px"><b>Next step:</b> {{ row.next_step }}</div>
+      <div class="so-actions">
+        <button type="button" class="ps-btn ghost" onclick="soShow('billing')">Manage subscription</button>
+        <button type="button" class="ps-btn ghost" onclick="soShow('available')">See what I can claim now</button>
+      </div>
+    </div>
+    {% empty %}
+    <div class="ps-empty">Every live promotion already includes your school, or no other campaigns are running.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ═══════════ MY CLAIMS ═══════════ -->
+<div class="so-pane" data-pane="claims">
+  <div class="ps-panel">
+    <div class="ps-panel-head">
+      <div><h2>My offer claims</h2><p>Track every claim from submission to approval and activation. You can withdraw a claim while it is still awaiting a decision.</p></div>
+      <span class="ps-chip neutral">{{ offer_wallet.claims|length }} claim{{ offer_wallet.claims|length|pluralize }}</span>
+    </div>
+    {% for c in offer_wallet.claims %}
+    <div class="so-offer">
+      <div class="so-offer-head">
+        <div>
+          <h4>{{ c.campaign.name }} <span class="so-tag">{{ c.reference }}</span></h4>
+          <p>Submitted {{ c.created_at|date:"d M Y H:i" }} · {{ c.get_activation_method_display }}{% if c.requested_date %} · requested {{ c.requested_date|date:"d M Y" }}{% endif %}</p>
+        </div>
+        <span class="ps-chip {% if c.status_class == 'ok' %}ok{% elif c.status_class == 'bad' %}bad{% elif c.status_class == 'warn' %}warn{% else %}neutral{% endif %}">{{ c.get_status_display }}</span>
+      </div>
+      <div class="so-offer-meta">
+        <span class="so-tag">Discount KES {{ c.discount_amount|floatformat:0 }}</span>
+        <span class="so-tag">Promo price KES {{ c.final_amount|floatformat:0 }}</span>
+        <span class="so-tag">{{ c.plan_name|default:"Any plan" }}</span>
+        {% if c.approved_start_date %}<span class="so-tag">Approved start {{ c.approved_start_date|date:"d M Y" }}</span>{% endif %}
+        {% if c.decided_at %}<span class="so-tag">Decision {{ c.decided_at|date:"d M Y" }}</span>{% endif %}
+      </div>
+      {% if c.control_note %}
+      <div class="so-elig">
+        <b>{% if c.status == 'rejected' %}Rejection reason{% else %}Control Tower note{% endif %}:</b> {{ c.control_note }}
+      </div>
+      {% endif %}
+      {% if c.benefit and c.benefit.state == 'active' %}
+      <div class="so-elig">✅ Active until {{ c.benefit.ends_on|date:"d M Y"|default:"further notice" }}.</div>
+      {% elif c.benefit and c.benefit.state == 'scheduled' %}
+      <div class="so-elig">🗓 Scheduled to start {{ c.benefit.starts_on|date:"d M Y" }}.</div>
+      {% elif c.benefit and c.benefit.state == 'failed' %}
+      <div class="so-elig">⚠️ Activation failed — the Control Tower has been notified.</div>
+      {% endif %}
+      {% if c.can_withdraw %}
+      <form method="post" action="{% url 'module_documentation:payment_settings' %}" style="margin-top:9px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="offer_claim_withdraw">
+        <input type="hidden" name="claim_id" value="{{ c.pk }}">
+        <button type="submit" class="ps-btn ghost" onclick="return confirm('Withdraw this claim?')">Withdraw claim</button>
+      </form>
+      {% endif %}
+      {% if c.status == 'info_required' %}
+      <form method="post" action="{% url 'module_documentation:payment_settings' %}" style="margin-top:9px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="offer_claim_reply">
+        <input type="hidden" name="claim_id" value="{{ c.pk }}">
+        <div class="so-form">
+          <div class="full">
+            <label>Information requested</label>
+            <textarea name="note" required placeholder="Reply to the Control Tower's request"></textarea>
+          </div>
+        </div>
+        <div class="so-actions"><button type="submit" class="ps-btn">Send information</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="ps-empty">You have not submitted any claims yet. Eligible offers appear under Available offers.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ═══════════ OFFER WALLET ═══════════ -->
+<div class="so-pane" data-pane="wallet">
+  <div class="ps-panel">
+    <div class="ps-panel-head">
+      <div><h2>Offer wallet</h2><p>Every offer, claim and realised saving for {{ school.name }}. Unredeemed offers are never counted as savings.</p></div>
+    </div>
+    <div class="so-kpis">
+      <div class="so-kpi good"><span>Available</span><b>{{ offer_wallet.available }}</b></div>
+      <div class="so-kpi warn"><span>Pending claims</span><b>{{ offer_wallet.pending }}</b></div>
+      <div class="so-kpi"><span>Approved</span><b>{{ offer_wallet.approved }}</b></div>
+      <div class="so-kpi"><span>Scheduled</span><b>{{ offer_wallet.scheduled }}</b></div>
+      <div class="so-kpi"><span>Active</span><b>{{ offer_wallet.active }}</b></div>
+      <div class="so-kpi"><span>Redeemed</span><b>{{ offer_wallet.redeemed }}</b></div>
+      <div class="so-kpi good"><span>Savings received</span><b>KES {{ offer_wallet.savings|floatformat:0 }}</b></div>
+      <div class="so-kpi"><span>Active value</span><b>KES {{ offer_wallet.active_value|floatformat:0 }}</b></div>
+      <div class="so-kpi"><span>Scheduled value</span><b>KES {{ offer_wallet.scheduled_value|floatformat:0 }}</b></div>
+      <div class="so-kpi"><span>Pending value</span><b>KES {{ offer_wallet.pending_value|floatformat:0 }}</b></div>
+      <div class="so-kpi bad"><span>Rejected</span><b>{{ offer_wallet.rejected }}</b></div>
+      <div class="so-kpi"><span>Closed</span><b>{{ offer_wallet.expired }}</b></div>
+    </div>
+    <div class="ps-table-wrap">
+      <table class="ps-table">
+        <thead><tr><th>Offer</th><th>Code</th><th>Discount</th><th>Paid</th><th>Redeemed</th></tr></thead>
+        <tbody>
+          {% for r in offer_wallet.redemptions %}
+          <tr>
+            <td><b>{{ r.campaign.name }}</b></td>
+            <td>{{ r.campaign.code }}</td>
+            <td>KES {{ r.discount_amount|floatformat:0 }}</td>
+            <td>KES {{ r.final_amount|floatformat:0 }}</td>
+            <td>{{ r.redeemed_at|date:"d M Y" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5"><div class="ps-empty">No offer has been redeemed yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ BILLING (existing settings + history) ═══════════ -->
+<div class="so-pane" data-pane="billing">
+
+<script>
+(function () {
+  var nav = document.getElementById('soNav');
+  if (!nav) return;
+  var panes = document.querySelectorAll('.so-pane');
+  function show(name) {
+    var found = false;
+    panes.forEach(function (p) {
+      var on = p.getAttribute('data-pane') === name;
+      p.classList.toggle('active', on);
+      if (on) found = true;
+    });
+    nav.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-pane') === name);
+    });
+    if (found && history.replaceState) {
+      history.replaceState(null, '', '#' + name);
+    }
+  }
+  window.soShow = show;
+  nav.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-pane]');
+    if (btn) show(btn.getAttribute('data-pane'));
+  });
+  var initial = (location.hash || '').replace('#', '');
+  var valid = ['overview', 'current', 'available', 'unlock', 'claims', 'wallet', 'billing'];
+  if (valid.indexOf(initial) !== -1) show(initial);
+  window.soToggleDate = function (select) {
+    var form = select.closest('form');
+    if (!form) return;
+    var date = form.querySelector('[name=requested_date]');
+    if (!date) return;
+    var needsDate = select.value === 'scheduled';
+    date.disabled = !needsDate;
+    date.required = needsDate;
+  };
+})();
+</script>

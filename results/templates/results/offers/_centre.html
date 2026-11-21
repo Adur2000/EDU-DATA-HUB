@@ -12,6 +12,7 @@
       <a class="ox-btn" href="#eligibility">👥 View eligible schools</a>
       <a class="ox-btn" href="#analytics">📈 Campaign analytics</a>
       <a class="ox-btn" href="#coupons">🎟 Coupons</a>
+      <a class="ox-btn" href="#approvals">📨 Claims &amp; approvals</a>
       {% endif %}
     </div>
   </div>
@@ -468,6 +469,171 @@
     <div class="ox-empty">Use <b>Create new offer</b> above, or open a campaign from the register.</div>
   </div>
   {% endif %}
+
+  <!-- CLAIMED OFFERS & APPROVALS -->
+  <div class="ox-panel" id="approvals">
+    <div class="ox-sec-title">
+      <div>
+        <h3>📨 Claimed offers &amp; approvals</h3>
+        <p class="sub" style="margin:2px 0 0;">Every claim submitted by a school. Approving re-checks the stored eligibility evidence, reserves a redemption slot and activates or schedules the benefit; rejecting requires a reason.</p>
+      </div>
+      <div class="ox-actions">
+        <a class="ox-btn sm" href="?tab=offers&amp;offers_export=claims">⬇ Export claims (Excel)</a>
+      </div>
+    </div>
+
+    <div class="ox-cards">
+      <div class="ox-card"><div class="l">Total claims</div><div class="v">{{ claim_totals.total }}</div></div>
+      <div class="ox-card warn"><div class="l">Pending</div><div class="v">{{ claim_totals.pending }}</div></div>
+      <div class="ox-card info"><div class="l">Under review</div><div class="v">{{ claim_totals.review }}</div></div>
+      <div class="ox-card ok"><div class="l">Approved</div><div class="v">{{ claim_totals.approved }}</div></div>
+      <div class="ox-card bad"><div class="l">Rejected</div><div class="v">{{ claim_totals.rejected }}</div></div>
+      <div class="ox-card"><div class="l">Scheduled</div><div class="v">{{ claim_totals.scheduled }}</div></div>
+      <div class="ox-card ok"><div class="l">Active benefits</div><div class="v">{{ claim_totals.active }}</div></div>
+      <div class="ox-card warn"><div class="l">Expiring reservations</div><div class="v">{{ claim_totals.expiring }}</div></div>
+      <div class="ox-card"><div class="l">Value committed</div><div class="v">KES {{ claim_totals.value|floatformat:0 }}</div></div>
+    </div>
+
+    <form method="get" class="ox-filters">
+      <input type="hidden" name="tab" value="offers">
+      <div class="ox-field"><label>Search</label><input type="text" name="claim_q" value="{{ request.GET.claim_q|default:'' }}" placeholder="Reference, school or offer"></div>
+      <div class="ox-field"><label>Status</label>
+        <select name="claim_status">
+          <option value="">All statuses</option>
+          {% for key, label in claim_statuses %}
+          <option value="{{ key }}"{% if request.GET.claim_status == key %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ox-field"><label>Campaign</label>
+        <select name="claim_campaign">
+          <option value="">All campaigns</option>
+          {% for c in claim_campaigns %}
+          <option value="{{ c.pk }}"{% if request.GET.claim_campaign == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ox-field"><label>Submitted from</label><input type="date" name="claim_from" value="{{ request.GET.claim_from|default:'' }}"></div>
+      <div class="ox-field"><label>Submitted to</label><input type="date" name="claim_to" value="{{ request.GET.claim_to|default:'' }}"></div>
+      <div class="ox-field" style="flex-direction:row;gap:6px;"><button class="ox-btn primary" type="submit">Apply</button><a class="ox-btn" href="?tab=offers#approvals">Clear</a></div>
+    </form>
+
+    <div class="ox-table-wrap">
+      <table class="ox-table" style="min-width:980px;">
+        <thead>
+          <tr><th>Reference</th><th>School</th><th>Offer</th><th>Plan</th><th>Discount</th><th>Activation</th><th>Submitted</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for c in claim_rows %}
+          <tr>
+            <td><span class="ox-code">{{ c.reference }}</span></td>
+            <td><b>{{ c.school.name }}</b><br><small>{{ c.school.code|default:"—" }}</small></td>
+            <td>{{ c.campaign.name }}<br><small>{{ c.campaign.code }}</small></td>
+            <td>{{ c.plan_name|default:"—" }}</td>
+            <td class="ox-money">KES {{ c.discount_amount|floatformat:0 }}</td>
+            <td>{{ c.get_activation_method_display }}{% if c.requested_date %}<br><small>{{ c.requested_date|date:"d M Y" }}</small>{% endif %}</td>
+            <td>{{ c.created_at|date:"d M Y H:i" }}</td>
+            <td><span class="ox-badge {{ c.status_class }}">{{ c.get_status_display }}</span></td>
+            <td><a class="ox-btn sm" href="?tab=offers&amp;claim={{ c.pk }}#approvals">Review →</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="9"><div class="ox-empty">No school claims yet. Schools submit them from their Subscription &amp; Offers Centre.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if claim_rows %}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:#64748b;">
+      <span>Page {{ claim_rows.number }} of {{ claim_rows.paginator.num_pages }} · {{ claim_rows.paginator.count }} claim{{ claim_rows.paginator.count|pluralize }}</span>
+      <span style="display:flex;gap:5px;">
+        {% if claim_rows.has_previous %}<a class="ox-btn sm" href="?tab=offers&amp;claim_page={{ claim_rows.previous_page_number }}&amp;claim_status={{ request.GET.claim_status|default:'' }}&amp;claim_q={{ request.GET.claim_q|default:'' }}#approvals">← Prev</a>{% endif %}
+        {% if claim_rows.has_next %}<a class="ox-btn sm" href="?tab=offers&amp;claim_page={{ claim_rows.next_page_number }}&amp;claim_status={{ request.GET.claim_status|default:'' }}&amp;claim_q={{ request.GET.claim_q|default:'' }}#approvals">Next →</a>{% endif %}
+      </span>
+    </div>
+    {% endif %}
+
+    {% if claim_selected %}
+    <div class="ox-panel" style="margin-top:14px;border-color:#99f6e4;">
+      <div class="ox-sec-title">
+        <div>
+          <h3>{{ claim_selected.reference }} · {{ claim_selected.campaign.name }}</h3>
+          <p class="sub" style="margin:2px 0 0;">Submitted {{ claim_selected.created_at|date:"d M Y H:i" }} · {{ claim_selected.get_activation_method_display }}{% if claim_selected.requested_date %} for {{ claim_selected.requested_date|date:"d M Y" }}{% endif %}</p>
+        </div>
+        <span class="ox-badge {{ claim_selected.status_class }}">{{ claim_selected.get_status_display }}</span>
+      </div>
+      <div class="ox-grid two">
+        <div>
+          <b style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#64748b;">School information</b>
+          <ul class="ox-list">
+            <li><span>School</span><b>{{ claim_selected.school.name }}</b></li>
+            <li><span>Code</span><b>{{ claim_selected.school.code|default:"—" }}</b></li>
+            <li><span>Contact</span><b>{{ claim_selected.school.email|default:claim_selected.school.phone|default:"—" }}</b></li>
+            <li><span>Plan requested</span><b>{{ claim_selected.plan_name|default:"—" }}</b></li>
+            <li><span>Original price</span><b>KES {{ claim_selected.original_amount|floatformat:0 }}</b></li>
+            <li><span>Discount</span><b>KES {{ claim_selected.discount_amount|floatformat:0 }}</b></li>
+            <li><span>Promotional price</span><b>KES {{ claim_selected.final_amount|floatformat:0 }}</b></li>
+            <li><span>School note</span><b>{{ claim_selected.school_note|default:"—" }}</b></li>
+          </ul>
+        </div>
+        <div>
+          <b style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#64748b;">Eligibility evidence (rule version {{ claim_selected.rule_version }})</b>
+          <ul class="ox-list">
+            {% for row in claim_selected.evaluation.detail_rows %}
+            <li>
+              <span>{{ row.condition }} {{ row.operator }} {{ row.value|default:"—" }}</span>
+              <b>{% if row.state == 'pass' %}✓ passed{% elif row.state == 'fail' %}✕ failed{% else %}? unknown{% endif %} · {{ row.actual }}</b>
+            </li>
+            {% empty %}
+            <li><span>No stored evaluation for this claim.</span></li>
+            {% endfor %}
+          </ul>
+          {% if claim_selected.evaluation %}
+          <p class="sub" style="margin:6px 0 0;font-size:10.5px;">Evaluated {{ claim_selected.evaluation.evaluated_at|date:"d M Y H:i" }} · {{ claim_selected.evaluation.reason }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if claim_selected.control_note %}
+      <div class="ox-note" style="margin-top:10px;"><b>Previous note:</b> {{ claim_selected.control_note }}</div>
+      {% endif %}
+
+      {% if claim_selected.is_pending %}
+      <div class="ox-grid two" style="margin-top:12px;">
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_claim_approve">
+          <input type="hidden" name="claim_id" value="{{ claim_selected.pk }}">
+          <div class="ox-field"><label>Approval note (optional)</label><input type="text" name="note" placeholder="e.g. Approved by commercial desk"></div>
+          <button class="ox-btn primary" type="submit" onclick="return confirm('Approve this claim and activate or schedule the benefit?');">✅ Approve claim</button>
+        </form>
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_claim_reject">
+          <input type="hidden" name="claim_id" value="{{ claim_selected.pk }}">
+          <div class="ox-field"><label>Rejection reason (required)</label><input type="text" name="note" required placeholder="Explain why this claim is rejected"></div>
+          <button class="ox-btn danger" type="submit">Reject claim</button>
+        </form>
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_claim_info">
+          <input type="hidden" name="claim_id" value="{{ claim_selected.pk }}">
+          <div class="ox-field"><label>Information required (required)</label><input type="text" name="note" required placeholder="What must the school supply?"></div>
+          <button class="ox-btn warn" type="submit">Request information</button>
+        </form>
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_claim_review">
+          <input type="hidden" name="claim_id" value="{{ claim_selected.pk }}">
+          <input type="hidden" name="note" value="Placed under review">
+          <button class="ox-btn" type="submit">Put under review</button>
+        </form>
+      </div>
+      {% else %}
+      <p class="sub" style="margin-top:10px;font-size:11px;">This claim is already decided. Approval and activation are idempotent; a benefit exists only once.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
 
   <!-- AUDIT -->
   <div class="ox-panel" id="audit">

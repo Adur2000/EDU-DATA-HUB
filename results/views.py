@@ -357,6 +357,56 @@ def _weekday_list(today=None, n=5):
     return list(reversed(days))
 
 
+def _weekly_top_rows(school, days, limit=8):
+    """Top-N students by weekly attendance without loading the whole school.
+
+    The dashboard card only renders eight rows; the previous helper built
+    objects for up to 400 students and sorted them in Python. Two indexed
+    queries now return the same top rows: one grouped read finds each
+    student's present/seen counts, then one read pulls the cells for the
+    shortlisted students only.
+    """
+    from django.db.models import Q as _Q
+
+    from .models import Attendance, Student
+
+    stats = (Attendance.objects.filter(student__school=school, date__in=days)
+             .values("student_id")
+             .annotate(present=Count("id", filter=_Q(status__in=("Present", "Late"))),
+                       seen=Count("id")))
+    ranked = sorted(
+        stats,
+        key=lambda r: (-(r["present"] / r["seen"]) if r["seen"] else 1,
+                       r["student_id"]),
+    )[:limit]
+    ids = [r["student_id"] for r in ranked]
+    if not ids:
+        return []
+    students = {
+        s.id: s for s in Student.objects.filter(id__in=ids)
+        .select_related("student_class")
+    }
+    lookup = {
+        (sid, d): status for sid, d, status in
+        Attendance.objects.filter(student_id__in=ids, date__in=days)
+        .values_list("student_id", "date", "status")
+    }
+    rows = []
+    for stat in ranked:
+        student = students.get(stat["student_id"])
+        if student is None:
+            continue
+        cells = [lookup.get((student.id, d)) for d in days]
+        rows.append({
+            "student": student, "cells": cells,
+            "rate": stat["present"] / stat["seen"] if stat["seen"] else -1,
+            "rate_pct": (int(round(stat["present"] / stat["seen"] * 100))
+                         if stat["seen"] else None),
+            "present": stat["present"], "seen": stat["seen"],
+        })
+    return rows
+
+
 def _weekly_rows(school, students, days):
     """Rows for the weekly attendance grid, highest present-rate first.
     Cell values: 'Present' / 'Absent' / 'Late' / None."""
@@ -3913,9 +3963,11 @@ def dashboard(request):
         workload_rows, workload_unassigned = _workload_rows(teachers)
         workload_top = workload_rows[:5]
 
-        fee_status = _fee_status_rows(students[:200])
+        # Only the eight newest students are rendered on the card, so the
+        # fee lookup reads invoices for those eight instead of 200.
+        newest_students = list(students.order_by("-created_at", "name")[:8])
+        fee_status = _fee_status_rows(newest_students)
         ranks = _rank_map(school)
-        newest_students = students.order_by("-created_at", "name")[:8]
         students_card = [{
             "s": s,
             "fee": fee_status.get(s.id),
@@ -3993,10 +4045,21 @@ def dashboard(request):
                 return "Average"
             return "Weak"
 
-        pl_counts = {"Excellent": 0, "Good": 0, "Average": 0, "Weak": 0}
-
-        for r in results:
-            pl_counts[level(r.marks)] += 1
+        # One filtered aggregate instead of pulling every result row into
+        # Python — the old loop grew linearly with the school's results.
+        from django.db.models import Q as _Q
+        _levels = results.aggregate(
+            excellent=Count("id", filter=_Q(marks__gte=70)),
+            good=Count("id", filter=_Q(marks__gte=50, marks__lt=70)),
+            average=Count("id", filter=_Q(marks__gte=40, marks__lt=50)),
+            weak=Count("id", filter=_Q(marks__lt=40)),
+        )
+        pl_counts = {
+            "Excellent": _levels["excellent"],
+            "Good": _levels["good"],
+            "Average": _levels["average"],
+            "Weak": _levels["weak"],
+        }
 
         # =========================================================
         # TOP STUDENTS
@@ -4135,10 +4198,8 @@ def dashboard(request):
         week_days = _weekday_list(date.today(), 5)
 
         # Weekly grid decoupled from the Student Matrix: its own top-8 by
-        # attendance rate over the shown weekdays.
-        weekly_page_students = students.order_by("name")[:400]
-        weekly_rows = _weekly_rows(school, weekly_page_students, week_days)
-        weekly_top = weekly_rows[:8]
+        # attendance rate over the shown weekdays (grouped SQL ranking).
+        weekly_top = _weekly_top_rows(school, week_days, limit=8)
         attendance_lookup = {
             row["student"].id: {d: cell for d, cell in zip(week_days, row["cells"])}
             for row in weekly_top
