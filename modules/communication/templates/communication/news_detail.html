@@ -1,5 +1,5 @@
 {% extends shell_base|default:"base.html" %}
-{% load static %}
+{% load static custom_tags %}
 {% block title %}{{ article.headline }} — Education News Centre{% endblock %}
 
 {% block portal_content %}{% block content %}
@@ -73,9 +73,10 @@
         {% endif %}
 
         <!-- Featured image -->
-        {% if article.featured_image %}
+        {% with cover=article.featured_image|media_url %}
+        {% if cover %}
         <figure class="nc-hero" style="margin:0 0 8px;">
-            <img src="{{ article.featured_image.url }}" alt="{{ article.image_caption|default:article.headline }}">
+            <img src="{{ cover }}" alt="{{ article.image_caption|default:article.headline }}">
         </figure>
         {% if article.image_caption or article.image_attribution %}
         <p class="nc-caption">
@@ -84,6 +85,7 @@
         </p>
         {% endif %}
         {% endif %}
+        {% endwith %}
 
         <!-- Body -->
         {% if article.body %}

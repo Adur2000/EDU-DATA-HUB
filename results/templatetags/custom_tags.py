@@ -36,6 +36,25 @@ def data_uri(filefield):
 
 
 @register.filter
+def media_url(filefield):
+    """URL for an ImageField/FileField only when the file really exists.
+
+    A record can point at a file that is no longer in storage (an ephemeral
+    disk, a restored database, a pruned volume). ``.url`` still returns a
+    path in that case, which the browser renders as a broken image. Returning
+    "" lets the template fall back to its placeholder instead.
+    """
+    if not filefield:
+        return ""
+    try:
+        if not filefield.storage.exists(filefield.name):
+            return ""
+        return filefield.url
+    except (ValueError, OSError, AttributeError, NotImplementedError):
+        return ""
+
+
+@register.filter
 def user_avatar(user):
     """Data URI for a user's picture, whichever model holds the upload.
 

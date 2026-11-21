@@ -1,4 +1,4 @@
-{% load static %}
+{% load static custom_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -237,7 +237,15 @@
                         <label for="featured_image">Image (PNG/JPG/WEBP, max 4 MB)</label>
                         <input type="file" id="featured_image" name="featured_image" accept="image/*">
                         {% if article and article.featured_image %}
-                        <img src="{{ article.featured_image.url }}" alt="" style="width:100%;border-radius:8px;margin-top:8px;">
+                        {% with cover=article.featured_image|media_url %}
+                        {% if cover %}
+                        <img src="{{ cover }}" alt="" style="width:100%;border-radius:8px;margin-top:8px;">
+                        {% else %}
+                        <div class="nc-hint" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-weight:600;">
+                            ⚠️ The saved image file is missing from server storage. Upload it again below to restore it on the story.
+                        </div>
+                        {% endif %}
+                        {% endwith %}
                         {% endif %}
                     </div>
                     <div class="nc-field">

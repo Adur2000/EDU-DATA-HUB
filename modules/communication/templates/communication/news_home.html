@@ -1,5 +1,5 @@
 {% extends shell_base|default:"base.html" %}
-{% load static %}
+{% load static custom_tags %}
 {% block title %}News Centre — EduData Hub{% endblock %}
 
 {# Dual-block shell: portal roles get portal_base's sidebar, admins get base.html #}
@@ -87,13 +87,15 @@
     <section class="nc-lead">
         <div>
             <div class="nc-lead-media">
-                {% if lead.featured_image %}
+                {% with lead_cover=lead.featured_image|media_url %}
+                {% if lead_cover %}
                 <a href="{% url 'module_communication:news_detail' lead.slug %}">
-                    <img src="{{ lead.featured_image.url }}" alt="{{ lead.headline }}">
+                    <img src="{{ lead_cover }}" alt="{{ lead.headline }}">
                 </a>
                 {% else %}
                 <div class="nc-ph">🎓</div>
                 {% endif %}
+                {% endwith %}
             </div>
             <div style="margin-top:12px;">
                 {% if lead.category %}<span class="nc-kicker">{{ lead.category.name }}</span>{% endif %}

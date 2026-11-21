@@ -1,11 +1,11 @@
 {# One story card — used by the landing grid and the article page. #}
-{% load static %}
+{% load static custom_tags %}
 <article class="nc-card">
-  {% if a.featured_image %}
+  {% with cover=a.featured_image|media_url %}{% if cover %}
   <a class="nc-card-media" href="{% url 'module_communication:news_detail' a.slug %}">
-    <img src="{{ a.featured_image.url }}" alt="{{ a.headline }}" loading="lazy">
+    <img src="{{ cover }}" alt="{{ a.headline }}" loading="lazy">
   </a>
-  {% endif %}
+  {% endif %}{% endwith %}
   <div class="nc-card-body">
     <div>
       {% if a.is_important %}<span class="nc-kicker k-flag">Important</span>
