@@ -124,6 +124,7 @@
         <button class="ct-tab{% if active_tab == 'grading' %} active{% endif %}" data-tab="grading" onclick="stTab('grading',this)">🎓 Grading Templates</button>
         <button class="ct-tab{% if active_tab == 'banner' %} active{% endif %}" data-tab="banner" onclick="stTab('banner',this)">📺 Banner &amp; Updates</button>
         <button class="ct-tab{% if active_tab == 'idformat' %} active{% endif %}" data-tab="idformat" onclick="stTab('idformat',this)">🆔 Student ID Format</button>
+        <button class="ct-tab{% if active_tab == 'offers' %} active{% endif %}" data-tab="offers" onclick="stTab('offers',this)">🎁 Offers &amp; Promotions</button>
     </div>
 
     <!-- ════════════════ TAB: PLANS ════════════════ -->
@@ -560,6 +561,18 @@
             <h3>🆔 Student ID Format</h3>
             <p style="font-size:13px;color:#8ea0bd;">Add a school first — the format is set per school.</p>
         </div>
+        {% endif %}
+    </div>
+
+    <!-- ════════════════ PANE: OFFERS & PROMOTIONS ════════════════ -->
+    <div class="ct-pane{% if active_tab == 'offers' %} active{% endif %}" id="pane-offers">
+        {% if active_tab == 'offers' %}
+            {% include "results/offers/_centre.html" %}
+        {% else %}
+            <div class="ct-panel">
+                <h3>🎁 Offers &amp; Promotions</h3>
+                <p class="p-sub">Open the tab to manage campaigns and school eligibility.</p>
+            </div>
         {% endif %}
     </div>
 
@@ -1156,6 +1169,9 @@
 
 <script>
 function stTab(name, btn){
+  // The Offers & Promotions centre is server-rendered (evaluation filters,
+  // exports and pagination live in the URL), so switching to it reloads.
+  if (name === 'offers') { window.location.href = '?tab=offers'; return; }
   document.querySelectorAll('.ct-tab').forEach(function(t){t.classList.remove('active');});
   document.querySelectorAll('.ct-pane').forEach(function(p){p.classList.remove('active');});
   btn.classList.add('active');

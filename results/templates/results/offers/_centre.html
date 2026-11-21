@@ -1,0 +1,516 @@
+{% include "results/offers/_styles.html" %}
+<div class="offx">
+
+  <div class="ox-head">
+    <div>
+      <h2>🎁 Offers &amp; Promotions Centre</h2>
+      <p>Create promotional campaigns, define who qualifies, evaluate the existing school database automatically, then approve, publish and track redemptions. Plan prices and payment flows are untouched.</p>
+    </div>
+    <div class="ox-actions">
+      <a class="ox-btn primary" href="?tab=offers&amp;new=1">➕ Create new offer</a>
+      {% if offer_selected %}
+      <a class="ox-btn" href="#eligibility">👥 View eligible schools</a>
+      <a class="ox-btn" href="#analytics">📈 Campaign analytics</a>
+      <a class="ox-btn" href="#coupons">🎟 Coupons</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- KPI SUMMARY -->
+  <div class="ox-kpis">
+    <div class="ox-kpi blue"><div class="l">Total campaigns</div><div class="v">{{ offer_totals.campaigns }}</div><div class="s">all time</div></div>
+    <div class="ox-kpi"><div class="l">Active offers</div><div class="v">{{ offer_totals.active }}</div><div class="s">live now</div></div>
+    <div class="ox-kpi gold"><div class="l">Draft campaigns</div><div class="v">{{ offer_totals.drafts }}</div><div class="s">not published</div></div>
+    <div class="ox-kpi blue"><div class="l">Scheduled</div><div class="v">{{ offer_totals.scheduled }}</div><div class="s">waiting to start</div></div>
+    <div class="ox-kpi red"><div class="l">Expired</div><div class="v">{{ offer_totals.expired }}</div><div class="s">past expiry</div></div>
+    <div class="ox-kpi"><div class="l">Eligible schools</div><div class="v">{{ offer_totals.eligible }}</div><div class="s">across campaigns</div></div>
+    <div class="ox-kpi gold"><div class="l">Schools notified</div><div class="v">{{ offer_totals.notified }}</div><div class="s">in-app + email</div></div>
+    <div class="ox-kpi blue"><div class="l">Offer views</div><div class="v">{{ offer_totals.views }}</div><div class="s">opened</div></div>
+    <div class="ox-kpi"><div class="l">Redemptions</div><div class="v">{{ offer_totals.redemptions }}</div><div class="s">successful</div></div>
+    <div class="ox-kpi red"><div class="l">Discount granted</div><div class="v">KES {{ offer_totals.discount|floatformat:0 }}</div><div class="s">recorded</div></div>
+    <div class="ox-kpi"><div class="l">Promotional revenue</div><div class="v">KES {{ offer_totals.revenue|floatformat:0 }}</div><div class="s">paid after discount</div></div>
+  </div>
+
+  <!-- CAMPAIGNS -->
+  <div class="ox-panel" id="campaigns">
+    <div class="ox-sec-title">
+      <div>
+        <h3>📋 Campaign register</h3>
+        <p class="sub" style="margin:2px 0 0;">Every statistic below is computed from stored evaluation snapshots and redemption records.</p>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;">
+        <input type="text" id="offx-camp-search" placeholder="Search campaign or code…" style="min-width:200px;">
+        <select id="offx-camp-status" style="min-width:150px;">
+          <option value="">All statuses</option>
+          {% for key, label in offer_status_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="ox-table-wrap">
+      <table class="ox-table" id="offx-camp-table">
+        <thead>
+          <tr>
+            <th>Campaign</th><th>Code</th><th>Product / plans</th><th>Discount</th>
+            <th>Eligible</th><th>Notified</th><th>Redemptions</th>
+            <th>Starts</th><th>Expires</th><th>Status</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in offers %}
+          <tr data-name="{{ row.campaign.name|lower }} {{ row.campaign.code|lower }}" data-status="{{ row.campaign.effective_status }}">
+            <td><b>{{ row.campaign.name }}</b><br><small>{{ row.campaign.get_category_display }}</small></td>
+            <td><span class="ox-code">{{ row.campaign.code }}</span></td>
+            <td>{{ row.campaign.get_product_scope_display }}<br><small>{{ row.plans }}</small></td>
+            <td>{{ row.discount }}</td>
+            <td><b>{{ row.eligible }}</b>{% if row.review %}<br><small>{{ row.review }} review</small>{% endif %}</td>
+            <td>{{ row.notified }}</td>
+            <td>{{ row.redemptions }}</td>
+            <td>{{ row.campaign.starts_at|date:"d M Y"|default:"—" }}</td>
+            <td>{{ row.campaign.ends_at|date:"d M Y"|default:"—" }}</td>
+            <td><span class="ox-badge {{ row.campaign.status_class }}">{{ row.campaign.status_label }}</span></td>
+            <td><a class="ox-btn sm" href="?tab=offers&amp;offer={{ row.campaign.pk }}">Open →</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="11"><div class="ox-empty">No campaigns yet. Create the first offer to start evaluating schools.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- STUDIO (new offer) -->
+  {% if offer_new or not offers %}
+    {% include "results/offers/_studio.html" %}
+  {% endif %}
+
+  {% if offer_selected %}
+  <!-- WORKSPACE -->
+  <div class="ox-panel">
+    <div class="ox-sec-title">
+      <div>
+        <h3>{{ offer_selected.name }} <span class="ox-badge {{ offer_selected.status_class }}">{{ offer_selected.status_label }}</span></h3>
+        <p class="sub" style="margin:3px 0 0;">
+          Code <span class="ox-code">{{ offer_selected.code }}</span> ·
+          {{ offer_selected.get_audience_mode_display }} ·
+          rule version {{ offer_selected.rule_version }} ·
+          {{ offer_selected.discount_label }}
+        </p>
+      </div>
+      <div class="ox-actions">
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_evaluate">
+          <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+          <button class="ox-btn primary" type="submit" {% if not offer_rules %}disabled title="Add conditions first"{% endif %}>⚡ Evaluate eligible schools</button>
+        </form>
+
+        {% if offer_selected.status == "evaluated" or offer_selected.status == "reviewed" or offer_selected.status == "conditions" %}
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_transition">
+          <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+          <input type="hidden" name="to" value="submitted">
+          <button class="ox-btn" type="submit">📨 Submit for approval</button>
+        </form>
+        {% elif offer_selected.status == "submitted" %}
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_transition">
+          <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+          <input type="hidden" name="to" value="approved">
+          <button class="ox-btn" type="submit">✅ Approve campaign</button>
+        </form>
+        {% elif offer_selected.status == "approved" %}
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_transition">
+          <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+          <input type="hidden" name="to" value="active">
+          <button class="ox-btn primary" type="submit">🚀 Launch campaign</button>
+        </form>
+        {% endif %}
+
+        {% if offer_selected.status == "active" or offer_selected.status == "scheduled" %}
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_notify">
+          <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+          <button class="ox-btn" type="submit">🔔 Notify eligible schools</button>
+        </form>
+        {% endif %}
+
+        <form method="post" action="{% url 'settings' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_transition">
+          <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+          <input type="hidden" name="to" value="archived">
+          <button class="ox-btn" type="submit">🗄 Archive</button>
+        </form>
+        {% if offer_selected.status == "draft" %}
+        <form method="post" action="{% url 'settings' %}" style="margin:0;" onsubmit="return confirm('Delete this draft campaign?');">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="offer_delete">
+          <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+          <button class="ox-btn danger" type="submit">Delete draft</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ox-lifecycle">
+      {% for step in offer_lifecycle %}<span class="{{ step.state }}">{{ step.label }}</span>{% endfor %}
+    </div>
+
+    <div class="ox-grid two" style="margin-bottom:10px;">
+      <div>
+        <div class="ox-explain">{{ offer_explanation }}</div>
+        <p class="sub" style="margin:8px 0 0;font-size:11px;color:#64748b;">
+          Evaluations are stored per rule version. Changing the conditions creates a new version and requires a fresh evaluation, so an approved audience is never silently rewritten.
+        </p>
+      </div>
+      <div class="ox-note">
+        <b>How the engine decides</b>
+        <ul>
+          <li>All conditions are read from existing school, subscription, invoice and entitlement rows.</li>
+          <li>Missing information becomes <b>Review required</b> — never an automatic qualification.</li>
+          <li>A school that has already redeemed this offer is locked out even if it still matches.</li>
+        </ul>
+      </div>
+    </div>
+
+    <details class="ox-why" style="margin-top:4px;">
+      <summary>✏️ Edit campaign details and conditions</summary>
+      <div style="margin-top:10px;">
+        {% include "results/offers/_studio.html" %}
+      </div>
+    </details>
+  </div>
+
+  <!-- ELIGIBILITY WORKSPACE -->
+  <div class="ox-panel" id="eligibility">
+    <div class="ox-sec-title">
+      <div>
+        <h3>🎯 School eligibility workspace</h3>
+        <p class="sub" style="margin:2px 0 0;">
+          {{ offer_eval_counts.eligible|default:0 }} eligible ·
+          {{ offer_eval_counts.not_eligible|default:0 }} excluded ·
+          {{ offer_eval_counts.review|default:0 }} need review ·
+          {{ offer_eval_counts.already_redeemed|default:0 }} already redeemed
+          {% if offer_evaluations %} · evaluating rule version {{ offer_selected.rule_version }}{% endif %}
+        </p>
+      </div>
+      <div class="ox-actions">
+        <a class="ox-btn sm" href="?tab=offers&amp;offer={{ offer_selected.pk }}&amp;offers_export=eligible">⬇ Eligible (Excel)</a>
+        <a class="ox-btn sm" href="?tab=offers&amp;offer={{ offer_selected.pk }}&amp;offers_export=all">⬇ All results (Excel)</a>
+      </div>
+    </div>
+
+    <div class="ox-cards">
+      <div class="ox-card"><div class="l">Evaluated</div><div class="v">{{ offer_analytics.evaluated }}</div></div>
+      <div class="ox-card ok"><div class="l">Eligible</div><div class="v">{{ offer_eval_counts.eligible|default:0 }}</div></div>
+      <div class="ox-card bad"><div class="l">Not eligible</div><div class="v">{{ offer_eval_counts.not_eligible|default:0 }}</div></div>
+      <div class="ox-card warn"><div class="l">Review required</div><div class="v">{{ offer_eval_counts.review|default:0 }}</div></div>
+      <div class="ox-card muted"><div class="l">Already redeemed</div><div class="v">{{ offer_eval_counts.already_redeemed|default:0 }}</div></div>
+      <div class="ox-card info"><div class="l">Selected</div><div class="v">{{ offer_selected_count }}</div></div>
+    </div>
+
+    <form method="get" class="ox-filters">
+      <input type="hidden" name="tab" value="offers">
+      <input type="hidden" name="offer" value="{{ offer_selected.pk }}">
+      <div class="ox-field"><label>Search school</label><input type="text" name="e_q" value="{{ request.GET.e_q|default:'' }}" placeholder="Name or code"></div>
+      <div class="ox-field"><label>Eligibility</label>
+        <select name="e_status">
+          <option value="">All statuses</option>
+          {% for key, meta in offer_status_meta.items %}
+          <option value="{{ key }}"{% if request.GET.e_status == key %} selected{% endif %}>{{ meta.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ox-field"><label>Plan</label>
+        <select name="e_plan">
+          <option value="">All plans</option>
+          {% for name in offer_plan_names %}<option value="{{ name }}"{% if request.GET.e_plan == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="ox-field"><label>Sort</label>
+        <select name="e_sort">
+          <option value="name"{% if request.GET.e_sort == "name" %} selected{% endif %}>School name</option>
+          <option value="expiry"{% if request.GET.e_sort == "expiry" %} selected{% endif %}>Expiry date</option>
+          <option value="price"{% if request.GET.e_sort == "price" %} selected{% endif %}>Plan price</option>
+        </select>
+      </div>
+      <div class="ox-field" style="flex-direction:row;gap:6px;"><button class="ox-btn primary" type="submit">Apply</button><a class="ox-btn" href="?tab=offers&amp;offer={{ offer_selected.pk }}">Clear</a></div>
+    </form>
+
+    <form method="post" action="{% url 'settings' %}" id="offx-selection" style="margin:0;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="offer_select">
+      <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+    </form>
+
+    <div class="ox-table-wrap">
+      <table class="ox-table" style="min-width:1080px;">
+        <thead>
+          <tr>
+            <th style="width:28px;"><input type="checkbox" onclick="document.querySelectorAll('.offx-pick').forEach(function(c){c.checked=this.checked;},this);" title="Select all on page"></th>
+            <th>School</th><th>Product / plan</th><th>Subscription</th><th>Expiry</th>
+            <th>Status &amp; reason</th><th>Original</th><th>Discount</th><th>Promo price</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in offer_evaluations %}
+          <tr>
+            <td>
+              {% if ev.status == "eligible" %}
+              <input class="offx-pick" type="checkbox" name="selected" value="{{ ev.pk }}" form="offx-selection" {% if ev.selected %}checked{% endif %}>
+              {% endif %}
+            </td>
+            <td><b>{{ ev.school.name }}</b><br><small><span class="ox-code">{{ ev.school.code|default:"—" }}</span></small></td>
+            <td>{{ offer_selected.get_product_scope_display }}<br><small>{{ ev.plan_name }}</small></td>
+            <td><span class="ox-badge {% if ev.subscription_status == 'active' %}ok{% elif ev.subscription_status == 'trial' %}warn{% elif ev.subscription_status == 'expired' %}bad{% else %}muted{% endif %}">{{ ev.subscription_status|default:"unknown"|title }}</span></td>
+            <td>{{ ev.subscription_expiry|date:"d M Y"|default:"—" }}</td>
+            <td style="max-width:330px;">
+              <span class="ox-badge {{ ev.status_class }}">{{ ev.get_status_display }}</span>
+              <div style="margin-top:3px;">{{ ev.reason }}</div>
+              <details class="ox-why">
+                <summary>Why?</summary>
+                <ul class="ox-why-list">
+                  {% for c in ev.detail_rows %}
+                  <li>
+                    <span class="st {% if c.state == 'pass' %}p{% elif c.state == 'fail' %}f{% else %}u{% endif %}">
+                      {% if c.state == 'pass' %}✓{% elif c.state == 'fail' %}✕{% else %}?{% endif %}
+                    </span>
+                    <span><span class="cond">{{ c.condition }}</span> {{ c.operator }} <b>{{ c.value|default:"—" }}</b><br><span class="act">Actual: {{ c.actual }}</span></span>
+                  </li>
+                  {% empty %}
+                  <li><span class="act">No condition details recorded.</span></li>
+                  {% endfor %}
+                </ul>
+              </details>
+              {% if ev.exception_reason %}<div style="font-size:10px;color:#b45309;margin-top:3px;">Exception: {{ ev.exception_reason }}</div>{% endif %}
+            </td>
+            <td class="ox-money">KES {{ ev.plan_price|floatformat:0 }}</td>
+            <td class="ox-money">KES {{ ev.discount_amount|floatformat:0 }}</td>
+            <td class="ox-money"><b>KES {{ ev.promo_price|floatformat:0 }}</b></td>
+            <td>
+              {% if ev.status == "eligible" %}
+              <form method="post" action="{% url 'settings' %}" onsubmit="return confirm('Record this redemption for {{ ev.school.name|escapejs }}?');" style="margin:0;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="offer_redeem">
+                <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+                <input type="hidden" name="evaluation_id" value="{{ ev.pk }}">
+                <button class="ox-btn sm" type="submit">✓ Record redemption</button>
+              </form>
+              {% elif ev.status == "review" %}
+              <form method="post" action="{% url 'settings' %}" style="margin:0;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="offer_exception">
+                <input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">
+                <input type="hidden" name="evaluation_id" value="{{ ev.pk }}">
+                <div class="ox-inline-form">
+                  <input type="text" name="exception_reason" placeholder="Exception reason" required>
+                  <button class="ox-btn sm warn" type="submit">Approve</button>
+                </div>
+              </form>
+              {% else %}
+              <span class="ox-mut">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="10">
+            <div class="ox-empty">
+              {% if not offer_analytics.evaluated %}
+              No evaluation has been run for this rule version yet. Use <b>Evaluate eligible schools</b> above.
+              {% else %}
+              No schools match these filters.
+              {% endif %}
+            </div>
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if offer_evaluations %}
+    <div class="ox-savebar">
+      <span class="ox-mut" style="margin-right:auto;font-size:11px;">Only eligible schools can be selected. Review-required rows need an authorised exception.</span>
+      <button class="ox-btn primary" type="submit" form="offx-selection">💾 Save audience</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:#64748b;">
+      <span>Page {{ offer_evaluations.number }} of {{ offer_evaluations.paginator.num_pages }} · {{ offer_evaluations.paginator.count }} result{{ offer_evaluations.paginator.count|pluralize }}</span>
+      <span style="display:flex;gap:5px;">
+        {% if offer_evaluations.has_previous %}
+        <a class="ox-btn sm" href="?tab=offers&amp;offer={{ offer_selected.pk }}&amp;page={{ offer_evaluations.previous_page_number }}&amp;e_status={{ request.GET.e_status|default:'' }}&amp;e_q={{ request.GET.e_q|default:'' }}&amp;e_plan={{ request.GET.e_plan|default:'' }}&amp;e_sort={{ request.GET.e_sort|default:'' }}">← Prev</a>
+        {% endif %}
+        {% if offer_evaluations.has_next %}
+        <a class="ox-btn sm" href="?tab=offers&amp;offer={{ offer_selected.pk }}&amp;page={{ offer_evaluations.next_page_number }}&amp;e_status={{ request.GET.e_status|default:'' }}&amp;e_q={{ request.GET.e_q|default:'' }}&amp;e_plan={{ request.GET.e_plan|default:'' }}&amp;e_sort={{ request.GET.e_sort|default:'' }}">Next →</a>
+        {% endif %}
+      </span>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ANALYTICS -->
+  <div class="ox-panel" id="analytics">
+    <div class="ox-sec-title">
+      <div>
+        <h3>📈 Campaign analytics</h3>
+        <p class="sub" style="margin:2px 0 0;">{{ offer_selected.name }} · rule version {{ offer_selected.rule_version }}</p>
+      </div>
+    </div>
+    <div class="ox-cards">
+      <div class="ox-card"><div class="l">Schools evaluated</div><div class="v">{{ offer_analytics.evaluated }}</div></div>
+      <div class="ox-card ok"><div class="l">Eligible</div><div class="v">{{ offer_analytics.eligible }}</div></div>
+      <div class="ox-card"><div class="l">Notified</div><div class="v">{{ offer_analytics.notified }}</div></div>
+      <div class="ox-card"><div class="l">Offer views</div><div class="v">{{ offer_analytics.views }}</div></div>
+      <div class="ox-card"><div class="l">Checkout starts</div><div class="v">{{ offer_analytics.checkouts }}</div></div>
+      <div class="ox-card ok"><div class="l">Redemptions</div><div class="v">{{ offer_analytics.redemptions }}</div></div>
+      <div class="ox-card info"><div class="l">Conversion</div><div class="v">{{ offer_analytics.conversion }}%</div></div>
+      <div class="ox-card"><div class="l">Discount granted</div><div class="v">KES {{ offer_analytics.discount|floatformat:0 }}</div></div>
+      <div class="ox-card"><div class="l">Revenue</div><div class="v">KES {{ offer_analytics.revenue|floatformat:0 }}</div></div>
+    </div>
+    <div class="ox-bars">
+      <div class="ox-bar"><span>Notified</span><span class="track"><i style="width:{% if offer_analytics.eligible %}{% widthratio offer_analytics.notified offer_analytics.eligible 100 %}%{% else %}0%{% endif %}"></i></span><span>{{ offer_analytics.notified }}</span></div>
+      <div class="ox-bar"><span>Viewed</span><span class="track"><i style="width:{% if offer_analytics.eligible %}{% widthratio offer_analytics.views offer_analytics.eligible 100 %}%{% else %}0%{% endif %}"></i></span><span>{{ offer_analytics.views }}</span></div>
+      <div class="ox-bar"><span>Redeemed</span><span class="track"><i style="width:{% if offer_analytics.eligible %}{% widthratio offer_analytics.redemptions offer_analytics.eligible 100 %}%{% else %}0%{% endif %}"></i></span><span>{{ offer_analytics.redemptions }}</span></div>
+    </div>
+  </div>
+
+  <!-- REVENUE SIMULATOR -->
+  <div class="ox-panel">
+    <div class="ox-sec-title">
+      <div>
+        <h3>🧮 Revenue impact simulator</h3>
+        <p class="sub" style="margin:2px 0 0;">Estimates only — based on the current eligible audience and each school's live plan price.</p>
+      </div>
+    </div>
+    <div class="ox-cards">
+      <div class="ox-card"><div class="l">Eligible schools</div><div class="v">{{ offer_estimates.schools }}</div></div>
+      <div class="ox-card"><div class="l">Original value</div><div class="v">KES {{ offer_estimates.original_value|floatformat:0 }}</div></div>
+      <div class="ox-card warn"><div class="l">Maximum discount</div><div class="v">KES {{ offer_estimates.discount|floatformat:0 }}</div></div>
+      <div class="ox-card ok"><div class="l">Expected revenue (100%)</div><div class="v">KES {{ offer_estimates.final_value|floatformat:0 }}</div></div>
+    </div>
+    <div class="ox-table-wrap">
+      <table class="ox-table" style="min-width:520px;">
+        <thead><tr><th>Conversion scenario</th><th>Schools converting</th><th>Estimated revenue</th></tr></thead>
+        <tbody>
+          {% for s in offer_estimates.scenarios %}
+          <tr><td>{{ s.rate }}% of eligible schools</td><td>{{ s.schools }}</td><td class="ox-money">KES {{ s.revenue|floatformat:0 }}</td></tr>
+          {% empty %}
+          <tr><td colspan="3"><div class="ox-empty">Run an evaluation to see projections.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="sub" style="margin:8px 0 0;font-size:10.5px;">Projections are estimates. Discounts exceeding the configured caps are already limited by the server-side quote.</p>
+  </div>
+
+  <!-- COUPONS -->
+  <div class="ox-panel" id="coupons">
+    <div class="ox-sec-title">
+      <div>
+        <h3>🎟 Coupon management</h3>
+        <p class="sub" style="margin:2px 0 0;">Each offer code is a coupon. Redemption limits are enforced server-side.</p>
+      </div>
+    </div>
+    <div class="ox-table-wrap">
+      <table class="ox-table" style="min-width:620px;">
+        <thead><tr><th>Coupon</th><th>Campaign</th><th>Discount</th><th>Redeemed</th><th>Limit</th><th>Per school</th><th>Status</th><th>Validity</th></tr></thead>
+        <tbody>
+          {% for row in offers %}
+          <tr>
+            <td><span class="ox-code">{{ row.campaign.code }}</span></td>
+            <td>{{ row.campaign.name }}</td>
+            <td>{{ row.discount }}</td>
+            <td><b>{{ row.redemptions }}</b></td>
+            <td>{% if row.campaign.max_redemptions %}{{ row.campaign.max_redemptions }}{% else %}Unlimited{% endif %}</td>
+            <td>{{ row.campaign.per_school_limit }}</td>
+            <td><span class="ox-badge {{ row.campaign.status_class }}">{{ row.campaign.status_label }}</span></td>
+            <td>{{ row.campaign.starts_at|date:"d M"|default:"now" }} → {{ row.campaign.ends_at|date:"d M Y"|default:"no expiry" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8"><div class="ox-empty">No coupons yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- REDEMPTIONS -->
+  <div class="ox-panel">
+    <div class="ox-sec-title"><div><h3>🧾 Redemption ledger</h3><p class="sub" style="margin:2px 0 0;">One row per successful redemption — the audit trail behind discount granted and promotional revenue.</p></div></div>
+    <div class="ox-table-wrap">
+      <table class="ox-table" style="min-width:680px;">
+        <thead><tr><th>School</th><th>Coupon</th><th>Original</th><th>Discount</th><th>Paid</th><th>Reference</th><th>Recorded</th></tr></thead>
+        <tbody>
+          {% for r in offer_redemptions %}
+          <tr>
+            <td><b>{{ r.school.name }}</b></td>
+            <td><span class="ox-code">{{ r.campaign.code }}</span></td>
+            <td class="ox-money">KES {{ r.original_amount|floatformat:0 }}</td>
+            <td class="ox-money">KES {{ r.discount_amount|floatformat:0 }}</td>
+            <td class="ox-money"><b>KES {{ r.final_amount|floatformat:0 }}</b></td>
+            <td>{{ r.reference }}</td>
+            <td>{{ r.redeemed_at|date:"d M Y H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7"><div class="ox-empty">No redemptions recorded yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="ox-panel">
+    <div class="ox-sec-title"><div><h3>Select or create a campaign</h3><p class="sub" style="margin:2px 0 0;">Open a campaign to evaluate schools, review eligibility and publish it.</p></div></div>
+    <div class="ox-empty">Use <b>Create new offer</b> above, or open a campaign from the register.</div>
+  </div>
+  {% endif %}
+
+  <!-- AUDIT -->
+  <div class="ox-panel" id="audit">
+    <div class="ox-sec-title">
+      <div><h3>🛡 Commercial audit log</h3><p class="sub" style="margin:2px 0 0;">Every campaign change, evaluation, exception, notification and redemption is recorded.</p></div>
+    </div>
+    <div class="ox-table-wrap">
+      <table class="ox-table" style="min-width:640px;">
+        <thead><tr><th>When</th><th>Administrator</th><th>Action</th><th>Details</th></tr></thead>
+        <tbody>
+          {% for a in offer_audit %}
+          <tr>
+            <td>{{ a.timestamp|date:"d M Y H:i" }}</td>
+            <td>{{ a.user.get_full_name|default:a.user.username|default:"System" }}</td>
+            <td>{{ a.action }}</td>
+            <td><small>{{ a.action_details|default:"—" }}</small></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4"><div class="ox-empty">No commercial actions recorded yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var search = document.getElementById('offx-camp-search');
+  var status = document.getElementById('offx-camp-status');
+  var table = document.getElementById('offx-camp-table');
+  function apply(){
+    if (!table) return;
+    var q = (search && search.value || '').toLowerCase();
+    var st = status && status.value || '';
+    table.querySelectorAll('tbody tr[data-name]').forEach(function(tr){
+      var okQ = !q || tr.getAttribute('data-name').indexOf(q) !== -1;
+      var okS = !st || tr.getAttribute('data-status') === st;
+      tr.style.display = (okQ && okS) ? '' : 'none';
+    });
+  }
+  if (search) search.addEventListener('input', apply);
+  if (status) status.addEventListener('change', apply);
+})();
+</script>

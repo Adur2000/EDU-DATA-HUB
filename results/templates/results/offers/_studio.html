@@ -1,0 +1,357 @@
+{% comment %}
+Offer creation studio — Steps A to E. One POST saves the campaign, its plan
+selection and the whole condition tree in a single transaction-safe action.
+{% endcomment %}
+<form method="post" action="{% url 'settings' %}" enctype="multipart/form-data" id="offx-studio-form">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="offer_save">
+  {% if offer_selected %}<input type="hidden" name="offer_id" value="{{ offer_selected.pk }}">{% endif %}
+
+  <div class="ox-panel">
+    <div class="ox-sec-title">
+      <div>
+        <h3>🎨 Offer Creation Studio</h3>
+        <p class="sub" style="margin:2px 0 0;">Name the campaign, choose the products and plans it applies to, set the discount, then build the eligibility rules in plain English.</p>
+      </div>
+      <button type="submit" class="ox-btn primary">💾 Save offer &amp; conditions</button>
+    </div>
+
+    <div class="ox-steps">
+      <a href="#offx-step-a">A · Offer information</a>
+      <a href="#offx-step-b">B · Product &amp; plans</a>
+      <a href="#offx-step-c">C · Discount</a>
+      <a href="#offx-step-d">D · Eligibility conditions</a>
+      <a href="#offx-step-e">E · Audience &amp; dates</a>
+    </div>
+
+    <!-- STEP A -->
+    <div class="ox-step" id="offx-step-a">
+      <header><span class="n">A</span><h4>Offer information</h4><span>The identity customers will see.</span></header>
+      <div class="body">
+        <div class="ox-grid">
+          <div class="ox-field">
+            <label>Offer name <span class="ox-required">*</span></label>
+            <input type="text" name="name" required maxlength="160"
+                   value="{{ offer_selected.name|default:'' }}" placeholder="Term 2 renewal — 15% off">
+          </div>
+          <div class="ox-field">
+            <label>Internal campaign reference</label>
+            <input type="text" name="reference" maxlength="60"
+                   value="{{ offer_selected.reference|default:'' }}" placeholder="MKT-2026-T2">
+          </div>
+          <div class="ox-field">
+            <label>Offer code</label>
+            <input type="text" name="code" maxlength="40"
+                   value="{{ offer_selected.code|default:'' }}" placeholder="Leave blank to auto-generate">
+            <span class="hint">Unique coupon code schools present at checkout.</span>
+          </div>
+          <div class="ox-field">
+            <label>Campaign category</label>
+            <select name="category">
+              {% for key, label in offer_categories %}
+              <option value="{{ key }}"{% if offer_selected.category == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="ox-grid two">
+          <div class="ox-field">
+            <label>Offer description</label>
+            <textarea name="description" placeholder="What the school gets and why it matters.">{{ offer_selected.description|default:'' }}</textarea>
+          </div>
+          <div class="ox-field">
+            <label>Terms and conditions</label>
+            <textarea name="terms" placeholder="Validity, exclusions, redemption conditions.">{{ offer_selected.terms|default:'' }}</textarea>
+          </div>
+        </div>
+        <div class="ox-grid two">
+          <div class="ox-field">
+            <label>Promotional banner</label>
+            <input type="file" name="banner" accept="image/*" style="padding:6px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;">
+            {% if offer_selected.banner %}<span class="hint">Current: {{ offer_selected.banner.name }}</span>{% endif %}
+          </div>
+          <div class="ox-field">
+            <label>Notification subject</label>
+            <input type="text" name="notification_subject" maxlength="200"
+                   value="{{ offer_selected.notification_subject|default:'' }}"
+                   placeholder="Your school qualifies for 15% off">
+            <label style="margin-top:6px;">Notification message</label>
+            <textarea name="notification_message" placeholder="Leave blank to use the automatic message built from the offer.">{{ offer_selected.notification_message|default:'' }}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP B -->
+    <div class="ox-step" id="offx-step-b">
+      <header><span class="n">B</span><h4>Product &amp; plan selection</h4><span>Prices always come from the live plan catalog.</span></header>
+      <div class="body">
+        <div class="ox-grid">
+          <div class="ox-field">
+            <label>Product</label>
+            <select name="product_scope">
+              {% for key, label in offer_product_scopes %}
+              <option value="{{ key }}"{% if offer_selected.product_scope == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="ox-field">
+            <label>Billing cycle restriction</label>
+            <select name="billing_cycle">
+              <option value="">Any billing cycle</option>
+              {% for key, label in offer_billing_cycles %}
+              <option value="{{ key }}"{% if offer_selected.billing_cycle == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="ox-field">
+          <label>Plans this offer applies to</label>
+          <div class="ox-checks">
+            {% for p in offer_plans %}
+            <label class="ox-check{% if p.id in offer_selected_plan_ids %} on{% endif %}">
+              <input type="checkbox" name="plans" value="{{ p.id }}"
+                     {% if p.id in offer_selected_plan_ids %}checked{% endif %}>
+              {{ p.name }} · KES {{ p.price|floatformat:0 }} / {{ p.get_billing_cycle_display|lower }}
+            </label>
+            {% empty %}
+            <span class="ox-mut">No active plans in the catalog yet — add one on the Subscription Plans tab.</span>
+            {% endfor %}
+          </div>
+          <span class="hint">The price shown to each school is read from its own plan, never hardcoded here.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP C -->
+    <div class="ox-step" id="offx-step-c">
+      <header><span class="n">C</span><h4>Discount settings</h4><span>Original plan prices are never edited.</span></header>
+      <div class="body">
+        <div class="ox-grid">
+          <div class="ox-field">
+            <label>Discount type</label>
+            <select name="discount_type">
+              {% for key, label in offer_discount_types %}
+              <option value="{{ key }}"{% if offer_selected.discount_type == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="ox-field">
+            <label>Discount value</label>
+            <input type="number" step="0.01" min="0" name="discount_value"
+                   value="{{ offer_selected.discount_value|default:'0' }}">
+            <span class="hint">Percent for percentage / renewal / upgrade / bundle types; KES for fixed amounts and promo prices.</span>
+          </div>
+          <div class="ox-field">
+            <label>Maximum discount amount (KES)</label>
+            <input type="number" step="0.01" min="0" name="max_discount_amount"
+                   value="{{ offer_selected.max_discount_amount|default:'0' }}">
+            <span class="hint">0 = no cap.</span>
+          </div>
+          <div class="ox-field">
+            <label>Minimum qualifying purchase (KES)</label>
+            <input type="number" step="0.01" min="0" name="min_purchase"
+                   value="{{ offer_selected.min_purchase|default:'0' }}">
+          </div>
+          <div class="ox-field">
+            <label>Maximum redemptions</label>
+            <input type="number" min="0" name="max_redemptions"
+                   value="{{ offer_selected.max_redemptions|default:'0' }}">
+            <span class="hint">0 = unlimited across all schools.</span>
+          </div>
+          <div class="ox-field">
+            <label>Per-school redemption limit</label>
+            <input type="number" min="1" name="per_school_limit"
+                   value="{{ offer_selected.per_school_limit|default:'1' }}">
+          </div>
+        </div>
+        <div class="ox-checks">
+          <label class="ox-check{% if offer_selected.first_period_only %} on{% endif %}">
+            <input type="checkbox" name="first_period_only" {% if offer_selected.first_period_only or not offer_selected %}checked{% endif %}>
+            First period only
+          </label>
+          <label class="ox-check{% if offer_selected.allow_stacking %} on{% endif %}">
+            <input type="checkbox" name="allow_stacking" {% if offer_selected.allow_stacking %}checked{% endif %}>
+            Allow stacking with other offers
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP D -->
+    <div class="ox-step" id="offx-step-d">
+      <header><span class="n">D</span><h4>Eligibility conditions</h4><span>Only conditions backed by real database fields are offered.</span></header>
+      <div class="body">
+        <div class="ox-grid">
+          <div class="ox-field">
+            <label>Logic between condition groups</label>
+            <select name="rule_logic">
+              {% for key, label in offer_logic_choices %}
+              <option value="{{ key }}"{% if offer_selected.rule_logic == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="hint">Inside a group every condition must pass. Groups combine with the logic chosen here.</span>
+          </div>
+        </div>
+
+        <div class="ox-rule-head">
+          <span>Group</span><span>Condition</span><span>Operator</span><span>Value</span><span></span>
+        </div>
+        <div id="offx-rules">
+          {% for r in offer_rules %}
+          <div class="ox-rule">
+            <input type="number" min="1" name="rule_group" value="{{ r.group_no }}" aria-label="Group">
+            <select name="rule_field" onchange="offxSyncOps(this)">
+              <option value="">— choose a condition —</option>
+              {% for f in offer_fields %}
+              <option value="{{ f.key }}" data-ops="{{ f.operators|join:',' }}"{% if r.field == f.key %} selected{% endif %}>{{ f.group }} · {{ f.key|cut:"_"|title }}</option>
+              {% endfor %}
+            </select>
+            <select name="rule_operator">
+              {% for op in offer_operators %}
+              <option value="{{ op.key }}"{% if r.operator == op.key %} selected{% endif %}>{{ op.label }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="rule_value" value="{{ r.value }}" placeholder="value" aria-label="Value">
+            <button type="button" class="rm" onclick="this.parentNode.remove()" title="Remove condition">×</button>
+          </div>
+          {% empty %}
+          <div class="ox-rule">
+            <input type="number" min="1" name="rule_group" value="1" aria-label="Group">
+            <select name="rule_field" onchange="offxSyncOps(this)">
+              <option value="">— choose a condition —</option>
+              {% for f in offer_fields %}
+              <option value="{{ f.key }}" data-ops="{{ f.operators|join:',' }}">{{ f.group }} · {{ f.key|cut:"_"|title }}</option>
+              {% endfor %}
+            </select>
+            <select name="rule_operator">
+              {% for op in offer_operators %}
+              <option value="{{ op.key }}">{{ op.label }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="rule_value" placeholder="value" aria-label="Value">
+            <button type="button" class="rm" onclick="this.parentNode.remove()" title="Remove condition">×</button>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="ox-rule-tools">
+          <button type="button" class="ox-btn sm" onclick="offxAddRule(1)">➕ Add condition</button>
+          <button type="button" class="ox-btn sm" onclick="offxAddRule(2)">➕ Add condition group (OR)</button>
+          <button type="button" class="ox-btn sm" onclick="offxClearRules()">🗑 Clear all</button>
+        </div>
+
+        <div class="ox-explain" id="offx-explain">
+          {{ offer_explanation|default:"No conditions configured yet — every school would be a candidate." }}
+        </div>
+
+        <div class="ox-rule-tools" style="margin-top:10px;">
+          <span class="ox-mut" style="font-size:11px;">Condition reference — every value below is read live from the database:</span>
+        </div>
+        <div class="ox-table-wrap" style="margin-top:6px;max-height:220px;overflow:auto;">
+          <table class="ox-table" style="min-width:520px;">
+            <thead><tr><th>Condition</th><th>Source field</th><th>Typical value</th></tr></thead>
+            <tbody>
+              {% for f in offer_fields %}
+              <tr><td><b>{{ f.group }}</b><br>{{ f.key|cut:"_"|title }}</td><td><code class="ox-code">{{ f.source }}</code></td><td>{{ f.hint|default:"—" }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="ox-note" style="margin-top:10px;">
+          <b>Conditions that cannot be verified yet</b> — a school is never assumed to qualify because one of these is missing:
+          <ul>
+            {% for item in offer_unsupported %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP E -->
+    <div class="ox-step" id="offx-step-e">
+      <header><span class="n">E</span><h4>Audience &amp; campaign dates</h4><span>Who receives the offer, and for how long.</span></header>
+      <div class="body">
+        <div class="ox-grid">
+          <div class="ox-field">
+            <label>Audience mode</label>
+            <select name="audience_mode">
+              {% for key, label in offer_audience_modes %}
+              <option value="{{ key }}"{% if offer_selected.audience_mode == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="ox-field">
+            <label>Campaign starts</label>
+            <input type="date" name="starts_at" value="{% if offer_selected.starts_at %}{{ offer_selected.starts_at|date:'Y-m-d' }}{% endif %}">
+          </div>
+          <div class="ox-field">
+            <label>Campaign expires</label>
+            <input type="date" name="ends_at" value="{% if offer_selected.ends_at %}{{ offer_selected.ends_at|date:'Y-m-d' }}{% endif %}">
+          </div>
+        </div>
+        <div class="ox-savebar" style="border:1px solid #e2e8f0;border-radius:9px;margin-top:6px;">
+          <button type="submit" class="ox-btn primary">💾 Save offer &amp; conditions</button>
+          <a class="ox-btn" href="?tab=offers">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+<template id="offx-rule-template">
+  <div class="ox-rule">
+    <input type="number" min="1" name="rule_group" value="1" aria-label="Group">
+    <select name="rule_field" onchange="offxSyncOps(this)">
+      <option value="">— choose a condition —</option>
+      {% for f in offer_fields %}
+      <option value="{{ f.key }}" data-ops="{{ f.operators|join:',' }}">{{ f.group }} · {{ f.key|cut:"_"|title }}</option>
+      {% endfor %}
+    </select>
+    <select name="rule_operator">
+      {% for op in offer_operators %}<option value="{{ op.key }}">{{ op.label }}</option>{% endfor %}
+    </select>
+    <input type="text" name="rule_value" placeholder="value" aria-label="Value">
+    <button type="button" class="rm" onclick="this.parentNode.remove()" title="Remove condition">×</button>
+  </div>
+</template>
+
+<script>
+(function(){
+  if (window.offxAddRule) return;
+  var OPS = {
+    {% for f in offer_fields %}"{{ f.key }}": "{{ f.operators|join:',' }}",{% endfor %}
+  };
+  window.offxSyncOps = function(select){
+    var row = select.closest('.ox-rule');
+    if (!row) return;
+    var allowed = (OPS[select.value] || '').split(',').filter(Boolean);
+    var opSel = row.querySelector('[name=rule_operator]');
+    if (!opSel) return;
+    Array.prototype.forEach.call(opSel.options, function(o){
+      o.hidden = allowed.length > 0 && allowed.indexOf(o.value) === -1;
+    });
+    if (allowed.length && allowed.indexOf(opSel.value) === -1) {
+      opSel.value = allowed[0];
+    }
+  };
+  window.offxAddRule = function(group){
+    var tpl = document.getElementById('offx-rule-template');
+    var host = document.getElementById('offx-rules');
+    if (!tpl || !host) return;
+    var node = tpl.content.firstElementChild.cloneNode(true);
+    var g = node.querySelector('[name=rule_group]');
+    if (g) g.value = group || 1;
+    host.appendChild(node);
+    var field = node.querySelector('[name=rule_field]');
+    if (field) field.focus();
+  };
+  window.offxClearRules = function(){
+    var host = document.getElementById('offx-rules');
+    if (host) host.innerHTML = '';
+  };
+  document.querySelectorAll('#offx-rules [name=rule_field]').forEach(function(s){
+    if (s.value) window.offxSyncOps(s);
+  });
+})();
+</script>

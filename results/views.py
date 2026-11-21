@@ -9931,6 +9931,14 @@ def settings(request):
         messages.error(request, "CEO access required.")
         return redirect("dashboard")
 
+    # Offers & Promotions Centre — its own dashboard, studio, eligibility
+    # engine and exports. Every action is authorised by the CEO guard above.
+    from .offers import handle_offers, build_context as build_offers_context
+
+    _offers_response = handle_offers(request)
+    if _offers_response is not None:
+        return _offers_response
+
     from .plans import (seed_default_plans, apply_plan_to_school,
                         plan_for_school, MODULE_CHOICES, DEFAULT_PLANS)
 
@@ -10760,11 +10768,14 @@ def settings(request):
             can_choose_school=True)
     active_tab = request.GET.get("tab") or ""
     if active_tab not in ("plans", "schools", "global", "integrations",
-                          "grading", "banner", "idformat"):
+                          "grading", "banner", "idformat", "offers"):
         active_tab = ""
+
+    offer_ctx = build_offers_context(request) if active_tab == "offers" else {}
 
     banner_ctx = SystemSetting.banner_context()
     return render(request, "results/settings.html", {
+        **offer_ctx,
         "idf": idf,
         "ct_schools": ct_schools,
         "ct_selected_school": ct_selected,

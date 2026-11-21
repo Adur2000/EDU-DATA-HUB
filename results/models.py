@@ -5373,3 +5373,365 @@ class TuitionCertificate(models.Model):
     @property
     def is_revoked(self):
         return self.status == "revoked"
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# OFFERS, PROMOTIONS & SCHOOL ELIGIBILITY ENGINE
+#
+# Commercial layer on top of the existing plan catalog, subscriptions and
+# invoices. It never changes a plan price, a payment callback or the
+# subscription activation flow: campaigns only describe a promotion, and an
+# eligibility snapshot records which existing schools qualified and why.
+# ══════════════════════════════════════════════════════════════════════════
+
+
+class OfferCampaign(models.Model):
+    """A promotional campaign with rules, audience and publication lifecycle."""
+
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("conditions", "Conditions configured"),
+        ("evaluated", "Eligibility evaluated"),
+        ("reviewed", "Audience reviewed"),
+        ("submitted", "Submitted for approval"),
+        ("approved", "Approved"),
+        ("scheduled", "Scheduled"),
+        ("active", "Active"),
+        ("expired", "Expired"),
+        ("archived", "Archived"),
+    ]
+    DISCOUNT_TYPES = [
+        ("percentage", "Percentage discount"),
+        ("fixed", "Fixed monetary discount"),
+        ("fixed_price", "Promotional fixed price"),
+        ("free_extension", "Free subscription extension"),
+        ("trial_extension", "Trial extension"),
+        ("renewal", "Renewal discount"),
+        ("upgrade", "Upgrade discount"),
+        ("bundle", "Bundle promotion"),
+    ]
+    CATEGORIES = [
+        ("acquisition", "New customer acquisition"),
+        ("renewal", "Renewal drive"),
+        ("upgrade", "Product upgrade"),
+        ("winback", "Win-back"),
+        ("bundle", "Bundle"),
+        ("seasonal", "Seasonal"),
+        ("loyalty", "Loyalty"),
+    ]
+    AUDIENCE_MODES = [
+        ("automatic", "Automatic — every school that meets the rules"),
+        ("selected", "Selected — only the reviewed eligible schools"),
+        ("dynamic", "Dynamic — re-checked whenever the campaign runs"),
+    ]
+    PRODUCT_SCOPES = [
+        ("any", "Any product"),
+        ("school", "EduData Hub School Administration"),
+        ("tuition", "Tuition Management"),
+        ("edusport", "EduSport"),
+    ]
+    LOGIC_CHOICES = [("all", "All groups must match (AND)"),
+                     ("any", "Any group may match (OR)")]
+
+    name = models.CharField(max_length=160)
+    reference = models.CharField(max_length=60, blank=True, default="")
+    code = models.CharField(max_length=40, unique=True)
+    description = models.TextField(blank=True, default="")
+    terms = models.TextField(blank=True, default="")
+    category = models.CharField(max_length=20, choices=CATEGORIES, default="acquisition")
+    banner = models.ImageField(upload_to="offer_banners/", null=True, blank=True)
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES,
+                              default="draft", db_index=True)
+    audience_mode = models.CharField(max_length=20, choices=AUDIENCE_MODES,
+                                     default="automatic")
+    product_scope = models.CharField(max_length=20, choices=PRODUCT_SCOPES,
+                                     default="any")
+
+    discount_type = models.CharField(max_length=20, choices=DISCOUNT_TYPES,
+                                     default="percentage")
+    discount_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    max_discount_amount = models.DecimalField(max_digits=12, decimal_places=2,
+                                              default=0,
+                                              help_text="0 = no cap")
+    min_purchase = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    max_redemptions = models.IntegerField(default=0, help_text="0 = unlimited")
+    per_school_limit = models.IntegerField(default=1)
+    first_period_only = models.BooleanField(default=True)
+    allow_stacking = models.BooleanField(default=False)
+
+    plans = models.ManyToManyField("SubscriptionPlan", blank=True,
+                                   related_name="offer_campaigns")
+    billing_cycle = models.CharField(max_length=20, blank=True, default="")
+    starts_at = models.DateField(null=True, blank=True)
+    ends_at = models.DateField(null=True, blank=True)
+
+    rule_logic = models.CharField(max_length=3, choices=LOGIC_CHOICES, default="all")
+    rule_version = models.IntegerField(default=1)
+
+    notification_subject = models.CharField(max_length=200, blank=True, default="")
+    notification_message = models.TextField(blank=True, default="")
+    notifications_sent_at = models.DateTimeField(null=True, blank=True)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True,
+                                   related_name="offer_campaigns_created")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "-created_at"],
+                         name="offercamp_status_created_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+    # ---- lifecycle helpers -------------------------------------------------
+    @property
+    def is_expired(self):
+        from django.utils import timezone as _tz
+        return bool(self.ends_at and self.ends_at < _tz.localdate())
+
+    @property
+    def is_live(self):
+        from django.utils import timezone as _tz
+        today = _tz.localdate()
+        if self.status not in ("active", "scheduled"):
+            return False
+        if self.starts_at and self.starts_at > today:
+            return False
+        if self.ends_at and self.ends_at < today:
+            return False
+        return True
+
+    @property
+    def status_label(self):
+        if self.is_expired and self.status in ("active", "scheduled", "approved"):
+            return "Expired"
+        return self.get_status_display()
+
+    def effective_status(self):
+        if self.is_expired and self.status in ("active", "scheduled", "approved"):
+            return "expired"
+        return self.status
+
+    @property
+    def status_class(self):
+        return {
+            "active": "ok", "approved": "ok", "scheduled": "info",
+            "expired": "muted", "archived": "muted", "submitted": "warn",
+            "reviewed": "info", "evaluated": "info", "conditions": "warn",
+        }.get(self.effective_status(), "neutral")
+
+    def plan_list(self):
+        return list(self.plans.all())
+
+    def plan_price(self):
+        """Lowest plan price this campaign applies to (0 when no plan is picked)."""
+        prices = [p.price for p in self.plans.all()]
+        return min(prices) if prices else 0
+
+    def price_quote(self, plan_price):
+        """Return (original, discount, final) for a plan price. Server-side only."""
+        from decimal import Decimal, ROUND_HALF_UP
+        original = Decimal(plan_price or 0)
+        value = Decimal(self.discount_value or 0)
+        if original <= 0:
+            return original, Decimal("0"), original
+        if self.discount_type == "percentage" or self.discount_type in (
+                "renewal", "upgrade", "bundle"):
+            discount = original * value / Decimal("100")
+        elif self.discount_type == "fixed":
+            discount = value
+        elif self.discount_type == "fixed_price":
+            discount = original - value
+        elif self.discount_type in ("free_extension", "trial_extension"):
+            discount = original
+        else:
+            discount = Decimal("0")
+        cap = Decimal(self.max_discount_amount or 0)
+        if cap > 0 and discount > cap:
+            discount = cap
+        if discount < 0:
+            discount = Decimal("0")
+        if discount > original:
+            discount = original
+        discount = discount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        final = (original - discount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return original, discount, final
+
+    def discount_label(self):
+        from decimal import Decimal
+        value = Decimal(self.discount_value or 0)
+        if self.discount_type == "percentage":
+            return f"{value.normalize()}% off"
+        if self.discount_type == "fixed":
+            return f"KES {value:,.0f} off"
+        if self.discount_type == "fixed_price":
+            return f"KES {value:,.0f} promo price"
+        if self.discount_type == "free_extension":
+            return "Free subscription extension"
+        if self.discount_type == "trial_extension":
+            return "Trial extension"
+        if self.discount_type == "renewal":
+            return f"{value.normalize()}% renewal discount"
+        if self.discount_type == "upgrade":
+            return f"{value.normalize()}% upgrade discount"
+        if self.discount_type == "bundle":
+            return f"{value.normalize()}% bundle discount"
+        return self.get_discount_type_display()
+
+
+class OfferRule(models.Model):
+    """One condition in a campaign's rule tree, grouped for AND/OR logic."""
+
+    FIELDS = [
+        ("school_name", "School name"),
+        ("school_code", "School code"),
+        ("tenant_mode", "Organisation type"),
+        ("school_status", "School status"),
+        ("school_age_days", "Days since registration"),
+        ("plan_name", "Current subscription plan"),
+        ("subscription_status", "Subscription status"),
+        ("subscription_ends_within", "Subscription expires within (days)"),
+        ("subscription_starts_within", "Subscription started within (days)"),
+        ("billing_cycle", "Billing cycle"),
+        ("has_subscription", "Has a subscription record"),
+        ("outstanding_invoices", "Outstanding invoice count"),
+        ("has_successful_payment", "Has a verified subscription payment"),
+        ("product_adoption", "Product adoption"),
+        ("uses_module", "Module enabled for the school"),
+        ("is_new_customer", "New customer (no paid subscription yet)"),
+        ("previously_expired", "Previously expired subscription"),
+        ("prior_redemptions", "Previous offer redemptions"),
+        ("student_count", "Student count"),
+    ]
+    OPERATORS = [
+        ("eq", "equals"),
+        ("ne", "does not equal"),
+        ("contains", "contains"),
+        ("in", "is any of"),
+        ("gte", "is at least"),
+        ("lte", "is at most"),
+        ("is_true", "is true"),
+        ("is_false", "is false"),
+    ]
+
+    campaign = models.ForeignKey(OfferCampaign, on_delete=models.CASCADE,
+                                 related_name="rules")
+    group_no = models.IntegerField(default=1)
+    field = models.CharField(max_length=40, choices=FIELDS)
+    operator = models.CharField(max_length=12, choices=OPERATORS, default="eq")
+    value = models.CharField(max_length=200, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["group_no", "id"]
+
+    def __str__(self):
+        return f"{self.get_field_display()} {self.get_operator_display()} {self.value}"
+
+
+class OfferEvaluation(models.Model):
+    """Immutable-per-version snapshot of one school's eligibility decision."""
+
+    STATUS_CHOICES = [
+        ("eligible", "Eligible"),
+        ("not_eligible", "Not eligible"),
+        ("review", "Review required"),
+        ("already_redeemed", "Already redeemed"),
+        ("offer_expired", "Offer expired"),
+        ("pending", "Pending"),
+    ]
+
+    campaign = models.ForeignKey(OfferCampaign, on_delete=models.CASCADE,
+                                 related_name="evaluations")
+    rule_version = models.IntegerField(default=1)
+    school = models.ForeignKey("School", on_delete=models.CASCADE,
+                               related_name="offer_evaluations")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES,
+                              default="pending", db_index=True)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    detail = models.JSONField(default=list, blank=True)
+    plan_name = models.CharField(max_length=120, blank=True, default="")
+    subscription_status = models.CharField(max_length=20, blank=True, default="")
+    subscription_expiry = models.DateField(null=True, blank=True)
+    plan_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    promo_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    selected = models.BooleanField(default=False, db_index=True)
+    exception_reason = models.TextField(blank=True, default="")
+    exception_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                     null=True, blank=True,
+                                     related_name="offer_exceptions_granted")
+    notified_at = models.DateTimeField(null=True, blank=True)
+    email_sent_at = models.DateTimeField(null=True, blank=True)
+    viewed_at = models.DateTimeField(null=True, blank=True)
+    checkout_at = models.DateTimeField(null=True, blank=True)
+    evaluated_at = models.DateTimeField(auto_now_add=True, null=True)
+
+    class Meta:
+        ordering = ["school__name"]
+        constraints = [
+            models.UniqueConstraint(fields=["campaign", "rule_version", "school"],
+                                    name="unique_offer_eval_per_version"),
+        ]
+        indexes = [
+            models.Index(fields=["campaign", "status"],
+                         name="offereval_campaign_status_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.school} — {self.status}"
+
+    @property
+    def status_class(self):
+        return {
+            "eligible": "ok", "not_eligible": "bad", "review": "warn",
+            "already_redeemed": "muted", "offer_expired": "muted",
+        }.get(self.status, "neutral")
+
+    def detail_rows(self):
+        """Condition results with a template-friendly pass/fail/unknown flag."""
+        rows = []
+        for d in (self.detail or []):
+            passed = d.get("passed")
+            rows.append({**d, "state": "pass" if passed is True else
+                         "fail" if passed is False else "unknown"})
+        return rows
+
+
+class OfferRedemption(models.Model):
+    """A single successful redemption, recorded exactly once per campaign+school."""
+
+    campaign = models.ForeignKey(OfferCampaign, on_delete=models.PROTECT,
+                                 related_name="redemptions")
+    school = models.ForeignKey("School", on_delete=models.PROTECT,
+                               related_name="offer_redemptions")
+    evaluation = models.ForeignKey(OfferEvaluation, on_delete=models.SET_NULL,
+                                   null=True, blank=True,
+                                   related_name="redemptions")
+    plan = models.ForeignKey("SubscriptionPlan", on_delete=models.SET_NULL,
+                             null=True, blank=True)
+    original_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    final_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reference = models.CharField(max_length=60, blank=True, default="")
+    redeemed_at = models.DateTimeField(auto_now_add=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                    null=True, blank=True,
+                                    related_name="offer_redemptions_recorded")
+
+    class Meta:
+        ordering = ["-redeemed_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["campaign", "school"],
+                                    name="unique_redemption_per_school"),
+        ]
+
+    def __str__(self):
+        return f"{self.campaign.code} · {self.school} · {self.final_amount}"
