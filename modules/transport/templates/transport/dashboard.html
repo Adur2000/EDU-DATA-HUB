@@ -1378,6 +1378,9 @@ function filterTable(tableId, q) {
 
 // ── Edit Vehicle ──────────────────────────────────────────────
 function openEditVehicle(id, reg, make, model, year, color, cap, fuel, status, odo, routeId) {
+  // Shared modal form: clear stale file picks from the previous vehicle.
+  const evf = document.getElementById('editVehicleForm');
+  if (evf) evf.reset();
   document.getElementById('editVehicleForm').action = `/modules/transport/vehicles/${id}/edit/`;
   document.getElementById('ev_reg').value = reg;
   document.getElementById('ev_make').value = make;
@@ -1394,6 +1397,9 @@ function openEditVehicle(id, reg, make, model, year, color, cap, fuel, status, o
 
 // ── Edit Driver ───────────────────────────────────────────────
 function openEditDriver(id, name, lic, licexp, contact, emerg, status, vehId, userId) {
+  // Shared modal form: clear stale file picks from the previous driver.
+  const edf = document.getElementById('editDriverForm');
+  if (edf) edf.reset();
   document.getElementById('editDriverForm').action = `/modules/transport/drivers/${id}/edit/`;
   document.getElementById('ed_name').value = name;
   document.getElementById('ed_lic').value = lic;

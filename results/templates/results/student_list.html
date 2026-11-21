@@ -633,6 +633,11 @@ table.adm tbody tr:hover{background:#f8fbff;}
 
     function fillEditForm(s){
         if(!editForm) return;
+        // One form is reused for every learner. A file input keeps the last
+        // chosen file until it is cleared, so without this the photo picked
+        // for one student was silently re-uploaded onto every student edited
+        // afterwards. Clear it (and the preview) on each open.
+        if(editForm.elements.photo){ editForm.elements.photo.value = ""; }
         var set = function(name, val){
             var el = editForm.elements[name];
             if(!el) return;
@@ -661,7 +666,7 @@ table.adm tbody tr:hover{background:#f8fbff;}
         var prev = document.getElementById("photoPreview");
         if(prev){
             if(s.photo_url){ prev.src = s.photo_url; prev.style.display = "block"; }
-            else { prev.style.display = "none"; }
+            else { prev.removeAttribute("src"); prev.style.display = "none"; }
         }
     }
 
@@ -721,6 +726,7 @@ table.adm tbody tr:hover{background:#f8fbff;}
                         }
                     }
                 }
+                if(editForm.elements.photo){ editForm.elements.photo.value = ""; }
                 closeModal("editBackdrop");
                 toast("Student updated successfully ✔");
             } else {

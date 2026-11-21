@@ -471,6 +471,12 @@ function closeModal(id){document.getElementById(id).classList.remove('open');}
 function openManage(btn){
     var id = btn.dataset.staffId;
 
+    // This one edit form serves every staff member: clear it first so a photo
+    // or document chosen for the previous person is not re-uploaded onto the
+    // next one.
+    var ef = document.getElementById('editForm');
+    if (ef) ef.reset();
+
     // wire the edit / delete forms to this staff member (existing endpoints)
     document.getElementById('editForm').action = '/staff/' + id + '/edit/';
     document.getElementById('deleteForm').action = '/staff/' + id + '/delete/';

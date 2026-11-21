@@ -1171,7 +1171,14 @@
 function stTab(name, btn){
   // The Offers & Promotions centre is server-rendered (evaluation filters,
   // exports and pagination live in the URL), so switching to it reloads.
-  if (name === 'offers') { window.location.href = '?tab=offers'; return; }
+  // Guard against reloading when we are already there: the tab-restore code
+  // at the bottom of this page calls stTab('offers') on load, which used to
+  // redirect to the same URL and reload the page forever.
+  if (name === 'offers') {
+    var alreadyHere = new URLSearchParams(window.location.search).get('tab') === 'offers';
+    if (!alreadyHere) { window.location.href = '?tab=offers'; }
+    return;
+  }
   document.querySelectorAll('.ct-tab').forEach(function(t){t.classList.remove('active');});
   document.querySelectorAll('.ct-pane').forEach(function(p){p.classList.remove('active');});
   btn.classList.add('active');
@@ -1274,7 +1281,9 @@ syncPlanTier('new');
 // Open the tab requested in the URL (?tab=idformat&school=…) — used by the
 // Student ID Format tab and by the Schools list shortcut.
 const SETTINGS_TAB = "{{ active_tab|escapejs }}";
-if (SETTINGS_TAB) {
+// The offers pane is already rendered active by the server; running stTab on
+// it would bounce through the reload branch above.
+if (SETTINGS_TAB && SETTINGS_TAB !== 'offers') {
   const _tabBtn = document.querySelector('.ct-tab[data-tab="' + SETTINGS_TAB + '"]');
   if (_tabBtn) stTab(SETTINGS_TAB, _tabBtn);
 }
