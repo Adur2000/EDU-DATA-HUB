@@ -24,6 +24,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 
+from .offers import ensure_evaluations
 from .models import (
     AuditLog,
     Notification,
@@ -112,11 +113,13 @@ def _open_claim(school, campaign):
 def claimable_offers(school):
     """Live campaigns this school's stored evaluation marks as eligible."""
     today = _today()
-    campaigns = (OfferCampaign.objects
-                 .filter(status__in=("active", "scheduled"))
-                 .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=today))
-                 .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=today))
-                 .prefetch_related("plans"))
+    campaigns = list(OfferCampaign.objects
+                     .filter(status__in=("active", "scheduled"))
+                     .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=today))
+                     .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=today))
+                     .prefetch_related("plans"))
+    for campaign in campaigns:
+        ensure_evaluations(campaign)
     campaign_ids = [c.pk for c in campaigns]
     evals = {
         e.campaign_id: e for e in OfferEvaluation.objects.filter(
@@ -138,6 +141,10 @@ def claimable_offers(school):
         if evaluation is None or evaluation.rule_version != campaign.rule_version:
             continue
         if evaluation.status != "eligible":
+            continue
+        # A hand-picked audience only includes the schools the Control Tower
+        # selected, even if another school happens to pass the rules.
+        if campaign.audience_mode == "selected" and not evaluation.selected:
             continue
         if campaign.pk in redeemed:
             continue
@@ -176,10 +183,12 @@ def school_benefits(school):
 def unlock_opportunities(school):
     """Campaigns the school is close to qualifying for, with honest evidence."""
     today = _today()
-    campaigns = (OfferCampaign.objects
-                 .filter(status__in=("active", "scheduled"))
-                 .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=today))
-                 .prefetch_related("plans"))
+    campaigns = list(OfferCampaign.objects
+                     .filter(status__in=("active", "scheduled"))
+                     .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=today))
+                     .prefetch_related("plans"))
+    for campaign in campaigns:
+        ensure_evaluations(campaign)
     out = []
     for campaign in campaigns:
         evaluation = _evaluation_for(school, campaign)

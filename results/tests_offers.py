@@ -125,7 +125,10 @@ class OfferEngineTests(TestCase):
         })
         c.refresh_from_db()
         self.assertEqual(c.rule_version, first_version + 1)
-        self.assertEqual(c.status, "conditions")
+        # Saving conditions now applies them immediately.
+        self.assertEqual(c.status, "evaluated")
+        self.assertTrue(c.evaluations.filter(
+            rule_version=c.rule_version, school=self.school).exists())
 
     def test_selection_cannot_include_ineligible_school(self):
         c = self._campaign()
@@ -198,3 +201,60 @@ class OfferEngineTests(TestCase):
             reverse("settings") + f"?tab=offers&offer={c.pk}&offers_export=all")
         self.assertEqual(response.status_code, 200)
         self.assertIn("spreadsheetml", response["Content-Type"])
+
+    def test_saving_conditions_evaluates_the_audience_immediately(self):
+        """A campaign saved with conditions must show its qualifying schools."""
+        self.client.force_login(self.ceo)
+        self.client.post(reverse("settings"), {
+            "action": "offer_save", "name": "Student offer", "code": "STUDENT2",
+            "discount_type": "percentage", "discount_value": "10",
+            "rule_group": ["1"], "rule_field": ["plan_name"],
+            "rule_operator": ["eq"], "rule_value": [self.plan.name],
+            "plans": [self.plan.pk],
+        })
+        c = OfferCampaign.objects.get(code="STUDENT2")
+        self.assertEqual(c.status, "evaluated")
+        ev = c.evaluations.filter(
+            rule_version=c.rule_version, school=self.school).first()
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev.status, "eligible")
+        response = self.client.get(
+            reverse("settings") + f"?tab=offers&offer={c.pk}")
+        self.assertContains(response, "Eligible Academy")
+
+    def test_school_sees_launched_offer_without_control_tower_visit(self):
+        from .offer_claims import claimable_offers
+        c = self._campaign(status="active")
+        self._rule(c, "plan_name", "eq", self.plan.name)
+        rows = claimable_offers(self.school)
+        self.assertEqual([row["campaign"].pk for row in rows], [c.pk])
+        self.assertTrue(OfferEvaluation.objects.filter(
+            campaign=c, rule_version=c.rule_version, school=self.school,
+            status="eligible").exists())
+
+    def test_selected_audience_only_shows_picked_schools(self):
+        from .offer_claims import claimable_offers
+        c = self._campaign(status="active", audience_mode="selected")
+        self._rule(c, "plan_name", "eq", self.plan.name)
+        # Eligible schools are pre-selected, so the offer is claimable.
+        self.assertEqual([row["campaign"].pk for row in claimable_offers(self.school)],
+                         [c.pk])
+        # Deselecting the school in a hand-picked audience hides the offer.
+        c.evaluations.update(selected=False)
+        self.assertEqual(claimable_offers(self.school), [])
+        # An automatic audience follows the rules, not the selection flag.
+        c.audience_mode = "automatic"
+        c.save(update_fields=["audience_mode"])
+        self.assertEqual([row["campaign"].pk for row in claimable_offers(self.school)],
+                         [c.pk])
+
+    def test_redeeming_another_campaign_does_not_disqualify_a_school(self):
+        old = self._campaign(code="OLD15")
+        OfferRedemption.objects.create(
+            campaign=old, school=self.school, original_amount=10000,
+            discount_amount=1500, final_amount=8500)
+        c = self._campaign(code="NEW20")
+        self._rule(c, "plan_name", "eq", self.plan.name)
+        rows = evaluate_campaign(c, self.ceo)
+        row = next(r for r in rows if r["school"].pk == self.school.pk)
+        self.assertEqual(row["status"], "eligible")

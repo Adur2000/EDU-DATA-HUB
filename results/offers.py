@@ -501,6 +501,9 @@ def evaluate_campaign(campaign, user, only_school=None):
     default_plan = plans[0] if plans else None
     today = ctx["today"]
     expires_today = campaign.ends_at is not None and campaign.ends_at < today
+    redeemed_school_ids = set(
+        OfferRedemption.objects.filter(campaign=campaign)
+        .values_list("school_id", flat=True))
 
     rows = []
     for school in schools:
@@ -548,9 +551,11 @@ def evaluate_campaign(campaign, user, only_school=None):
             else:
                 verdict = True
 
-        redeemed = OfferRedemption.objects.filter(
-            campaign=campaign, school=school).exists()
-        prior = ctx["redemptions"].get(school.pk, 0)
+        # Only redemptions of *this* campaign count towards its per-school
+        # limit. A school that redeemed a different offer must not be
+        # silently marked "already redeemed" here.
+        redeemed = school.pk in redeemed_school_ids
+        prior = 1 if redeemed else 0
         limit = campaign.per_school_limit or 1
 
         if redeemed or (campaign.status in ("active", "scheduled", "approved")
@@ -586,10 +591,14 @@ def evaluate_campaign(campaign, user, only_school=None):
         }
         rows.append(row)
 
-    OfferEvaluation.objects.filter(
-        campaign=campaign, rule_version=version).delete()
-    OfferEvaluation.objects.bulk_create(
-        [OfferEvaluation(**row) for row in rows], batch_size=500)
+    # Replace the snapshot atomically: a failure between the delete and the
+    # insert must never leave the Control Tower and the schools looking at an
+    # empty audience for a campaign that plainly has matching schools.
+    with transaction.atomic():
+        OfferEvaluation.objects.filter(
+            campaign=campaign, rule_version=version).delete()
+        OfferEvaluation.objects.bulk_create(
+            [OfferEvaluation(**row) for row in rows], batch_size=500)
 
     # A live or approved campaign keeps its lifecycle position; only the
     # pre-publication stages move to "evaluated".
@@ -602,6 +611,29 @@ def evaluate_campaign(campaign, user, only_school=None):
            f"version={version}; evaluated={len(rows)}; "
            f"eligible={sum(1 for r in rows if r['status'] == 'eligible')}")
     return rows
+
+
+def ensure_evaluations(campaign, user=None):
+    """Evaluate a campaign when its current rule version has no snapshot.
+
+    The Control Tower's qualifying-schools list and the school's Subscription
+    & Offers Centre both read the same snapshot. A campaign whose conditions
+    were saved but never evaluated would otherwise look empty to the Control
+    Tower while the rules plainly match schools, so both sides call this
+    before reading eligibility. It only writes when a snapshot is missing.
+    """
+    if campaign is None:
+        return False
+    if not campaign.rules.exists():
+        return False
+    if campaign.evaluations.filter(
+            rule_version=campaign.rule_version).exists():
+        return False
+    try:
+        evaluate_campaign(campaign, user)
+    except ValueError:
+        return False
+    return True
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -771,6 +803,12 @@ def handle_offers(request):
         if new_rules and campaign.status == "draft":
             campaign.status = "conditions"
         campaign.save(update_fields=["rule_version", "status", "updated_at"])
+
+        # Conditions are useless until they are applied to the school
+        # database: evaluate straight away so the qualifying-schools list and
+        # the schools' offers centre both see the same audience.
+        ensure_evaluations(campaign, user)
+        campaign.refresh_from_db()
 
         _audit(user, f"Offer campaign {'created' if created else 'updated'}: "
                      f"{campaign.name}", campaign,
@@ -1037,6 +1075,10 @@ def build_context(request):
     from .offer_claims import claims_context as _claims_context
 
     campaigns = list(OfferCampaign.objects.all())
+    # Self-heal campaigns whose conditions were saved before evaluation ran,
+    # so the Control Tower never shows an empty audience for a live rule tree.
+    for _campaign in campaigns:
+        ensure_evaluations(_campaign)
     campaign_rows = []
     for c in campaigns:
         latest = c.evaluations.filter(rule_version=c.rule_version)
