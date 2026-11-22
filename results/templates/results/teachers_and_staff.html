@@ -2,100 +2,224 @@
 {% block body_class %} school-theme{% endblock %}
 {% block content %}
 <style>
-body{background:#f0f2f5;}
-.wrap{max-width:1400px;margin:14px auto;padding:0 16px 28px;}
-.hdr{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-radius:10px;padding:11px 18px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;box-shadow:0 3px 12px rgba(30,60,114,.25);}
-.hdr h2{margin:0;font-size:13pt;display:flex;align-items:center;gap:8px;}
-.hdr .sub{color:#c7d7ee;font-size:8.6pt;margin-top:2px;}
-.hdr-actions{display:flex;gap:8px;flex-wrap:wrap;}
-.btn{padding:6px 13px;border:none;border-radius:7px;cursor:pointer;font-size:9pt;text-decoration:none;display:inline-block;font-weight:600;white-space:nowrap;}
-.btn-teacher{background:#155eef;color:#fff;}.btn-teacher:hover{background:#12305a;}
-.btn-staff{background:#16a34a;color:#fff;}.btn-staff:hover{background:#15803d;}
-.btn-primary{background:#1e3c72;color:#fff;}.btn-primary:hover{background:#2a5298;}
-.btn-danger{background:#dc3545;color:#fff;}.btn-danger:hover{background:#b02a37;}
-.btn-secondary{background:#e2e8f0;color:#334155;}.btn-secondary:hover{background:#cbd5e1;}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
-@media(max-width:900px){.tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;}}
-.tab{padding:6px 13px;border-radius:7px;border:1px solid #d7dce5;background:#fff;color:#374151;font-weight:600;font-size:8.8pt;text-decoration:none;white-space:nowrap;transition:.15s;}
-.tab:hover{background:#f1f5f9;}
-.tab.active{background:linear-gradient(135deg,#155eef,#087f5b);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(21,94,239,.35);}
-.tab .cnt{background:rgba(255,255,255,.25);border-radius:999px;padding:1px 9px;font-size:8.5pt;margin-left:6px;}
-.tab:not(.active) .cnt{background:#eef2f7;color:#475569;}
-.kpi-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
-.kpi{background:#fff;border-radius:9px;padding:8px 14px;flex:1;min-width:112px;box-shadow:0 2px 8px rgba(0,0,0,.06);border-left:4px solid;display:flex;align-items:baseline;gap:8px;}
-.kpi.blue{border-color:#1e3c72;}.kpi.green{border-color:#22c55e;}.kpi.purple{border-color:#8b5cf6;}
-.kpi .n{font-size:14pt;font-weight:800;color:#1e3a5f;line-height:1;}
-.kpi .l{font-size:7.8pt;color:#8a93a3;text-transform:uppercase;letter-spacing:.4px;}
-.card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.06);padding:8px 10px;border:1px solid #eef1f5;}
-/* Photo column */
-.ts-av{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #dbe3ef;display:block;flex:0 0 auto;}
-.ts-av-fb{width:28px;height:28px;border-radius:50%;background:#eff6ff;color:#12305a;font-size:9.5pt;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+/* ══════════════════════════════════════════════════════════════════════
+   Teachers & Staff — same shell and palette as the other school-admin
+   dashboards (school_theme.css --sa-* tokens).
+   ══════════════════════════════════════════════════════════════════════ */
+.emp-wrap{
+  --e-brand:var(--sa-brand,#0F766E); --e-brand-dark:var(--sa-brand-hover,#0B5F58);
+  --e-deep:var(--sa-deep,#0B3A4A); --e-card:var(--sa-card,#fff);
+  --e-border:var(--sa-border,#DCE7EA); --e-text:var(--sa-text,#12303A);
+  --e-muted:var(--sa-muted,#5B7480); --e-tint:var(--sa-tint,#E1F4F1);
+  --e-page:var(--sa-page,#F2F7F8); --e-success:var(--sa-success,#15803D);
+  --e-warning:var(--sa-warning,#B45309); --e-danger:var(--sa-danger,#B91C1C);
+  --e-info:var(--sa-info,#1D6FA5);
+  max-width:1500px;margin:auto;padding:18px 24px 30px;color:var(--e-text);
+}
+.emp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+  flex-wrap:wrap;margin-bottom:14px;}
+.emp-head h1{margin:0;font-size:1.6rem;line-height:1.2;font-weight:800;letter-spacing:-.01em;}
+.emp-head p{margin:3px 0 0;font-size:.85rem;color:var(--e-muted);}
+.emp-actions{display:flex;gap:9px;flex-wrap:wrap;}
+.emp-btn{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:9px 15px;
+  font:inherit;font-size:.83rem;font-weight:800;line-height:1.25;text-decoration:none;
+  cursor:pointer;border:1px solid transparent;transition:.15s;white-space:nowrap;}
+.emp-btn.primary{background:var(--e-brand);color:#fff;box-shadow:0 10px 20px -16px rgba(15,118,110,.95);}
+.emp-btn.primary:hover{background:var(--e-brand-dark);}
+.emp-btn.ghost{background:var(--e-card);color:var(--e-text);border-color:var(--e-border);}
+.emp-btn.ghost:hover{border-color:var(--e-brand);color:var(--e-brand);}
+.emp-btn.danger{background:var(--e-danger);color:#fff;}
+.emp-btn.small{padding:6px 11px;font-size:.76rem;}
 
-.tbl-wrap{overflow-x:auto;}
-table{width:100%;border-collapse:collapse;font-size:8.8pt;line-height:1.25;}
-th{background:#1e3c72;color:#dbe6f7;padding:6px 9px;white-space:nowrap;text-align:left;font-size:7.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.35px;}
-td{padding:5px 9px;border-bottom:1px solid #eef1f5;vertical-align:middle;}
-tr:hover td{background:#f5f8fd;}
-/* Person cell: avatar + name + small meta line */
-.who{display:flex;align-items:center;gap:8px;}
-.who .nm{font-weight:700;color:#1e3c72;font-size:9.2pt;line-height:1.2;}
-.who .meta{font-size:7.8pt;color:#7b8794;line-height:1.25;margin-top:1px;}
-/* Compact chips for roles, classes, subjects */
-.chip{display:inline-block;background:#eef2f8;color:#3b4a5f;border:1px solid #e3e9f2;border-radius:4px;font-size:7.6pt;font-weight:600;padding:0 5px;margin:1px 3px 1px 0;white-space:nowrap;}
-.chip-sub{background:#f1fbf4;color:#166534;border-color:#dcf3e3;}
-.dash{color:#b6bfcc;}
-@media(max-width:820px){.hide-sm{display:none;}}
-.badge{border-radius:12px;padding:4px 12px;font-size:8.5pt;font-weight:700;display:inline-block;white-space:nowrap;}
-.b-role{background:#e8eefb;color:#1e3c72;border:1px solid #c9d6f0;}
-.doc-link{font-size:9pt;color:#2563eb;text-decoration:none;font-weight:600;white-space:nowrap;}
-.doc-link:hover{text-decoration:underline;}
-.no-doc{color:#b0b8c4;font-size:9pt;}
-.empty{text-align:center;color:#999;padding:30px 0;font-size:10.5pt;}
-.staff-link{color:#1e3c72;font-weight:700;cursor:pointer;text-decoration:underline dotted;border:none;background:none;font-size:9.2pt;padding:0;line-height:1.2;}
-.staff-link:hover{color:#2a5298;}
-.actions{display:flex;gap:4px;flex-wrap:wrap;}
-.actions a{padding:3px 7px;border-radius:5px;font-size:9.6px;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:3px;transition:.15s;border:1px solid transparent;}
-.act-view{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;}.act-view:hover{background:#dbeafe;}
-.act-edit{background:#fef9c3;color:#a16207;border-color:#fde68a;}.act-edit:hover{background:#fef08a;}
-.act-key{background:#eff6ff;color:#155eef;border-color:#a9c9ff;}.act-key:hover{background:#dbeafe;}
-.act-del{background:#fee2e2;color:#b91c1c;border-color:#fecaca;}.act-del:hover{background:#fecaca;}
-.alert{padding:11px 16px;border-radius:9px;margin-bottom:12px;font-weight:600;font-size:10pt;}
-.alert-success{background:#dcfce7;color:#166534;border:1px solid #bbf7d0;}
-.alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca;}
-.modal-bd{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:16px;}
+/* Underlined tabs */
+.emp-tabs{display:flex;gap:22px;flex-wrap:wrap;border-bottom:1px solid var(--e-border);margin-bottom:14px;}
+.emp-tab{display:inline-flex;align-items:center;gap:8px;padding:8px 2px 11px;
+  margin-bottom:-1px;border-bottom:2px solid transparent;text-decoration:none;
+  color:var(--e-muted);font-size:.84rem;font-weight:800;white-space:nowrap;}
+.emp-tab:hover{color:var(--e-brand);}
+.emp-tab.active{color:var(--e-brand);border-bottom-color:var(--e-brand);}
+.emp-tab .cnt{font-size:.73rem;font-weight:700;color:var(--e-muted);}
+.emp-tab.active .cnt{color:var(--e-brand);}
+
+/* Metric cards */
+.emp-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;}
+@media(min-width:760px){.emp-stats{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(min-width:1180px){.emp-stats{grid-template-columns:repeat(5,minmax(0,1fr));}}
+.emp-stat{position:relative;background:linear-gradient(180deg,var(--wash,rgba(15,118,110,.07)),var(--e-card) 70%);
+  border:1px solid var(--e-border);border-radius:12px;padding:12px 14px 11px;overflow:hidden;
+  transition:transform .15s,box-shadow .15s;}
+.emp-stat::before{content:"";position:absolute;left:14px;right:14px;top:0;height:3px;
+  border-radius:0 0 3px 3px;background:var(--tone,var(--e-brand));}
+.emp-stat:hover{transform:translateY(-2px);box-shadow:0 12px 24px -18px rgba(11,58,74,.55);}
+.emp-stat .v{font-size:1.32rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;}
+.emp-stat .v small{font-size:.8rem;font-weight:700;color:var(--e-muted);}
+.emp-stat .k{margin-top:3px;font-size:.62rem;font-weight:800;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--e-muted);}
+.emp-stat.t-brand{--tone:#0F766E;--wash:rgba(15,118,110,.08);}
+.emp-stat.t-blue{--tone:#1D6FA5;--wash:rgba(29,111,165,.08);}
+.emp-stat.t-deep{--tone:#0B3A4A;--wash:rgba(11,58,74,.07);}
+.emp-stat.t-green{--tone:#15803D;--wash:rgba(21,128,61,.07);}
+.emp-stat.t-amber{--tone:#B45309;--wash:rgba(180,83,9,.08);}
+
+/* "Needs attention" chips */
+.emp-alerts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.emp-alert{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:9px;
+  text-decoration:none;font-size:.78rem;font-weight:700;line-height:1.3;
+  background:rgba(180,83,9,.09);border:1px solid rgba(180,83,9,.22);color:var(--e-warning);}
+.emp-alert:hover{background:rgba(180,83,9,.15);}
+.emp-alert .cta{font-weight:800;text-decoration:underline;text-underline-offset:2px;}
+.emp-alert.info{background:rgba(29,111,165,.09);border-color:rgba(29,111,165,.22);color:var(--e-info);}
+
+/* Filter bar */
+.emp-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--e-card);
+  border:1px solid var(--e-border);border-radius:12px;padding:9px;margin-bottom:12px;}
+.emp-search{position:relative;flex:1 1 250px;min-width:180px;}
+.emp-search span{position:absolute;left:11px;top:50%;transform:translateY(-50%);
+  font-size:.8rem;opacity:.65;pointer-events:none;}
+.emp-search input{width:100%;box-sizing:border-box;padding:8px 11px 8px 30px;
+  border:1px solid var(--e-border);border-radius:8px;font:inherit;font-size:.82rem;
+  background:var(--e-card);color:var(--e-text);}
+.emp-filters select{padding:8px 10px;border:1px solid var(--e-border);border-radius:8px;
+  font:inherit;font-size:.82rem;background:var(--e-card);color:var(--e-text);
+  flex:0 1 150px;min-width:0;}
+.emp-search input:focus,.emp-filters select:focus{outline:none;border-color:var(--e-brand);
+  box-shadow:0 0 0 3px rgba(15,118,110,.14);}
+.emp-filters .emp-btn{padding:8px 16px;font-size:.8rem;}
+
+/* Table card */
+.emp-card{background:var(--e-card);border:1px solid var(--e-border);border-radius:14px;
+  box-shadow:0 6px 20px -18px rgba(11,58,74,.6);overflow:hidden;}
+.emp-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:11px 15px;border-bottom:1px solid var(--e-border);flex-wrap:wrap;}
+.emp-card-head h2{margin:0;font-size:.92rem;font-weight:800;}
+.emp-card-head .count{font-size:.73rem;color:var(--e-muted);font-weight:700;}
+.emp-scroll{overflow-x:auto;}
+table.emp{width:100%;border-collapse:collapse;min-width:1080px;}
+table.emp thead th{background:var(--e-page);color:var(--e-muted);font-size:.63rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;text-align:left;
+  border-bottom:1px solid var(--e-border);white-space:nowrap;}
+table.emp tbody td{padding:8px 10px;font-size:.79rem;border-bottom:1px solid var(--e-border);
+  white-space:nowrap;vertical-align:middle;}
+table.emp tbody tr:last-child td{border-bottom:none;}
+table.emp tbody tr:hover{background:var(--e-tint);}
+table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
+.emp-idx{color:var(--e-muted);font-size:.72rem;font-weight:700;}
+.emp-who{display:flex;align-items:center;gap:9px;min-width:0;}
+.emp-av{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;
+  border:1px solid var(--e-border);background:var(--e-page);}
+.emp-av-fb{width:30px;height:30px;border-radius:50%;flex:none;display:flex;
+  align-items:center;justify-content:center;font-size:.72rem;font-weight:800;
+  background:var(--e-tint);color:var(--e-brand);}
+.emp-name-btn{border:none;background:none;padding:0;cursor:pointer;text-align:left;
+  font:inherit;font-size:.8rem;font-weight:800;color:var(--e-text);line-height:1.25;}
+.emp-name-btn:hover{color:var(--e-brand);text-decoration:underline;text-underline-offset:2px;}
+.emp-meta{display:block;font-size:.66rem;color:var(--e-muted);font-weight:600;margin-top:2px;
+  max-width:210px;overflow:hidden;text-overflow:ellipsis;}
+.chip{display:inline-block;background:var(--e-page);color:var(--e-text);border:1px solid var(--e-border);
+  border-radius:6px;font-size:.66rem;font-weight:700;padding:1px 6px;margin:1px 3px 1px 0;
+  white-space:nowrap;}
+.chip.sub{background:rgba(21,128,61,.10);color:var(--e-success);border-color:rgba(21,128,61,.2);}
+.pill-role{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;
+  font-size:.68rem;font-weight:800;background:var(--e-tint);color:var(--e-brand);white-space:nowrap;}
+.pill-role.staff{background:rgba(29,111,165,.12);color:var(--e-info);}
+.doc-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:6px;
+  font-size:.66rem;font-weight:700;border:1px solid var(--e-border);background:var(--e-page);
+  color:var(--e-muted);text-decoration:none;margin-right:3px;}
+.doc-chip.on{background:rgba(21,128,61,.1);border-color:rgba(21,128,61,.25);color:var(--e-success);}
+.doc-chip:hover{border-color:var(--e-brand);color:var(--e-brand);}
+.login-yes{color:var(--e-success);font-weight:700;}
+.login-no{color:var(--e-muted);font-weight:700;}
+.login-create{display:inline-flex;align-items:center;gap:4px;margin-top:2px;border:none;
+  background:none;padding:0;cursor:pointer;font:inherit;font-size:.7rem;font-weight:800;
+  color:var(--e-brand);text-decoration:underline;text-underline-offset:2px;}
+.profile-meter{display:flex;align-items:center;gap:6px;}
+.profile-meter .bar{width:52px;height:5px;border-radius:999px;background:var(--e-page);
+  overflow:hidden;border:1px solid var(--e-border);}
+.profile-meter .bar i{display:block;height:100%;background:var(--e-brand);}
+.profile-meter small{font-size:.68rem;color:var(--e-muted);font-weight:700;}
+.emp-acts{display:flex;gap:4px;justify-content:flex-end;align-items:center;}
+.emp-act{padding:4px 10px;border-radius:7px;font-size:.7rem;font-weight:800;text-decoration:none;
+  line-height:1.45;border:1px solid transparent;cursor:pointer;transition:.12s;background:none;font-family:inherit;}
+.emp-act.view{background:var(--e-brand);color:#fff;}
+.emp-act.view:hover{background:var(--e-brand-dark);}
+.emp-act.ghost{background:var(--e-card);color:var(--e-text);border-color:var(--e-border);}
+.emp-act.ghost:hover{border-color:var(--e-brand);color:var(--e-brand);}
+.emp-act.danger{background:var(--e-card);color:var(--e-danger);border-color:rgba(185,28,28,.28);}
+.emp-act.danger:hover{background:rgba(185,28,28,.1);}
+.emp-empty td{text-align:center;padding:38px 16px;color:var(--e-muted);font-size:.88rem;}
+.emp-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:11px 15px;border-top:1px solid var(--e-border);font-size:.75rem;color:var(--e-muted);}
+.emp-foot b{color:var(--e-text);}
+
+/* Bulk action bar */
+.emp-bulk{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 15px;
+  background:rgba(15,118,110,.07);border-bottom:1px solid var(--e-border);font-size:.78rem;
+  font-weight:700;color:var(--e-text);}
+.emp-bulk.on{display:flex;}
+.emp-bulk .lnk{border:none;background:none;padding:0;cursor:pointer;font:inherit;
+  font-size:.78rem;font-weight:800;color:var(--e-brand);text-decoration:none;}
+.emp-bulk .lnk:hover{text-decoration:underline;text-underline-offset:2px;}
+.emp-bulk .sep{color:var(--e-border);}
+.emp-bulk .right{margin-left:auto;}
+
+/* Messages + modals (same ids/handlers as before) */
+.alert{padding:11px 16px;border-radius:9px;margin-bottom:12px;font-weight:700;font-size:.86rem;}
+.alert-success{background:rgba(21,128,61,.1);color:var(--e-success);border:1px solid rgba(21,128,61,.25);}
+.alert-error{background:rgba(185,28,28,.09);color:var(--e-danger);border:1px solid rgba(185,28,28,.25);}
+.modal-bd{display:none;position:fixed;inset:0;background:rgba(7,26,33,.55);z-index:1000;
+  align-items:center;justify-content:center;padding:16px;}
 .modal-bd.open{display:flex;}
-.modal-box{background:#fff;border-radius:14px;padding:24px;width:100%;max-width:620px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:92vh;overflow-y:auto;border-top:5px solid #1e3c72;animation:pop .22s ease;}
+.modal-box{background:var(--e-card);border-radius:14px;padding:22px;width:100%;max-width:620px;
+  box-shadow:0 20px 60px rgba(7,26,33,.35);max-height:92vh;overflow-y:auto;
+  border-top:4px solid var(--e-brand);animation:pop .22s ease;color:var(--e-text);}
 .modal-box.small{max-width:440px;}
 @keyframes pop{from{transform:scale(.94);opacity:0;}to{transform:scale(1);opacity:1;}}
-.modal-box h4{margin:0 0 4px;color:#1e3c72;font-size:14pt;}
-.modal-box .sub{color:#64748b;font-size:9.5pt;margin-bottom:16px;}
+.modal-box h4{margin:0 0 4px;color:var(--e-text);font-size:1.05rem;font-weight:800;}
+.modal-box .sub{color:var(--e-muted);font-size:.8rem;margin-bottom:16px;}
 .form-row{margin-bottom:13px;}
-.form-row label{display:block;font-size:9.5pt;color:#334155;font-weight:700;margin-bottom:5px;}
-.form-row input,.form-row select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:10.5pt;box-sizing:border-box;background:#fff;}
-.form-row input:focus,.form-row select:focus{outline:2px solid #93c5fd;border-color:#2563eb;}
+.form-row label{display:block;font-size:.72rem;color:var(--e-muted);font-weight:800;
+  text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
+.form-row input,.form-row select{width:100%;padding:9px 11px;border:1px solid var(--e-border);
+  border-radius:8px;font:inherit;font-size:.86rem;box-sizing:border-box;
+  background:var(--e-card);color:var(--e-text);}
+.form-row input:focus,.form-row select:focus{outline:none;border-color:var(--e-brand);
+  box-shadow:0 0 0 3px rgba(15,118,110,.14);}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
-.file-hint{font-size:8.5pt;color:#64748b;margin-top:4px;}
+.file-hint{font-size:.7rem;color:var(--e-muted);margin-top:4px;}
 .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;}
-.summary-line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:10.5pt;}
-.summary-line span:first-child{color:#64748b;font-weight:600;}
-.summary-line span:last-child{color:#1e293b;font-weight:700;text-align:right;}
-.manage-btns{display:flex;gap:12px;justify-content:center;margin-top:20px;}
-.manage-btns .btn{flex:1;text-align:center;padding:12px;}
-@media(max-width:768px){.form-grid{grid-template-columns:1fr;}.kpi-row{flex-direction:column;}}
+.summary-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;
+  border-bottom:1px dashed var(--e-border);font-size:.84rem;}
+.summary-line span:first-child{color:var(--e-muted);font-weight:700;}
+.summary-line span:last-child{color:var(--e-text);font-weight:700;text-align:right;}
+.manage-btns{display:flex;gap:10px;justify-content:center;margin-top:20px;}
+.manage-btns .emp-btn{flex:1;justify-content:center;}
+
+@media (max-width:767px){
+  .emp-wrap{padding:14px;}
+  .emp-head h1{font-size:1.3rem;}
+  .emp-actions{width:100%;}
+  .emp-actions .emp-btn{flex:1 1 auto;justify-content:center;}
+  .emp-search{flex:1 1 100%;}
+  .emp-filters select{flex:1 1 45%;}
+  .emp-filters .emp-btn{flex:1 1 100%;justify-content:center;}
+  table.emp{min-width:900px;}
+  .form-grid{grid-template-columns:1fr;}
+}
 </style>
 
-<div class="wrap">
-    <div class="hdr">
+<div class="emp-wrap">
+
+    <header class="emp-head">
         <div>
-            <h2>👥 Teachers and Staff</h2>
-            <div class="sub">Manage all school employees in one workspace{% if school_name %} — {{ school_name }}{% endif %}.</div>
+            <h1>Teachers and Staff</h1>
+            <p>Manage all school employees in one workspace{% if school_name %} — {{ school_name }}{% endif %}.</p>
         </div>
-        <div class="hdr-actions">
-            <a href="{% if active_tab == 'teachers' %}{% url 'id_cards' 'teacher' %}{% else %}{% url 'id_cards' 'staff' %}{% endif %}" class="btn btn-primary">🪪 ID Cards</a>
-            <button class="btn btn-staff" onclick="openModal('addStaffModal')">＋ Add Staff</button>
-            <a href="{% url 'add_teacher' %}" class="btn btn-teacher">＋ Add Teacher</a>
+        <div class="emp-actions">
+            <a href="{% if active_tab == 'teachers' %}{% url 'id_cards' 'teacher' %}{% else %}{% url 'id_cards' 'staff' %}{% endif %}" class="emp-btn ghost">🪪 ID Cards</a>
+            <button type="button" class="emp-btn ghost" onclick="openModal('addStaffModal')">＋ Add staff</button>
+            <a href="{% url 'add_teacher' %}" class="emp-btn primary">＋ Add teacher</a>
         </div>
-    </div>
+    </header>
 
     {% if messages %}
         {% for m in messages %}
@@ -103,156 +227,329 @@ tr:hover td{background:#f5f8fd;}
         {% endfor %}
     {% endif %}
 
-    <div class="tabs">
-        <a class="tab {% if active_tab == 'staff' %}active{% endif %}" href="?tab=staff">All Staff <span class="cnt">{{ total_staff }}</span></a>
-        <a class="tab {% if active_tab == 'teachers' %}active{% endif %}" href="?tab=teachers">Teachers <span class="cnt">{{ teacher_count }}</span></a>
-        <a class="tab {% if active_tab == 'non_teaching' %}active{% endif %}" href="?tab=non_teaching">Non-Teaching Staff <span class="cnt">{{ non_teaching_count }}</span></a>
-    </div>
+    <nav class="emp-tabs" aria-label="Staff directory">
+        <a class="emp-tab {% if active_tab == 'staff' %}active{% endif %}" href="?tab=staff">All staff <span class="cnt">{{ total_staff }}</span></a>
+        <a class="emp-tab {% if active_tab == 'teachers' %}active{% endif %}" href="?tab=teachers">Teachers <span class="cnt">{{ teacher_count }}</span></a>
+        <a class="emp-tab {% if active_tab == 'non_teaching' %}active{% endif %}" href="?tab=non_teaching">Non-teaching staff <span class="cnt">{{ non_teaching_count }}</span></a>
+    </nav>
 
-    <div class="kpi-row">
-        <div class="kpi blue"><div class="n">{{ total_staff }}</div><div class="l">Total Staff</div></div>
-        <div class="kpi purple"><div class="n">{{ teacher_count }}</div><div class="l">Teachers</div></div>
-        <div class="kpi green"><div class="n">{{ docs_on_file }}</div><div class="l">Documents On File</div></div>
-    </div>
+    <section class="emp-stats" aria-label="Staff summary">
+        <div class="emp-stat t-brand">
+            <div class="v">{{ total_staff }}</div>
+            <div class="k">Total staff</div>
+        </div>
+        <div class="emp-stat t-blue">
+            <div class="v">{{ teacher_count }}</div>
+            <div class="k">Teachers</div>
+        </div>
+        <div class="emp-stat t-deep">
+            <div class="v">{{ non_teaching_count }}</div>
+            <div class="k">Non-teaching</div>
+        </div>
+        <div class="emp-stat t-green">
+            <div class="v">{{ have_login }} <small>of {{ total_staff }}</small></div>
+            <div class="k">Have a login</div>
+        </div>
+        <div class="emp-stat t-amber">
+            <div class="v">{{ docs_on_file }}</div>
+            <div class="k">Documents on file</div>
+        </div>
+    </section>
 
-    <div class="card">
-        {% if active_tab == 'teachers' %}
-        <!-- ============ TEACHERS REGISTRY (existing teacher_list table) ============ -->
-        <div class="tbl-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Teacher</th>
-                        <th>TSC / Payroll</th>
-                        <th>Class &amp; Stream</th>
-                        <th>Subjects</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for teacher in teachers %}
-                    <tr>
-                        <td style="color:#a8b2c1;">{{ forloop.counter }}</td>
-                        <td>
-                            <div class="who">
-                                {% if teacher.photo %}
-                                    <img class="ts-av" src="{{ teacher.photo.url }}" alt="{{ teacher.full_name|default:'photo' }}">
-                                {% else %}
-                                    <div class="ts-av-fb">{{ teacher.full_name|default:"?"|slice:":1"|upper }}</div>
-                                {% endif %}
-                                <div>
-                                    <div class="nm">👤 {{ teacher.full_name }}</div>
-                                    <div class="meta">
-                                        {% if teacher.login_username %}🔑 {{ teacher.login_username }}{% endif %}
-                                        {% if teacher.login_username and teacher.email %} · {% endif %}
-                                        {% if teacher.email %}📧 {{ teacher.email }}{% endif %}
-                                        {% if not teacher.login_username and not teacher.email %}No contact on file{% endif %}
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-                        <td style="white-space:nowrap;">
-                            <div>TSC: {{ teacher.tsc_number|default:"—" }}</div>
-                            <div class="meta">Payroll: {{ teacher.payroll_number|default:"—" }}</div>
-                        </td>
-                        <td>
-                            {% for c in teacher.classes.all %}
-                                <span class="chip">{{ c.name }}{% if c.stream %} - {{ c.stream.name }}{% endif %}</span>
-                            {% empty %}<span class="dash">—</span>{% endfor %}
-                        </td>
-                        <td>
-                            {% for subject in teacher.subjects.all %}
-                                <span class="chip chip-sub">{{ subject.name }}</span>
-                            {% empty %}<span class="dash">—</span>{% endfor %}
-                        </td>
-                        <td class="actions">
-                            <a href="{% url 'teacher_detail' teacher.pk %}" class="act act-view" title="View teacher profile">👁 View</a>
-                            <a href="{% url 'edit_teacher' teacher.pk %}" class="act act-edit" title="Edit teacher">✏ Edit</a>
-                            <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="act act-key" title="Manage permissions">🔑 Rights</a>
-                            <a href="{% url 'delete_teacher' teacher.pk %}" class="act act-del" title="Delete teacher" onclick="return confirm('Delete this teacher?');">🗑 Delete</a>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="6" class="empty">No teachers found — click <strong>＋ Add Teacher</strong> to register the first one.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <!-- ============ STAFF REGISTRY (existing staff table) ============ -->
-        <div class="tbl-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Staff</th>
-                        <th>Role</th>
-                        <th>Login</th>
-                        <th>TSC / Payroll</th>
-                        <th class="hide-sm">National ID</th>
-                        <th>Documents</th>
-                        <th class="hide-sm">Added</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in staff_list %}
-                    <tr>
-                        <td style="color:#a8b2c1;">{{ forloop.counter }}</td>
-                        <td>
-                            <div class="who">
-                                {% if s.photo %}
-                                    <img class="ts-av" src="{{ s.photo.url }}" alt="{{ s.name|default:'photo' }}">
-                                {% else %}
-                                    <div class="ts-av-fb">{{ s.name|default:"?"|slice:":1"|upper }}</div>
-                                {% endif %}
-                                <div>
-                                    <button type="button" class="staff-link"
-                                            data-staff-id="{{ s.id }}"
-                                            data-name="{{ s.name }}"
-                                            data-role="{{ s.get_role_display }}"
-                                            data-email="{{ s.email|default:'—' }}"
-                                            data-phone="{{ s.phone|default:'—' }}"
-                                            data-national="{{ s.national_id|default:'—' }}"
-                                            data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
-                                            data-payroll="{{ s.payroll_number|default:'—' }}"
-                                            data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
-                                            data-modules="{{ s.module_access|default:'No additional module access' }}"
-                                            onclick="openManage(this)">👤 {{ s.name }}</button>
-                                    <div class="meta">
-                                        {% if s.email %}📧 {{ s.email }}{% endif %}
-                                        {% if s.email and s.phone %} · {% endif %}
-                                        {% if s.phone %}📞 {{ s.phone }}{% endif %}
-                                        {% if not s.email and not s.phone %}No contact on file{% endif %}
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-                        <td><span class="badge b-role">{{ s.get_role_display }}</span></td>
-                        <td style="white-space:nowrap;">{% if s.user %}🔑 {{ s.user.username }}{% else %}<span class="no-doc">No login</span>{% endif %}</td>
-                        <td style="white-space:nowrap;">
-                            <div>TSC: {{ s.teacher.tsc_number|default:"—" }}</div>
-                            <div class="meta">Payroll: {{ s.payroll_number|default:"—" }}</div>
-                        </td>
-                        <td class="hide-sm">{{ s.national_id|default:"—" }}</td>
-                        <td style="white-space:nowrap;">
-                            {% if s.police_clearance %}
-                                <a class="doc-link" href="{{ s.police_clearance.url }}" target="_blank" title="Police clearance certificate">📄 Police</a>
-                            {% else %}<span class="no-doc" title="No police clearance">Police —</span>{% endif %}
-                            <span class="dash">|</span>
-                            {% if s.national_id_file %}
-                                <a class="doc-link" href="{{ s.national_id_file.url }}" target="_blank" title="National ID document">📄 ID</a>
-                            {% else %}<span class="no-doc" title="No national ID document">ID —</span>{% endif %}
-                        </td>
-                        <td class="hide-sm" style="color:#7b8794;white-space:nowrap;">{{ s.created_at|date:"d M Y" }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="8" class="empty">No staff members yet — click <strong>＋ Add Staff</strong> to register the first staff member.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    {% if missing_login or missing_payroll or no_docs %}
+    <section class="emp-alerts" aria-label="Records that need attention">
+        {% if missing_login %}
+        <a class="emp-alert" href="?tab={{ active_tab }}&login=no">
+            ⚠️ {{ missing_login }} staff member{{ missing_login|pluralize }} ha{{ missing_login|pluralize:"s,ve" }} no login
+            <span class="cta">Create logins</span>
+        </a>
         {% endif %}
+        {% if missing_payroll %}
+        <a class="emp-alert" href="?tab={{ active_tab }}&missing=payroll">
+            🧾 {{ missing_payroll }} staff member{{ missing_payroll|pluralize }} missing a payroll number
+            <span class="cta">Review</span>
+        </a>
+        {% endif %}
+        {% if no_docs %}
+        <a class="emp-alert info" href="?tab={{ active_tab }}&docs=no">
+            📄 {{ no_docs }} staff member{{ no_docs|pluralize }} ha{{ no_docs|pluralize:"s,ve" }} no police clearance or ID copy
+            <span class="cta">Upload</span>
+        </a>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <form method="get" class="emp-filters" role="search">
+        <input type="hidden" name="tab" value="{{ active_tab }}">
+        <div class="emp-search">
+            <span aria-hidden="true">🔍</span>
+            <input type="search" name="q" value="{{ q }}" aria-label="Search staff"
+                   placeholder="Search name, email, TSC number or ID">
+        </div>
+        <select name="role" aria-label="Role">
+            <option value="">All roles</option>
+            {% for value, label in roles %}
+            <option value="{{ value }}" {% if role_f == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="login" aria-label="Login">
+            <option value="">Login: any</option>
+            <option value="yes" {% if login_f == 'yes' %}selected{% endif %}>Has a login</option>
+            <option value="no" {% if login_f == 'no' %}selected{% endif %}>No login yet</option>
+        </select>
+        <select name="docs" aria-label="Documents">
+            <option value="">Documents: any</option>
+            <option value="yes" {% if docs_f == 'yes' %}selected{% endif %}>Documents on file</option>
+            <option value="no" {% if docs_f == 'no' %}selected{% endif %}>Missing documents</option>
+        </select>
+        <button type="submit" class="emp-btn primary">Apply</button>
+        {% if has_filters %}<a href="?tab={{ active_tab }}" class="emp-btn ghost">Clear</a>{% endif %}
+    </form>
+
+    <div class="emp-card">
+        <div class="emp-card-head">
+            <h2>{% if active_tab == 'teachers' %}Teacher directory{% elif active_tab == 'non_teaching' %}Non-teaching staff{% else %}Staff directory{% endif %}</h2>
+            <span class="count">
+                {% if active_tab == 'teachers' %}
+                    {{ teachers|length }} record{{ teachers|length|pluralize }}
+                {% else %}
+                    {{ staff_list|length }} record{{ staff_list|length|pluralize }}
+                {% endif %}
+                {% if has_filters %} · filtered{% endif %}
+            </span>
+        </div>
+
+        <div class="emp-bulk" id="empBulk">
+            <span><b id="empSelCount">0</b> selected</span>
+            <a class="lnk" href="{% if active_tab == 'teachers' %}{% url 'id_cards' 'teacher' %}{% else %}{% url 'id_cards' 'staff' %}{% endif %}">Print ID cards</a>
+            <span class="sep">·</span>
+            <button type="button" class="lnk" onclick="exportSelected()">Export selected</button>
+            <span class="right"><button type="button" class="lnk" onclick="clearSelection()">Clear selection</button></span>
+        </div>
+
+        <div class="emp-scroll">
+        {% if active_tab == 'teachers' %}
+        <table class="emp">
+            <thead>
+                <tr>
+                    <th style="width:28px;"><input type="checkbox" id="empAll" aria-label="Select all"></th>
+                    <th>#</th>
+                    <th>Teacher</th>
+                    <th>Role</th>
+                    <th>Login</th>
+                    <th>TSC / Payroll</th>
+                    <th>Class &amp; Stream</th>
+                    <th>Subjects</th>
+                    <th>Documents</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for teacher in teachers %}
+                <tr data-export='{"Name":"{{ teacher.full_name|escapejs }}","Role":"Teacher","Email":"{{ teacher.email|default:""|escapejs }}","Phone":"{{ teacher.phone|default:""|escapejs }}","Login":"{{ teacher.login_username|default:""|escapejs }}","TSC":"{{ teacher.tsc_number|default:""|escapejs }}","Payroll":"{{ teacher.payroll_number|default:""|escapejs }}","National ID":""}'>
+                    <td><input type="checkbox" class="emp-check" aria-label="Select {{ teacher.full_name }}"></td>
+                    <td class="emp-idx">{{ forloop.counter }}</td>
+                    <td>
+                        <div class="emp-who">
+                            {% if teacher.photo %}
+                                <img class="emp-av" src="{{ teacher.photo.url }}" alt="{{ teacher.full_name }}">
+                            {% else %}
+                                <div class="emp-av-fb">{{ teacher.full_name|default:"?"|slice:":1"|upper }}</div>
+                            {% endif %}
+                            <div>
+                                <div class="emp-name-btn">{{ teacher.full_name }}</div>
+                                <span class="emp-meta">
+                                    {% if teacher.email %}📧 {{ teacher.email }}{% else %}No email on file{% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="pill-role">Teacher</span></td>
+                    <td>
+                        {% if teacher.login_username %}
+                            <span class="login-yes">🔑 {{ teacher.login_username }}</span>
+                        {% else %}
+                            <span class="login-no">No login</span>
+                            <a href="{% url 'edit_teacher' teacher.pk %}" class="login-create">Create login</a>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div>TSC: {{ teacher.tsc_number|default:"—" }}</div>
+                        <span class="emp-meta">Payroll: {{ teacher.payroll_number|default:"—" }}</span>
+                    </td>
+                    <td>
+                        {% for c in teacher.classes.all %}
+                            <span class="chip">{{ c.name }}{% if c.stream %} - {{ c.stream.name }}{% endif %}</span>
+                        {% empty %}<span class="login-no">—</span>{% endfor %}
+                    </td>
+                    <td>
+                        {% for subject in teacher.subjects.all %}
+                            <span class="chip sub">{{ subject.name }}</span>
+                        {% empty %}<span class="login-no">—</span>{% endfor %}
+                    </td>
+                    <td>
+                        {% if teacher.staff_record.police_clearance %}
+                            <a class="doc-chip on" href="{{ teacher.staff_record.police_clearance.url }}" target="_blank" rel="noopener">📄 Police</a>
+                        {% else %}<span class="doc-chip">Police —</span>{% endif %}
+                        {% if teacher.staff_record.national_id_file %}
+                            <a class="doc-chip on" href="{{ teacher.staff_record.national_id_file.url }}" target="_blank" rel="noopener">📄 ID</a>
+                        {% else %}<span class="doc-chip">ID —</span>{% endif %}
+                    </td>
+                    <td>
+                        <div class="emp-acts">
+                            <a href="{% url 'teacher_detail' teacher.pk %}" class="emp-act view">View</a>
+                            <a href="{% url 'edit_teacher' teacher.pk %}" class="emp-act ghost" title="Edit teacher">✏</a>
+                            <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="emp-act ghost" title="Manage permissions">🔑</a>
+                            <a href="{% url 'delete_teacher' teacher.pk %}" class="emp-act danger" title="Delete teacher" onclick="return confirm('Delete this teacher?');">🗑</a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr class="emp-empty"><td colspan="10">No teachers found — click <strong>＋ Add teacher</strong> to register the first one.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <table class="emp">
+            <thead>
+                <tr>
+                    <th style="width:28px;"><input type="checkbox" id="empAll" aria-label="Select all"></th>
+                    <th>#</th>
+                    <th>Staff</th>
+                    <th>Role</th>
+                    <th>Login</th>
+                    <th>TSC / Payroll</th>
+                    <th>National ID</th>
+                    <th>Documents</th>
+                    <th>Profile</th>
+                    <th>Added</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in staff_list %}
+                <tr data-export='{"Name":"{{ s.name|escapejs }}","Role":"{{ s.get_role_display|escapejs }}","Email":"{{ s.email|default:""|escapejs }}","Phone":"{{ s.phone|default:""|escapejs }}","Login":"{% if s.user %}{{ s.user.username|escapejs }}{% endif %}","TSC":"{{ s.teacher.tsc_number|default:""|escapejs }}","Payroll":"{{ s.payroll_number|default:""|escapejs }}","National ID":"{{ s.national_id|default:""|escapejs }}"}'>
+                    <td><input type="checkbox" class="emp-check" aria-label="Select {{ s.name }}"></td>
+                    <td class="emp-idx">{{ forloop.counter }}</td>
+                    <td>
+                        <div class="emp-who">
+                            {% if s.photo %}
+                                <img class="emp-av" src="{{ s.photo.url }}" alt="{{ s.name }}">
+                            {% else %}
+                                <div class="emp-av-fb">{{ s.name|default:"?"|slice:":1"|upper }}</div>
+                            {% endif %}
+                            <div>
+                                <button type="button" class="emp-name-btn"
+                                        data-staff-id="{{ s.id }}"
+                                        data-name="{{ s.name }}"
+                                        data-role="{{ s.get_role_display }}"
+                                        data-email="{{ s.email|default:'—' }}"
+                                        data-phone="{{ s.phone|default:'—' }}"
+                                        data-national="{{ s.national_id|default:'—' }}"
+                                        data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
+                                        data-payroll="{{ s.payroll_number|default:'—' }}"
+                                        data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
+                                        data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                        onclick="openManage(this)">{{ s.name }}</button>
+                                <span class="emp-meta">
+                                    {% if s.email %}📧 {{ s.email }}{% elif s.phone %}📞 {{ s.phone }}{% else %}No contact on file{% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="pill-role {% if s.role != 'Teacher' %}staff{% endif %}">{{ s.get_role_display }}</span></td>
+                    <td>
+                        {% if s.user %}
+                            <span class="login-yes">🔑 {{ s.user.username }}</span>
+                        {% else %}
+                            <span class="login-no">No login</span>
+                            <button type="button" class="login-create"
+                                    data-staff-id="{{ s.id }}"
+                                    data-name="{{ s.name }}"
+                                    data-role="{{ s.get_role_display }}"
+                                    data-email="{{ s.email|default:'—' }}"
+                                    data-phone="{{ s.phone|default:'—' }}"
+                                    data-national="{{ s.national_id|default:'—' }}"
+                                    data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
+                                    data-payroll="{{ s.payroll_number|default:'—' }}"
+                                    data-login=""
+                                    data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    onclick="openManageAndEdit(this)">Create</button>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div>TSC: {{ s.teacher.tsc_number|default:"—" }}</div>
+                        <span class="emp-meta">Payroll: {{ s.payroll_number|default:"—" }}</span>
+                    </td>
+                    <td>{{ s.national_id|default:"—" }}</td>
+                    <td>
+                        {% if s.has_police %}
+                            <a class="doc-chip on" href="{{ s.police_clearance.url }}" target="_blank" rel="noopener" title="Police clearance certificate">📄 Police</a>
+                        {% else %}<span class="doc-chip" title="No police clearance">Police —</span>{% endif %}
+                        {% if s.has_national_id_file %}
+                            <a class="doc-chip on" href="{{ s.national_id_file.url }}" target="_blank" rel="noopener" title="National ID document">📄 ID</a>
+                        {% else %}<span class="doc-chip" title="No national ID document">ID —</span>{% endif %}
+                    </td>
+                    <td>
+                        <div class="profile-meter">
+                            <span class="bar"><i style="width:{% widthratio s.profile_docs 3 100 %}%"></i></span>
+                            <small>{{ s.profile_docs }} of 3</small>
+                        </div>
+                    </td>
+                    <td class="emp-meta">{{ s.created_at|date:"d M Y" }}</td>
+                    <td>
+                        <div class="emp-acts">
+                            <button type="button" class="emp-act view"
+                                    data-staff-id="{{ s.id }}" data-name="{{ s.name }}"
+                                    data-role="{{ s.get_role_display }}"
+                                    data-email="{{ s.email|default:'—' }}"
+                                    data-phone="{{ s.phone|default:'—' }}"
+                                    data-national="{{ s.national_id|default:'—' }}"
+                                    data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
+                                    data-payroll="{{ s.payroll_number|default:'—' }}"
+                                    data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
+                                    data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    onclick="openManage(this)">View</button>
+                            <button type="button" class="emp-act ghost" title="Edit staff"
+                                    data-staff-id="{{ s.id }}" data-name="{{ s.name }}"
+                                    data-role="{{ s.get_role_display }}"
+                                    data-email="{{ s.email|default:'—' }}"
+                                    data-phone="{{ s.phone|default:'—' }}"
+                                    data-national="{{ s.national_id|default:'—' }}"
+                                    data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
+                                    data-payroll="{{ s.payroll_number|default:'—' }}"
+                                    data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
+                                    data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    onclick="openManageAndEdit(this)">✏</button>
+                            <button type="button" class="emp-act danger" title="Delete staff"
+                                    data-staff-id="{{ s.id }}" data-name="{{ s.name }}"
+                                    data-role="{{ s.get_role_display }}"
+                                    data-email="{{ s.email|default:'—' }}"
+                                    data-phone="{{ s.phone|default:'—' }}"
+                                    data-national="{{ s.national_id|default:'—' }}"
+                                    data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
+                                    data-payroll="{{ s.payroll_number|default:'—' }}"
+                                    data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
+                                    data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    onclick="openManageAndDelete(this)">🗑</button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr class="emp-empty"><td colspan="11">No staff members yet — click <strong>＋ Add staff</strong> to register the first one.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+        </div>
+
+        <div class="emp-foot">
+            <span>Showing
+                <b>{% if active_tab == 'teachers' %}{{ teachers|length }}{% else %}{{ staff_list|length }}{% endif %}</b>
+                of <b>{% if active_tab == 'teachers' %}{{ teacher_count }}{% else %}{{ total_staff }}{% endif %}</b>
+            </span>
+            <span>Select staff to print ID cards or export a list.</span>
+        </div>
     </div>
 </div>
 
@@ -335,8 +632,8 @@ tr:hover td{background:#f5f8fd;}
                 </div>
             </div>
             <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('addStaffModal')">Cancel</button>
-                <button type="submit" class="btn btn-primary">💾 Save Staff</button>
+                <button type="button" class="emp-btn ghost" onclick="closeModal('addStaffModal')">Cancel</button>
+                <button type="submit" class="emp-btn primary">💾 Save Staff</button>
             </div>
         </form>
     </div>
@@ -356,8 +653,8 @@ tr:hover td{background:#f5f8fd;}
         <div class="summary-line"><span>Login Username</span><span id="mLogin">—</span></div>
         <div class="summary-line"><span>🎯 Module access</span><span id="mModules">—</span></div>
         <div class="manage-btns">
-            <button type="button" class="btn btn-primary" onclick="openEdit()">✏️ Edit</button>
-            <button type="button" class="btn btn-danger" onclick="openDelete()">🗑️ Delete</button>
+            <button type="button" class="emp-btn ghost" onclick="openEdit()">✏️ Edit</button>
+            <button type="button" class="emp-btn danger" onclick="openDelete()">🗑️ Delete</button>
         </div>
     </div>
 </div>
@@ -442,8 +739,8 @@ tr:hover td{background:#f5f8fd;}
                 </div>
             </div>
             <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('editModal');openModal('manageModal')">Back</button>
-                <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+                <button type="button" class="emp-btn ghost" onclick="closeModal('editModal');openModal('manageModal')">Back</button>
+                <button type="submit" class="emp-btn primary">💾 Save Changes</button>
             </div>
         </form>
     </div>
@@ -457,8 +754,8 @@ tr:hover td{background:#f5f8fd;}
         <form method="POST" action="" id="deleteForm">
             {% csrf_token %}
             <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('deleteModal');openModal('manageModal')">Cancel</button>
-                <button type="submit" class="btn btn-danger">Yes, Delete</button>
+                <button type="button" class="emp-btn ghost" onclick="closeModal('deleteModal');openModal('manageModal')">Cancel</button>
+                <button type="submit" class="emp-btn danger">Yes, Delete</button>
             </div>
         </form>
     </div>
@@ -505,6 +802,9 @@ function openManage(btn){
     openModal('manageModal');
 }
 
+function openManageAndEdit(btn){ openManage(btn); openEdit(); }
+function openManageAndDelete(btn){ openManage(btn); openDelete(); }
+
 function openEdit(){
     closeModal('manageModal');
     openModal('editModal');
@@ -513,5 +813,60 @@ function openDelete(){
     closeModal('manageModal');
     openModal('deleteModal');
 }
+
+/* ── Selection, bulk actions and CSV export ─────────────────────────── */
+function selectedChecks(){
+    return Array.prototype.slice.call(document.querySelectorAll('.emp-check'))
+        .filter(function(c){ return c.checked; });
+}
+function refreshSelection(){
+    var n = selectedChecks().length;
+    var bar = document.getElementById('empBulk');
+    var count = document.getElementById('empSelCount');
+    if(count) count.textContent = n;
+    if(bar) bar.classList.toggle('on', n > 0);
+    document.querySelectorAll('table.emp tbody tr').forEach(function(tr){
+        var cb = tr.querySelector('.emp-check');
+        tr.classList.toggle('is-selected', !!(cb && cb.checked));
+    });
+    var all = document.getElementById('empAll');
+    var boxes = document.querySelectorAll('.emp-check');
+    if(all) all.checked = boxes.length > 0 && n === boxes.length;
+}
+function clearSelection(){
+    document.querySelectorAll('.emp-check').forEach(function(c){ c.checked = false; });
+    refreshSelection();
+}
+function exportSelected(){
+    var rows = selectedChecks().map(function(c){ return c.closest('tr'); });
+    if(!rows.length) return;
+    var keys = ['Name','Role','Email','Phone','Login','TSC','Payroll','National ID'];
+    var lines = [keys.join(',')];
+    rows.forEach(function(tr){
+        var data = {};
+        try { data = JSON.parse(tr.getAttribute('data-export') || '{}'); } catch(e) {}
+        lines.push(keys.map(function(k){
+            return '"' + String(data[k] || '').replace(/"/g, '""') + '"';
+        }).join(','));
+    });
+    var blob = new Blob([lines.join('\n')], {type: 'text/csv;charset=utf-8'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'staff-selection.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+}
+(function(){
+    var all = document.getElementById('empAll');
+    if(all){
+        all.addEventListener('change', function(){
+            document.querySelectorAll('.emp-check').forEach(function(c){ c.checked = all.checked; });
+            refreshSelection();
+        });
+    }
+    document.addEventListener('change', function(e){
+        if(e.target && e.target.classList && e.target.classList.contains('emp-check')) refreshSelection();
+    });
+})();
 </script>
 {% endblock %}

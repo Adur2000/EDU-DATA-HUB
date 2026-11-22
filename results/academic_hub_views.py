@@ -36,10 +36,24 @@ def academic_hub(request):
     from .views import _sidebar_perms
     sp = _sidebar_perms(user)
 
+    # School-wide counts for the header metric cards (five cheap COUNTs, no
+    # row loading). Empty for accounts with no school.
+    metrics = {"classes": 0, "streams": 0, "subjects": 0,
+               "exams": 0, "students": 0}
+    if school is not None:
+        metrics = {
+            "classes": SchoolClass.objects.filter(school=school).count(),
+            "streams": Stream.objects.filter(school=school).count(),
+            "subjects": Subject.objects.filter(school=school).count(),
+            "exams": Exam.objects.filter(school=school).count(),
+            "students": Student.objects.filter(school=school).count(),
+        }
+
     context = {
         "active_tab": tab,
         "school": school,
         "sidebar_perms": sp,
+        "metrics": metrics,
     }
 
     # ------------------------------------------------------------------

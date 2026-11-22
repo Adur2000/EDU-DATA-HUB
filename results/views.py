@@ -17484,9 +17484,32 @@ def teachers_and_staff(request):
     if tab not in ("staff", "teachers", "non_teaching"):
         tab = "staff"
 
+    from django.db.models import Q as _Q
+
+    q = (request.GET.get("q") or "").strip()
+    role_f = request.GET.get("role") or ""
+    login_f = request.GET.get("login") or ""       # yes | no
+    docs_f = request.GET.get("docs") or ""         # yes | no
+    missing_f = request.GET.get("missing") or ""   # payroll
+
+    # Directory-wide numbers for the header cards and "needs attention"
+    # chips. Counted in SQL so the page stays cheap for large schools.
+    base_staff = StaffRecord.objects.filter(school=school) if school else StaffRecord.objects.none()
+    blank = _Q(police_clearance="") | _Q(police_clearance__isnull=True)
+    blank_id = _Q(national_id_file="") | _Q(national_id_file__isnull=True)
+    no_docs_q = blank & blank_id
+    no_payroll_q = _Q(payroll_number="") | _Q(payroll_number__isnull=True)
+    total_staff = base_staff.count() if school else 0
+    teacher_count = (base_staff.filter(role="Teacher").count() if school else 0)
+    non_teaching_count = (base_staff.exclude(role="Teacher").count() if school else 0)
+    have_login = base_staff.exclude(user__isnull=True).count() if school else 0
+    missing_login = total_staff - have_login
+    missing_payroll = base_staff.filter(no_payroll_q).count() if school else 0
+    no_docs = base_staff.filter(no_docs_q).count() if school else 0
+    docs_on_file = total_staff - no_docs
+
     # ---- Staff directory (same queries as staff_management) ----
     staff_list = StaffRecord.objects.none()
-    docs_on_file = 0
     if school:
         sync_teachers_to_staff(school)
         staff_list = StaffRecord.objects.filter(school=school).select_related(
@@ -17496,9 +17519,27 @@ def teachers_and_staff(request):
             staff_list = staff_list.filter(role="Teacher")
         elif tab == "non_teaching":
             staff_list = staff_list.exclude(role="Teacher")
-        docs_on_file = sum(
-            1 for s in staff_list if s.police_clearance or s.national_id_file
-        )
+        if q:
+            staff_list = staff_list.filter(
+                _Q(name__icontains=q) | _Q(email__icontains=q)
+                | _Q(phone__icontains=q) | _Q(national_id__icontains=q)
+                | _Q(payroll_number__icontains=q)
+                | _Q(user__username__icontains=q)
+                | _Q(teacher__tsc_number__icontains=q)
+            )
+        if role_f:
+            staff_list = staff_list.filter(role=role_f)
+        if login_f == "yes":
+            staff_list = staff_list.exclude(user__isnull=True)
+        elif login_f == "no":
+            staff_list = staff_list.filter(user__isnull=True)
+        if docs_f == "yes":
+            staff_list = staff_list.exclude(no_docs_q)
+        elif docs_f == "no":
+            staff_list = staff_list.filter(no_docs_q)
+        if missing_f == "payroll":
+            staff_list = staff_list.filter(no_payroll_q)
+        staff_list = staff_list.order_by("name")
 
     # ---- Teacher directory (same query as teacher_list) ----
     teachers = Teacher.objects.none()
@@ -17527,18 +17568,27 @@ def teachers_and_staff(request):
                 else None)
         )
         member.module_access = module_access_summary(perm)
+        member.has_police = bool(member.police_clearance)
+        member.has_national_id_file = bool(member.national_id_file)
+        member.profile_docs = sum(
+            1 for flag in (member.photo, member.police_clearance,
+                           member.national_id_file) if flag)
 
-    total_staff = (
-        StaffRecord.objects.filter(school=school).count() if school else 0
-    )
-    teacher_count = (
-        StaffRecord.objects.filter(school=school, role="Teacher").count()
-        if school else 0
-    )
-    non_teaching_count = (
-        StaffRecord.objects.filter(school=school).exclude(role="Teacher").count()
-        if school else 0
-    )
+    # The teachers tab is a Python list; apply the same search/login filters.
+    if teachers and (q or login_f):
+        needle = q.lower()
+        def _matches(t):
+            if login_f == "yes" and not t.login_username:
+                return False
+            if login_f == "no" and t.login_username:
+                return False
+            if not needle:
+                return True
+            haystack = " ".join(str(x) for x in (
+                t.full_name, getattr(t, "email", ""), t.tsc_number,
+                t.payroll_number, t.login_username) if x)
+            return needle in haystack.lower()
+        teachers = [t for t in teachers if _matches(t)]
 
     return render(request, "results/teachers_and_staff.html", {
         "active_tab": tab,
@@ -17546,11 +17596,21 @@ def teachers_and_staff(request):
         "roles": StaffRecord.ROLE_CHOICES,
         "docs_on_file": docs_on_file,
         "total_staff": total_staff,
+        "have_login": have_login,
+        "missing_login": missing_login,
+        "missing_payroll": missing_payroll,
+        "no_docs": no_docs,
         "teachers": teachers,
         "teacher_count": teacher_count,
         "non_teaching_count": non_teaching_count,
         "school_name": school.name if school else "",
         "task_choices": TASK_CHOICES,
+        "q": q,
+        "role_f": role_f,
+        "login_f": login_f,
+        "docs_f": docs_f,
+        "missing_f": missing_f,
+        "has_filters": bool(q or role_f or login_f or docs_f or missing_f),
     })
 
 
