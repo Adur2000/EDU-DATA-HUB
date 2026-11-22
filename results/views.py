@@ -1920,6 +1920,9 @@ def _id_format_payload(school, *, action="", schools=None,
 def edit_student(request, student_id):
     student = get_object_or_404(Student, pk=student_id,
                                 school=get_school(request.user))
+    # Read before form validation: a ModelForm applies its cleaned data to the
+    # instance during is_valid().
+    previous_enrolment_state = student.enrolment_state
 
     # 🔵 Capture OLD data BEFORE edit
     old_data = {
@@ -1939,7 +1942,22 @@ def edit_student(request, student_id):
     if request.method == "POST":
         if form.is_valid():
 
-            updated_student = form.save()
+            # Register status is owned by the admissions lifecycle service: it
+            # stamps the change time/actor and writes the lifecycle audit
+            # entry. Saving it through the form would change the register
+            # silently, so the form's value is routed through the service.
+            from django.db import transaction
+            from modules.admissions import services as admissions_services
+
+            requested_state = (form.cleaned_data.get("enrolment_state")
+                               or previous_enrolment_state)
+            with transaction.atomic():
+                updated_student = form.save(commit=False)
+                updated_student.enrolment_state = previous_enrolment_state
+                updated_student.save()
+                if requested_state != previous_enrolment_state:
+                    admissions_services.set_student_state(
+                        updated_student, requested_state, actor=request.user)
 
             # 🔵 Capture NEW data AFTER edit
             new_data = {

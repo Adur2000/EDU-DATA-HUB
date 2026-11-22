@@ -626,6 +626,38 @@ class RegisterEditingTests(AdmissionsTestBase):
         body = self.client.get(reverse("student_list")).content.decode()
         self.assertIn("st-graduated", body)
 
+    def test_register_status_edit_uses_the_audited_lifecycle_service(self):
+        """Editing the register status must go through set_student_state.
+
+        Saving the form directly changes the badge but skips the lifecycle
+        timestamp, the acting user and the lifecycle audit entry.
+        """
+        from results.models import AuditLog
+
+        self.assertFalse(self.student.enrolment_state_changed_at)
+        response = self.client.post(
+            reverse("edit_student", args=[self.student.pk]),
+            {"name": self.student.name, "gender": "Male",
+             "student_type": "Day Scholar", "student_class": self.form_one.pk,
+             "parent_name": self.student.parent_name,
+             "parent_phone": self.student.parent_phone,
+             "enrolment_state": "withdrawn"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(response.status_code, 200)
+
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "withdrawn")
+        self.assertIsNotNone(self.student.enrolment_state_changed_at)
+        self.assertEqual(self.student.modified_by_id, self.user.pk)
+        entry = AuditLog.objects.filter(
+            model_name="Student", object_id=str(self.student.pk),
+            action=f"Student marked "
+                   f"{self.student.get_enrolment_state_display().lower()}").first()
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.school_id, self.school.pk)
+        self.assertEqual(entry.before, {"enrolment_state": "active"})
+        self.assertEqual(entry.after, {"enrolment_state": "withdrawn"})
+
     def test_rank_falls_back_to_the_latest_exam_the_learner_sat(self):
         from results.models import Exam, Result, Subject
         from results.views import _latest_exam_rank_map
