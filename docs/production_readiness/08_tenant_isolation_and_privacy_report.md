@@ -1,82 +1,68 @@
 # 08 — Tenant Isolation and Privacy Report
 
-## 1. Tenant model
+**Test design:** synthetic tenants created inside a rolled-back transaction (`Isolation Test School`, code `ISO1`) in the development database. No real customer record was used, and no cross-tenant write was persisted.
 
-- Every school-scoped model carries a `school` FK; users carry `school` (nullable for Control Tower).
-- Guards resolve the tenant **server-side** from `request.user.school` (or the teacher/staff relationship), never from a URL or POST parameter.
-- Control Tower accounts are school-less and may read across schools; an account with a Control Tower role but a school attached stays pinned to that school (explicitly tested).
+## 1. Probes executed
 
-## 2. Isolation evidence
+Actor: authenticated school-1 admin (`evanceo`, `school_id=1`). Target: records owned by the second, freshly created school.
 
-Existing regression suites executed in this audit:
+| Probe | Request | Before | After | Assessment |
+|---|---|---|---|---|
+| Student detail | `student_detail` | 404 | 404 | Isolated |
+| Student edit | `edit_student` | 404 | 404 | Isolated |
+| Student delete | `POST delete_student` | 404, record survived | 404, record survived | Isolated |
+| Teacher edit | `edit_teacher` | 404 | 404 | Isolated |
+| **Teacher detail** | `teacher_detail` | **200 — another school's profile rendered** | **404** | **Was CRITICAL, fixed** |
+| Staff edit/delete | `edit_staff` / `delete_staff` | 404 (`get_object_or_404(..., school=school)`) | 404 | Isolated |
 
-| Suite | What it proves |
+Root cause: `teacher_detail` used `Teacher.objects.get(id=teacher_id)` with no school filter and no permission decorator; the template renders the teacher's name, school, results and materials. It now uses `get_object_or_404(Teacher, id=..., school=get_school(request.user))`, requires `can_manage_staff`, and scopes the results/materials lookups to the teacher's school so a shared email cannot pull cross-tenant rows.
+
+Regression tests: `results/tests_tenant_isolation.py::TeacherDetailTenantIsolationTests` (own school 200, other school 404).
+
+## 2. Anonymous access sweep
+
+297 zero-argument named routes requested with no session. Before: 10 returned 200 (including executive analytics), 3 raised uncaught exceptions. After: 2 static pages (`help-support`, `no-school`), 294 redirects, **0 exceptions** (`02_portal_and_route_inventory.md`).
+
+## 3. Isolation patterns confirmed in code
+
+- `get_school(request.user)` used by the audited list/detail/edit/delete views; superusers (`school=None`) are handled explicitly as Control Tower.
+- The attendance register pins school users to `request.user.school_id` regardless of querystring; only Control Tower roles may switch schools.
+- Attendance exports filter `student__school=request.user.school` for non-CEO roles.
+- `fee_defaulters_pdf` was scoped to `get_school(request.user)` during this audit.
+- HTML is marked `private, no-store`, preventing shared-cache leakage between tenants.
+
+## 4. Not verified (material gaps)
+
+| Area | Status |
 |---|---|
-| `results.tests_isolation` | Dashboard, user directory, feature access, suspension, fee/teacher/exam filters, health passports, audit analytics, conversations, allergies |
-| `results.tests_isolation.ExtendedModuleIsolationTests` | Sports teams, discipline records, accommodation dorms/beds, EduSport workspace and platform console |
-| `results.tests_tuition_security` | Tuition portal access, assessment sitting rules, entitlement enforcement |
-| `results.tests_media_security` + new `tests_production_hardening` | Media session and tenant policy |
-| `modules.*` tests | Module-level tenant resolution |
+| EduSport (clubs, federations, leagues, teams) isolation | **Not tested** — no fixtures prepared in the audit window |
+| Tuition-only accounts and entitlement enforcement | **Not tested** end-to-end |
+| HR/payroll confidentiality between staff roles | **Not tested** (payslip views only inspected) |
+| Parent/student portal cross-record access | **Not tested** |
+| Uploaded-file cross-tenant access | **Not tested** (`09_file_storage_security_report.md`) |
+| Report/export scoping at scale | Partially inspected (attendance exports, fee defaulters) |
+| Cache-key tenant isolation with Redis | **Not audited**; `NoStoreHTMLMiddleware` inspected only |
 
-Representative assertions that pass:
-- School B's dashboard ID guessed by School A → 404.
-- School A admin cannot edit/delete School B's user → redirect, record intact.
-- School B's health passport → 404.
-- School B's sports team → 404; list excludes it.
-- School B's discipline record → 404; log excludes it.
-- School B's dormitory cannot be edited via POST → 404.
-- EduSport platform console for another organisation → not 200.
-- Audit analytics and school CSV are Control Tower only.
+These gaps are why the platform cannot be marked READY on tenant isolation.
 
-## 3. Cross-tenant issues found
+## 5. Privacy assessment (Kenya DPA 2019 / GDPR)
 
-### TEN-01 — Sensitive media readable by any authenticated user (CRITICAL) — FIXED
+Technically present:
 
-Documented in SEC-01. Files under `student_photos/`, `teacher_photos/`, `staff_photos/`, `staff_documents/` and `payslips/` are now resolved to their owning school and refused across tenants.
+- Role-based access control and tenant scoping (with the corrected gap above).
+- Audit trail via `AuditMiddleware` and activity-log views.
+- Partial data minimisation: directory pages show only needed columns; HTML is private/no-store.
+- Deletion paths exist (student/staff/teacher delete, data import), but **no documented retention schedule or erasure workflow** was found.
+- Consent models exist in some modules, but no consent-capture audit was performed.
 
-### TEN-02 — Media prefixes outside the resolver (MEDIUM) — OPEN
+Legal/DPO review still required (not a technical pass):
 
-`profile_pics/`, `profile_images/`, `transport/docs/`, `transport/incidents/`, `communication/attachments/`, `news_attachments/`, `library/ebooks/`, `learning_materials/` remain session-gated only. Some are intentionally school-visible; attachments and transport documents deserve the same ownership mapping. Extend `results/media_access.py`.
+1. Lawful basis and consent notices for children's data, including parental consent capture.
+2. Retention and deletion schedule per data category (results, attendance, payroll, documents, communication logs).
+3. Data-subject request workflow (access, correction, erasure) and response SLA.
+4. Breach notification procedure with a 72-hour assessment path.
+5. Cross-border transfer position for hosting (Railway/Cloudflare regions) and sub-processors.
+6. Encryption at rest evidence from the hosting provider; application-level encryption covers only integration credentials, not learner data.
+7. DPIA for payroll/financial and children's data processing.
 
-### TEN-03 — `SchoolAdmin` mapping is unreliable (MEDIUM) — OPEN
-
-Operational finding from prior work: several `SchoolAdmin` rows point at school 1 while the authoritative `user.school` differs. Code should use `user.school`, not `SchoolAdmin.school`, for tenant resolution. Current tests model the correct behaviour; the stale rows should be audited and corrected with a data migration.
-
-## 4. Privacy assessment
-
-### Data categories processed
-
-Children's identities and photographs, guardian contacts, attendance, discipline, academic results, health records, staff identity documents, payroll and bank/statutory data, payment references, communications.
-
-### Obligations considered
-
-- **Kenya Data Protection Act, 2019** — lawful basis, data minimisation, storage limitation, security safeguards, data-subject rights, breach notification to the ODPC, cross-border transfer conditions.
-- **GDPR** where EU data subjects are processed — lawful basis, transparency, erasure, processor agreements, transfer safeguards.
-
-### Technical position
-
-| Theme | Observation | Status |
-|---|---|---|
-| Access control | Server-side tenant guards across modules; media gap fixed | Improved |
-| Encryption in transit | TLS terminated at Cloudflare; HSTS/preload configured | Configured |
-| Encryption at rest | Provider-dependent (Railway PostgreSQL/volume); integration secrets Fernet-encrypted in DB | Partial |
-| Audit trail | `AuditLog` with school/user/time indexes; sign-in events | Present |
-| Data minimisation | Collection is broad (health, payroll, documents) but tied to school operations | Needs DPO review |
-| Retention | No automated retention schedule for student/staff records, audit logs or health data | **Gap** |
-| Erasure | No verified end-to-end deletion/export workflow for a data-subject request | **Gap** |
-| Consent/lawful basis | School-as-controller model implied; no recorded consent notices in code | **Gap** |
-| Breach response | Logging exists; no documented incident runbook in this repo | **Gap** |
-| Cross-border transfer | Hosting region and processor list not documented in repo | **Gap** |
-| Processor agreements | Not verifiable from code | **Gap** |
-
-**No compliance claim is made.** Passing technical tests does not establish legal compliance. A Data Protection Officer and legal counsel must review notices, lawful basis, retention, processor contracts and cross-border transfers. This audit did not process or expose real customer records; verification used synthetic/local data.
-
-## 5. Privacy recommendations (priority order)
-
-1. Publish a retention schedule per record class and implement enforcement commands (students after leaving, audit logs, health records, CCTV/attendance).
-2. Build a verified data-subject export/erasure workflow with dual control and audit logging.
-3. Extend media tenant ownership to all private prefixes (TEN-02).
-4. Correct stale `SchoolAdmin.school` rows (TEN-03).
-5. Document hosting region, sub-processors and transfer safeguards; execute DPAs.
-6. Add a breach-response runbook with ODPC notification timelines.
-7. Review whether health and payroll data require stricter role separation than the current capability flags provide.
+**No claim of legal compliance is made.**

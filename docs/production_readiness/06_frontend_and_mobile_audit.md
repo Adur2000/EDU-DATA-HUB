@@ -1,62 +1,37 @@
 # 06 — Frontend and Mobile Audit
 
-## 1. Method and limitation
+## 1. Scope and method
 
-This audit inspected 601 templates, the collected static bundle (10 MB), and the server-rendered HTML of 28 pages. **No browser was opened, no Lighthouse/WebPageTest run was performed, and no real Android/tablet device was used.** Therefore LCP, INP, CLS, console errors and real-network behaviour are **unverified**. What follows is code and payload evidence only.
+Templates (614 files), the redesigned Teachers & Staff and Academic Hub pages, shared `school_theme.css` tokens and the sidebar/navigation templates were inspected statically. **No browser rendering, screenshot, Lighthouse run or device test was performed for this audit**, so no visual or Core Web Vital claim is made anywhere in this document.
 
-## 2. Assets
+## 2. What is in place
 
-| Asset | Size | Loading policy |
-|---|---:|---|
-| Bootstrap CSS | 233 KB | Vendored locally, loaded on app shells |
-| Bootstrap Icons CSS | 86 KB | Vendored locally |
-| Chart.js UMD | 205 KB | Loaded only where a chart is drawn (existing regression test enforces this) |
-| Django admin jQuery | 285 KB | `/admin/` only |
-| Django admin xregexp | 325 KB | `/admin/` only |
-| Total collected static | 10 MB | WhiteNoise, fingerprinted, 1-year cache |
+- Server-rendered templates on a shared school-admin theme (`--sa-*` custom properties in `school_theme.css`). The two redesigned pages reuse the Admissions shell (header, underlined tabs, metric cards, filter bar, card table), so the visual language is consistent across school-admin pages.
+- `GZipMiddleware`, WhiteNoise and `ConditionalGetMiddleware` are active: compressed transfer and ETag/Last-Modified revalidation for static assets.
+- HTML responses are `private, no-store` (`NoStoreHTMLMiddleware`), preventing shared caches from serving one school's page to another.
+- The redesigned Teachers & Staff page adds server-side search/role/login/document filters, SQL-computed metric cards, checkbox selection and client-side CSV export (no extra server round-trips).
 
-GZip is applied before WhiteNoise, so HTML/CSS/JS are compressed on the wire. Conditional GET returns 304 for unchanged assets.
+## 3. Risks identified (static)
 
-## 3. Page weight
+| # | Risk | Severity | Notes |
+|---|---|---|---|
+| F1 | Very large HTML payloads (up to 300 KB) on dashboard pages | MEDIUM | GZip reduces transfer; parse/layout cost on low-end Android remains. Paginate or lazy-load secondary cards |
+| F2 | Long tables rendered entirely server-side (no pagination on several views) | MEDIUM | Schools with thousands of learners will produce heavy pages and slow first paint |
+| F3 | Inline scripts/styles on legacy pages | LOW | Blocks a strict CSP (see security report) |
+| F4 | Chart libraries load on dashboards before data is ready | LOW | Unmeasured; verify with device profiling |
+| F5 | Sidebar density on small screens | LOW | Grouping exists; verify at 360 px |
 
-The school-admin and Control Tower dashboards each emit approximately **300 KB of HTML** before compression. This is the largest frontend risk for low-end Android devices: parsing and layout cost grows with DOM size even when bytes are compressed. Teachers/students/parents receive 46–59 KB pages, which is reasonable.
+## 4. Mobile-critical workflows
 
-## 4. Responsive and mobile safeguards found in templates
+Forms, marks entry, attendance and fee capture are ordinary POST forms with CSRF tokens and server-side validation, and they degrade without JavaScript. This is a **code-level observation, not a tested mobile workflow**.
 
-- Shared shell CSS includes breakpoints at 1024 px, 768 px and 420/360 px.
-- Sidebar becomes an off-canvas drawer with backdrop, close button, Escape key and link-tap close.
-- Tables are wrapped in horizontal-scroll containers on phones; KPI tiles collapse to two columns, then one below 360 px.
-- Inputs use 16 px font on mobile to prevent iOS zoom-on-focus; touch targets are raised to ~40–44 px.
-- Modals are constrained to the viewport (`max-width: calc(100vw - 16px)`).
-- Tuition Room shell has its own responsive drawer and collapses grids at 768 px.
+## 5. Required follow-up
 
-## 5. JavaScript behaviour
+1. Device/browser pass (Android Chrome at 360 px and 412 px) for five portals: admin dashboard, Teachers & Staff, Academic Hub, marks entry, parent portal.
+2. Field metrics via the `web-vitals` library fed into the planned health monitor.
+3. Pagination for student, staff and finance tables.
+4. Consolidate inline scripts to enable a nonce-based CSP.
 
-- Charts are initialised only on analytics pages; `Chart.getChart` guards prevent errors when the library is absent.
-- Duplicate-fetch risk: the WhatsApp widget posts only on user action; the contextual help panel fetches on open. No polling loop was found in the inspected pages.
-- No source maps or minified application JS are served from a third-party CDN on first paint.
+## 6. Limitation statement
 
-## 6. Accessibility and UX observations (not changed)
-
-- Inline styles are widespread; a design-token migration would reduce payload and improve consistency.
-- Some tables use `white-space: nowrap` on desktop, requiring horizontal scroll on tablets.
-- Theme toggle depends on `localStorage`; no server-side preference, so a flash of light theme is possible.
-
-## 7. Recommendations
-
-1. Reduce the two ~300 KB dashboards by paginating activity feeds and lazy-loading secondary cards.
-2. Run Lighthouse mobile on the four portal landing pages and the public site; record LCP/INP/CLS.
-3. Test on a real mid-range Android device over throttled 3G.
-4. Consider replacing Bootstrap CSS on portal pages with the existing bespoke shell CSS if bundle size is a measured problem.
-
-## 8. Verification status
-
-| Check | Status |
-|---|---|
-| Server-rendered status codes for 28 pages | Performed |
-| Chart.js conditional loading | Verified by existing test |
-| Responsive CSS presence | Inspected |
-| LCP / INP / CLS | **Not measured** |
-| Console errors | **Not checked** |
-| Real device rendering | **Not checked** |
-| Touch-target audit | **Not performed** |
+No FCP/LCP/INP/CLS value, screenshot or responsive-layout verification exists for this audit. Claiming the UI "looks right" on a device would be unsupported.

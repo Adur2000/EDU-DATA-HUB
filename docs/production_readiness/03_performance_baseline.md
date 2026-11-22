@@ -1,108 +1,48 @@
 # 03 — Performance Baseline
 
-## 1. Environment and method
+**Environment:** development checkout, SQLite (WAL), `DEBUG=True` request probing, single Python process, Django test client, school 1 (“Rachar Comprehensive School”, 9 learners, 26 staff, 2 exams). Playback warm (3 runs per page, median reported). This is a **relative backend baseline**, not a production benchmark.
 
-| Item | Value |
-|---|---|
-| Date | 22 November 2026 |
-| Host | Freebuff cloud workspace (shared VM, local disk) |
-| Python / Django | 3.12.3 / 6.0.10 |
-| Database | SQLite (WAL) — **not** production PostgreSQL |
-| Data volume | 18 schools, 35 students, 1 active offer campaign, local demo data |
-| Client | Django test client (in-process, no network, no TLS, no Cloudflare) |
-| Template caching | `DJANGO_CACHE_TEMPLATES` default (disabled because `DEBUG=0`? — set per settings: cached when not DEBUG), one warm-up request before each measurement |
-| Tool | `scripts/perf_probe.py` with `CaptureQueriesContext` |
+**Why `DEBUG=True` for measurement:** with `DEBUG=False` and no TLS terminator in this workspace, `SECURE_SSL_REDIRECT` turns every request into a 301 before the view runs. The first baseline attempt produced `301 / 0 queries` and was discarded. Production runs with TLS; this limitation is recorded rather than hidden.
 
-Timings are **single-sample wall-clock measurements** of server-side rendering. They exclude network, TLS, browser parsing and asset loading. They are useful for relative comparison and query counts, not as production SLO evidence.
+## 1. Measured backend baseline
 
-## 2. Measured backend latency and query counts
+| Page | Status | DB queries | Median response (ms) | HTML |
+|---|---:|---:|---:|---:|
+| School Admin dashboard | 200 | 53 | 81 | 300 KB |
+| Admissions register (`student_list`) | 200 | 56 | 40 | 135 KB |
+| Teachers & Staff | 200 | 42 | 44 | 172 KB |
+| Academic Hub | 200 | 26 | 13 | 51 KB |
+| Admissions overview | 200 | 32 | 27 | 45 KB |
+| Analytics | 200 | 19 | 20 | 173 KB |
+| Timetable grid | 200 | 76 | 44 | 170 KB |
+| Accountant dashboard | 200 | **104** | 74 | 130 KB |
 
-| Page | Latency (ms) | Queries | Response |
-|---|---:|---:|---:|
-| School Admin dashboard | 86.1 | 56 | 300 KB |
-| Control Tower dashboard | 83.6 | 56 | 301 KB |
-| Teacher dashboard | 45.0 | 73 | 59 KB |
-| Activity log | 37.8 | 22 | 54 KB |
-| HR dashboard | 37.2 | 42 | 87 KB |
-| Student dashboard | 35.4 | 62 | 52 KB |
-| Parent dashboard | 30.3 | 52 | 49 KB |
-| Staff dashboard | 26.8 | 34 | 46 KB |
-| Parent results | 24.3 | 36 | 53 KB |
-| Control Tower users | 22.1 | 38 | 61 KB |
-| Teacher attendance | 19.9 | 32 | 45 KB |
-| Student fees | 19.9 | 39 | 47 KB |
-| Student results | 19.6 | 31 | 52 KB |
-| Teacher marks entry | 19.0 | 33 | 43 KB |
-| HR workspace | 18.0 | 28 | 54 KB |
-| Teacher report cards | 17.4 | 30 | 40 KB |
-| Academic hub | 17.4 | 24 | 48 KB |
-| Teachers & staff | 16.1 | 30 | 43 KB |
-| Fees report | 15.8 | 33 | 3.5 KB |
-| Parent fees | 15.3 | 21 | 48 KB |
-| Discipline | 14.4 | 22 | 36 KB |
-| Payroll runs | 12.9 | 20 | 42 KB |
-| Students list | 12.7 | 19 | 37 KB |
-| Teacher workload | 12.3 | 18 | 39 KB |
-| School control (CEO) | 10.7 | 12 | 26 KB |
-| Exams manage | 9.9 | 16 | 31 KB |
+Target reference: dashboard backend P95 under 500 ms / API P95 under 300 ms. All sampled pages are far below the target **on this dataset**; query counts, not milliseconds, are the scaling risk.
 
-**Range:** 9.9–86.1 ms server time; 12–73 SQL queries; 3.5–301 KB HTML.
+## 2. What the numbers mean
 
-## 3. Comparison to targets
+- Sample pages perform 19–104 SQL round-trips per request. On SQLite with 9 learners this is invisible; on PostgreSQL across a WAN, 104 round-trips at 2–5 ms each is 0.2–0.5 s of pure latency before rendering. The accountant dashboard and timetable grid are the first candidates for query reduction.
+- Page weight is large (45–300 KB of HTML): the school dashboard ships 300 KB and analytics 173 KB. `GZipMiddleware` is enabled, so wire size will be much smaller, but parsing and layout cost remains.
+- Template caching is on outside `DEBUG`, which removes repeated template parsing.
 
-| Metric | Target | Measured | Verdict |
-|---|---:|---:|---|
-| Dashboard backend P95 | < 500 ms | Max sampled 86.1 ms locally | **Indicatively within target locally**, not verified in production |
-| API P95 | < 300 ms | Not measured (no API load test) | **Not verified** |
-| LCP | ≤ 2.5 s | Not measured (no browser/network trace) | **Not verified** |
-| INP | ≤ 200 ms | Not measured | **Not verified** |
-| CLS | ≤ 0.1 | Not measured | **Not verified** |
+## 3. Verified improvements delivered by this audit
 
-No P50/P95/P99 distribution was computed: one sample per route is insufficient. A production or staging run with ≥100 samples per route is required before quoting percentiles.
+| Change | Effect | Evidence |
+|---|---|---|
+| `fee_defaulters_pdf` rewritten with two correlated subqueries + one filtered query | Endpoint previously raised `FieldError` (0 successful responses); now renders a PDF in 3 queries regardless of learner count instead of 2 aggregates per learner | regression test renders a real PDF (HTTP 200, `application/pdf`) |
+| `/teachers-and-staff/` metrics | 8 aggregate counts computed in SQL instead of Python loops over full tables | 42 queries for 26 staff; page renders 200 |
+| `/academic-hub/` metrics | 5 `COUNT` queries in one context build | 26 queries, 13 ms |
 
-## 4. Existing performance guards in the codebase
+## 4. Not measured (explicit limitations)
 
-`results/tests_performance.py` already enforces SQL-query budgets on hot pages. Running the suite produced these measured values:
+- **No Core Web Vitals** (FCP, LCP, INP, CLS), TTFB from a real network, JS execution time, or mobile measurements: this workspace has no browser automation budget for a full load run and no Lighthouse/CrUX data. The frontend section therefore reports code facts, not field metrics.
+- **No P95/P99**: three samples per page is a median only. Percentiles require sustained traffic or a load generator, which is unavailable here.
+- **No load/concurrency numbers**: single-process test client, no k6/Locust/JMeter, and no staging environment to load safely.
+- **No production profiling**: no APM, no `django-debug-toolbar` capture, no PostgreSQL `EXPLAIN ANALYZE` (SQLite only).
 
-| Page | Queries | Budget |
-|---|---:|---:|
-| Control Tower dashboard (12 schools) | 46 | 90 |
-| School admin dashboard | 51 | 80 |
-| HR dashboard | 41 | 45 |
-| Tuition dashboard | 37 | 40 |
-| Tuition students | 32 | 35 |
-| Tuition finance | 32 | 35 |
-| Tuition analytics | 39 | 45 |
-| Tuition attendance | 27 | 30 |
-| Tuition assessment | 28 | 35 |
-| Tuition admin room | 28 | 30 |
-| Payroll runs | 22 | 25 |
-| Payroll reports | 19 | 25 |
+## 5. Recommended next measurements (before launch)
 
-One pre-existing failure: `test_defaulters_page_uses_bulk_queries_not_n_plus_one` measured **32 queries against a budget of 30**, indicating a small N+1 regression on the defaulters page. It is recorded in the bug register (doc 11) and was not changed in this audit.
-
-## 5. Frontend weight indicators
-
-- Collected static assets: **10 MB**.
-- Largest third-party assets: Django admin vendor jQuery 285 KB and xregexp 325 KB (admin only); Chart.js 205 KB (`staticfiles/vendor/chartjs/chart.umd.min.js`).
-- Bootstrap CSS 233 KB, Bootstrap Icons CSS 86 KB — vendored locally (no third-party origin on first paint).
-- The two dashboards emit ~300 KB of HTML each. With GZip enabled this compresses substantially, but the DOM is large for low-end Android devices.
-- Chart.js is loaded only on pages that draw charts, guarded by an existing test (`AssetBudgetTests`).
-
-## 6. Observations and opportunities
-
-1. **Teacher dashboard has the highest query count (73)** despite already using grouped aggregates in `results/portal.py`; the remainder likely comes from middleware/context processors and secondary cards. Profiling with `django-silk` or `connection.queries` per template include would identify the distribution. Not changed: no measurable single fix was proven.
-2. **Dashboards ship ~300 KB HTML.** Server-side pagination/collapse of secondary panels would reduce parse time on Android. Not changed: it alters UI and requires product approval.
-3. **Conditional GET and GZip are already enabled**, and static files are fingerprinted with a one-year cache.
-4. **The `AuditMiddleware` and `ActiveUserMiddleware` run on every request**, including pages that do not need presence updates. Their write frequency should be measured in production; batching presence writes is a candidate optimisation.
-5. **`/healthz` is DB-independent**; monitoring will not catch a database outage.
-
-## 7. What would be required for a defensible production baseline
-
-- Deploy to staging with production-like PostgreSQL and ≥10,000 students/300 staff.
-- Run k6/Locust at 10 → 50 → 100 concurrent users for 10 minutes per step, capturing P50/P95/P99, error rate, CPU, memory, DB connections.
-- Capture Lighthouse (mobile, throttled 4G) and WebPageTest traces for each portal's landing page.
-- Enable APM (Sentry Performance, OpenTelemetry or equivalent) and PostgreSQL `pg_stat_statements`.
-- Repeat `EXPLAIN (ANALYZE, BUFFERS)` for the top 20 queries.
-
-None of these could be performed in this environment; see doc 14.
+1. Run the same probe against staging PostgreSQL with production-shaped data (≥ 5 000 learners) and record P50/P95/P99 from real HTTP.
+2. Capture `EXPLAIN (ANALYZE, BUFFERS)` for the accountant dashboard, timetable grid and analytics queries.
+3. Add browser field metrics (web-vitals) for the five busiest portals.
+4. Re-run after query reduction to prove improvement by measurement, not inspection.

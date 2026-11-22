@@ -29,7 +29,7 @@
         <option value="">-- All Students --</option>
         {% for s in students %}
             <option value="{{ s.id }}" {% if selected_student == s.id|stringformat:"s" %}selected{% endif %}>
-                {{ s.full_name }}
+                {{ s.name }}
             </option>
         {% endfor %}
     </select>

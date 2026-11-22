@@ -5830,6 +5830,7 @@ def attendance_list(request):
     return render(request, "results/attendance_list.html", context)
 
 
+@login_required
 def attendance_list_excel(request):
     """Export attendance records (with applied filters) as .xlsx"""
     is_ceo = request.user.role == "ceo" or request.user.is_superuser
@@ -5917,6 +5918,7 @@ def attendance_list_excel(request):
     return response
 
 
+@login_required
 def attendance_list_pdf(request):
     """Export attendance records (with applied filters) as PDF with school header."""
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image as RLImage
@@ -6087,9 +6089,40 @@ def attendance_list_pdf(request):
     return response
 
 
+@login_required
+@require_perm("can_manage_fees")
 def fee_defaulters_pdf(request):
-    # Base queryset: students who owe fees
-    defaulters = Student.objects.filter(fee_due__gt=F("fee_paid"))
+    """Fee defaulters PDF, scoped to the signed-in user's school.
+
+    Fee balances are derived from invoices and payments (the legacy
+    ``Student.fee_due`` / ``fee_paid`` columns no longer exist, which made
+    this endpoint raise FieldError). Subqueries keep it to three queries
+    instead of two aggregates per student.
+    """
+    from decimal import Decimal as _Decimal
+
+    from django.db.models import DecimalField, F, OuterRef, Subquery, Sum, Value
+    from django.db.models.functions import Coalesce
+
+    from .models import Fee, Invoice
+
+    money = DecimalField(max_digits=12, decimal_places=2)
+    zero = Value(_Decimal("0.00"), output_field=money)
+    invoiced = (Invoice.objects.filter(student=OuterRef("pk"))
+                .values("student").annotate(t=Sum("grand_total")).values("t"))
+    paid = (Fee.objects.filter(student=OuterRef("pk"))
+            .values("student").annotate(t=Sum("amount")).values("t"))
+
+    school = get_school(request.user)
+    defaulters = (
+        Student.objects.filter(school=school)
+        .annotate(
+            fee_due=Coalesce(Subquery(invoiced, output_field=money), zero),
+            fee_paid=Coalesce(Subquery(paid, output_field=money), zero),
+        )
+        .filter(fee_due__gt=F("fee_paid"))
+        .order_by("name")
+    )
 
     # Apply filters from GET params
     class_id = request.GET.get("class_id")
@@ -6100,7 +6133,7 @@ def fee_defaulters_pdf(request):
     if student_id:
         defaulters = defaulters.filter(id=student_id)
 
-    # Compute pending fees
+    defaulters = list(defaulters)
     for s in defaulters:
         s.pending = s.fee_due - s.fee_paid
 
@@ -7561,13 +7594,20 @@ def school_dashboard(request, school_id):
     return render(request, "results/school_dashboard.html", context)
 
 @login_required
+@require_perm("can_manage_staff")
 def teacher_detail(request, teacher_id):
 
-    teacher = Teacher.objects.get(id=teacher_id)
+    # Tenant-scoped: a teacher ID from another school must 404, never render.
+    teacher = get_object_or_404(
+        Teacher, id=teacher_id, school=get_school(request.user))
 
-    # ✅ FIX: match via email instead of teacher.user
-    results = Result.objects.filter(uploaded_by__email=teacher.email)
-    materials = LearningMaterial.objects.filter(uploaded_by__email=teacher.email)
+    # ✅ FIX: match via email instead of teacher.user — still scoped to the
+    # teacher's own school so a shared email can never pull another tenant's
+    # results or materials into this profile.
+    results = Result.objects.filter(
+        uploaded_by__email=teacher.email, school=teacher.school)
+    materials = LearningMaterial.objects.filter(
+        uploaded_by__email=teacher.email, school=teacher.school)
 
     context = {
         "teacher": teacher,
@@ -9665,7 +9705,7 @@ def attendance(request):
 
     student_data = [
         {
-            "name": rec.student.full_name,
+            "name": rec.student.name,
             "school": rec.student.school.name,
             "present_date": rec.date if rec.status == "Present" else "",
             "absent_date": rec.date if rec.status == "Absent" else "",
@@ -9686,6 +9726,7 @@ def attendance(request):
     return render(request, "results/attendance.html", context)
 
 
+@login_required
 def examinations(request):
     total_schools = School.objects.count()
     total_students = Student.objects.count()
@@ -9855,6 +9896,7 @@ def delete_message(request, pk):
     return redirect("communication")
 
 
+@login_required
 def reports(request):
     """Control Tower Reports & Analytics — executive view across every school.
 

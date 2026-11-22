@@ -1,45 +1,32 @@
 # 14 — Load and Concurrency Test Results
 
-## Status: NOT PERFORMED
+## 1. Status: NOT PERFORMED
 
-No load test was executed. This is a limitation, not a pass. The following conditions could not be met in this environment:
+No load, stress, soak or concurrency test was executed. There is no staging environment, no load generator (k6/Locust/JMeter) installed, and no safe non-production target to point one at. Reporting "requests per second" or "maximum concurrent users" from this workspace would be fabrication, so none is reported.
 
-- No staging deployment with production-like PostgreSQL, media volume and proxy chain.
-- No isolated or dedicated host: the workspace is a shared VM, and load would affect other work and produce misleading numbers.
-- No synthetic multi-tenant dataset at production scale (the local database has 18 schools and 35 students).
-- No locust/k6/JMeter installed, and no credential for an external load-testing service.
-- No APM/monitoring to observe CPU, memory, connection pool, or database latency under load.
+## 2. What was measured instead
 
-The single-process test-client probe (doc 03) measures server-side render cost only. It is **not** a concurrency result and must not be quoted as capacity.
+- Single-client backend medians and query counts for eight pages (`03_performance_baseline.md`).
+- Stable query counts across repeated requests, which rules out per-request accumulation but says nothing about concurrency.
 
-## What would be measured
+## 3. Why concurrency risk is real here
 
-| Dimension | Metric |
-|---|---|
-| Throughput | requests/second per scenario |
-| Concurrency | concurrent users sustained at an error rate < 1% |
-| Latency | P50 / P95 / P99 per portal |
-| Reliability | HTTP 5xx rate, timeouts, callback failures |
-| Resources | CPU, RSS, DB connections, query latency, worker restarts |
-| Bottlenecks | slowest queries, saturated endpoints, thread starvation |
+- SQLite (development) serialises writes; the production PostgreSQL path has persistent connections (`conn_max_age=600`) but no evidence of pool sizing or worker/connection budgeting (`CONN_MAX_AGE` × Gunicorn workers must stay below the database connection limit).
+- `ActiveUserMiddleware` and `AuditMiddleware` write on every authenticated request, so write throughput scales with user activity, not just with page views.
+- LocMemCache keeps one cache per worker unless `REDIS_URL` is configured; feature-flag consistency under multiple workers is unverified.
+- Several exports build whole PDFs/XLSX files in memory, so concurrent exports are the most likely memory spike.
 
-## Proposed test plan (staging only)
+## 4. Minimum plan before launch (staging, synthetic data)
 
-1. **Data:** seed 10,000 students, 300 staff, 50 schools, 12 months of attendance/results/fees, 1,000 payment attempts.
-2. **Profiles:** browse dashboard (60%), students list/search (15%), marks entry (10%), fee payment/receipt (8%), payroll report (4%), Control Tower analytics (3%).
-3. **Ramp:** 10 → 25 → 50 → 100 → 200 concurrent users, 10 minutes per step, 2-minute cool-down.
-4. **Scenarios:**
-   - 50 schools signing in simultaneously.
-   - Teachers entering marks while students/parents view results.
-   - Accountants generating statements and receipts.
-   - HR running payroll preview.
-   - Simultaneous file uploads (photos, documents).
-   - Duplicate and out-of-order payment callbacks.
-   - GPS ping burst from 100 devices.
-5. **Abort criteria:** 5xx > 2%, P95 > 2 s, DB connections > 80% of limit, memory > 80% of container, or shared-host degradation.
-6. **Tools:** k6 or Locust against staging; `pg_stat_statements`; container metrics; Sentry Performance traces.
-7. **Output:** percentile table per endpoint, saturation point, recommended worker/DB sizing, and a list of fixes ranked by measured impact.
+1. Seed ≥ 20 schools, ≥ 5 000 learners, ≥ 300 staff, 1 term of attendance and results.
+2. Run k6 with ramping VUs (10 → 100 → 300) for 30 minutes against: admin dashboard, students list, teachers & staff, marks entry, parent portal, fee statement, two exports.
+3. Record RPS, P50/P95/P99, error rate, DB connections, CPU, RSS per worker, and query latency; watch for 5xx and timeouts.
+4. Soak 2 hours at 100 VUs to expose leaks (`05_backend_and_resource_leak_audit.md`).
+5. Fix the top bottleneck found (likely query count on `/accountant/` and `/timetable/`), then re-run the same script and compare — measurement before and after, not inspection.
+6. Derive capacity from measured saturation, never from this document.
 
-## Interim capacity statement
+## 5. Safety rules for that run
 
-Gunicorn is configured for 2 workers × 4 threads (8 concurrent request slots) with worker recycling every ~1,000 requests and a 120 s timeout. This is a reasonable starting point, but **no claim of maximum supported users is made**. Capacity must be established by the staging test above before any contractual or marketing claim.
+- Staging only, synthetic tenants only; never point load tools at production.
+- Abort if error rate exceeds 5 % or the database approaches its connection limit.
+- Keep payment/SMS integrations in sandbox mode so load does not send real messages or move money.

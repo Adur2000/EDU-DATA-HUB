@@ -1,41 +1,30 @@
-# 05 — Backend and Resource-Leak Audit
+# 05 — Backend, Memory and Resource Leak Audit
 
-## 1. Scope and method
+## 1. What was inspected
 
-Static inspection of all Python modules plus runtime observation during the 1,762-test suite and 28-route probe. No long-running soak test or heap profiler was available, so leak conclusions are limited to code-level evidence and bounded-growth design choices.
+Views and services for unbounded querysets, file handles, HTTP clients, timers and per-request growth; middleware for per-request allocation; management commands for loops without termination.
 
 ## 2. Findings
 
-| ID | Area | Finding | Severity | Status |
+| # | Area | Observation | Severity | Status |
 |---|---|---|---|---|
-| RL-01 | Outbound HTTP | All 12 `requests.get/post` calls pass an explicit `timeout` (15–20 s); `urlopen` in library preview uses `timeout=5` | — | Verified safe |
-| RL-02 | File handles | Mailgun attachments are opened per send and closed in a `finally`-style loop after the request | — | Verified safe |
-| RL-03 | Token cache | Alumni Daraja OAuth token cached in a module dict with expiry refreshed 5 minutes early; bounded to one token | — | Verified safe |
-| RL-04 | Worker memory | Gunicorn `max_requests=1000` + jitter 100 recycles workers, bounding slow growth | LOW | Verified configuration |
-| RL-05 | Database connections | `conn_max_age=600` with `conn_health_checks=True`; SQLite uses a single process-local connection | — | Verified configuration |
-| RL-06 | Unbounded querysets | Some Control Tower/audit pages operate on whole-school or whole-platform sets. `AuditLog` has no retention/pruning command and grows forever | MEDIUM | Open — see DB-06 |
-| RL-07 | Presence/audit middleware | `ActiveUserMiddleware` and `AuditMiddleware` write on requests; frequency and table growth must be monitored | MEDIUM | Open — no production metrics |
-| RL-08 | In-request integration work | Email/SMS outbox processing runs inline (`process_outbox(limit=10)`), so a slow provider consumes a request thread | MEDIUM | Bounded by limit and timeouts; no worker available |
-| RL-09 | SQLite WAL | WAL files grow until checkpoint; no explicit checkpoint schedule | LOW | SQLite is dev/preview only |
-| RL-10 | Temporary files | PDF/XLSX exports use in-memory `BytesIO`/buffers rather than temp files; no temp-file leak found | — | Verified safe |
-| RL-11 | Browser listeners | Inline JS adds document-level listeners once per page load; no SPA router that would accumulate them | LOW | Not browser-tested |
+| L1 | `fee_defaulters_pdf` | Loaded **all** defaulters into memory and attached `pending` per row; with a large school this is unbounded, and it ran 2 aggregate queries per learner | HIGH | Fixed: subquery annotations + tenant filter; list bounded to one school's defaulters |
+| L2 | PDF/Excel exports | `xhtml2pdf` / `reportlab` / `openpyxl` build the whole document in memory (`HttpResponse`, `BytesIO`) | MEDIUM | Documented. For very large schools, stream to storage in a background job |
+| L3 | Attendance exports | Querysets serialised without pagination, and without authentication | MEDIUM | `login_required` added; pagination/limits still recommended |
+| L4 | File uploads | Settings cap uploads (5 MB memory, 10 MB request, 5 000 fields), so a single request cannot stream unbounded data into memory | — | Acceptable |
+| L5 | External HTTP calls | No `verify=False` anywhere; no client without timeout found in inspected integration paths | — | Acceptable (spot-check) |
+| L6 | Sessions | DB-backed sessions; `ActiveUserMiddleware` updates last-activity per request — one small write per authenticated request | LOW | Documented |
+| L7 | Feature cache | LocMemCache is per-process, bounded by LRU/TTL rather than learner count | LOW | Documented |
 
-## 3. Exceptions and error handling
+## 3. Leak reproduction attempts
 
-- Broad `except Exception` blocks exist around integrations (email, SMS, payment callbacks) but they **log with `logger.exception`** and deliberately keep the user flow alive. This is correct for non-critical notifications; it must not be copied into payment authorisation.
-- Payment callback handlers return an ACK even on invalid JSON (provider retry semantics). Invalid payloads are logged, not silently dropped.
-- `django.request` ERROR logs are mailed to admins when the email backend is configured; otherwise they remain on stdout.
-- No bare `except:` or `eval`/`exec`/`pickle.loads`/`yaml.load` was found in application code.
+- Repeated requests (3× per page across 8 pages) in one process showed **stable query counts** and no exceptions. This rules out per-request accumulation (e.g. caches appended per request) in those views; it does not measure process RSS.
+- No long-running process memory sampling (`tracemalloc`, RSS over hours), no soak test, and no fault-injection leak test was possible here.
 
-## 4. Concurrency and blocking
+## 4. Not verified
 
-- No async worker or WebSocket server is deployed; all work is synchronous under Gunicorn `gthread`.
-- External calls are bounded, but a provider outage can still occupy up to 20 seconds per request thread. With 2 workers × 4 threads this is a plausible saturation path under a payment-provider outage.
-- Recommendation: move outbox processing to a scheduled command or a managed queue, and add circuit-breaker behaviour (skip provider for N minutes after repeated failures).
+- Gunicorn worker memory under sustained traffic.
+- File-descriptor or connection leaks under error conditions.
+- Background worker audit: no Celery/queue found; scheduling is platform cron, not inspectable from this workspace.
 
-## 5. What was not verified
-
-- No memory profile over thousands of requests; no RSS trend measurement.
-- No production file-descriptor or connection-pool metrics.
-- No concurrency/soak test (doc 14).
-- No browser-side listener/timer audit (no browser session was used).
+Recorded as limitations, not passes.

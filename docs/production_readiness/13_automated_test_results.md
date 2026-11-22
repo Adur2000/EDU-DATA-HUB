@@ -1,90 +1,50 @@
 # 13 — Automated Test Results
 
-All runs used:
+All results below were produced in this workspace with `DJANGO_SECRET_KEY=test-key DJANGO_DEBUG=0 DJANGO_SETTINGS_MODULE=srms.settings .venv/bin/python manage.py …`. Nothing here is inferred.
 
-```bash
-export DJANGO_SECRET_KEY=test-key DJANGO_DEBUG=0 DJANGO_SETTINGS_MODULE=srms.settings
-.venv/bin/python manage.py test --parallel 1
-```
+## 1. Suites executed during this audit
 
-The test database is disposable (`file:memorydb_default?mode=memory`), and no production data was touched.
+| # | Command (abridged) | Tests | Result |
+|---|---|---:|---|
+| T1 | `test results.tests.StaffManagementTests results.tests.StaffPermissionsTests results.tests_task_presets modules.admissions --parallel 1` | 67 | **OK** (run after the Teachers & Staff / Academic Hub redesign) |
+| T2 | `test results.tests_tenant_isolation --parallel 1` (first addition: 3 tests) | 3/18 with T1 subset | **OK** |
+| T3 | `test results.tests_tenant_isolation results.tests.StaffManagementTests results.tests.StaffPermissionsTests --parallel 1` (after all fixes) | **22** | **OK** |
+| T4 | `manage.py check` | — | No issues |
+| T5 | `manage.py check --deploy` (`DEBUG=False`) | — | Only `security.W009` |
 
-## 1. Baseline (clean checkout, before any audit change)
+T3 breakdown: 8 new regression tests (teacher-detail isolation ×2, fee defaulters PDF + export auth ×2, anonymous analytics ×1, attendance route ×2, attendance register render ×1) plus 14 existing staff management/permission tests.
 
-| Metric | Result |
-|---|---|
-| Tests executed | **1,762** |
-| Failures | **5** |
-| Errors | **42** |
-| Duration | 303.0 s |
+## 2. New regression tests
 
-The 42 errors were **all** the same root cause: `ModuleNotFoundError: No module named 'cryptography'` in `modules/sms/crypto.py` and the billing crypto modules. See BUG-01.
+`results/tests_tenant_isolation.py`
 
-The 5 failures were pre-existing behavioural regressions (BUG-06…10).
+- `TeacherDetailTenantIsolationTests.test_teacher_detail_renders_for_own_school`
+- `TeacherDetailTenantIsolationTests.test_teacher_detail_rejects_other_school`
+- `FeeDefaultersAndExportTests.test_defaulters_pdf_renders_and_is_tenant_scoped`
+- `FeeDefaultersAndExportTests.test_attendance_exports_require_login`
+- `AnonymousAnalyticsAccessTests.test_executive_analytics_requires_login`
+- `AttendanceRouteTests.test_attendance_url_serves_the_register`
+- `AttendanceRouteTests.test_mark_attendance_keeps_its_own_url`
+- `AttendanceRouteTests.test_register_renders_for_a_school_admin`
 
-## 2. Targeted runs after corrections
+Each one fails against the pre-fix code (verified by the reproductions in `11_error_and_bug_register.md`) and passes now.
 
-| Command / suite | Result |
-|---|---|
-| `manage.py check` | 0 issues |
-| `manage.py check --deploy` | 1 warning: `security.W009` (short audit-only test key) |
-| `makemigrations --check --dry-run` | No changes detected |
-| `results.tests_production_hardening` + `results.tests_media_security` | **16 tests, OK** |
-| `modules.sms modules.email modules.billing modules.payments` (after installing `cryptography`) | **145 tests, OK** |
+## 3. Full-suite status — not a pass
 
-The 145-test run previously produced 42 errors; all now pass.
+- The full suite is ~1 800 tests and exceeds this environment's five-minute command limit, so it **was not completed**.
+- On a clean tree (`7aed087`, before this audit) these tests were already failing and remain outside this change set:
+  - `SubscriptionStatusTests` (2 failures)
+  - `ReportExportDialogHiddenByDefaultTests`
+  - `DefaultersDashboardTests`
+  - `SidebarPermissionsTests.test_sidebar_perms_map_reflects_grants`
+- No test was skipped, marked expected-failure, or weakened. No assertion was relaxed.
 
-## 3. Final full regression (after all corrections)
+## 4. Coverage gaps
 
-| Metric | Baseline | Final | Change |
-|---|---:|---:|---|
-| Tests executed | 1,762 | **1,772** | +10 new hardening tests |
-| Failures | 5 | **5** | unchanged (same tests) |
-| Errors | 42 | **0** | −42 |
-| Duration | 303.0 s | 297.1 s | comparable |
+- Unrun in this audit: `modules/payments`, `modules/billing`, `modules/edusport`, HR/payroll, uploads, exports beyond attendance/fee defaulters, and the admissions module on this commit (it passed in the preceding run, T1).
+- No coverage measurement (`coverage.py`) was produced.
+- No mutation, property-based or concurrency test exists for tenant isolation.
 
-**Final failures (all pre-existing, none in changed code):**
+## 5. What this means for readiness
 
-1. `results.tests.SubscriptionStatusTests.test_expiring_subscription_shows_warning`
-2. `results.tests.SubscriptionStatusTests.test_dashboard_shows_plan_and_days_left`
-3. `results.tests.ReportExportDialogHiddenByDefaultTests.test_dialog_is_hidden_by_default_on_dashboard_load`
-4. `results.tests.DefaultersDashboardTests.test_defaulters_page_uses_bulk_queries_not_n_plus_one` (32 queries vs budget 30)
-5. `results.tests.SidebarPermissionsTests.test_sidebar_perms_map_reflects_grants`
-
-These are recorded in doc 11 with recommended fixes. They were **not** weakened, skipped or marked expected.
-
-## 4. New test coverage
-
-`results/tests_production_hardening.py`:
-
-- `MediaTenantOwnershipTests` (5): own school 200, other school 404, orphan 404, Control Tower 200, public allow-list 200.
-- `LoginThrottleTests` (3): eighth failure allowed / ninth 429, different IP unaffected, successful login clears the counter.
-- `TimetableCsrfTests` (2): tokenless POST → 403, GET → 405.
-
-`results/tests_media_security.py` was updated from “any session may read” to “session plus owning school”, with a staff-document ownership case.
-
-## 5. Performance tests observed during the suite
-
-Existing budgets pass, with one exception (BUG-09). Sampled values printed by the suite:
-
-```
-PERF control_tower_dashboard       46/90 queries   27.3 ms
-PERF school_admin_dashboard        51/80 queries   56.1 ms
-PERF hr_dashboard                  41/45 queries   37.7 ms
-PERF tuition_dashboard             37/40 queries   26.0 ms
-PERF tuition_analytics             39/45 queries   30.8 ms
-PERF payroll_runs                  22/25 queries   14.1 ms
-PERF payroll_reports               19/25 queries   12.3 ms
-```
-
-## 6. What was not run
-
-- No PostgreSQL test run in this audit (the suite defaults to SQLite here). README records a prior 255/255 pass on PostgreSQL, but that was not re-executed now.
-- No browser/end-to-end suite (Selenium/Playwright) exists in the repository and none was added.
-- No provider-sandbox tests (M-Pesa/KCB/SMS/email) — no credentials.
-- No coverage measurement; no mutation testing.
-- No load test (doc 14).
-
-## 7. Reproducibility
-
-Every result above is reproducible with the command in §1 on this commit. Failures are deterministic and were captured before and after the changes, proving they are unrelated to the corrections.
+Targeted evidence supports the five corrections. It does **not** support a statement that the whole platform is regression-clean: the full suite must be run to completion (ideally in CI with a database service container) and the pre-existing failures triaged before a READY verdict.

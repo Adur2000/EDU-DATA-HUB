@@ -160,7 +160,10 @@ path(
     path("school-admin/staff/permissions/", views.admin_staff_permissions_page, name="admin_staff_permissions"),
     path("school-admin/activity-log/", views.admin_activity_log, name="admin_activity_log"),
     path("academic-hub/", academic_hub_views.academic_hub, name="academic_hub"),
-    path("attendance/", views.mark_attendance, name="mark_attendance"),
+    # NOTE: "attendance/" belongs to views.attendance (the register). A
+    # duplicate "attendance/" -> mark_attendance entry used to shadow it, so
+    # /attendance/ served the teacher marking screen and the register was
+    # unreachable. Teacher marking lives at "teacher/mark-attendance/".
     path("update-teacher-permissions/<int:teacher_id>/", views_people.update_teacher_permissions, name="update_teacher_permissions"),
     path("school-admin/export/", views.export_selection_page, name="export_selection_page"),
     path("update-teacher-permissions/", views.bulk_update_teacher_permissions, name="bulk_update_teacher_permissions"),

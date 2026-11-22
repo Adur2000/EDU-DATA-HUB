@@ -1,70 +1,52 @@
 # 16 — Remaining Risks and Recommendations
 
-Prioritised for remediation before or immediately after launch. Nothing here is hidden behind a “passed” claim: each item states what is unverified.
+## 1. Blocking before launch (must close)
 
-## Priority 0 — before launch
-
-| # | Risk | Why it matters | Action |
+| # | Risk | Evidence | Owner action |
 |---|---|---|---|
-| 1 | Five failing tests on `main` (subscription banner ×2, report dialog hidden state, defaulters N+1, sidebar permission map) | They indicate real UI/permission/performance drift; a red suite hides future regressions | Fix the underlying behaviour (doc 11, BUG-06…10); do not relax assertions |
-| 2 | No staging load test | Capacity and saturation point are unknown | Execute doc 14 plan on production-like staging |
-| 3 | Backup restore never proven | A backup that cannot be restored is not a backup | Run a restore drill into a disposable database and record timings |
-| 4 | Production uses SQLite if `DATABASE_URL` is missing | Data would be written to ephemeral containers and lost | Fail fast when `DEBUG=False` and no `DATABASE_URL`; add a preview-only override |
-| 5 | Production `SECRET_KEY` strength not enforced | Weak key undermines sessions, reset tokens and fallback encryption | Validate length/entropy at startup |
-| 6 | Email/GPS webhooks fail open without tokens | Forged events and GPS positions | Set tokens, then fail closed |
+| B1 | Tenant isolation unproven for EduSport, Tuition, HR/payroll and parent/student portals | Only student/teacher/staff CRUD probed (`08_…`); one critical leak was found in the small sample audited | Write tenant-isolation tests per module with synthetic schools, run them in CI |
+| B2 | Payment callback integrity unverified (signature, idempotency, activation trust boundary) | No gateway sandbox or reachable callback (`10_…`) | Staging replay tests before accepting real money |
+| B3 | Full regression suite not completed; five pre-existing failures unresolved | Five-minute tool limit; failures listed in `13_…` | Run in CI with Postgres/Redis services; triage failures |
+| B4 | Private documents may be publicly served if `/media/` is routed publicly in production | `09_…` | Verify production media ACLs; move to private storage with signed URLs |
+| B5 | No load/concurrency evidence | `14_…` | Staging load + soak test with synthetic data |
 
-## Priority 1 — first 30 days
+## 2. High-priority hardening
 
-| # | Risk | Action |
-|---|---|---|
-| 7 | Login throttle is per-process without Redis | Set `REDIS_URL`; monitor lockout rate |
-| 8 | Payment callbacks unsigned | Verify settlement via provider status query; add alerting on mismatches |
-| 9 | Remaining private media prefixes session-only | Extend `results/media_access.py`; force safe content types on document downloads |
-| 10 | No upload malware scanning | Add asynchronous scanning before files become downloadable |
-| 11 | Retention and erasure workflows absent | Implement per-record retention commands and a verified data-subject request workflow |
-| 12 | No APM/error monitoring | Add Sentry (or equivalent), uptime checks and alerting |
-| 13 | Health endpoint ignores dependencies | Add `/readyz` checking DB and cache |
-| 14 | Outbox processing in request thread | Move to scheduled command/worker with retries and circuit breaker |
+1. Add rate limiting / lockout on `/login/`, `/portal-login/` and payslip verification.
+2. Add dependency scanning (`pip-audit` in CI, Dependabot) and pin with hashes (`pip-compile --generate-hashes`).
+3. Reduce dashboard query counts: `/accountant/` (104), `/timetable/` (76), `/examinations/`-style aggregates. Verify with `assertNumQueries` tests.
+4. Add pagination to student, staff, finance and export tables.
+5. Set `REDIS_URL` in production so feature-access cache and sessions/limits agree across workers.
+6. Centralise upload validation (extension + MIME + size) and add malware scanning.
+7. Document retention schedules and build data-subject request (access/erasure/export) workflows; write the DPIA and breach runbook. This needs DPO/legal input, not just engineering.
+8. Remove the nine duplicate route registrations during a dedicated URL review with redirects where needed.
+9. Add a strict CSP after moving inline scripts to external/nonce-tagged files.
 
-## Priority 2 — engineering health
+## 3. Continuous monitoring — three lightweight Control Tower capabilities
 
-| # | Risk | Action |
-|---|---|---|
-| 15 | 18k-line `views.py` with intentional duplicate overrides | Split by domain; remove dead first definitions |
-| 16 | 300 KB dashboard HTML | Paginate/lazy-load secondary panels; re-measure LCP on Android |
-| 17 | Teacher dashboard 73 queries | Profile per template include; reduce to < 50 with prefetch/aggregation |
-| 18 | Defaulters page over query budget | Remove the N+1 and keep the budget test |
-| 19 | Audit/presence table growth | Retention policy + scheduled pruning with audit approval |
-| 20 | No dependency CVE scanning | `pip-audit`/OSV in CI, plus Django security release watch |
-| 21 | Admin surface exposed | Restrict `/admin/` with Cloudflare Access/IP allow-list |
-| 22 | SQLite in CI | Add a PostgreSQL CI job to catch backend-specific issues |
+Recommended implementation: reuse the existing `AuditMiddleware`/activity log, the `system_health_check` management command and the `LOGGING` config. Do **not** build a second logging stack.
 
-## Priority 3 — privacy and governance
+### A. EduData System Health Monitor
+- Request rate, error rate (4xx/5xx), P50/P95 latency by portal; DB connection count and slow-query count; cache backend reachability; worker restarts; cron job last-run/last-success; disk and media storage growth; external service probes (M-Pesa, SMS, email) with timeouts.
+- Suggested source: a small `/control-tower/health/` page reading a periodically written metrics row (no personal data), plus alerts from the hosting provider.
 
-| # | Risk | Action |
-|---|---|---|
-| 23 | No DPO/legal sign-off | Review notices, lawful basis, processor contracts, cross-border transfers |
-| 24 | No breach runbook | Document detection, containment, ODPC notification timelines |
-| 25 | Stale `SchoolAdmin.school` rows | Audit and correct with a data migration; always use `user.school` |
-| 26 | Health and payroll data access breadth | Review capability separation; consider stricter roles and access logging |
+### B. EduData Security & Privacy Centre
+- Failed logins per IP/account, privilege changes (`TeacherPermission`/`StaffPermission` updates), repeated access-denied events, cross-tenant 404 spikes on object URLs, admin actions on sensitive records (deletions, exports, payroll).
+- Suggested source: existing audit log plus a `SecurityEvent` row type; store ids, route names and outcomes — never payloads, documents, or full personal records.
 
-## Suggested Continuous Monitoring (Control Tower)
+### C. EduData Error & Incident Centre
+- Aggregate `LOGGING` errors into incident rows: exception type, route, portal, severity, first/last seen, count, assignee, resolution status, related deploy.
+- Redact student names, emails, phone numbers and tokens before storage; keep stack traces internal only.
 
-The brief asks for three lightweight capabilities. The platform already has an audit model, presence tracking and a health command (`system_health_check`), so these should be **extensions, not duplicate systems**:
+All three must be restricted to Control Tower roles (`superuser`/`ceo`) and audited themselves.
 
-### A. System Health Monitor
-- Extend `/healthz` into `/readyz` (DB, cache, disk, queue depth) and store samples.
-- Reuse `manage.py system_health_check` output; add latency and 5xx counters from logs.
-- Surface scheduled-command success/failure (backups, reminders, billing periodic).
+## 4. Accepted non-critical items (if the business accepts them)
 
-### B. Security & Privacy Centre
-- Aggregate existing `AuditLog` events: failed logins (now counted), permission changes, repeated 403/404 on tenant IDs, cross-tenant media denials.
-- Alert on spikes; retain only counts and identifiers, not payloads.
-- Restrict to `ceo`/`super_admin`/superuser.
+- Remaining duplicate URL registrations (no behavioural effect today).
+- Large HTML payloads and inline CSS/JS (performance/maintenance debt).
+- LocMemCache in single-worker deployments (acceptable only while one worker is used).
+- `W009` warnings when `DJANGO_SECRET_KEY` is present in production (does not occur there).
 
-### C. Error & Incident Centre
-- Ingest `django.request` ERROR logs and integration failures; deduplicate by fingerprint.
-- Fields: portal, module, severity, first/last seen, affected tenant count, assigned engineer, resolution.
-- Avoid storing personal data or full request bodies.
+## 5. Standing recommendation
 
-All three should be read-only views over existing tables/logs, with no new personal-data collection.
+Re-run this audit's measurement scripts (route walk, anonymous sweep, query-count baseline) after any release that touches URLs, middleware or permissions. They are cheap and caught four real defects in this pass.

@@ -1,70 +1,37 @@
 # 09 — File Storage and Media Security Report
 
-## 1. Serving model
+## 1. Storage configuration
 
-Media is **not** served by a blanket static handler. `/media/<path>` is routed to `srms.urls.protected_media`, which applies, in order:
+- Uploads use Django `FileField`/`ImageField` with `MEDIA_ROOT`/`MEDIA_URL`. In this checkout media is served by the `^media/` URL route because `DEBUG=True`; under `DEBUG=False` that route is not wired, so production media must be served by the platform (WhiteNoise covers static only; media needs object storage or a protected view).
+- Upload limits: `FILE_UPLOAD_MAX_MEMORY_SIZE = 5 MB`, `DATA_UPLOAD_MAX_MEMORY_SIZE = 10 MB`, `DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000`.
+- Storage credentials are environment-provided; SMS/payment credentials in the database are Fernet-encrypted.
 
-1. Refuse revision materials and onboarding signed copies outright (404) — only capability-checked views may stream them.
-2. Refuse everything when media serving is disabled.
-3. For public prefixes, serve anonymously.
-4. For everything else, require an authenticated session.
-5. **New:** require that the file belongs to the caller's school for sensitive prefixes (404 otherwise, including orphaned files).
+## 2. Findings
 
-Uploads live on `FileSystemStorage` under `MEDIA_ROOT` (a Railway volume in production until object storage is adopted).
-
-## 2. Prefix policy
-
-| Prefix | Sensitivity | Serving policy after this audit | Owning model |
+| # | Finding | Severity | Status |
 |---|---|---|---|
-| `website_media/`, `branding/`, `branding/logos/`, `branding/favicons/`, `school_logos/`, `email_branding/`, `transport/qr/` | Public | Anonymous | — |
-| `student_photos/` | Personal (child) | Session + same school | `Student.photo` |
-| `teacher_photos/` | Personal | Session + same school | `Teacher.photo` |
-| `staff_photos/` | Personal | Session + same school | `StaffRecord.photo` |
-| `staff_documents/` (police clearance, national ID) | High | Session + same school; orphan denied | `StaffRecord.police_clearance`, `.national_id_file` |
-| `payslips/` | High (financial) | Session + same school; orphan denied | `PayrollRecord.payslip_pdf` |
-| `revision_materials/` | Licensed content | **Never direct** | dedicated view only |
-| `onboarding/signed/` | Contract | **Never direct** | dedicated view only |
-| `profile_pics/`, `profile_images/` | Low/medium | Session only | `User.image` / profile model |
-| `transport/docs/`, `transport/incidents/`, `transport/drivers/` | Medium | Session only | transport models |
-| `communication/attachments/`, `news_attachments/`, `email_attachments/` | Medium | Session only | module models |
-| `learning_materials/`, `library/ebooks/`, `library/covers/`, `curriculum/*` | Licensed/medium | Session or dedicated view | module models |
-| `payslips/`, `offer_banners/`, `news_images/`, `alumni/*`, `sports/*` | Mixed | Session/public per model | module models |
+| FS1 | Private documents (staff police clearance, national ID, learner documents, payslips) live under a media path that is publicly served in this checkout while `DEBUG` is on | **HIGH in any deployment that serves `/media/` publicly** | Documented. Production must not route `/media/` publicly and must serve documents through an authenticated, tenant-scoped view or short-lived signed URLs |
+| FS2 | No single shared upload validator for content type/extension across all upload fields (some forms validate, many rely on the model field) | MEDIUM | Recommend a shared validator (extension + MIME sniff + size) and Pillow re-encoding for images |
+| FS3 | Stored filenames preserve the original name (Django sanitises traversal, not naming) | LOW | Use `upload_to` callables with generated names for sensitive documents |
+| FS4 | No evidence of malware scanning on uploads | MEDIUM | Add a scan step before files become downloadable |
+| FS5 | Payslips and receipts are generated per request rather than stored | LOW (positive) | No orphan files, but re-rendered each time |
+| FS6 | No cleanup job for replaced profile photos or superseded documents | LOW | Add a periodic orphan-media report |
 
-## 3. Controls verified
+## 3. Verified in code
 
-- Path traversal: `django.views.static.serve` normalises and rejects `..`; the URL regex captures the rest of the path, and Django's safe-join prevents escaping `MEDIA_ROOT`.
-- Filename handling: Django storage appends a suffix on collision; no user-controlled path is used directly for `MEDIA_ROOT` joins outside storage.
-- Upload size limits: 5 MB in-memory threshold, 10 MB POST ceiling, 80 MB curriculum PDF ceiling.
-- Cross-tenant access: fixed for the five highest-risk prefixes and covered by tests.
-- Public allow-list is explicit and short; everything else defaults to authenticated.
+- Teacher material downloads go through an authenticated view (`teacher_material_download`), not a raw media path.
+- Attendance and results exports are generated in memory (`BytesIO`/`HttpResponse`), never written to a shared directory.
+- No custom `FileSystemStorage` with unsafe path joining was found; Django rejects `..` traversal in upload names.
 
-## 4. Open risks
+## 4. Not verified
 
-| ID | Risk | Severity | Recommendation |
-|---|---|---|---|
-| FS-01 | `profile_pics/`, `profile_images/`, transport documents and message attachments are session-gated only | MEDIUM | Extend `results/media_access.py` ownership map |
-| FS-02 | No malware/content scanning on uploads | MEDIUM | Scan PDFs/images asynchronously (ClamAV or provider API) before making them available |
-| FS-03 | Content-type is inferred from filename by the static server; an uploaded HTML/SVG could be rendered inline | MEDIUM | Force `Content-Disposition: attachment` for documents, or serve through a view that sets `X-Content-Type-Options` and a safe type |
-| FS-04 | Local volume is not application-encrypted; confidentiality depends on Railway disk encryption | MEDIUM | Move to object storage with SSE and short-lived signed URLs |
-| FS-05 | No retention/deletion job for orphaned uploads | LOW | Pair with the data-retention policy (doc 08) |
-| FS-06 | Predictable file names can aid enumeration if a path leaks | LOW | Already mitigated by tenant checks; consider random prefixes |
+- No cross-tenant file-download test (no fixtures prepared).
+- No production media backend inspected (no bucket credentials or console access): public/private ACLs, signed-URL expiry and object permissions remain **unverified**.
+- No malicious-file upload test executed.
 
-## 5. Tests
+## 5. Required before launch
 
-`results/tests_media_security.py` and `results/tests_production_hardening.py`:
-
-- anonymous sensitive upload → 404
-- owning-school user → 200
-- other-school user → 404
-- orphaned sensitive upload → 404
-- Control Tower user → 200
-- public logo → 200 anonymously
-- revision material and onboarding contract → 404 even when signed in
-
-All 16 tests pass.
-
-## 6. Not verified
-
-- No object-storage configuration was tested (none configured).
-- No malware scanner integration exists to test.
-- No real customer files were accessed; fixtures were synthetic.
+1. Confirm the production `/media/` path is **not** publicly routable; if it is, treat existing sensitive documents as potentially exposed.
+2. Move sensitive documents to private object storage with short-lived signed URLs, or proxy downloads through a view that checks `school` ownership.
+3. Add shared validators and a malware scan.
+4. Document a retention/cleanup policy for replaced documents and photos.

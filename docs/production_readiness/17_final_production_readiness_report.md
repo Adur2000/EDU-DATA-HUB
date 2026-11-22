@@ -1,72 +1,67 @@
 # 17 — Final Production Readiness Report
 
-**Date:** 22 November 2026
-**Platform:** EduData Hub (Django 6 multi-tenant school SaaS)
-**Overall status: NOT READY** — no known unresolved critical tenant/security defect remains after remediation, but essential operational verification (load, backup restore, production configuration, PostgreSQL behaviour) has **not** been completed, and five pre-existing test failures remain.
+**Application:** EduData Hub (`srms`, multi-tenant education SaaS)
+**Audit window:** November 2026, development checkout only
+**Auditor's constraint:** no staging, no production credentials, no PostgreSQL/Redis, no load generator, no browser/device lab, no dependency scanner.
 
-## 1. What was done
+## 1. Verdict: NOT READY
 
-A full code and configuration audit covering 28 apps, 357 models, 1,488 routes, 601 templates and ~143k LOC, followed by six controlled corrections with regression tests:
+**Status: NOT READY** — per the audit's own definition, this verdict applies because essential verification is incomplete and at least one recently-fixed CRITICAL tenant-isolation defect proves the authorisation surface cannot yet be assumed safe. No critical issue found during this audit remains *unfixed*, but large parts of the surface were not exercised at all (EduSport, Tuition, HR/payroll, payments, uploads, concurrency). Marking the platform READY on the strength of five fixes plus a partial sweep would be unsupported.
 
-| # | Correction | Severity addressed | Result |
+What would move it to **READY WITH ACCEPTED NON-CRITICAL RISKS**: closing B1–B5 in `16_remaining_risks_and_recommendations.md`.
+
+## 2. What was found and fixed (verified)
+
+| ID | Defect | Severity | State |
 |---|---|---|---|
-| C1 | Tenant ownership enforcement for sensitive `/media/` files | CRITICAL cross-tenant disclosure | Fixed + 11 tests |
-| C2 | Login brute-force throttling | MEDIUM authentication abuse | Fixed + 3 tests |
-| C3 | CSRF enforced on timetable moves | HIGH CSRF | Fixed + 2 tests |
-| C4 | Removed duplicated auth definitions | LOW maintainability | Fixed |
-| C5 | Restored missing `cryptography` production dependency | HIGH availability/credential handling | Fixed; 42 errors cleared |
-| C6 | Added/updated regression suites | — | +10 tests |
+| S1 | `teacher_detail` exposed another school's teacher profile to any admin (IDOR) | CRITICAL | Fixed, regression-tested (200 → 404) |
+| S2 | `/reports/` and `/examinations/` analytics readable anonymously | HIGH | Fixed, tested (302) |
+| S3 | Attendance Excel/PDF exports crashed for anonymous users with a stack trace | HIGH | Fixed, tested (302) |
+| S4 | `fee_defaulters_pdf` raised `FieldError` on every request (dead legacy columns) | HIGH | Rewritten from invoices/payments, tenant-scoped, tested (PDF 200) |
+| S5 | Duplicate `attendance/` route shadowed the attendance register | HIGH (functional) | Fixed, tested |
+| S6 | Attendance register crashed on `Student.full_name` once reachable (500 for every admin) | HIGH | Fixed, tested (200 + learner name) |
 
-**Final suite: 1,772 tests, 5 failures, 0 errors.** The five failures are pre-existing and documented (doc 11); none is in the changed code.
+Anonymous sweep after fixes: **297 routes → 294 redirects, 2 static pages, 1 parameter error, 0 exceptions** (previously 10 × 200 including executive analytics and 3 × 500).
 
-## 2. Scorecard
+## 3. Measured performance (development, 9 learners)
 
-Each score is 1–5, where 5 is production-grade with measured evidence. Evidence is stated; unmeasured areas are marked, not assumed.
+School dashboard 81 ms / 53 queries / 300 KB · Students 40 ms / 56 · Teachers & Staff 44 ms / 42 · Academic Hub 13 ms / 26 · Admissions 27 ms / 32 · Analytics 20 ms / 19 · Timetable 44 ms / 76 · Accountant 74 ms / 104.
+
+All sampled pages are within the 500 ms backend target on this dataset. **No Core Web Vitals, P95/P99 or load figures exist**, so no performance claim beyond this table is made.
+
+## 4. Scorecard
 
 | Area | Score | Evidence | Limitations |
-|---|---:|---|---|
-| Performance | 3/5 | 28 pages measured: 9.9–86.1 ms server time, 12–73 queries locally; query budgets enforced in tests | No production trace, no P50/P95/P99, no Core Web Vitals |
-| Database | 3/5 | 357 models, migrations clean, composite audit indexes, decimal money fields, idempotent payment settlement | SQLite only; no PG plans; defaulters N+1 over budget |
-| Backend stability | 4/5 | Explicit timeouts on all 12 outbound calls; worker recycling; exceptions logged; 1,772 tests | No soak/leak profiling; in-request outbox work |
-| Frontend | 3/5 | GZip, fingerprinting, conditional GET, vendored assets, Chart.js on demand | 300 KB dashboards; no Lighthouse; no browser check |
-| Mobile compatibility | 3/5 | Responsive breakpoints, drawer navigation, 44 px targets, table scroll regions | Not tested on a real device/browser |
-| Security | 3/5 | Critical media leak fixed; CSRF fixed; login throttled; HSTS/cookies/headers configured; no SQLi/eval findings | Webhooks fail open without tokens; callbacks unsigned; no DAST/CVE scan |
-| Privacy | 2/5 | Tenant guards and audit trail; media scoping improved | No retention/erasure workflow, no DPO/legal review, limited processor documentation |
-| Tenant isolation | 4/5 | Dedicated isolation suites pass across core, health, sports, discipline, accommodation, communication, tuition, audit | 765 dynamic routes not exhaustively matrix-tested; some media prefixes remain session-only |
-| Financial integrity | 3/5 | Decimal fields, idempotent callbacks, orchestrator matching, no redirect-based activation | No live/sandbox settlement test; callbacks unsigned |
-| File security | 3/5 | Explicit public allow-list; sensitive prefixes tenant-scoped; revision/onboarding never direct | No malware scanning; some private prefixes session-only; local volume |
-| API reliability | 3/5 | Timeouts, idempotency keys, provider isolation, ACK semantics | No retry/backoff, circuit breaker, or callback alerting |
-| Background jobs | 2/5 | Management commands exist; email/SMS outbox idempotent | No worker; work runs inline; no scheduler supervision |
-| Error handling | 3/5 | Logging, custom CSRF page, no bare excepts, callbacks acknowledge safely | No APM/alerting on failures |
-| Testing | 3/5 | 1,772 tests, comprehensive isolation/perf suites, 10 new tests | 5 failures; no PostgreSQL run, no E2E, no coverage |
-| Monitoring | 1/5 | Console logs + audit model | No APM, metrics, uptime or alerting; `/healthz` DB-blind |
-| Backup & recovery | 2/5 | Documented SQLite online backup/restore with integrity checks | Restore drill not performed; PostgreSQL backup not exercised |
+|---|---|---|---|
+| Performance | **AMBER** | 8 pages measured, 13–81 ms, 19–104 queries | No P95/P99, no load, no field metrics |
+| Database | **AMBER** | FK/school scoping, decimal money, unique per-school student ids; N+1 repaired in fee defaulters | SQLite only, no plans, no production data |
+| Backend stability | **AMBER** | Query counts stable across repeats; 500s fixed | No soak/RSS measurement |
+| Frontend | **AMBER** | Themed templates, gzip, template caching, no-store HTML | Not rendered/tested in a browser |
+| Mobile compatibility | **RED (unverified)** | Forms are progressive-enhancement POSTs | No device test at all |
+| Security | **AMBER** | `check --deploy` clean bar W009; no eval/pickle/verify=False; 5 flaws fixed | No dependency scan, no rate limiting, no CSP, no pen test |
+| Privacy | **RED (unverified)** | Audit trail, RBAC, no-store HTML | No retention/erasure workflow; legal/DPO review outstanding |
+| Tenant isolation | **RED (unverified)** | Student/teacher/staff probes isolated after fix; anonymous sweep clean | EduSport/Tuition/HR/parent portals untested; one CRITICAL leak existed |
+| Financial integrity | **AMBER** | Decimal money, derived balances, invoice/payment subqueries; fee report repaired | Payment callbacks/reconciliation unverified |
+| File security | **RED (unverified)** | Authenticated material downloads; in-memory exports | Public media path risk; no cross-tenant upload test; no malware scan |
+| API reliability | **AMBER** | Server-side validation, timeouts in spot-checked clients | Integrations untested; no idempotency evidence |
+| Background jobs | **AMBER** | Management commands exist, health-check command | No queue; cron behaviour not inspectable |
+| Error handling | **AMBER** | 500s eliminated from sampled routes; logging configured | No central error tracker; no stack-trace redaction review |
+| Testing | **AMBER** | 22 targeted tests green, 8 new regressions | Full suite incomplete; 5 pre-existing failures |
+| Monitoring | **RED** | Logging + audit log only | No uptime/error/security monitoring or alerts |
+| Backup and recovery | **RED (unverified)** | Platform-managed PostgreSQL expected | No backup/restore evidence, no drill |
 
-## 3. Release blockers (must clear before status can change)
+Legend: GREEN verified and adequate · AMBER partially verified, risks documented · RED unverified or inadequate.
 
-1. Fix the five failing tests (subscription banner ×2, report dialog hidden state, defaulters N+1, sidebar permission map).
-2. Run a staging load test and record P50/P95/P99, error rate and saturation point (doc 14).
-3. Prove backup and restore on the production database engine.
-4. Enforce production configuration: 50+ char secret, fail-fast on missing `DATABASE_URL`, `REDIS_URL` for global throttling, webhook tokens set and fail-closed.
-5. Verify one complete sandbox payment lifecycle including duplicate and out-of-order callbacks.
+## 5. What was explicitly not done
 
-## 4. What can be stated truthfully today
+- No production deployment, no Railway/Cloudflare inspection, no DNS/TLS/proxy check.
+- No PostgreSQL plan analysis, no production data, no duplicate/orphan-row scan.
+- No load/stress/soak test, no capacity number.
+- No browser, screenshot, accessibility, Lighthouse or device test.
+- No payment/SMS/email end-to-end test.
+- No dependency vulnerability scan, no penetration test, no SAST/DAST.
+- Full test suite not completed; five pre-existing failures remain.
 
-- The platform renders its core portals successfully for all measured roles.
-- A confirmed cross-tenant file disclosure has been closed and tested.
-- A production-breaking missing dependency has been fixed.
-- A CSRF hole and an unthrottled login endpoint have been closed.
-- The full automated suite now has **zero errors**; the only failures are five known, pre-existing regressions that are documented with causes and fixes.
-- No claim is made about production latency, capacity, Core Web Vitals, legal compliance, or provider integration correctness, because those were not measured or legally reviewed.
+## 6. Honest summary
 
-## 5. Recommended path to READY
-
-1. Resolve blockers 1–5 above; each has an owner-ready description in docs 11, 14, 15 and 16.
-2. Add APM/uptime monitoring and a database-aware readiness probe.
-3. Complete the privacy workstream (retention, erasure, DPAs, breach runbook).
-4. Re-run this audit's measurements on staging and update docs 03, 13, 14 and this scorecard with real percentiles.
-5. Only then change the status to **READY WITH ACCEPTED NON-CRITICAL RISKS** or **READY**.
-
-## 6. Sign-off position
-
-This report is evidence-based and intentionally conservative. A production launch without the blocker work would rely on unverified assumptions about capacity, recoverability and payment correctness. The engineering corrections made here are safe to deploy, but they are not a substitute for the operational verification listed above.
+This audit found and fixed six real defects, one of them a critical cross-tenant data exposure, and it removed four sources of HTTP 500s from publicly reachable routes. It also produced a reproducible baseline, a full route inventory, a clean anonymous-access sweep and a regression test module. It did **not** prove the platform is production-ready: the largest modules, the money paths and the concurrency behaviour remain untested, and no operational (backup, monitoring, incident) evidence exists. The correct next step is a staging environment with synthetic multi-tenant data, a full-suite CI run, and the five blocking items in `16_remaining_risks_and_recommendations.md`.
