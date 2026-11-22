@@ -874,7 +874,7 @@ def connection_detail(request, pk):
                 AdmissionFieldMapping.objects.filter(
                     pk=request.POST.get("mapping"), connection=connection).delete()
                 messages.success(request, "Mapping removed.")
-        except services.LifecycleError as exc:
+        except (services.LifecycleError, services.IntegrationError) as exc:
             messages.error(request, str(exc))
         return redirect("module_admissions:connection_detail", pk=connection.pk)
 
@@ -935,7 +935,10 @@ def _test_connection(connection, request):
                          hashlib.sha256).hexdigest()
     import json as _json
 
-    services.verify_webhook(connection, body, timestamp, signature)
+    # The self-test runs before activation (the page tells admins to test,
+    # then activate), so the active-only delivery gate must not apply here.
+    services.verify_webhook(connection, body, timestamp, signature,
+                            require_active=False)
     connection.test_status = "ok"
     connection.tested_at = timezone.now()
     connection.save(update_fields=["test_status", "tested_at", "updated_at"])

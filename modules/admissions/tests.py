@@ -5,6 +5,7 @@ import hmac
 import json
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
@@ -335,6 +336,32 @@ class ConnectionManagementTests(AdmissionsTestBase):
                                  args=[connection.pk]), {"action": "activate"})
         connection.refresh_from_db()
         self.assertEqual(connection.status, "active")
+
+    def test_connection_self_test_runs_before_activation(self):
+        """The page says test, then activate — so the self-test must work on a
+        draft connection. It used to raise the delivery-only gate and 500."""
+        connection = self.make_connection(status="draft")
+        self.map_full_name(connection)
+        response = self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "test"})
+        self.assertEqual(response.status_code, 302)
+        connection.refresh_from_db()
+        self.assertEqual(connection.test_status, "ok")
+        self.assertIsNotNone(connection.tested_at)
+        self.assertEqual(connection.status, "draft")
+
+    def test_rejected_self_test_is_shown_not_raised(self):
+        connection = self.make_connection(status="draft")
+        self.map_full_name(connection)
+        with patch.object(services, "verify_webhook",
+                          side_effect=services.IntegrationError(
+                              "Invalid signature.", 401)):
+            response = self.client.post(
+                reverse("module_admissions:connection_detail", args=[connection.pk]),
+                {"action": "test"}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Invalid signature.")
 
     def test_rotate_revokes_old_secret(self):
         connection = self.make_connection()

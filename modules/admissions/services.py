@@ -365,9 +365,15 @@ MAX_TIMESTAMP_SKEW = 300  # seconds
 MAX_SUBMISSIONS_PER_MINUTE = 120
 
 
-def verify_webhook(connection, body, timestamp, signature):
-    """Authenticate one delivery. Raises :class:`IntegrationError` on failure."""
-    if connection.status != "active":
+def verify_webhook(connection, body, timestamp, signature, require_active=True):
+    """Authenticate one delivery. Raises :class:`IntegrationError` on failure.
+
+    ``require_active=False`` exists for the admin "Test connection" self-test,
+    which the setup flow runs *before* activation and which only needs to prove
+    that the stored secret signs and verifies. Real deliveries keep the
+    default gate: an inactive connection accepts nothing.
+    """
+    if require_active and connection.status != "active":
         raise IntegrationError("This connection is not active.", 403)
     secret = connection_secret(connection)
     if not secret:
