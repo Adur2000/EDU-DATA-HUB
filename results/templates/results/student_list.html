@@ -4,297 +4,409 @@
 {% block content %}
 
 <style>
-.adm-wrap{max-width:1500px;margin:auto;padding:18px 24px 24px;color:#0f172a;}
-.adm-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
-.adm-head h2{margin:0;font-size:1.45rem;font-weight:800;color:#0f172a;}
-.adm-head p{margin:2px 0 0;font-size:.85rem;color:#64748b;}
-.adm-headactions{display:flex;gap:10px;flex-wrap:wrap;}
-.adm-btn{display:inline-flex;align-items:center;gap:7px;border:none;border-radius:9px;padding:10px 16px;
-    font-weight:700;font-size:.85rem;text-decoration:none;cursor:pointer;transition:.15s;}
-.adm-btn.primary{background:#1d4ed8;color:#fff;} .adm-btn.primary:hover{background:#1e40af;}
-.adm-btn.ghost{background:#fff;color:#334155;border:1px solid #e2e8f0;} .adm-btn.ghost:hover{border-color:#94a3b8;}
-.adm-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
-@media(min-width:700px){.adm-kpis{grid-template-columns:repeat(4,1fr);}}
-.adm-kpi{background:#fff;border:1px solid #e8edf7;border-radius:11px;padding:9px 12px;
-    box-shadow:0 2px 10px rgba(15,23,42,.06);display:flex;gap:9px;align-items:center;transition:.15s;}
-.adm-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(37,99,235,.10);}
-.adm-kpi .ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex:none;}
-.adm-kpi .ic.blue{background:#eff6ff;} .adm-kpi .ic.green{background:#dcfce7;}
-.adm-kpi .ic.pink{background:#fce7f3;} .adm-kpi .ic.amber{background:#fef3c7;}
-.adm-kpi .num{font-size:1.05rem;font-weight:800;line-height:1.15;color:#0f172a;}
-.adm-kpi .lbl{font-size:.6rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-top:1px;}
-.adm-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
-.adm-filters select,.adm-filters input{padding:7px 10px;border:1px solid #dbe3ef;border-radius:8px;
-    font:inherit;font-size:.85rem;background:#fff;color:#0f172a;}
-.adm-filters select:focus,.adm-filters input:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12);}
-.adm-tablecard{background:#fff;border:1px solid #e8edf7;border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden;}
-.adm-tablehead{display:flex;justify-content:space-between;align-items:center;gap:10px;
-    padding:10px 14px;border-bottom:1px solid #eef2f7;flex-wrap:wrap;}
-.adm-tablehead h3{margin:0;font-size:.92rem;font-weight:800;color:#0f172a;}
-.adm-tablehead .count{font-size:.72rem;color:#64748b;font-weight:600;}
-.adm-scroll{overflow-x:auto;}
-table.adm{width:100%;border-collapse:collapse;min-width:960px;}
-table.adm thead th{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-size:.65rem;font-weight:800;
-    text-transform:uppercase;letter-spacing:.05em;padding:7px 9px;text-align:left;
-    border-bottom:2px solid #1e40af;white-space:nowrap;position:sticky;top:0;z-index:2;}
-table.adm thead th:first-child{border-top-left-radius:8px;}
-table.adm thead th:last-child{border-top-right-radius:8px;}
-body.dark-mode table.adm thead th{background:#1e293b;color:#e2e8f0;border-bottom-color:#334155;}
-/* Scoped dark-mode override: base.html's body.dark-mode th rule sets a
-   low-contrast background and inherited colour on ALL <th>, which hides
-   the branded headers of the admissions register in dark mode. Target the
-   admissions table specifically so the column names stay readable. */
-body.dark-mode table.adm thead th, body.dark-mode table.adm thead th {
-    background: #1e293b !important;
-    color: #e2e8f0 !important;
-    border-bottom-color: #334155 !important;
-    font-weight: 800 !important;
+/* ══════════════════════════════════════════════════════════════════════
+   Admissions · student register
+   Same palette and card language as every other school-admin dashboard
+   (school_theme.css --sa-* tokens): deep #0B3A4A · brand #0F766E ·
+   page #F2F7F8 · card #FFFFFF · border #DCE7EA · text #12303A.
+   Layout: header → tabs → metrics → data-quality chips → pipeline →
+   filters → register table.
+   ══════════════════════════════════════════════════════════════════════ */
+.adm-wrap{
+  --a-brand:var(--sa-brand,#0F766E); --a-brand-dark:var(--sa-brand-hover,#0B5F58);
+  --a-brand-light:var(--sa-brand-light,#14B8A6); --a-deep:var(--sa-deep,#0B3A4A);
+  --a-card:var(--sa-card,#fff); --a-border:var(--sa-border,#DCE7EA);
+  --a-text:var(--sa-text,#12303A); --a-muted:var(--sa-muted,#5B7480);
+  --a-tint:var(--sa-tint,#E1F4F1); --a-page:var(--sa-page,#F2F7F8);
+  --a-success:var(--sa-success,#15803D); --a-warning:var(--sa-warning,#B45309);
+  --a-danger:var(--sa-danger,#B91C1C); --a-info:var(--sa-info,#1D6FA5);
+  max-width:1500px;margin:auto;padding:18px 24px 30px;color:var(--a-text);
 }
-table.adm tbody td{padding:4px 9px;font-size:.78rem;color:#1e293b;border-bottom:1px solid #f1f5f9;white-space:nowrap;}
+
+/* ── Page header ─────────────────────────────────────────────────────── */
+.adm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+  flex-wrap:wrap;margin-bottom:14px;}
+.adm-head h1{margin:0;font-size:1.6rem;line-height:1.2;font-weight:800;color:var(--a-text);letter-spacing:-.01em;}
+.adm-head p{margin:3px 0 0;font-size:.85rem;color:var(--a-muted);}
+.adm-headactions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;}
+.adm-btn{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:9px 15px;
+  font:inherit;font-size:.83rem;font-weight:800;line-height:1.25;text-decoration:none;
+  cursor:pointer;border:1px solid transparent;transition:.15s;white-space:nowrap;}
+.adm-btn.primary{background:var(--a-brand);color:#fff;box-shadow:0 10px 20px -16px rgba(15,118,110,.95);}
+.adm-btn.primary:hover{background:var(--a-brand-dark);}
+.adm-btn.ghost{background:var(--a-card);color:var(--a-text);border-color:var(--a-border);}
+.adm-btn.ghost:hover{border-color:var(--a-brand);color:var(--a-brand);}
+
+/* Header drop-downs (native <details>, no JS needed) */
+.adm-menu{position:relative;}
+.adm-menu>summary{list-style:none;}
+.adm-menu>summary::-webkit-details-marker{display:none;}
+.adm-menu>summary::marker{content:"";}
+.adm-menu[open]>summary{border-color:var(--a-brand);color:var(--a-brand);}
+.adm-menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:236px;
+  background:var(--a-card);border:1px solid var(--a-border);border-radius:11px;
+  box-shadow:0 20px 44px rgba(11,58,74,.20);padding:6px;display:flex;flex-direction:column;gap:2px;}
+.adm-menu-panel a{padding:9px 11px;border-radius:8px;text-decoration:none;color:var(--a-text);
+  font-size:.82rem;font-weight:700;display:flex;align-items:center;gap:9px;}
+.adm-menu-panel a:hover{background:var(--a-tint);color:var(--a-brand);}
+
+/* ── Metric cards ────────────────────────────────────────────────────── */
+.adm-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;}
+@media(min-width:760px){.adm-stats{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(min-width:1180px){.adm-stats{grid-template-columns:repeat(6,minmax(0,1fr));}}
+.adm-stat{position:relative;background:linear-gradient(180deg,var(--wash,rgba(15,118,110,.07)),var(--a-card) 70%);
+  border:1px solid var(--a-border);border-radius:12px;padding:12px 14px 11px;overflow:hidden;
+  transition:transform .15s,box-shadow .15s;}
+.adm-stat::before{content:"";position:absolute;left:14px;right:14px;top:0;height:3px;
+  border-radius:0 0 3px 3px;background:var(--tone,var(--a-brand));}
+.adm-stat:hover{transform:translateY(-2px);box-shadow:0 12px 24px -18px rgba(11,58,74,.55);}
+.adm-stat .v{font-size:1.32rem;font-weight:800;line-height:1.1;color:var(--a-text);letter-spacing:-.02em;}
+.adm-stat .v.sm{font-size:1.02rem;}
+.adm-stat .k{margin-top:3px;font-size:.62rem;font-weight:800;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--a-muted);}
+.adm-stat.t-brand{--tone:#0F766E;--wash:rgba(15,118,110,.08);}
+.adm-stat.t-blue{--tone:#1D6FA5;--wash:rgba(29,111,165,.08);}
+.adm-stat.t-pink{--tone:#BE185D;--wash:rgba(190,24,93,.07);}
+.adm-stat.t-deep{--tone:#0B3A4A;--wash:rgba(11,58,74,.07);}
+.adm-stat.t-green{--tone:#15803D;--wash:rgba(21,128,61,.07);}
+.adm-stat.t-amber{--tone:#B45309;--wash:rgba(180,83,9,.08);}
+
+/* ── Data-quality chips ──────────────────────────────────────────────── */
+.adm-alerts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.adm-alert{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:9px;
+  text-decoration:none;font-size:.78rem;font-weight:700;line-height:1.3;
+  background:rgba(180,83,9,.09);border:1px solid rgba(180,83,9,.22);color:var(--a-warning);}
+.adm-alert:hover{background:rgba(180,83,9,.15);}
+.adm-alert .cta{font-weight:800;text-decoration:underline;text-underline-offset:2px;}
+.adm-alert.info{background:rgba(29,111,165,.09);border-color:rgba(29,111,165,.22);color:var(--a-info);}
+.adm-alert.info:hover{background:rgba(29,111,165,.15);}
+
+/* ── Admissions Centre pipeline (one line) ───────────────────────────── */
+.adm-pipe{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--a-card);border:1px solid var(--a-border);border-radius:12px;
+  padding:9px 11px;margin-bottom:12px;box-shadow:0 4px 14px -12px rgba(11,58,74,.5);}
+.adm-pipe-title{display:inline-flex;align-items:center;gap:7px;font-size:.8rem;font-weight:800;
+  color:var(--a-text);white-space:nowrap;padding-right:2px;}
+.adm-pipe-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0;}
+.adm-pipe-chips a{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;
+  text-decoration:none;font-size:.74rem;font-weight:700;color:var(--a-muted);
+  background:var(--a-page);border:1px solid var(--a-border);transition:.12s;}
+.adm-pipe-chips a:hover{color:var(--a-brand);border-color:var(--a-brand);background:var(--a-tint);}
+.adm-pipe-chips b{font-size:.78rem;font-weight:800;color:var(--a-brand);}
+.adm-pipe-chips a.zero b{color:var(--a-muted);opacity:.75;}
+.adm-pipe .adm-btn{padding:7px 12px;font-size:.78rem;}
+
+/* ── Filter bar ──────────────────────────────────────────────────────── */
+.adm-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  background:var(--a-card);border:1px solid var(--a-border);border-radius:12px;
+  padding:9px;margin-bottom:12px;}
+.adm-search{position:relative;flex:1 1 240px;min-width:180px;}
+.adm-search span{position:absolute;left:11px;top:50%;transform:translateY(-50%);
+  font-size:.8rem;opacity:.65;pointer-events:none;}
+.adm-search input{width:100%;box-sizing:border-box;padding:8px 11px 8px 30px;
+  border:1px solid var(--a-border);border-radius:8px;font:inherit;font-size:.82rem;
+  background:var(--a-card);color:var(--a-text);}
+.adm-filters select{padding:8px 10px;border:1px solid var(--a-border);border-radius:8px;
+  font:inherit;font-size:.82rem;background:var(--a-card);color:var(--a-text);flex:0 1 148px;min-width:0;}
+.adm-search input:focus,.adm-filters select:focus{outline:none;border-color:var(--a-brand);
+  box-shadow:0 0 0 3px rgba(15,118,110,.14);}
+.adm-filters .adm-btn{padding:8px 16px;font-size:.8rem;}
+
+/* ── Register table card ─────────────────────────────────────────────── */
+.adm-tablecard{background:var(--a-card);border:1px solid var(--a-border);border-radius:14px;
+  box-shadow:0 6px 20px -18px rgba(11,58,74,.6);overflow:hidden;}
+.adm-tablehead{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:11px 15px;border-bottom:1px solid var(--a-border);flex-wrap:wrap;}
+.adm-tablehead h2{margin:0;font-size:.92rem;font-weight:800;color:var(--a-text);}
+.adm-tablehead .count{font-size:.73rem;color:var(--a-muted);font-weight:700;}
+.adm-scroll{overflow-x:auto;}
+table.adm{width:100%;border-collapse:collapse;min-width:1020px;}
+table.adm thead th{background:var(--a-page);color:var(--a-muted);font-size:.63rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;text-align:left;
+  border-bottom:1px solid var(--a-border);white-space:nowrap;position:sticky;top:0;z-index:2;}
+table.adm tbody td{padding:7px 10px;font-size:.79rem;color:var(--a-text);
+  border-bottom:1px solid var(--a-border);white-space:nowrap;vertical-align:middle;}
+table.adm tbody tr:last-child td{border-bottom:none;}
 table.adm tbody tr{transition:background .12s;}
-table.adm tbody tr:hover{background:#f8fbff;}
-.adm-who{display:flex;align-items:center;gap:7px;min-width:0;}
-.adm-ava{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid #e2e8f0;flex:none;}
-.adm-ava.ph{background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:.8rem;}
-.adm-name{font-weight:700;color:#0f172a;font-size:.79rem;line-height:1.25;max-width:150px;overflow:hidden;text-overflow:ellipsis;}
-.adm-sid{font-size:.64rem;line-height:1.25;color:#94a3b8;font-weight:600;}
-.pill{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;
-    font-size:.64rem;font-weight:800;white-space:nowrap;}
-.pill.male{background:#eff6ff;color:#1d4ed8;} .pill.female{background:#fce7f3;color:#be185d;}
-.pill.boarder{background:#eff6ff;color:#12305a;} .pill.day{background:#f0fdf4;color:#15803d;}
-.pill.cls{background:#f1f5f9;color:#334155;}
-.fee-pill{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;
-    font-size:.65rem;font-weight:800;white-space:nowrap;}
+table.adm tbody tr:hover{background:var(--a-tint);}
+.adm-idx{color:var(--a-muted);font-size:.72rem;font-weight:700;}
+.adm-who{display:flex;align-items:center;gap:9px;min-width:0;}
+.adm-ava{width:28px;height:28px;border-radius:50%;object-fit:cover;
+  border:1px solid var(--a-border);flex:none;background:var(--a-page);}
+.adm-ava.ph{display:flex;align-items:center;justify-content:center;
+  color:var(--a-muted);font-size:.78rem;background:var(--a-page);}
+.adm-name{font-weight:800;color:var(--a-text);font-size:.8rem;line-height:1.25;
+  max-width:160px;overflow:hidden;text-overflow:ellipsis;}
+.adm-sid{font-size:.65rem;line-height:1.3;color:var(--a-muted);font-weight:600;}
+.adm-cell-sub{display:block;font-size:.68rem;color:var(--a-muted);font-weight:600;margin-top:1px;}
+
+/* Badges */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+  font-size:.66rem;font-weight:800;white-space:nowrap;}
+.pill.male{background:rgba(29,111,165,.12);color:var(--a-info);}
+.pill.female{background:rgba(190,24,93,.12);color:#BE185D;}
+.pill.boarder{background:rgba(11,58,74,.10);color:var(--a-deep);}
+.pill.day{background:rgba(21,128,61,.12);color:var(--a-success);}
+.pill.cls{background:var(--a-page);color:var(--a-text);border:1px solid var(--a-border);}
+.fee-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+  font-size:.66rem;font-weight:800;white-space:nowrap;}
 .fee-pill .amt{font-weight:800;}
-.fee-paid{background:#dcfce7;color:#166534;} .fee-partial{background:#fef3c7;color:#92400e;}
-.fee-unpaid{background:#fee2e2;color:#991b1b;} .fee-none{background:#f1f5f9;color:#94a3b8;}
-.rank-chip{display:inline-flex;align-items:center;justify-content:center;min-width:24px;
-    padding:1px 6px;border-radius:7px;font-size:.66rem;font-weight:800;background:#eff6ff;color:#1d4ed8;}
-.rank-chip.top{background:#fef9c3;color:#854d0e;}
-.rank-sub{display:block;font-size:.6rem;color:#94a3b8;font-weight:600;margin-top:1px;}
-.muted{color:#94a3b8;}
-.adm-actions{display:flex;gap:4px;}
-.adm-act{padding:3px 9px;border-radius:6px;font-size:.68rem;font-weight:800;text-decoration:none;
-    line-height:1.5;border:none;cursor:pointer;transition:.12s;}
-.adm-act.view{background:#eff6ff;color:#1d4ed8;} .adm-act.view:hover{background:#dbeafe;}
-.adm-act.edit{background:#f0fdf4;color:#15803d;} .adm-act.edit:hover{background:#dcfce7;}
-.adm-act.del{background:#fef2f2;color:#b91c1c;} .adm-act.del:hover{background:#fee2e2;}
-/* ── Admissions surface: the Centre lives in this page as a tab ── */
-.adm-pipe{background:#fff;border:1px solid #e8edf7;border-radius:14px;padding:12px 14px;
-    margin-bottom:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);}
-.adm-pipe-head{display:flex;justify-content:space-between;align-items:center;gap:12px;
-    flex-wrap:wrap;margin-bottom:10px;}
-.adm-pipe-head h3{margin:0;font-size:.92rem;font-weight:800;color:#0f172a;
-    display:flex;align-items:center;gap:7px;}
-.adm-pipe-head p{margin:2px 0 0;font-size:.76rem;color:#64748b;}
-.adm-pipe-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:8px;}
-.adm-pipe-chips a{display:flex;align-items:center;justify-content:space-between;gap:8px;
-    padding:8px 11px;border-radius:9px;background:#f8fbff;border:1px solid #e8edf7;
-    text-decoration:none;color:#334155;font-size:.76rem;font-weight:700;transition:.12s;}
-.adm-pipe-chips a:hover{background:#eff6ff;border-color:#bfdbfe;transform:translateY(-1px);}
-.adm-pipe-chips b{font-size:.9rem;font-weight:800;color:#1d4ed8;}
-.adm-pipe-chips a.zero b{color:#94a3b8;}
-body.dark-mode .adm-pipe{background:#1e293b;border-color:#334155;}
-body.dark-mode .adm-pipe-head h3{color:#e2e8f0;}
-body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#cbd5e1;}
+.fee-paid{background:rgba(21,128,61,.12);color:var(--a-success);}
+.fee-partial{background:rgba(180,83,9,.13);color:var(--a-warning);}
+.fee-unpaid{background:rgba(185,28,28,.12);color:var(--a-danger);}
+.fee-none{background:var(--a-page);color:var(--a-muted);border:1px solid var(--a-border);}
+.rank-chip{display:inline-flex;align-items:center;justify-content:center;min-width:26px;
+  padding:2px 7px;border-radius:7px;font-size:.68rem;font-weight:800;
+  background:var(--a-tint);color:var(--a-brand);}
+.rank-chip.top{background:rgba(180,83,9,.14);color:var(--a-warning);}
+.rank-sub{display:block;font-size:.62rem;color:var(--a-muted);font-weight:600;margin-top:2px;}
+.muted{color:var(--a-muted);}
+.star{color:#B45309;font-size:.85rem;}
 
-/* ── RESPONSIVE SYSTEM ── */
-  /* Mobile-first: Android phone <768px, tablet 768-1365px, desktop >=1366px */
-  @media (max-width: 767px) {
-    /* Android phone ─ single column, stacked, touch-friendly */
-    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:8px;}
-    .adm-kpi{padding:8px 10px;}
-    .adm-kpi .ic{width:28px;height:28px;font-size:.9rem;}
-    .adm-kpi .num{font-size:1.05rem;}
-    .adm-kpi .lbl{font-size:.58rem;}
-    .adm-filters{flex-direction:column;align-items:stretch;gap:8px;}
-    .adm-filters select,.adm-filters input{max-width:100%;}
-    .adm-filters .adm-btn{width:100%;}
-    table.adm{min-width:760px;}
-    table.adm thead th{padding:6px 8px;font-size:.62rem;}
-    table.adm tbody td{padding:5px 8px;font-size:.75rem;}
-    .adm-actions{flex-direction:column;gap:3px;}
-    .adm-act{padding:3px 8px;font-size:.68rem;width:100%;text-align:center;}
-    .adm-wrap{padding:14px;}
-    .adm-head{margin-bottom:14px;}
-    .adm-head h2{font-size:1.2rem;}
-    .adm-headactions{display:flex;flex-wrap:wrap;gap:8px;}
-    .adm-btn{padding:9px 14px;font-size:.8rem;}
-    .adm-tablecard{padding:10px;}
-    .adm-tablehead{padding:12px 16px;flex-wrap:wrap;}
-    .adm-tablehead h3{font-size:.95rem;}
-    .adm-name{max-width:120px;}
-    .adm-sid{font-size:.68rem;}
-    .modal{max-width:94vw;}
-    .modal-content{padding:16px;}
-    .ef-grid{grid-template-columns:1fr;gap:12px;}
-    .ef-field label{font-size:.72rem;}
-    .ef-field input,.ef-field select,.ef-field textarea{padding:11px 12px;font-size:.88rem;}
-    .ef-photo img{width:56px;height:56px;}
-  }
-  @media (min-width: 768px) and (max-width: 1365px) {
-    /* Tablet (768-1365px) ─ 2-column grid, collapsible, touch-friendly */
-    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:10px;}
-    .adm-kpi .ic{width:30px;height:30px;font-size:.95rem;}
-    .adm-kpi .num{font-size:1.1rem;}
-    .adm-filters{flex-wrap:wrap;gap:8px;}
-    .adm-filters select,.adm-filters input{flex:1 1 45%;}
-    .adm-filters .adm-btn{flex:1 1 100%;}
-    table.adm{min-width:940px;}
-    table.adm thead th{padding:6px 9px;font-size:.63rem;}
-    table.adm tbody td{padding:5px 9px;font-size:.76rem;}
-    .adm-act{padding:3px 9px;font-size:.68rem;}
-    .adm-name{max-width:140px;}
-    .adm-sid{font-size:.64rem;}
-    .modal{max-width:92vw;}
-    .modal-content{padding:20px;}
-    .ef-grid{grid-template-columns:1fr 1fr;gap:14px;}
-    .ef-field label{font-size:.74rem;}
-    .ef-field input,.ef-field select,.ef-field textarea{padding:10px 12px;font-size:.88rem;}
-    .ef-photo img{width:64px;height:64px;}
-  }
-  @media (min-width: 1366px) {
-    /* Desktop (≥1366px) ─ full layout */
-    .adm-kpis{grid-template-columns:repeat(4,1fr);gap:10px;}
-    .adm-kpi .ic{width:32px;height:32px;font-size:1rem;}
-    .adm-kpi .num{font-size:1.15rem;}
-    .adm-filters{flex-wrap:wrap;gap:8px;}
-    .adm-filters select,.adm-filters input{flex:1 1 200px;}
-    .adm-filters .adm-btn{flex:1 1 150px;}
-    table.adm{min-width:980px;}
-    table.adm thead th{padding:7px 9px;font-size:.65rem;}
-    table.adm tbody td{padding:5px 9px;font-size:.78rem;}
-    .adm-act{padding:4px 10px;font-size:.7rem;}
-    .adm-name{max-width:150px;}
-    .adm-sid{font-size:.64rem;}
-    .modal{max-width:760px;}
-    .modal-content{padding:22px;}
-    .ef-grid{grid-template-columns:1fr 1fr;gap:14px;}
-    .ef-field label{font-size:.74rem;}
-    .ef-field input,.ef-field select,.ef-field textarea{padding:10px 12px;font-size:.88rem;}
-    .ef-photo img{width:64px;height:64px;}
-  }
+/* Row actions */
+.adm-actions{display:flex;gap:5px;justify-content:flex-end;}
+.adm-act{padding:4px 10px;border-radius:7px;font-size:.7rem;font-weight:800;
+  text-decoration:none;line-height:1.45;border:1px solid transparent;cursor:pointer;transition:.12s;}
+.adm-act.view{background:var(--a-brand);color:#fff;}
+.adm-act.view:hover{background:var(--a-brand-dark);}
+.adm-act.edit{background:var(--a-card);color:var(--a-text);border-color:var(--a-border);}
+.adm-act.edit:hover{border-color:var(--a-brand);color:var(--a-brand);}
+.adm-act.del{background:var(--a-card);color:var(--a-danger);border-color:rgba(185,28,28,.28);}
+.adm-act.del:hover{background:rgba(185,28,28,.1);}
+.adm-empty td{text-align:center;padding:38px 16px;color:var(--a-muted);font-size:.88rem;}
 
-  /* ── In-page modals (edit + delete) ── */
-.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(10,18,38,.5);
-    z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 14px;}
+/* Themed pagination (results/partials/pagination.html) */
+.adm-tablecard .pgn-wrap{background:var(--a-card);border-top:1px solid var(--a-border);padding:11px 14px;}
+.adm-tablecard .pgn-info{color:var(--a-muted);font-size:12px;}
+.adm-tablecard .pgn-info b{color:var(--a-text);}
+.adm-tablecard .pgn-btn{background:var(--a-card);border:1px solid var(--a-border);
+  color:var(--a-text);border-radius:7px;font-weight:700;}
+.adm-tablecard a.pgn-btn:hover{background:var(--a-tint);border-color:var(--a-brand);color:var(--a-brand);}
+.adm-tablecard .pgn-btn.pgn-current{background:var(--a-brand);border-color:var(--a-brand);color:#fff;}
+
+/* Dark mode: token-driven surfaces need only the tinted badge text lifted. */
+body.dark-mode .pill.male,body.dark-mode .adm-alert.info{color:#7CC4F0;}
+body.dark-mode .pill.female{color:#F9A8D4;}
+body.dark-mode .pill.boarder{background:rgba(230,242,244,.12);color:var(--a-text);}
+body.dark-mode .pill.day,body.dark-mode .fee-paid{color:#6EE7B7;}
+body.dark-mode .fee-partial,body.dark-mode .star{color:#FBBF24;}
+body.dark-mode .fee-unpaid{color:#FCA5A5;}
+body.dark-mode .adm-stat.t-deep{--wash:rgba(230,242,244,.05);}
+body.dark-mode .adm-menu-panel{box-shadow:0 20px 44px rgba(0,0,0,.55);}
+body.dark-mode .adm-alert{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3);}
+body.dark-mode .adm-alert.info{background:rgba(124,196,240,.12);border-color:rgba(124,196,240,.28);}
+body.dark-mode .adm-act.view{color:#052E2B;}
+
+/* ── Shared modals (profile / edit / delete) ─────────────────────────── */
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(7,26,33,.55);
+  z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 14px;}
 .modal-backdrop.open{display:flex;}
-.modal{background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.25);
-    width:100%;max-width:760px;animation:pop .18s ease;max-height:calc(100vh - 64px);
-    display:flex;flex-direction:column;}
+.modal{background:var(--a-card);border-radius:14px;box-shadow:0 24px 60px rgba(7,26,33,.35);
+  width:100%;max-width:760px;animation:pop .18s ease;max-height:calc(100vh - 64px);
+  display:flex;flex-direction:column;color:var(--a-text);}
 .modal > .modal-body{overflow-y:auto;}
 @keyframes pop{from{transform:translateY(14px);opacity:0;}to{transform:none;opacity:1;}}
 .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
-    padding:18px 22px;border-bottom:1px solid #eef2f7;}
-.modal-head h3{margin:0;font-size:1.02rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:9px;}
-.modal-close{background:#f1f5f9;border:none;border-radius:8px;width:32px;height:32px;
-    font-size:1rem;cursor:pointer;color:#475569;} .modal-close:hover{background:#e2e8f0;}
-.modal-body{padding:22px;}
-.modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 22px;
-    border-top:1px solid #eef2f7;background:#f8fafc;border-radius:0 0 16px 16px;}
-/* Edit form grid */
-.ef-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  padding:16px 20px;border-bottom:1px solid var(--a-border);}
+.modal-head h3{margin:0;font-size:1rem;font-weight:800;color:var(--a-text);
+  display:flex;align-items:center;gap:9px;}
+.modal-close{background:var(--a-page);border:none;border-radius:8px;width:32px;height:32px;
+  font-size:1rem;cursor:pointer;color:var(--a-muted);}
+.modal-close:hover{background:var(--a-tint);color:var(--a-text);}
+.modal-body{padding:20px;}
+.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:14px 20px;
+  border-top:1px solid var(--a-border);background:var(--a-page);border-radius:0 0 14px 14px;}
+.ef-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;}
 @media(max-width:640px){.ef-grid{grid-template-columns:1fr;}}
 .ef-field{display:flex;flex-direction:column;gap:5px;}
 .ef-field.full{grid-column:1/-1;}
-.ef-field label{font-size:.74rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.03em;}
-.ef-field input,.ef-field select,.ef-field textarea{width:100%;box-sizing:border-box;padding:10px 12px;
-    border:1px solid #cbd5e1;border-radius:9px;font:inherit;font-size:.88rem;background:#fff;color:#0f172a;}
-.ef-field input:focus,.ef-field select:focus{outline:none;border-color:#1d4ed8;
-    box-shadow:0 0 0 3px rgba(29,78,216,.12);}
-.ef-photo{display:flex;align-items:center;gap:14px;grid-column:1/-1;background:#f8fafc;
-    border:1px dashed #cbd5e1;border-radius:10px;padding:14px;}
-.ef-photo img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #e2e8f0;}
-.ef-photo .hint{font-size:.72rem;color:#64748b;margin-top:3px;}
-.ef-section{grid-column:1/-1;font-size:.72rem;font-weight:800;color:#94a3b8;
-    text-transform:uppercase;letter-spacing:.06em;margin-top:4px;border-bottom:1px solid #eef2f7;padding-bottom:5px;}
-.ef-err{color:#b91c1c;font-size:.72rem;}
-.btn-save{background:#1d4ed8;color:#fff;border:none;} .btn-save:hover{background:#1e40af;}
-.btn-cancel{background:#fff;color:#334155;border:1px solid #e2e8f0;} .btn-cancel:hover{border-color:#94a3b8;}
-.btn-del{background:#dc2626;color:#fff;border:none;} .btn-del:hover{background:#b91c1c;}
-/* View popup */
-.vp-hero{background:linear-gradient(135deg,#eff6ff,#f8fafc);padding:24px 22px 18px;
-    text-align:center;border-bottom:1px solid #eef2f7;}
-.vp-photo{width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid #fff;
-    box-shadow:0 4px 14px rgba(15,23,42,.15);margin:0 auto 10px;display:block;}
-.vp-photo.ph{background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:center;
-    font-size:1.8rem;}
-.vp-name{font-size:1.15rem;font-weight:800;color:#0f172a;}
-.vp-sub{font-size:.78rem;color:#64748b;margin-top:3px;}
-.vp-rows{padding:8px 0;}
+.ef-field label{font-size:.72rem;font-weight:800;color:var(--a-muted);
+  text-transform:uppercase;letter-spacing:.04em;}
+.ef-field input,.ef-field select,.ef-field textarea{width:100%;box-sizing:border-box;
+  padding:9px 11px;border:1px solid var(--a-border);border-radius:9px;font:inherit;
+  font-size:.86rem;background:var(--a-card);color:var(--a-text);}
+.ef-field input:focus,.ef-field select:focus{outline:none;border-color:var(--a-brand);
+  box-shadow:0 0 0 3px rgba(15,118,110,.14);}
+.ef-photo{display:flex;align-items:center;gap:14px;grid-column:1/-1;background:var(--a-page);
+  border:1px dashed var(--a-border);border-radius:10px;padding:13px;}
+.ef-photo img{width:60px;height:60px;border-radius:50%;object-fit:cover;
+  border:2px solid var(--a-border);}
+.ef-photo .hint{font-size:.72rem;color:var(--a-muted);margin-top:3px;}
+.ef-section{grid-column:1/-1;font-size:.7rem;font-weight:800;color:var(--a-muted);
+  text-transform:uppercase;letter-spacing:.07em;margin-top:4px;
+  border-bottom:1px solid var(--a-border);padding-bottom:5px;}
+.ef-err{color:var(--a-danger);font-size:.72rem;}
+.btn-save{background:var(--a-brand);color:#fff;}
+.btn-save:hover{background:var(--a-brand-dark);}
+.btn-cancel{background:var(--a-card);color:var(--a-text);border:1px solid var(--a-border);}
+.btn-cancel:hover{border-color:var(--a-muted);}
+.btn-del{background:var(--a-danger);color:#fff;}
+.btn-del:hover{filter:brightness(.92);}
+
+/* Profile popup */
+.vp-hero{background:linear-gradient(160deg,var(--a-tint),var(--a-card));padding:22px 20px 16px;
+  text-align:center;border-bottom:1px solid var(--a-border);}
+.vp-photo{width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid var(--a-card);
+  box-shadow:0 4px 14px rgba(7,26,33,.18);margin:0 auto 10px;display:block;}
+.vp-photo.ph{background:var(--a-brand);color:#fff;display:flex;align-items:center;
+  justify-content:center;font-size:1.8rem;}
+.vp-name{font-size:1.12rem;font-weight:800;color:var(--a-text);}
+.vp-sub{font-size:.76rem;color:var(--a-muted);margin-top:3px;}
+.vp-rows{padding:6px 0;}
 .vp-row{display:flex;justify-content:space-between;align-items:center;gap:14px;
-    padding:11px 22px;border-bottom:1px solid #f1f5f9;font-size:.86rem;}
+  padding:10px 20px;border-bottom:1px solid var(--a-border);font-size:.85rem;}
 .vp-row:last-child{border-bottom:none;}
-.vp-k{color:#475569;font-weight:700;display:flex;align-items:center;gap:8px;font-size:.8rem;}
-.vp-v{color:#0f172a;font-weight:700;text-align:right;}
+.vp-k{color:var(--a-muted);font-weight:700;display:flex;align-items:center;gap:8px;font-size:.78rem;}
+.vp-v{color:var(--a-text);font-weight:700;text-align:right;}
 .vp-v.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;}
-.vp-rank{display:inline-flex;align-items:center;gap:6px;background:#eff6ff;color:#1d4ed8;
-    padding:4px 12px;border-radius:999px;font-weight:800;font-size:.8rem;}
-.vp-rank.top{background:#fef9c3;color:#854d0e;}
-/* Login credentials block inside the view popup — first thing under the name */
-.vp-creds{background:#f0fdfa;border-bottom:1px solid #ccfbf1;padding:14px 20px 15px;}
+.vp-rank{display:inline-flex;align-items:center;gap:6px;background:var(--a-tint);color:var(--a-brand);
+  padding:4px 12px;border-radius:999px;font-weight:800;font-size:.8rem;}
+.vp-rank.top{background:rgba(180,83,9,.14);color:var(--a-warning);}
+.vp-creds{background:var(--a-page);border-bottom:1px solid var(--a-border);padding:13px 18px 14px;}
 .vp-creds-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
-    font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:#0f766e;}
+  font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:var(--a-brand);}
 .vp-state{font-size:.62rem;letter-spacing:.04em;padding:3px 8px;border-radius:999px;
-    background:#fff;color:#0f766e;border:1px solid #99f6e4;text-transform:none;}
-.vp-state.warn{background:#fffbeb;color:#92400e;border-color:#fde68a;}
-.vp-state.bad{background:#fef2f2;color:#b91c1c;border-color:#fecaca;}
-.vp-creds-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-top:9px;}
+  background:var(--a-card);color:var(--a-brand);border:1px solid var(--a-border);text-transform:none;}
+.vp-state.warn{background:rgba(180,83,9,.12);color:var(--a-warning);border-color:rgba(180,83,9,.3);}
+.vp-state.bad{background:rgba(185,28,28,.12);color:var(--a-danger);border-color:rgba(185,28,28,.3);}
+.vp-creds-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:9px;margin-top:9px;}
 @media(max-width:520px){.vp-creds-grid{grid-template-columns:1fr;}}
-.vp-cred{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:8px 11px;}
-.vp-cred-k{display:block;font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;
-    color:#64748b;font-weight:800;margin-bottom:3px;}
+.vp-cred{background:var(--a-card);border:1px solid var(--a-border);border-radius:9px;padding:8px 11px;}
+.vp-cred-k{display:block;font-size:.6rem;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--a-muted);font-weight:800;margin-bottom:3px;}
 .vp-cred-v{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-    font-size:.9rem;font-weight:800;color:#0f172a;word-break:break-all;}
-.vp-cred-v.pass{color:#0f766e;}
-.vp-cred-v.muted{color:#94a3b8;font-size:.82rem;}
-.vp-login-note{margin-top:9px;font-size:.74rem;color:#0f5f58;line-height:1.45;display:flex;
-    align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-.vp-copy{background:#0e6f66;color:#fff;border:none;border-radius:7px;padding:6px 11px;
-    font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;}
-.vp-copy:hover{background:#0b5b54;}
+  font-size:.88rem;font-weight:800;color:var(--a-text);word-break:break-all;}
+.vp-cred-v.pass{color:var(--a-brand);}
+.vp-cred-v.muted{color:var(--a-muted);font-size:.8rem;}
+.vp-login-note{margin-top:9px;font-size:.73rem;color:var(--a-muted);line-height:1.45;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.vp-copy{background:var(--a-brand);color:#fff;border:none;border-radius:7px;padding:6px 11px;
+  font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;}
+.vp-copy:hover{background:var(--a-brand-dark);}
+
 /* Delete confirm */
-.del-box{text-align:center;padding:10px 4px 0;}
-.del-icon{width:64px;height:64px;border-radius:50%;background:#fef2f2;display:flex;
-    align-items:center;justify-content:center;font-size:1.7rem;margin:0 auto 14px;}
-.del-box h4{margin:0 0 6px;font-size:1.05rem;color:#0f172a;}
-.del-box p{margin:0;color:#64748b;font-size:.86rem;}
-.del-target{display:flex;align-items:center;gap:12px;background:#f8fafc;border:1px solid #e2e8f0;
-    border-radius:12px;padding:12px 16px;margin:16px 0;text-align:left;}
-.del-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;
-    padding:10px 14px;font-size:.78rem;text-align:left;}
+.del-box{text-align:center;padding:8px 2px 0;}
+.del-icon{width:60px;height:60px;border-radius:50%;background:rgba(185,28,28,.1);display:flex;
+  align-items:center;justify-content:center;font-size:1.6rem;margin:0 auto 13px;}
+.del-box h4{margin:0 0 6px;font-size:1.02rem;color:var(--a-text);}
+.del-box p{margin:0;color:var(--a-muted);font-size:.85rem;}
+.del-target{display:flex;align-items:center;gap:12px;background:var(--a-page);
+  border:1px solid var(--a-border);border-radius:11px;padding:11px 15px;margin:15px 0;text-align:left;}
+.del-warn{background:rgba(180,83,9,.1);border:1px solid rgba(180,83,9,.28);color:var(--a-warning);
+  border-radius:10px;padding:10px 13px;font-size:.77rem;text-align:left;}
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+@media (max-width:767px){
+  .adm-wrap{padding:14px;}
+  .adm-head h1{font-size:1.3rem;}
+  .adm-head p{font-size:.8rem;}
+  .adm-headactions{width:100%;}
+  .adm-headactions .adm-btn,.adm-headactions .adm-menu{flex:1 1 auto;}
+  .adm-menu>summary{justify-content:center;width:100%;}
+  .adm-menu-panel{left:0;right:auto;min-width:100%;}
+  .adm-stat .v{font-size:1.15rem;}
+  .adm-pipe{align-items:stretch;}
+  .adm-pipe-chips a{flex:1 1 45%;justify-content:space-between;}
+  .adm-pipe .adm-btn{width:100%;justify-content:center;}
+  .adm-search{flex:1 1 100%;}
+  .adm-filters select{flex:1 1 45%;}
+  .adm-filters .adm-btn{flex:1 1 100%;justify-content:center;}
+  table.adm{min-width:900px;}
+  .adm-actions{flex-direction:column;gap:4px;}
+  .adm-act{width:100%;text-align:center;}
+}
+@media (min-width:768px) and (max-width:1365px){
+  .adm-wrap{padding:16px 18px 26px;}
+  .adm-search{flex:1 1 220px;}
+  .adm-filters select{flex:1 1 130px;}
+  table.adm{min-width:980px;}
+}
 </style>
 
 <div class="adm-wrap">
 
-    <!-- HEADER -->
-    <div class="adm-head">
+    <!-- ═════════ HEADER ═════════ -->
+    <header class="adm-head">
         <div>
-            <h2>👩‍🎓 Admissions</h2>
-            <p>Student register and the Admissions Centre — one surface, two tabs.</p>
+            <h1>Admissions</h1>
+            <p>Student register and the Admissions Centre — one page with two tabs.</p>
         </div>
         <div class="adm-headactions">
-            <a href="{% url 'student_id_format' %}" class="adm-btn ghost" title="Choose how admission numbers are built">🆔 ID Number Format</a>
-            <a href="{% url 'id_cards' 'student' %}" class="adm-btn ghost">🪪 ID Card Generation</a>
-            <a href="{% url 'download_students_pdf' %}" class="adm-btn ghost">⬇ Download PDF</a>
+            <details class="adm-menu">
+                <summary class="adm-btn ghost" title="ID number format and ID cards">🆔 ID tools <span aria-hidden="true">▾</span></summary>
+                <div class="adm-menu-panel">
+                    <a href="{% url 'student_id_format' %}">🆔 ID Number Format</a>
+                    <a href="{% url 'id_cards' 'student' %}">🪪 ID Card Generation</a>
+                </div>
+            </details>
+            <details class="adm-menu">
+                <summary class="adm-btn ghost" title="Download the student register">⬇ Export <span aria-hidden="true">▾</span></summary>
+                <div class="adm-menu-panel">
+                    <a href="{% url 'download_students_pdf' %}">📄 Download PDF</a>
+                </div>
+            </details>
             <a href="{% url 'add_student' %}" class="adm-btn primary">➕ Add Student</a>
         </div>
-    </div>
+    </header>
 
     {% include "results/_admissions_surface_tabs.html" %}
 
-    <!-- LIVE LINK TO THE ADMISSIONS CENTRE (same page, second tab) -->
+    <!-- ═════════ METRICS ═════════ -->
+    <section class="adm-stats" aria-label="Registration summary">
+        <div class="adm-stat t-brand">
+            <div class="v">{{ all_students }}</div>
+            <div class="k">Total students</div>
+        </div>
+        <div class="adm-stat t-blue">
+            <div class="v">{{ male_count }}</div>
+            <div class="k">Boys</div>
+        </div>
+        <div class="adm-stat t-pink">
+            <div class="v">{{ female_count }}</div>
+            <div class="k">Girls</div>
+        </div>
+        <div class="adm-stat t-deep">
+            <div class="v">{{ boarder_count }}</div>
+            <div class="k">Boarders</div>
+        </div>
+        <div class="adm-stat t-green">
+            <div class="v">{{ day_count }}</div>
+            <div class="k">Day scholars</div>
+        </div>
+        <div class="adm-stat t-amber">
+            <div class="v sm">KES {{ outstanding_total|floatformat:0 }}</div>
+            <div class="k">Outstanding fees</div>
+        </div>
+    </section>
+
+    <!-- ═════════ DATA-QUALITY CHIPS ═════════ -->
+    {% if warnings.no_class or warnings.bad_dob or warnings.no_photo %}
+    <section class="adm-alerts" aria-label="Records that need attention">
+        {% if warnings.no_class %}
+        <a class="adm-alert" href="?issue=noclass">
+            ⚠️ {{ warnings.no_class }} learner{{ warnings.no_class|pluralize }} has no class or stream
+            <span class="cta">Fix</span>
+        </a>
+        {% endif %}
+        {% if warnings.bad_dob %}
+        <a class="adm-alert" href="?issue=dob">
+            🎂 {{ warnings.bad_dob }} learner{{ warnings.bad_dob|pluralize }} ha{{ warnings.bad_dob|pluralize:"s,ve" }} a date of birth that looks wrong
+            <span class="cta">Review</span>
+        </a>
+        {% endif %}
+        {% if warnings.no_photo %}
+        <a class="adm-alert info" href="?issue=photo">
+            📷 {{ warnings.no_photo }} learner{{ warnings.no_photo|pluralize }} ha{{ warnings.no_photo|pluralize:"s,ve" }} no photo on file
+            <span class="cta">Fix</span>
+        </a>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- ═════════ ADMISSIONS CENTRE PIPELINE (same page, second tab) ═════════ -->
     {% if adm_surface %}
     <section class="adm-pipe" aria-label="Admissions Centre pipeline">
-        <div class="adm-pipe-head">
-            <div>
-                <h3>📋 Admissions Centre pipeline</h3>
-                <p>{{ adm_surface.applications }} live application{{ adm_surface.applications|pluralize }}
-                   · {{ adm_surface.awaiting_review }} awaiting review
-                   · {{ adm_surface.ready_to_enrol }} ready to enrol</p>
-            </div>
-            <a href="{% url 'module_admissions:overview' %}" class="adm-btn primary">Open Admissions Centre →</a>
-        </div>
+        <span class="adm-pipe-title">📋 Admissions Centre pipeline</span>
         <div class="adm-pipe-chips">
             <a href="{% url 'module_admissions:applications' %}" class="{% if not adm_surface.applications %}zero{% endif %}">📝 Applications <b>{{ adm_surface.applications }}</b></a>
             <a href="{% url 'module_admissions:review' %}" class="{% if not adm_surface.awaiting_review %}zero{% endif %}">🧐 Review <b>{{ adm_surface.awaiting_review }}</b></a>
@@ -303,67 +415,51 @@ body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#
             <a href="{% url 'module_admissions:offers' %}" class="{% if not adm_surface.offers_issued %}zero{% endif %}">✉️ Offers <b>{{ adm_surface.offers_issued }}</b></a>
             <a href="{% url 'module_admissions:enrolment' %}" class="{% if not adm_surface.ready_to_enrol %}zero{% endif %}">🏫 Enrolment <b>{{ adm_surface.ready_to_enrol }}</b></a>
         </div>
+        <a href="{% url 'module_admissions:overview' %}" class="adm-btn primary">Open Admissions Centre →</a>
     </section>
     {% endif %}
 
-    <!-- FILTERS -->
-    <form method="get" class="adm-filters">
-        <select name="class">
+    <!-- ═════════ FILTERS ═════════ -->
+    <form method="get" class="adm-filters" role="search">
+        <div class="adm-search">
+            <span aria-hidden="true">🔍</span>
+            <input type="search" name="q" value="{{ q }}" aria-label="Search students"
+                   placeholder="Search name, ID, parent or phone">
+        </div>
+        <select name="class" aria-label="Class">
             <option value="">All classes</option>
             {% for c in classes %}<option value="{{ c.id }}" {% if class_f == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
         </select>
-        <select name="stream">
+        <select name="stream" aria-label="Stream">
             <option value="">All streams</option>
             {% for st in streams %}<option value="{{ st.id }}" {% if stream_f == st.id|stringformat:"s" %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
         </select>
-        <select name="fee">
+        <select name="fee" aria-label="Fee status">
             <option value="">Any fee status</option>
             <option value="paid" {% if fee_f == 'paid' %}selected{% endif %}>Cleared</option>
             <option value="partial" {% if fee_f == 'partial' %}selected{% endif %}>Partial</option>
             <option value="unpaid" {% if fee_f == 'unpaid' %}selected{% endif %}>Unpaid</option>
         </select>
+        <select name="type" aria-label="Student type">
+            <option value="">Boarder or day</option>
+            <option value="boarder" {% if type_f == 'boarder' %}selected{% endif %}>Boarders</option>
+            <option value="day" {% if type_f == 'day' %}selected{% endif %}>Day scholars</option>
+        </select>
         {% if selected_gender %}<input type="hidden" name="gender" value="{{ selected_gender }}">{% endif %}
+        {% if issue_f %}<input type="hidden" name="issue" value="{{ issue_f }}">{% endif %}
         <button type="submit" class="adm-btn primary">Apply</button>
-        {% if class_f or stream_f or fee_f %}<a href="{% url 'student_list' %}{% if selected_gender %}?gender={{ selected_gender }}{% endif %}" class="adm-btn ghost">Clear</a>{% endif %}
+        {% if has_filters %}
+        <a href="{% url 'student_list' %}" class="adm-btn ghost">Clear</a>
+        {% endif %}
     </form>
 
-    <!-- KPI CARDS -->
-    <div class="adm-kpis">
-        <div class="adm-kpi">
-            <div class="ic blue">👨‍🎓</div>
-            <div>
-                <div class="num">{{ total_students }}</div>
-                <div class="lbl">Total Students</div>
-            </div>
-        </div>
-        <div class="adm-kpi">
-            <div class="ic blue">👦</div>
-            <div>
-                <div class="num">{{ male_count }}</div>
-                <div class="lbl">Boys</div>
-            </div>
-        </div>
-        <div class="adm-kpi">
-            <div class="ic pink">👧</div>
-            <div>
-                <div class="num">{{ female_count }}</div>
-                <div class="lbl">Girls</div>
-            </div>
-        </div>
-        <div class="adm-kpi">
-            <div class="ic amber">💰</div>
-            <div>
-                <div class="num" style="font-size:1.05rem;">KES {{ outstanding_total|floatformat:0 }}</div>
-                <div class="lbl">Outstanding Fees</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- TABLE -->
+    <!-- ═════════ REGISTER ═════════ -->
     <div class="adm-tablecard">
         <div class="adm-tablehead">
-            <h3>Student Register</h3>
-            <span class="count">{{ total_students }} record{{ total_students|pluralize }}{% if class_f or stream_f or fee_f or selected_gender %} · filtered{% endif %}</span>
+            <h2>Student register</h2>
+            <span class="count">
+                {{ total_students }} record{{ total_students|pluralize }}{% if has_filters %} · filtered{% endif %}
+            </span>
         </div>
         <div class="adm-scroll">
         <table class="adm">
@@ -373,21 +469,19 @@ body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#
                     <th>Student</th>
                     <th>Gender</th>
                     <th>Type</th>
-                    <th>Class</th>
-                    <th>Stream</th>
-                    <th>Fees Balance</th>
+                    <th>Class · Stream</th>
+                    <th>Fees balance</th>
                     <th>Rank <span style="font-weight:600;text-transform:none;">(latest exam)</span></th>
                     <th>DOB</th>
-                    <th>Parent</th>
-                    <th>Phone</th>
+                    <th>Parent · Phone</th>
                     <th>⭐</th>
-                    <th>Actions</th>
+                    <th style="text-align:right;">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for student in students %}
                 <tr id="row-{{ student.id }}">
-                    <td class="muted">{{ forloop.counter }}</td>
+                    <td class="adm-idx">{{ forloop.counter }}</td>
                     <td>
                         <div class="adm-who">
                             {% if student.photo %}
@@ -402,16 +496,20 @@ body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#
                         </div>
                     </td>
                     <td>
-                        {% if student.gender == "Male" %}<span class="pill male">👦 Male</span>
-                        {% elif student.gender == "Female" %}<span class="pill female">👧 Female</span>
+                        {% if student.gender == "Male" %}<span class="pill male">Male</span>
+                        {% elif student.gender == "Female" %}<span class="pill female">Female</span>
                         {% else %}<span class="muted">—</span>{% endif %}
                     </td>
                     <td>
-                        {% if student.student_type_label == "Boarder" %}<span class="pill boarder">🏠 Boarder</span>
-                        {% else %}<span class="pill day">☀️ Dayscholar</span>{% endif %}
+                        {% if student.student_type_label == "Boarder" %}<span class="pill boarder">Boarder</span>
+                        {% else %}<span class="pill day">Day scholar</span>{% endif %}
                     </td>
-                    <td>{% if student.student_class %}<span class="pill cls">{{ student.student_class.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-                    <td>{% if student.student_class and student.student_class.stream %}{{ student.student_class.stream.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td>
+                        {% if student.student_class %}
+                            <span class="pill cls">{{ student.student_class.name }}</span>
+                            {% if student.student_class.stream %}<span class="adm-cell-sub">{{ student.student_class.stream.name }}</span>{% endif %}
+                        {% else %}<span class="muted">No class</span>{% endif %}
+                    </td>
                     <td>
                         {% with fb=fee_balances|get_item:student.id %}
                         {% if fb %}
@@ -421,6 +519,8 @@ body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#
                                 <span class="fee-pill fee-partial"><span class="amt">{{ fb.balance_display }}</span> due</span>
                             {% elif fb.status == "unpaid" %}
                                 <span class="fee-pill fee-unpaid"><span class="amt">{{ fb.balance_display }}</span> due</span>
+                            {% else %}
+                                <span class="fee-pill fee-none">No fees set</span>
                             {% endif %}
                             {% if fb.in_credit %}<span class="rank-sub">in credit</span>{% endif %}
                         {% else %}
@@ -440,10 +540,12 @@ body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#
                         {% endif %}
                         {% endwith %}
                     </td>
-                    <td>{{ student.date_of_birth|date:"M d, Y" }}</td>
-                    <td>{{ student.parent_name|default:"—" }}</td>
-                    <td>{{ student.parent_phone|default:"—" }}</td>
-                    <td>{{ student.prefect_of_class|yesno:"⭐,—" }}</td>
+                    <td>{{ student.date_of_birth|date:"M d, Y"|default:"—" }}</td>
+                    <td>
+                        {{ student.parent_name|default:"—" }}
+                        {% if student.parent_phone %}<span class="adm-cell-sub">{{ student.parent_phone }}</span>{% endif %}
+                    </td>
+                    <td>{% if student.prefect_of_class %}<span class="star" title="Prefect of class">★</span>{% else %}<span class="muted">—</span>{% endif %}</td>
                     <td>
                         <div class="adm-actions">
                             <button type="button" class="adm-act view js-view"
@@ -456,9 +558,9 @@ body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="13" style="text-align:center;padding:34px;color:#94a3b8;font-size:.9rem;">
-                        No students found{% if class_f or stream_f or fee_f or selected_gender %} with these filters{% endif %}.
+                <tr class="adm-empty">
+                    <td colspan="11">
+                        No students found{% if has_filters %} with these filters{% endif %}.
                     </td>
                 </tr>
                 {% endfor %}

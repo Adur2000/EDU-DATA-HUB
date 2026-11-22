@@ -3,27 +3,32 @@
   Included by results/student_list.html (tab "register") and by
   admissions/base_admissions.html (tab "centre"). The counts come from
   modules.admissions.context.admissions_surface, so both tabs always show
-  the same live numbers.
+  the same live numbers. Styled as underlined tabs on the school-admin
+  palette (school_theme.css --sa-* tokens).
 {% endcomment %}
 <style>
-  .adm-surface{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;
-    padding:6px;border-radius:12px;background:var(--sa-card,#fff);
-    border:1px solid var(--sa-border,#e2e8f0);box-shadow:0 2px 10px #0f172a0d}
-  .adm-surface a{display:flex;align-items:center;gap:9px;flex:1 1 240px;
-    min-width:0;text-decoration:none;padding:9px 13px;border-radius:9px;
-    border:1px solid transparent;color:var(--sa-text,#0f172a);transition:.12s}
-  .adm-surface a:hover{background:var(--sa-tint,#f1f5f9)}
-  .adm-surface a.active{background:var(--sa-brand,#0f766e);color:#fff;
-    border-color:var(--sa-brand,#0f766e);box-shadow:0 8px 18px -14px rgba(15,118,110,.9)}
-  .adm-surface .t-ic{font-size:1.1rem;line-height:1;flex:none}
-  .adm-surface .t-txt{min-width:0}
-  .adm-surface strong{display:block;font-size:.84rem;font-weight:800;line-height:1.2}
-  .adm-surface em{display:block;font-style:normal;font-size:.71rem;font-weight:600;
-    color:var(--sa-muted,#64748b);line-height:1.3;margin-top:1px}
-  .adm-surface a.active em{color:rgba(255,255,255,.82)}
-  .adm-surface .t-badge{flex:none;border-radius:999px;padding:2px 8px;font-size:.68rem;
-    font-weight:800;background:#fef3c7;color:#92400e}
-  .adm-surface a.active .t-badge{background:rgba(255,255,255,.22);color:#fff}
+  .adm-surface{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 14px;
+    padding:0;border-bottom:1px solid var(--sa-border,#DCE7EA);}
+  .adm-surface a{display:inline-flex;align-items:center;gap:9px;min-width:0;
+    text-decoration:none;padding:8px 2px 11px;border-bottom:2px solid transparent;
+    margin-bottom:-1px;color:var(--sa-muted,#5B7480);transition:color .12s,border-color .12s;}
+  .adm-surface a:hover{color:var(--sa-brand,#0F766E);}
+  .adm-surface a.active{color:var(--sa-brand,#0F766E);
+    border-bottom-color:var(--sa-brand,#0F766E);}
+  .adm-surface .t-ic{font-size:1rem;line-height:1;flex:none;opacity:.9}
+  .adm-surface .t-txt{min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .adm-surface strong{display:inline-block;font-size:.84rem;font-weight:800;line-height:1.2}
+  .adm-surface em{display:inline-block;font-style:normal;font-size:.73rem;font-weight:600;
+    color:var(--sa-muted,#5B7480);line-height:1.3}
+  .adm-surface a.active em{color:var(--sa-brand,#0F766E);opacity:.85}
+  .adm-surface .t-badge{flex:none;border-radius:999px;padding:1px 8px;font-size:.66rem;
+    font-weight:800;background:var(--sa-tint,#E1F4F1);color:var(--sa-brand,#0F766E);
+    border:1px solid var(--sa-border,#DCE7EA);}
+  @media(max-width:600px){
+    .adm-surface{gap:16px;}
+    .adm-surface a{padding-bottom:9px;}
+    .adm-surface .t-txt{flex-direction:column;gap:1px;}
+  }
 </style>
 <nav class="adm-surface" aria-label="Admissions sections">
   <a href="{% url 'student_list' %}"

@@ -1365,14 +1365,52 @@ def student_list(request):
     if gender:
         students = students.filter(gender=gender)
 
-    # Optional dashboard-extension filters: class, stream, fee status.
+    # Optional dashboard-extension filters: search, class, stream, fee
+    # status, student type and data-quality issue.
+    from datetime import date as _date
+    from datetime import timedelta as _timedelta
+
+    from django.db.models import Q as _Q
+
+    q = (request.GET.get("q") or "").strip()
     class_f = request.GET.get("class") or ""
     stream_f = request.GET.get("stream") or ""
     fee_f = request.GET.get("fee") or ""  # paid | partial | unpaid
+    type_f = request.GET.get("type") or ""  # boarder | day
+    issue_f = request.GET.get("issue") or ""  # noclass | dob | photo
+
+    # Reused for both the register filter and the data-quality chips.
+    no_class_q = _Q(student_class__isnull=True) | _Q(student_class__stream__isnull=True)
+    _today = _date.today()
+    bad_dob_q = (
+        _Q(date_of_birth__isnull=True)
+        | _Q(date_of_birth__gt=_today)
+        | _Q(date_of_birth__lt=_today - _timedelta(days=365 * 30))
+    )
+    no_photo_q = _Q(photo="") | _Q(photo__isnull=True)
+
     if class_f:
         students = students.filter(student_class_id=class_f)
     if stream_f:
         students = students.filter(student_class__stream_id=stream_f)
+    if q:
+        students = students.filter(
+            _Q(name__icontains=q)
+            | _Q(student_id__icontains=q)
+            | _Q(parent_name__icontains=q)
+            | _Q(parent_phone__icontains=q)
+        )
+    if type_f == "boarder":
+        students = students.filter(
+            student_type__in=["Boarding", "Weekly Boarding"])
+    elif type_f == "day":
+        students = students.filter(student_type="Day Scholar")
+    if issue_f == "noclass":
+        students = students.filter(no_class_q)
+    elif issue_f == "dob":
+        students = students.filter(bad_dob_q)
+    elif issue_f == "photo":
+        students = students.filter(no_photo_q)
 
     students = students.select_related(
         "student_class", "student_class__stream", "user"
@@ -1388,6 +1426,19 @@ def student_list(request):
         school=request.user.school,
         gender="Female"
     ).count()
+
+    # School-wide headline numbers and data-quality counts for the header
+    # metric cards and the "needs attention" chips (never filtered).
+    school_students = Student.objects.filter(school=request.user.school)
+    all_students = school_students.count()
+    boarder_count = school_students.filter(
+        student_type__in=["Boarding", "Weekly Boarding"]).count()
+    day_count = school_students.filter(student_type="Day Scholar").count()
+    warnings = {
+        "no_class": school_students.filter(no_class_q).count(),
+        "bad_dob": school_students.filter(bad_dob_q).count(),
+        "no_photo": school_students.filter(no_photo_q).count(),
+    }
 
     # ---- Pagination: 50 records per page (FIX 1.2) ----
     from django.core.paginator import Paginator
@@ -1445,8 +1496,11 @@ def student_list(request):
             "detail_url": reverse("student_detail", args=[_s.id]),
         })
 
+    # Outstanding fees is a school-wide headline, so it never changes when the
+    # register is filtered. Same billing engine, three aggregate queries.
+    _all_fee = _fee_balance_rows(list(school_students.only("id")))
     outstanding_total = sum(
-        (float((fb["balance"] or 0)) for fb in fee_balances.values()
+        (float((fb["balance"] or 0)) for fb in _all_fee.values()
          if (fb["balance"] or 0) > 0), 0.0,
     )
 
@@ -1479,8 +1533,12 @@ def student_list(request):
             "students": page_students,
             "edit_form": edit_form,
             "total_students": paginator_count,
+            "all_students": all_students,
             "male_count": male_count,
             "female_count": female_count,
+            "boarder_count": boarder_count,
+            "day_count": day_count,
+            "warnings": warnings,
             "selected_gender": gender,
             "fee_status": fee_status,
             "fee_balances": fee_balances,
@@ -1492,6 +1550,12 @@ def student_list(request):
             "class_f": class_f,
             "stream_f": stream_f,
             "fee_f": fee_f,
+            "type_f": type_f,
+            "issue_f": issue_f,
+            "q": q,
+            "has_filters": bool(
+                q or class_f or stream_f or fee_f or type_f or issue_f or gender
+            ),
         }
     )
 @login_required
