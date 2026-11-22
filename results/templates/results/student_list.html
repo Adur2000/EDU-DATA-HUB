@@ -81,6 +81,25 @@
 .adm-alert.info{background:rgba(29,111,165,.09);border-color:rgba(29,111,165,.22);color:var(--a-info);}
 .adm-alert.info:hover{background:rgba(29,111,165,.15);}
 
+/* ── Register lifecycle strip (actions taken in the Centre) ──────────── */
+.adm-life{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 12px;}
+.adm-life .lbl{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--a-muted);margin-right:2px;}
+.adm-life a{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+  font-size:.72rem;font-weight:700;text-decoration:none;color:var(--a-muted);
+  background:var(--a-card);border:1px solid var(--a-border);transition:.12s;}
+.adm-life a b{font-weight:800;color:var(--a-text);}
+.adm-life a:hover{border-color:var(--a-brand);color:var(--a-brand);}
+.adm-life a.on{background:var(--a-brand);border-color:var(--a-brand);color:#fff;}
+.adm-life a.on b{color:#fff;}
+.adm-life a.on:hover{background:var(--a-brand-dark);color:#fff;}
+.st-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+  font-size:.66rem;font-weight:800;white-space:nowrap;}
+.st-active{background:rgba(21,128,61,.12);color:var(--a-success);}
+.st-graduated{background:rgba(29,111,165,.12);color:var(--a-info);}
+.st-transferred{background:rgba(180,83,9,.13);color:var(--a-warning);}
+.st-withdrawn{background:rgba(185,28,28,.12);color:var(--a-danger);}
+
 /* ── Admissions Centre pipeline (one line) ───────────────────────────── */
 .adm-pipe{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   background:var(--a-card);border:1px solid var(--a-border);border-radius:12px;
@@ -191,6 +210,10 @@ body.dark-mode .pill.boarder{background:rgba(230,242,244,.12);color:var(--a-text
 body.dark-mode .pill.day,body.dark-mode .fee-paid{color:#6EE7B7;}
 body.dark-mode .fee-partial,body.dark-mode .star{color:#FBBF24;}
 body.dark-mode .fee-unpaid{color:#FCA5A5;}
+body.dark-mode .st-active{color:#6EE7B7;}
+body.dark-mode .st-graduated{color:#7CC4F0;}
+body.dark-mode .st-transferred{color:#FBBF24;}
+body.dark-mode .st-withdrawn{color:#FCA5A5;}
 body.dark-mode .adm-stat.t-deep{--wash:rgba(230,242,244,.05);}
 body.dark-mode .adm-menu-panel{box-shadow:0 20px 44px rgba(0,0,0,.55);}
 body.dark-mode .adm-alert{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3);}
@@ -345,6 +368,8 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                     <a href="{% url 'download_students_pdf' %}">📄 Download PDF</a>
                 </div>
             </details>
+            <a href="{% url 'module_admissions:application_new' %}" class="adm-btn ghost"
+               title="Record a new application or enquiry in the Admissions Centre">📝 New application</a>
             <a href="{% url 'add_student' %}" class="adm-btn primary">➕ Add Student</a>
         </div>
     </header>
@@ -377,6 +402,26 @@ body.dark-mode .adm-act.view{color:#052E2B;}
             <div class="v sm">KES {{ outstanding_total|floatformat:0 }}</div>
             <div class="k">Outstanding fees</div>
         </div>
+    </section>
+
+    <!-- ═════════ REGISTER LIFECYCLE (written by the Admissions Centre) ═════════ -->
+    <section class="adm-life" aria-label="Learner status in the register">
+        <span class="lbl">Register status</span>
+        <a href="?state=active" class="{% if state_f == 'active' %}on{% endif %}">
+            Active <b>{{ state_counts.active }}</b>
+        </a>
+        <a href="?state=graduated" class="{% if state_f == 'graduated' %}on{% endif %}">
+            🎓 Graduated <b>{{ state_counts.graduated }}</b>
+        </a>
+        <a href="?state=transferred" class="{% if state_f == 'transferred' %}on{% endif %}">
+            🚚 Transferred <b>{{ state_counts.transferred }}</b>
+        </a>
+        <a href="?state=withdrawn" class="{% if state_f == 'withdrawn' %}on{% endif %}">
+            🚪 Left / withdrawn <b>{{ state_counts.withdrawn }}</b>
+        </a>
+        {% if state_f %}
+        <a href="{% url 'student_list' %}">✕ Clear status</a>
+        {% endif %}
     </section>
 
     <!-- ═════════ DATA-QUALITY CHIPS ═════════ -->
@@ -445,6 +490,13 @@ body.dark-mode .adm-act.view{color:#052E2B;}
             <option value="boarder" {% if type_f == 'boarder' %}selected{% endif %}>Boarders</option>
             <option value="day" {% if type_f == 'day' %}selected{% endif %}>Day scholars</option>
         </select>
+        <select name="state" aria-label="Learner status">
+            <option value="">Any status</option>
+            <option value="active" {% if state_f == 'active' %}selected{% endif %}>Active</option>
+            <option value="graduated" {% if state_f == 'graduated' %}selected{% endif %}>Graduated</option>
+            <option value="transferred" {% if state_f == 'transferred' %}selected{% endif %}>Transferred</option>
+            <option value="withdrawn" {% if state_f == 'withdrawn' %}selected{% endif %}>Left / withdrawn</option>
+        </select>
         {% if selected_gender %}<input type="hidden" name="gender" value="{{ selected_gender }}">{% endif %}
         {% if issue_f %}<input type="hidden" name="issue" value="{{ issue_f }}">{% endif %}
         <button type="submit" class="adm-btn primary">Apply</button>
@@ -469,6 +521,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                     <th>Student</th>
                     <th>Gender</th>
                     <th>Type</th>
+                    <th>Status</th>
                     <th>Class · Stream</th>
                     <th>Fees balance</th>
                     <th>Rank <span style="font-weight:600;text-transform:none;">(latest exam)</span></th>
@@ -503,6 +556,17 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                     <td>
                         {% if student.student_type_label == "Boarder" %}<span class="pill boarder">Boarder</span>
                         {% else %}<span class="pill day">Day scholar</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if student.enrolment_state == 'graduated' %}
+                            <span class="st-badge st-graduated" title="{{ student.enrolment_state_note }}">🎓 Graduated</span>
+                        {% elif student.enrolment_state == 'transferred' %}
+                            <span class="st-badge st-transferred" title="{{ student.enrolment_state_note }}">🚚 Transferred</span>
+                        {% elif student.enrolment_state == 'withdrawn' %}
+                            <span class="st-badge st-withdrawn" title="{{ student.enrolment_state_note }}">🚪 Withdrawn</span>
+                        {% else %}
+                            <span class="st-badge st-active" title="{{ student.enrolment_state_note }}">Active</span>
+                        {% endif %}
                     </td>
                     <td>
                         {% if student.student_class %}
@@ -559,7 +623,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                 </tr>
                 {% empty %}
                 <tr class="adm-empty">
-                    <td colspan="11">
+                    <td colspan="12">
                         No students found{% if has_filters %} with these filters{% endif %}.
                     </td>
                 </tr>

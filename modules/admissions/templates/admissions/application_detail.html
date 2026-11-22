@@ -278,7 +278,19 @@
         <p style="font-size:.82rem;margin:0 0 8px">Enrolled as
           <a href="{% url 'student_detail' application.student.pk %}"><strong>{{ application.student.student_id }}</strong></a>
           {% if application.student.user %}· student portal ready{% endif %}</p>
-        <a class="adm-btn ghost" href="{% url 'student_detail' application.student.pk %}">Open student record</a>
+        <p style="font-size:.78rem;margin:0 0 8px">Register status:
+          <strong>{{ application.student.get_enrolment_state_display }}</strong>
+          {% if application.student.enrolment_state_changed_at %}
+            · since {{ application.student.enrolment_state_changed_at|date:"M d, Y" }}
+          {% endif %}
+          {% if application.student.enrolment_state_note %}
+            <span class="adm-muted">— {{ application.student.enrolment_state_note }}</span>
+          {% endif %}
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="adm-btn ghost" href="{% url 'student_detail' application.student.pk %}">Open student record</a>
+          <a class="adm-btn ghost" href="{% url 'student_list' %}?q={{ application.student.student_id|urlencode }}">Show in register</a>
+        </div>
       {% else %}
         {% if blockers %}
           <ul style="font-size:.78rem;margin:0 0 10px;padding-left:18px;color:var(--sa-warning)">

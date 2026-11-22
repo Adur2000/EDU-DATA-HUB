@@ -565,6 +565,11 @@ def _handle_application_action(request, application):
             application.academic_year = get_object_or_404(
                 AcademicYear, pk=int(year_id), school=application.school)
         application.save()
+        if application.student_id:
+            services.set_student_state(
+                application.student, "active", actor=request.user,
+                note=note or "Re-enrolled through admissions.",
+                application=application)
         services.record_event(application, "reenrolled", actor=request.user, note=note)
         messages.success(request, "Re-enrolment recorded for the selected year.")
         return
@@ -574,6 +579,11 @@ def _handle_application_action(request, application):
         application.withdrawal_reason = note
         application.save(update_fields=["withdrawn_at", "withdrawal_reason", "updated_at"])
         services.set_status(application, STATUS_WITHDRAWN, actor=request.user, note=note)
+        if application.student_id:
+            services.set_student_state(
+                application.student, "withdrawn", actor=request.user,
+                note=note or "Withdrawn through admissions.",
+                application=application)
         messages.success(request, "Application marked withdrawn.")
         return
 
@@ -583,6 +593,11 @@ def _handle_application_action(request, application):
         application.save(update_fields=["transfer_school", "transferred_at", "updated_at"])
         services.set_status(application, STATUS_TRANSFERRED, actor=request.user,
                             note=note or f"Transferred to {application.transfer_school}.")
+        if application.student_id:
+            services.set_student_state(
+                application.student, "transferred", actor=request.user,
+                note=(note or f"Transferred to {application.transfer_school}.")[:255],
+                application=application)
         messages.success(request, "Transfer recorded. Historical records are kept.")
         return
 
@@ -590,6 +605,11 @@ def _handle_application_action(request, application):
         application.completed_at = timezone.now()
         application.save(update_fields=["completed_at", "updated_at"])
         services.set_status(application, STATUS_COMPLETED, actor=request.user, note=note)
+        if application.student_id:
+            services.set_student_state(
+                application.student, "graduated", actor=request.user,
+                note=note or "Graduated / completed through admissions.",
+                application=application)
         messages.success(request, "Learner marked as completed.")
         return
 

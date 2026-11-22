@@ -439,6 +439,92 @@ class EnrolmentTests(AdmissionsTestBase):
         self.assertEqual(response.status_code, 200)
 
 
+class RegisterLifecycleTests(AdmissionsTestBase):
+    """Centre actions (enrol, re-enrol, transfer, graduate) reach the register."""
+
+    def enrolled_application(self):
+        application = AdmissionApplication.objects.create(
+            school=self.school, reference="APP-2027-0777",
+            full_name="Lifecycle Learner", gender="Male",
+            date_of_birth=date(2012, 3, 1), target_class=self.form_one,
+            academic_year=self.year, parent_name="Parent",
+            parent_phone="0700000000", status="approved", source="native",
+            submitted_at=timezone.now())
+        student, _ = services.enrol_application(application, self.user)
+        application.refresh_from_db()
+        return application, student
+
+    def test_enrolment_marks_the_register_active(self):
+        _, student = self.enrolled_application()
+        student.refresh_from_db()
+        self.assertEqual(student.enrolment_state, "active")
+        body = self.client.get(reverse("student_list")).content.decode()
+        self.assertIn("Lifecycle Learner", body)
+        self.assertIn("st-active", body)
+
+    def test_transfer_action_is_visible_in_the_register(self):
+        application, student = self.enrolled_application()
+        self.client.post(
+            reverse("module_admissions:application_detail", args=[application.pk]),
+            {"action": "transfer", "transfer_school": "Rival High"})
+        student.refresh_from_db()
+        self.assertEqual(student.enrolment_state, "transferred")
+        self.assertEqual(student.enrolment_state_note, "Transferred to Rival High.")
+        body = self.client.get(reverse("student_list")).content.decode()
+        self.assertIn("?state=transferred", body)
+        self.assertIn("st-transferred", body)
+
+    def test_completion_marks_the_learner_graduated(self):
+        application, student = self.enrolled_application()
+        self.client.post(
+            reverse("module_admissions:application_detail", args=[application.pk]),
+            {"action": "complete", "note": "Sat final exams."})
+        student.refresh_from_db()
+        self.assertEqual(student.enrolment_state, "graduated")
+        body = self.client.get(
+            reverse("student_list") + "?state=graduated").content.decode()
+        self.assertIn("Lifecycle Learner", body)
+        self.assertIn("st-graduated", body)
+
+    def test_reenrolment_returns_a_graduate_to_active(self):
+        application, student = self.enrolled_application()
+        detail = reverse("module_admissions:application_detail", args=[application.pk])
+        self.client.post(detail, {"action": "complete"})
+        student.refresh_from_db()
+        self.assertEqual(student.enrolment_state, "graduated")
+        application.refresh_from_db()
+        application.status = "enrolled"
+        application.save(update_fields=["status"])
+        self.client.post(detail, {"action": "reenrol",
+                                  "academic_year": str(self.year.pk)})
+        student.refresh_from_db()
+        self.assertEqual(student.enrolment_state, "active")
+        body = self.client.get(reverse("student_list") + "?state=active").content.decode()
+        self.assertIn("Lifecycle Learner", body)
+
+    def test_withdrawal_is_visible_in_the_register(self):
+        application, student = self.enrolled_application()
+        self.client.post(
+            reverse("module_admissions:application_detail", args=[application.pk]),
+            {"action": "withdraw", "note": "Family relocated."})
+        student.refresh_from_db()
+        self.assertEqual(student.enrolment_state, "withdrawn")
+        body = self.client.get(
+            reverse("student_list") + "?state=withdrawn").content.decode()
+        self.assertIn("Lifecycle Learner", body)
+
+    def test_register_status_filter_hides_other_states(self):
+        _, student = self.enrolled_application()
+        services.set_student_state(student, "graduated", actor=self.user,
+                                   note="Completed final year.")
+        active = self.client.get(
+            reverse("student_list") + "?state=active").content.decode()
+        self.assertNotIn("Lifecycle Learner", active)
+        graduated = self.client.get(
+            reverse("student_list") + "?state=graduated").content.decode()
+        self.assertIn("Lifecycle Learner", graduated)
+
+
 class FieldMappingTests(AdmissionsTestBase):
     def test_date_and_gender_and_class_are_coerced(self):
         connection = self.make_connection()

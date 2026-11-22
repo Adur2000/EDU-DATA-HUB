@@ -257,6 +257,33 @@ class Student(models.Model):
         default=False
     )
 
+    # ── Admissions lifecycle (additive) ──
+    # Enrolment, re-enrolment, transfer, graduation and withdrawal in the
+    # Admissions Centre write these fields, so the action is visible in the
+    # student register itself instead of only on the application record.
+    ENROLMENT_STATE_CHOICES = [
+        ("active", "Active"),
+        ("graduated", "Graduated"),
+        ("transferred", "Transferred"),
+        ("withdrawn", "Left / withdrawn"),
+    ]
+
+    enrolment_state = models.CharField(
+        max_length=20,
+        choices=ENROLMENT_STATE_CHOICES,
+        default="active",
+        db_index=True,
+    )
+    enrolment_state_changed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+    enrolment_state_note = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+    )
+
     modified_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

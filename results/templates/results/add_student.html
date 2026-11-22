@@ -380,6 +380,8 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
             <p>Create a learner profile — placement, guardian contact and portrait in one flow.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="as-badge link" href="{% url 'module_admissions:application_new' %}"
+               title="Record an application or enquiry in the Admissions Centre instead">📝 Taking an application?</a>
             <a class="as-badge link" href="{% url 'student_id_format' %}" title="Choose how admission numbers are built">🆔 ID number format</a>
             <div class="as-badge"><span class="dot"></span>{% if allow_manual_id %}Admission number is auto-generated or typed by hand{% else %}Admission number is auto-generated{% endif %}</div>
         </div>

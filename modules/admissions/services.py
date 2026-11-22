@@ -906,6 +906,58 @@ def respond_to_offer(offer, action, actor=None, note=""):
 # ---------------------------------------------------------------------------
 # Enrolment
 # ---------------------------------------------------------------------------
+STUDENT_ENROLMENT_STATES = {"active", "graduated", "transferred", "withdrawn"}
+
+
+def set_student_state(student, state, *, actor=None, note="", application=None):
+    """Keep ``results.Student`` in step with an admissions lifecycle action.
+
+    The centre's Re-enrolment, Transfers and Graduated sections act on
+    applications; this writes the same outcome onto the learner's register
+    record so the register shows it (status badge, counts and filter) and the
+    change is audit-logged. Returns the student unchanged when the state is
+    already correct.
+    """
+    from results.models import AuditLog
+
+    if state not in STUDENT_ENROLMENT_STATES:
+        raise LifecycleError("Unknown enrolment state.")
+    previous = student.enrolment_state
+    if previous == state and not note:
+        return student
+    student.enrolment_state = state
+    student.enrolment_state_changed_at = timezone.now()
+    student.enrolment_state_note = (note or "")[:255]
+    if getattr(actor, "pk", None):
+        student.modified_by = actor
+    student.save(update_fields=[
+        "enrolment_state", "enrolment_state_changed_at",
+        "enrolment_state_note", "modified_by",
+    ])
+    try:
+        AuditLog.objects.create(
+            user=actor if getattr(actor, "pk", None) else None,
+            school=student.school,
+            action=f"Student marked {student.get_enrolment_state_display().lower()}",
+            action_type="update",
+            action_details=(f"{student.name} ({student.student_id}): "
+                            f"{previous or 'active'} → {state}. {note}").strip(),
+            model_name="Student",
+            object_id=str(student.pk),
+            before={"enrolment_state": previous},
+            after={"enrolment_state": state},
+        )
+    except Exception:
+        pass
+    if application is not None:
+        record_event(
+            application, f"student_{state}", actor=actor,
+            note=note or f"Student register updated: {state}.",
+            meta={"student_id": student.pk, "state": state},
+        )
+    return student
+
+
 def enrolment_blockers(application):
     """Everything that must still happen before a learner can be enrolled."""
     from results.models import SchoolClass
@@ -1015,6 +1067,16 @@ def enrol_application(application, actor=None, *, force=False):
             if changed:
                 student.modified_by = actor if getattr(actor, "pk", None) else None
                 student.save()
+
+        if student.enrolment_state != "active":
+            # Re-enrolled learner returning to the register.
+            student.enrolment_state = "active"
+            student.enrolment_state_changed_at = timezone.now()
+            student.enrolment_state_note = "Enrolled through admissions."
+            student.save(update_fields=[
+                "enrolment_state", "enrolment_state_changed_at",
+                "enrolment_state_note",
+            ])
 
         app.student = student
         notes = []

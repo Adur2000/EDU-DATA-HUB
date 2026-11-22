@@ -1378,6 +1378,7 @@ def student_list(request):
     fee_f = request.GET.get("fee") or ""  # paid | partial | unpaid
     type_f = request.GET.get("type") or ""  # boarder | day
     issue_f = request.GET.get("issue") or ""  # noclass | dob | photo
+    state_f = request.GET.get("state") or ""  # admissions lifecycle state
 
     # Reused for both the register filter and the data-quality chips.
     no_class_q = _Q(student_class__isnull=True) | _Q(student_class__stream__isnull=True)
@@ -1411,6 +1412,8 @@ def student_list(request):
         students = students.filter(bad_dob_q)
     elif issue_f == "photo":
         students = students.filter(no_photo_q)
+    if state_f:
+        students = students.filter(enrolment_state=state_f)
 
     students = students.select_related(
         "student_class", "student_class__stream", "user"
@@ -1438,6 +1441,15 @@ def student_list(request):
         "no_class": school_students.filter(no_class_q).count(),
         "bad_dob": school_students.filter(bad_dob_q).count(),
         "no_photo": school_students.filter(no_photo_q).count(),
+    }
+    # Admissions lifecycle: what the Centre's enrolment / re-enrolment /
+    # transfer / graduation actions did to each learner.
+    state_counts = {
+        "all": all_students,
+        "active": school_students.filter(enrolment_state="active").count(),
+        "graduated": school_students.filter(enrolment_state="graduated").count(),
+        "transferred": school_students.filter(enrolment_state="transferred").count(),
+        "withdrawn": school_students.filter(enrolment_state="withdrawn").count(),
     }
 
     # ---- Pagination: 50 records per page (FIX 1.2) ----
@@ -1539,6 +1551,7 @@ def student_list(request):
             "boarder_count": boarder_count,
             "day_count": day_count,
             "warnings": warnings,
+            "state_counts": state_counts,
             "selected_gender": gender,
             "fee_status": fee_status,
             "fee_balances": fee_balances,
@@ -1552,9 +1565,11 @@ def student_list(request):
             "fee_f": fee_f,
             "type_f": type_f,
             "issue_f": issue_f,
+            "state_f": state_f,
             "q": q,
             "has_filters": bool(
-                q or class_f or stream_f or fee_f or type_f or issue_f or gender
+                q or class_f or stream_f or fee_f or type_f or issue_f
+                or state_f or gender
             ),
         }
     )

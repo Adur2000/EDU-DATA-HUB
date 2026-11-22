@@ -60,9 +60,12 @@
       <p class="adm-help">Kept on the application only. Never copied into the student profile or shown to other modules.</p></div>
   </div>
 
-  <div style="margin-top:14px;display:flex;gap:8px">
+  <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
     <button class="adm-btn primary" type="submit">Create application</button>
     <a class="adm-btn ghost" href="{% url 'module_admissions:applications' %}">Cancel</a>
+    <a class="adm-btn ghost" href="{% url 'add_student' %}"
+       title="Already admitted? Add the learner to the register directly">➕ Add student directly</a>
+    <a class="adm-btn ghost" href="{% url 'student_list' %}">Open student register</a>
   </div>
 </form>
 {% endblock %}
