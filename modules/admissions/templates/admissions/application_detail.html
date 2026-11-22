@@ -1,0 +1,339 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}{{ application.full_name }}{% endblock %}
+{% block adm_subtitle %}Application {{ application.reference }} · {{ application.get_source_display }}{% if application.category %} · {{ application.category }}{% endif %}{% endblock %}
+{% block adm_actions %}
+  <span class="badge {{ application.status }}" style="align-self:center">{{ application.status_label }}</span>
+  {% if offer %}
+    <a class="adm-btn ghost" href="{% url 'module_admissions:offer_letter' application.pk %}" target="_blank" rel="noopener">Offer letter</a>
+  {% endif %}
+  <a class="adm-btn ghost" href="{% url 'module_admissions:applications' %}">Back to queue</a>
+{% endblock %}
+
+{% block adm_content %}
+<div class="adm-grid two">
+  <div>
+    <div class="adm-card">
+      <h2>Applicant &amp; family</h2>
+      <div class="adm-grid three" style="font-size:.82rem">
+        <div><span class="adm-muted">Gender</span><div>{{ application.gender|default:"—" }}</div></div>
+        <div><span class="adm-muted">Date of birth</span><div>{{ application.date_of_birth|date:"d M Y"|default:"—" }}</div></div>
+        <div><span class="adm-muted">Day / boarding</span><div>{{ application.student_type|default:"—" }}</div></div>
+        <div><span class="adm-muted">Class requested</span><div>{{ application.target_class|default:"—" }}</div></div>
+        <div><span class="adm-muted">Stream</span><div>{{ application.target_stream|default:"—" }}</div></div>
+        <div><span class="adm-muted">Academic year</span><div>{{ application.academic_year|default:"—" }}</div></div>
+        <div><span class="adm-muted">Previous school</span><div>{{ application.previous_school|default:"—" }}</div></div>
+        <div><span class="adm-muted">Parent / guardian</span><div>{{ application.parent_name|default:"—" }}{% if application.parent_relationship %} ({{ application.parent_relationship }}){% endif %}</div></div>
+        <div><span class="adm-muted">Contact</span><div>{{ application.parent_email|default:"—" }}{% if application.parent_phone %}<br>{{ application.parent_phone }}{% endif %}</div></div>
+      </div>
+      {% if application.address %}<h3>Address</h3><p style="font-size:.82rem;margin:0">{{ application.address|linebreaksbr }}</p>{% endif %}
+      {% if application.notes %}<h3>Application notes</h3><p style="font-size:.82rem;margin:0">{{ application.notes|linebreaksbr }}</p>{% endif %}
+      {% if application.medical_notes %}
+      <div style="margin-top:12px;border:1px solid #FDE68A;background:#FFFBEB;border-radius:8px;padding:10px">
+        <strong style="font-size:.75rem;color:#92400E">🔒 Restricted: medical / health information</strong>
+        <p style="font-size:.8rem;margin:5px 0 0;color:#78350F">{{ application.medical_notes|linebreaksbr }}</p>
+        <p class="adm-muted" style="margin:4px 0 0">Held on the application only. It is never copied into the student profile.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="adm-card">
+      <h2>Documents</h2>
+      {% if documents %}
+      <table class="adm-table">
+        <thead><tr><th>Document</th><th>Uploaded</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for doc in documents %}
+          <tr>
+            <td>
+              {% if doc.file %}<a href="{% url 'module_admissions:document_download' application.pk doc.pk %}">{{ doc.kind }}</a>{% else %}{{ doc.kind }}{% endif %}
+              <div class="adm-muted">{{ doc.original_name|default:doc.source }}{% if doc.size_bytes %} · {{ doc.size_bytes|filesizeformat }}{% endif %}</div>
+              {% if doc.notes %}<div class="adm-muted">{{ doc.notes }}</div>{% endif %}
+            </td>
+            <td class="adm-muted">{{ doc.uploaded_at|date:"d M Y" }}</td>
+            <td><span class="badge {{ doc.status }}">{{ doc.get_status_display }}</span></td>
+            <td>
+              {% if doc.status != 'verified' %}
+              <form method="post" style="display:inline">{% csrf_token %}
+                <input type="hidden" name="action" value="verify_document">
+                <input type="hidden" name="document" value="{{ doc.pk }}">
+                <button class="adm-btn small" type="submit">Verify</button>
+              </form>
+              {% endif %}
+              {% if doc.status != 'rejected' %}
+              <form method="post" style="display:inline">{% csrf_token %}
+                <input type="hidden" name="action" value="reject_document">
+                <input type="hidden" name="document" value="{{ doc.pk }}">
+                <button class="adm-btn small ghost" type="submit">Reject</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="adm-empty">No documents uploaded. Birth certificate, previous report card and passport photo are typical.</div>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data" class="adm-inline" style="margin-top:10px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="upload_document">
+        <input type="text" name="kind" placeholder="Document type (e.g. Birth certificate)">
+        <input type="file" name="file" required>
+        <button class="adm-btn primary" type="submit">Upload</button>
+      </form>
+      <p class="adm-help">Files are stored privately and served only through this checked page.</p>
+    </div>
+
+    <div class="adm-card">
+      <h2>Assessments &amp; interviews</h2>
+      {% if assessments %}
+      <table class="adm-table">
+        <thead><tr><th>Type</th><th>Scheduled</th><th>Assessor</th><th>Outcome</th><th>Record result</th></tr></thead>
+        <tbody>
+        {% for row in assessments %}
+          <tr>
+            <td>{{ row.get_kind_display }}<div class="adm-muted">{{ row.get_mode_display|default:row.mode }}</div></td>
+            <td>{{ row.scheduled_for|date:"d M Y H:i"|default:"—" }}<div class="adm-muted">{{ row.location }}</div></td>
+            <td>{{ row.assessor_name|default:"—" }}</td>
+            <td><span class="badge {{ row.outcome }}">{{ row.get_outcome_display }}</span>
+              {% if row.score is not None %}<div class="adm-muted">{{ row.score }}{% if row.max_score %} / {{ row.max_score }}{% endif %}</div>{% endif %}</td>
+            <td>
+              <form method="post" class="adm-inline" style="gap:4px">{% csrf_token %}
+                <input type="hidden" name="action" value="record_assessment">
+                <input type="hidden" name="assessment" value="{{ row.pk }}">
+                <select name="outcome">
+                  <option value="pending">Pending</option>
+                  <option value="passed" {% if row.outcome == 'passed' %}selected{% endif %}>Passed</option>
+                  <option value="failed" {% if row.outcome == 'failed' %}selected{% endif %}>Not passed</option>
+                  <option value="hold" {% if row.outcome == 'hold' %}selected{% endif %}>Hold</option>
+                </select>
+                <input type="number" step="0.01" name="score" placeholder="Score" style="min-width:72px">
+                <button class="adm-btn small" type="submit">Save</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="adm-empty">Nothing scheduled yet.</div>
+      {% endif %}
+      <form method="post" class="adm-form" style="margin-top:10px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="schedule_assessment">
+        <div><label>Type</label>
+          <select name="kind"><option value="assessment">Entrance assessment</option><option value="interview">Interview</option></select></div>
+        <div><label>Date &amp; time</label><input type="datetime-local" name="scheduled_for"></div>
+        <div><label>Mode</label>
+          <select name="mode"><option value="in_person">In person</option><option value="online">Online</option><option value="phone">Phone</option></select></div>
+        <div><label>Location / link</label><input type="text" name="location"></div>
+        <div><label>Assessor</label><input type="text" name="assessor_name"></div>
+        <div class="full"><label>Notes</label><input type="text" name="note"></div>
+        <div class="full"><button class="adm-btn primary" type="submit">Schedule</button></div>
+      </form>
+    </div>
+
+    <div class="adm-card">
+      <h2>History</h2>
+      <ul class="adm-timeline">
+        {% for event in events %}
+        <li>
+          <strong>{{ event.event_type|title }}</strong>
+          {% if event.from_status or event.to_status %}
+            — {{ event.from_status|default:"—" }} → {{ event.to_status|default:"—" }}
+          {% endif %}
+          {% if event.note %}<div>{{ event.note }}</div>{% endif %}
+          <time>{{ event.created_at|date:"d M Y H:i" }}{% if event.actor %} · {{ event.actor.get_full_name|default:event.actor.username }}{% endif %}</time>
+        </li>
+        {% empty %}
+        <li>No history yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div>
+    <div class="adm-card">
+      <h2>Review &amp; decision</h2>
+      <form method="post" class="adm-form one">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="assign">
+        <div><label>Assigned admissions officer</label>
+          <select name="officer">
+            <option value="">Unassigned</option>
+            {% for officer in officers %}
+              <option value="{{ officer.pk }}" {% if application.assigned_officer_id == officer.pk %}selected{% endif %}>
+                {{ officer.get_full_name|default:officer.username }}</option>
+            {% endfor %}
+          </select></div>
+        <div><button class="adm-btn" type="submit">Save assignment</button></div>
+      </form>
+
+      <form method="post" class="adm-form one" style="margin-top:10px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="status">
+        <div><label>Move to status</label>
+          <select name="status">
+            {% for key, label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+          </select></div>
+        <div><label>Note</label><input type="text" name="note"></div>
+        <div><button class="adm-btn" type="submit">Update status</button></div>
+      </form>
+
+      <div class="adm-tabs" style="margin-top:10px">
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decision">
+          <input type="hidden" name="decision" value="approve">
+          <button class="adm-btn small primary" type="submit">Approve</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decision">
+          <input type="hidden" name="decision" value="waitlist">
+          <button class="adm-btn small" type="submit">Waitlist</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decision">
+          <input type="hidden" name="decision" value="reject">
+          <button class="adm-btn small danger" type="submit">Reject</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="request_documents">
+          <button class="adm-btn small ghost" type="submit">Request documents</button></form>
+      </div>
+      <p class="adm-help">Automated suggestions are never a rejection: a member of staff records every decision.</p>
+    </div>
+
+    <div class="adm-card">
+      <h2>Placement &amp; registration</h2>
+      <form method="post" class="adm-form one">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="set_placement">
+        <div><label>Class</label>
+          <select name="target_class"><option value="">—</option>
+            {% for row in classes %}<option value="{{ row.pk }}" {% if application.target_class_id == row.pk %}selected{% endif %}>{{ row.name }}</option>{% endfor %}
+          </select></div>
+        <div><label>Stream</label>
+          <select name="target_stream"><option value="">—</option>
+            {% for row in streams %}<option value="{{ row.pk }}" {% if application.target_stream_id == row.pk %}selected{% endif %}>{{ row.name }}</option>{% endfor %}
+          </select></div>
+        <div><label>Registration fee</label>
+          <input type="number" step="0.01" name="registration_fee" value="{{ application.registration_fee }}"></div>
+        <div><button class="adm-btn" type="submit">Save placement</button></div>
+      </form>
+      <p class="adm-help">Class options come from the school's own classes; use the student register to check capacity.</p>
+    </div>
+
+    <div class="adm-card">
+      <h2>Admission offer</h2>
+      {% if offer %}
+        <p style="font-size:.82rem;margin:0 0 6px">
+          <span class="badge {{ offer.status }}">{{ offer.get_status_display }}</span>
+          <strong>{{ offer.reference }}</strong>
+          <div class="adm-muted">Issued {{ offer.issued_at|date:"d M Y" }}{% if offer.expires_at %} · expires {{ offer.expires_at|date:"d M Y" }}{% endif %}</div>
+        </p>
+        <div class="adm-tabs">
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="resend_offer">
+            <button class="adm-btn small" type="submit">Resend</button></form>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="accept_offer">
+            <button class="adm-btn small primary" type="submit">Accept</button></form>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decline_offer">
+            <button class="adm-btn small danger" type="submit">Decline</button></form>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="withdraw_offer">
+            <button class="adm-btn small ghost" type="submit">Withdraw</button></form>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="expire_offer">
+            <button class="adm-btn small ghost" type="submit">Mark expired</button></form>
+        </div>
+      {% else %}
+        <form method="post" class="adm-form one">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="issue_offer">
+          <div><label>Acceptance window (days)</label>
+            <input type="number" name="days" value="{{ settings_obj.offer_validity_days }}" min="1"></div>
+          <div><label>Conditions on the offer</label>
+            <textarea name="conditions" placeholder="e.g. Subject to verified birth certificate and payment of the registration fee."></textarea></div>
+          <div><button class="adm-btn primary" type="submit">Issue offer</button></div>
+        </form>
+      {% endif %}
+    </div>
+
+    <div class="adm-card">
+      <h2>Registration payment</h2>
+      <p style="font-size:.82rem;margin:0 0 8px">
+        Status: <span class="badge {{ application.payment_status }}">{{ application.get_payment_status_display }}</span>
+        {% if application.payment_verified_at %}<div class="adm-muted">Verified {{ application.payment_verified_at|date:"d M Y H:i" }}</div>{% endif %}
+      </p>
+      <form method="post" class="adm-form one">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="payment">
+        <div><label>Amount</label><input type="number" step="0.01" name="amount" value="{{ application.registration_fee }}"></div>
+        <div><label>Receipt / transaction reference</label><input type="text" name="payment_reference" value="{{ application.payment_reference }}"></div>
+        <div><label>Outcome</label>
+          <select name="payment">
+            <option value="pending">Pending</option>
+            <option value="verified">Verified (posts to ledger at enrolment)</option>
+            <option value="rejected">Rejected / not received</option>
+          </select></div>
+        <div><label>Note</label><input type="text" name="note"></div>
+        <div><button class="adm-btn" type="submit">Save payment</button></div>
+      </form>
+      <p class="adm-help">Application payments are kept separate from tuition invoices and platform subscriptions. Nothing reaches the ledger until a payment is verified.</p>
+    </div>
+
+    <div class="adm-card">
+      <h2>Enrolment</h2>
+      {% if application.student %}
+        <p style="font-size:.82rem;margin:0 0 8px">Enrolled as
+          <a href="{% url 'student_detail' application.student.pk %}"><strong>{{ application.student.student_id }}</strong></a>
+          {% if application.student.user %}· student portal ready{% endif %}</p>
+        <a class="adm-btn ghost" href="{% url 'student_detail' application.student.pk %}">Open student record</a>
+      {% else %}
+        {% if blockers %}
+          <ul style="font-size:.78rem;margin:0 0 10px;padding-left:18px;color:var(--sa-warning)">
+            {% for blocker in blockers %}<li>{{ blocker }}</li>{% endfor %}
+          </ul>
+        {% else %}
+          <p style="font-size:.8rem;margin:0 0 10px">All configured conditions are met. Enrolment reuses the existing student register, admission-number format and portal provisioning.</p>
+        {% endif %}
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="action" value="enrol">
+          <button class="adm-btn primary" type="submit">Enrol as a student</button>
+        </form>
+        {% if blockers %}
+        <form method="post" style="margin-top:8px">{% csrf_token %}
+          <input type="hidden" name="action" value="enrol">
+          <input type="hidden" name="force" value="1">
+          <button class="adm-btn small ghost" type="submit"
+            onclick="return confirm('Enrol despite the unmet conditions? The override is recorded in the application history.')">Enrol anyway (authorised exception)</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="adm-card">
+      <h2>Lifecycle</h2>
+      <form method="post" class="adm-form one" style="margin-bottom:8px">{% csrf_token %}
+        <input type="hidden" name="action" value="reenrol">
+        <div><label>Re-enrol into academic year</label>
+          <select name="academic_year"><option value="">Next year</option>
+            {% for row in years %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+          </select></div>
+        <div><button class="adm-btn" type="submit">Record re-enrolment</button></div>
+      </form>
+      <form method="post" class="adm-form one" style="margin-bottom:8px">{% csrf_token %}
+        <input type="hidden" name="action" value="transfer">
+        <div><label>Transfer destination</label><input type="text" name="transfer_school"></div>
+        <div><label>Note</label><input type="text" name="note"></div>
+        <div><button class="adm-btn" type="submit">Record transfer</button></div>
+      </form>
+      <div class="adm-tabs">
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="withdraw">
+          <button class="adm-btn small ghost" type="submit">Withdraw</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="complete">
+          <button class="adm-btn small ghost" type="submit">Mark completed</button></form>
+      </div>
+    </div>
+
+    <div class="adm-card">
+      <h2>Add a note</h2>
+      <form method="post" class="adm-form one">{% csrf_token %}
+        <input type="hidden" name="action" value="note">
+        <div><textarea name="note" required placeholder="Internal note for the admissions team"></textarea></div>
+        <div><button class="adm-btn" type="submit">Add note</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

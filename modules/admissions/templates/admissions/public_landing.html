@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %} school-theme{% endblock %}
+{% block content %}
+<style>
+  .apply-wrap{max-width:980px;margin:20px auto 46px;padding:0 16px;color:var(--sa-text)}
+  .apply-hero{background:linear-gradient(110deg,var(--sa-deep),#123F48 55%,var(--sa-brand) 145%);
+    color:#fff;border-radius:16px;padding:30px 28px;display:flex;gap:20px;
+    justify-content:space-between;align-items:center;flex-wrap:wrap;
+    box-shadow:0 20px 40px -30px rgba(11,58,74,.9)}
+  .apply-hero img{width:70px;height:70px;object-fit:contain;background:#fff;border-radius:12px;padding:6px}
+  .apply-hero h1{margin:0;font-size:1.5rem;color:#fff}
+  .apply-hero p{margin:5px 0 0;font-size:.85rem;color:rgba(255,255,255,.8);max-width:560px}
+  .apply-hero .btn{background:#fff;color:var(--sa-brand-hover);border-radius:9px;
+    padding:10px 16px;font-weight:800;text-decoration:none;font-size:.84rem}
+  .apply-hero .btn.secondary{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4)}
+  .apply-grid{display:grid;grid-template-columns:1.5fr .9fr;gap:16px;margin-top:16px}
+  .apply-card{background:var(--sa-card);border:1px solid var(--sa-border);border-radius:14px;
+    padding:18px 20px;box-shadow:0 4px 16px #0f172a0d}
+  .apply-card h2{font-size:.95rem;margin:0 0 10px;padding-bottom:8px;
+    border-bottom:1px solid var(--sa-border);color:var(--sa-text)}
+  .apply-card p,.apply-card li{font-size:.84rem;line-height:1.6}
+  .intake{border:1px solid var(--sa-border);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+  .intake h3{margin:0;font-size:.9rem;color:var(--sa-text)}
+  .intake .muted{font-size:.75rem;color:var(--sa-muted)}
+  .intake .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:.68rem;
+    font-weight:800;background:var(--sa-tint);color:var(--sa-brand-hover);margin-left:6px}
+  .intake .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .intake .actions a{font-size:.78rem;font-weight:800;text-decoration:none;
+    background:var(--sa-brand);color:#fff;border-radius:7px;padding:6px 11px}
+  .intake .actions a.alt{background:var(--sa-tint);color:var(--sa-brand-hover)}
+  .apply-foot{font-size:.75rem;color:var(--sa-muted);text-align:center;margin-top:18px}
+  @media(max-width:860px){.apply-grid{grid-template-columns:1fr}.apply-hero h1{font-size:1.2rem}}
+</style>
+
+<div class="apply-wrap">
+  <div class="apply-hero">
+    <div style="display:flex;gap:16px;align-items:center">
+      {% if school.logo %}<img src="{{ school.logo.url }}" alt="{{ school.name }} logo">{% endif %}
+      <div>
+        <h1>{{ config.landing_headline|default:"Admissions" }} — {{ school.name }}</h1>
+        <p>{{ config.landing_intro|default:"Apply to join our school. Submit an application online and the admissions team will contact you." }}</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      {% if not closed %}<a class="btn" href="{% url 'admissions_public:apply' school.code|default:school.pk %}">Start an application</a>{% endif %}
+      <a class="btn secondary" href="{% url 'admissions_public:status' school.code|default:school.pk %}">Check application status</a>
+    </div>
+  </div>
+
+  <div class="apply-grid">
+    <div>
+      <div class="apply-card">
+        <h2>Available admission categories</h2>
+        {% for intake in intakes %}
+          <div class="intake">
+            <h3>{{ intake.name }}<span class="pill">{% if intake.is_open %}Open{% else %}Closed{% endif %}</span></h3>
+            <div class="muted">
+              {% if intake.academic_year %}Academic year {{ intake.academic_year }}{% endif %}
+              {% if intake.target_class %} · {{ intake.target_class }}{% endif %}
+              {% if intake.target_stream %} · {{ intake.target_stream }}{% endif %}
+            </div>
+            <div class="muted">
+              {% if intake.closes_on %}Applications close {{ intake.closes_on|date:"d F Y" }}{% elif intake.opens_on %}Opens {{ intake.opens_on|date:"d F Y" }}{% else %}No fixed deadline{% endif %}
+            </div>
+            {% if intake.instructions %}<p style="margin:6px 0 0">{{ intake.instructions|linebreaksbr }}</p>{% endif %}
+            {% if intake.is_open and not closed %}
+            <div class="actions">
+              {% if intake.application_method == 'google_form' or intake.application_method == 'both' %}
+                {% if intake.google_form_url %}
+                  <a href="{{ intake.google_form_url }}" target="_blank" rel="noopener">Apply with Google Form</a>
+                  <span class="muted" style="align-self:center">This opens the school's existing Google Form.</span>
+                {% endif %}
+              {% endif %}
+              {% if intake.application_method != 'google_form' %}
+                <a class="alt" href="{% url 'admissions_public:apply' school.code|default:school.pk %}?intake={{ intake.pk }}">Apply here</a>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p>No admission categories are published yet. Please contact the school office.</p>
+        {% endfor %}
+      </div>
+
+      <div class="apply-card" style="margin-top:14px">
+        <h2>How to apply</h2>
+        {% if config.instructions %}<p>{{ config.instructions|linebreaksbr }}</p>{% else %}
+        <ol>
+          <li>Choose the admission category that applies to your child.</li>
+          <li>Complete the application form, or submit through the school's Google Form.</li>
+          <li>Keep the application reference you receive.</li>
+          <li>The admissions team will contact you about documents, assessment and the decision.</li>
+        </ol>
+        {% endif %}
+      </div>
+    </div>
+
+    <div>
+      <div class="apply-card">
+        <h2>Contact the admissions office</h2>
+        <p>
+          {% if config.contact_phone %}📞 {{ config.contact_phone }}<br>{% endif %}
+          {% if config.contact_email %}✉️ <a href="mailto:{{ config.contact_email }}">{{ config.contact_email }}</a><br>{% endif %}
+          {% if school.address %}📍 {{ school.address }}{% endif %}
+        </p>
+      </div>
+
+      <div class="apply-card" style="margin-top:14px">
+        <h2>After you apply</h2>
+        <p>You will receive an application reference. Use
+          <a href="{% url 'admissions_public:status' school.code|default:school.pk %}">check application status</a>
+          with that reference and the email or phone number you applied with.</p>
+        <p class="muted">If you applied through a Google Form, the school will confirm your
+          EduData Hub reference by email or phone once the response is received.</p>
+      </div>
+
+      <div class="apply-card" style="margin-top:14px">
+        <h2>Privacy</h2>
+        <p>{{ config.privacy_note|default:"Your information is used only to process this admission application and is visible only to authorised staff at this school." }}</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="apply-foot">Powered by EduData Hub · {{ school.name }}</p>
+</div>
+{% endblock %}

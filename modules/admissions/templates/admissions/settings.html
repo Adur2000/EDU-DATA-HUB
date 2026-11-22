@@ -1,0 +1,170 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}Admissions settings{% endblock %}
+{% block adm_subtitle %}Public application page, intakes, requirements and registration policy.{% endblock %}
+
+{% block adm_content %}
+<div class="adm-grid two">
+  <div>
+    <form method="post" class="adm-card">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="settings">
+      <h2>Application policy</h2>
+      <div class="adm-form">
+        <div><label>Application reference prefix</label>
+          <input type="text" name="application_prefix" value="{{ settings_obj.application_prefix }}" maxlength="12"></div>
+        <div><label>Offer validity (days)</label>
+          <input type="number" name="offer_validity_days" min="1" value="{{ settings_obj.offer_validity_days }}"></div>
+        <div><label>Registration fee</label>
+          <input type="number" step="0.01" name="registration_fee" value="{{ settings_obj.registration_fee }}"></div>
+        <div><label>Notify email</label>
+          <input type="email" name="notify_email" value="{{ settings_obj.notify_email }}"></div>
+        <div class="full check"><input type="checkbox" name="requires_offer_acceptance" {% if settings_obj.requires_offer_acceptance %}checked{% endif %}>
+          <label style="margin:0">Require an accepted offer before enrolment</label></div>
+        <div class="full check"><input type="checkbox" name="requires_payment_before_enrolment" {% if settings_obj.requires_payment_before_enrolment %}checked{% endif %}>
+          <label style="margin:0">Require a verified registration payment before enrolment</label></div>
+        <div class="full check"><input type="checkbox" name="allow_public_applications" {% if settings_obj.allow_public_applications %}checked{% endif %}>
+          <label style="margin:0">Accept applications from the public page</label></div>
+      </div>
+
+      <h2 style="margin-top:16px">Public application page</h2>
+      <p class="adm-help">Share this address with families. It shows only this school's intake information.
+        <a href="{{ public_url }}" target="_blank" rel="noopener">{{ public_url }}</a></p>
+      <div class="adm-form">
+        <div class="full"><label>Headline</label>
+          <input type="text" name="landing_headline" value="{{ settings_obj.landing_headline }}" placeholder="Join our school community"></div>
+        <div class="full"><label>Introduction</label>
+          <textarea name="landing_intro">{{ settings_obj.landing_intro }}</textarea></div>
+        <div class="full"><label>Application instructions</label>
+          <textarea name="instructions">{{ settings_obj.instructions }}</textarea></div>
+        <div class="full"><label>Privacy information</label>
+          <textarea name="privacy_note">{{ settings_obj.privacy_note }}</textarea></div>
+        <div><label>Contact email</label><input type="email" name="contact_email" value="{{ settings_obj.contact_email }}"></div>
+        <div><label>Contact phone</label><input type="text" name="contact_phone" value="{{ settings_obj.contact_phone }}"></div>
+      </div>
+      <button class="adm-btn primary" type="submit" style="margin-top:12px">Save settings</button>
+    </form>
+
+    <div class="adm-card">
+      <h2>Admission intakes</h2>
+      {% if intakes %}
+      <table class="adm-table">
+        <thead><tr><th>Intake</th><th>Year</th><th>Class</th><th>Method</th><th>Window</th><th>Open</th><th></th></tr></thead>
+        <tbody>
+        {% for intake in intakes %}
+          <tr>
+            <td>{{ intake.name }}</td>
+            <td>{{ intake.academic_year|default:"—" }}</td>
+            <td>{{ intake.target_class|default:"—" }}</td>
+            <td>{{ intake.get_application_method_display }}</td>
+            <td class="adm-muted">{% if intake.opens_on %}{{ intake.opens_on|date:"d M" }}{% endif %}
+              {% if intake.closes_on %}– {{ intake.closes_on|date:"d M Y" }}{% endif %}
+              {% if not intake.opens_on and not intake.closes_on %}Open ended{% endif %}</td>
+            <td><span class="badge {% if intake.is_open %}active{% else %}paused{% endif %}">{% if intake.is_open %}Open{% else %}Closed{% endif %}</span></td>
+            <td>
+              <form method="post">{% csrf_token %}
+                <input type="hidden" name="action" value="toggle_intake">
+                <input type="hidden" name="intake" value="{{ intake.pk }}">
+                <button class="adm-btn small ghost" type="submit">{% if intake.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="adm-empty">No intakes yet.</div>{% endif %}
+
+      <h3>Add an intake</h3>
+      <form method="post" class="adm-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="intake">
+        <div><label>Name *</label><input type="text" name="name" required placeholder="Form 1 · January 2027"></div>
+        <div><label>Academic year</label>
+          <select name="academic_year"><option value="">—</option>
+            {% for row in years %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+          </select></div>
+        <div><label>Class</label>
+          <select name="target_class"><option value="">—</option>
+            {% for row in classes %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+          </select></div>
+        <div><label>Stream</label>
+          <select name="target_stream"><option value="">—</option>
+            {% for row in streams %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+          </select></div>
+        <div><label>Method</label>
+          <select name="application_method">
+            <option value="native">EduData Hub form</option>
+            <option value="google_form">Google Form</option>
+            <option value="both">Both</option>
+          </select></div>
+        <div><label>Registration fee</label><input type="number" step="0.01" name="intake_fee" value="0"></div>
+        <div><label>Opens</label><input type="date" name="opens_on"></div>
+        <div><label>Closes</label><input type="date" name="closes_on"></div>
+        <div class="full"><label>External Google Form link (optional)</label>
+          <input type="url" name="google_form_url"></div>
+        <div class="full"><label>Instructions for applicants</label><textarea name="instructions"></textarea></div>
+        <div class="full"><button class="adm-btn primary" type="submit">Add intake</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div>
+    <div class="adm-card">
+      <h2>Admission requirements</h2>
+      <p class="adm-help">Requirements are enforced before enrolment: pending documents, assessments and verified payment.</p>
+      {% if requirements %}
+      <table class="adm-table">
+        <thead><tr><th>Requirement</th><th>Stage</th><th>Required</th><th></th></tr></thead>
+        <tbody>
+        {% for req in requirements %}
+          <tr>
+            <td>{{ req.label }}{% if req.applies_to_category %}<div class="adm-muted">{{ req.applies_to_category }}</div>{% endif %}</td>
+            <td>{{ req.get_stage_display }}</td>
+            <td>{% if req.is_required %}Yes{% else %}—{% endif %}</td>
+            <td>
+              <form method="post">{% csrf_token %}
+                <input type="hidden" name="action" value="delete_requirement">
+                <input type="hidden" name="requirement" value="{{ req.pk }}">
+                <button class="adm-btn small ghost" type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="adm-empty">No extra requirements configured.</div>{% endif %}
+
+      <form method="post" class="adm-form" style="margin-top:10px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="requirement">
+        <div class="full"><label>Label *</label><input type="text" name="label" required placeholder="Verified birth certificate"></div>
+        <div><label>Stage</label>
+          <select name="stage">
+            <option value="documents">Documents</option>
+            <option value="assessment">Assessment / interview</option>
+            <option value="payment">Payment</option>
+            <option value="registration">Registration</option>
+          </select></div>
+        <div><label>Applies to category</label><input type="text" name="category" placeholder="All categories if blank"></div>
+        <div class="full check"><input type="checkbox" name="is_required" checked><label style="margin:0">Mandatory</label></div>
+        <div class="full"><button class="adm-btn" type="submit">Add requirement</button></div>
+      </form>
+    </div>
+
+    <div class="adm-card">
+      <h2>Google Forms</h2>
+      <p class="adm-help">Each form has its own signing secret and its own field mapping. Manage connections from the integration page.</p>
+      <a class="adm-btn" href="{% url 'module_admissions:connections' %}">Open Google Forms integration</a>
+    </div>
+
+    <div class="adm-card">
+      <h2>Data protection</h2>
+      <ul style="font-size:.79rem;line-height:1.55;margin:0;padding-left:18px">
+        <li>Every application belongs to this school; another tenant's records are never queried.</li>
+        <li>Documents are private and served only through a permission-checked page.</li>
+        <li>Medical and safeguarding answers stay on the application, away from the student profile.</li>
+        <li>Google signing secrets are encrypted at rest and never appear in URLs or logs.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

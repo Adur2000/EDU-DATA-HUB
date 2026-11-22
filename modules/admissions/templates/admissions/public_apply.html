@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block body_class %} school-theme{% endblock %}
+{% block content %}
+<style>
+  .pub-wrap{max-width:840px;margin:20px auto 46px;padding:0 16px;color:var(--sa-text)}
+  .pub-head{background:linear-gradient(110deg,var(--sa-deep),#123F48 55%,var(--sa-brand) 145%);
+    color:#fff;border-radius:14px;padding:22px 24px;margin-bottom:16px}
+  .pub-head h1{margin:0;font-size:1.35rem;color:#fff}
+  .pub-head p{margin:5px 0 0;font-size:.82rem;color:rgba(255,255,255,.8)}
+  .pub-card{background:var(--sa-card);border:1px solid var(--sa-border);border-radius:14px;
+    padding:20px 22px;box-shadow:0 4px 16px #0f172a0d}
+  .pub-card h2{font-size:.88rem;margin:16px 0 8px;padding-bottom:6px;
+    border-bottom:1px solid var(--sa-border);color:var(--sa-text)}
+  .pub-card h2:first-child{margin-top:0}
+  .pub-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pub-form .full{grid-column:1/-1}
+  .pub-form label{display:block;font-size:.75rem;font-weight:700;color:var(--sa-muted);margin-bottom:3px}
+  .pub-form input,.pub-form select,.pub-form textarea{width:100%;box-sizing:border-box;
+    padding:9px 10px;border:1px solid var(--sa-border);border-radius:8px;font:inherit;
+    font-size:.86rem;background:var(--sa-card);color:var(--sa-text)}
+  .pub-submit{background:var(--sa-brand);color:#fff;border:0;border-radius:9px;
+    padding:11px 18px;font-weight:800;font-size:.86rem;cursor:pointer;font-family:inherit}
+  .pub-note{font-size:.75rem;color:var(--sa-muted)}
+  .pub-flash{background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;border-radius:8px;
+    padding:8px 12px;margin-bottom:8px;font-size:.82rem}
+  @media(max-width:700px){.pub-form{grid-template-columns:1fr}}
+</style>
+
+<div class="pub-wrap">
+  <div class="pub-head">
+    <h1>Application — {{ school.name }}</h1>
+    <p>{% if intake %}{{ intake.name }}{% if intake.academic_year %} · {{ intake.academic_year }} academic year{% endif %}{% else %}General admission application{% endif %}</p>
+  </div>
+
+  {% for message in messages %}<div class="pub-flash">{{ message }}</div>{% endfor %}
+
+  <form method="post" class="pub-card" enctype="application/x-www-form-urlencoded">
+    {% csrf_token %}
+    {% if intakes|length > 1 %}
+    <h2>Admission category</h2>
+    <div class="pub-form">
+      <div class="full"><label>Applying for</label>
+        <select name="intake">
+          {% for row in intakes %}<option value="{{ row.pk }}" {% if intake.pk == row.pk %}selected{% endif %}>{{ row.name }}</option>{% endfor %}
+        </select></div>
+    </div>
+    {% elif intake %}
+      <input type="hidden" name="intake" value="{{ intake.pk }}">
+    {% endif %}
+
+    <h2>About the applicant</h2>
+    <div class="pub-form">
+      <div class="full"><label>Child's full name *</label><input type="text" name="full_name" required></div>
+      <div><label>Date of birth</label><input type="date" name="date_of_birth"></div>
+      <div><label>Gender</label>
+        <select name="gender"><option value="">—</option><option>Male</option><option>Female</option></select></div>
+      <div><label>Applying for class</label>
+        <select name="target_class"><option value="">—</option>
+          {% for row in classes %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+        </select></div>
+      <div><label>Stream (if applicable)</label>
+        <select name="target_stream"><option value="">—</option>
+          {% for row in streams %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+        </select></div>
+      <div><label>Academic year</label>
+        <select name="academic_year"><option value="">—</option>
+          {% for row in years %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+        </select></div>
+      <div><label>Day or boarding</label>
+        <select name="student_type"><option value="">—</option><option>Day Scholar</option><option>Boarding</option><option>Weekly Boarding</option></select></div>
+      <div class="full"><label>Previous school</label><input type="text" name="previous_school"></div>
+    </div>
+
+    <h2>Parent / guardian</h2>
+    <div class="pub-form">
+      <div><label>Your name *</label><input type="text" name="parent_name" required></div>
+      <div><label>Relationship</label><input type="text" name="parent_relationship" placeholder="Mother, father, guardian"></div>
+      <div><label>Email</label><input type="email" name="parent_email"></div>
+      <div><label>Phone</label><input type="text" name="parent_phone"></div>
+      <div class="full"><label>Home address</label><textarea name="address" rows="2"></textarea></div>
+    </div>
+    <p class="pub-note">Give at least one of email or phone so the school can contact you.</p>
+
+    <h2>Additional information</h2>
+    <div class="pub-form">
+      <div class="full"><label>Anything else the school should know?</label>
+        <textarea name="notes" rows="3"></textarea></div>
+      <div class="full"><label>Medical or health information (optional, restricted)</label>
+        <textarea name="medical_notes" rows="2"></textarea>
+        <p class="pub-note">Shared only with authorised admissions and health staff; not shown on the student profile.</p></div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap">
+      <button class="pub-submit" type="submit">Submit application</button>
+      <a class="pub-note" href="{% url 'admissions_public:landing' school.code|default:school.pk %}">Back to admissions</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

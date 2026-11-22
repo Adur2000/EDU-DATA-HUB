@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %} school-theme{% endblock %}
+{% block content %}
+<style>
+  .letter-wrap{max-width:800px;margin:22px auto;padding:0 14px 40px;color:#12303A}
+  .letter{background:#fff;border:1px solid #DCE7EA;border-radius:12px;padding:34px 38px;
+    box-shadow:0 8px 30px -22px rgba(11,58,74,.9);font-size:.92rem;line-height:1.6}
+  .letter-head{display:flex;gap:14px;align-items:center;border-bottom:2px solid #0F766E;
+    padding-bottom:14px;margin-bottom:18px}
+  .letter-head img{width:64px;height:64px;object-fit:contain}
+  .letter-head h1{margin:0;font-size:1.2rem;color:#0B3A4A}
+  .letter-head p{margin:2px 0 0;font-size:.76rem;color:#5B7480}
+  .letter-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin:16px 0;
+    font-size:.85rem;background:#F2F7F8;border-radius:9px;padding:12px 14px}
+  .letter-meta span{display:block;font-size:.68rem;text-transform:uppercase;
+    letter-spacing:.07em;color:#5B7480;font-weight:800}
+  .letter h2{font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;
+    color:#0F766E;margin:20px 0 6px}
+  .letter .sign{margin-top:28px;border-top:1px solid #DCE7EA;padding-top:14px;font-size:.82rem}
+  .letter-actions{display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px}
+  .letter-actions a,.letter-actions button{border:0;background:#0F766E;color:#fff;
+    padding:8px 14px;border-radius:8px;font-weight:700;font-size:.8rem;cursor:pointer;
+    text-decoration:none;font-family:inherit}
+  .letter-actions a.ghost{background:#fff;color:#12303A;border:1px solid #DCE7EA}
+  @media print{ .letter-actions{display:none} .letter{border:0;box-shadow:none;padding:0}
+    body{background:#fff} }
+</style>
+
+<div class="letter-wrap">
+  <div class="letter-actions">
+    <button type="button" onclick="window.print()">Print / save PDF</button>
+    <a class="ghost" href="{% url 'module_admissions:application_detail' application.pk %}">Back to application</a>
+  </div>
+
+  <div class="letter">
+    <div class="letter-head">
+      {% if school.logo %}<img src="{{ school.logo.url }}" alt="{{ school.name }} logo">{% endif %}
+      <div>
+        <h1>{{ school.name }}</h1>
+        <p>{% if school.address %}{{ school.address }}{% endif %}
+          {% if school.phone %} · {{ school.phone }}{% endif %}
+          {% if school.email %} · {{ school.email }}{% endif %}</p>
+      </div>
+    </div>
+
+    <p style="text-align:right;font-size:.78rem;color:#5B7480">
+      {{ offer.issued_at|date:"d F Y" }}<br>
+      Offer reference: <strong>{{ offer.reference }}</strong>
+    </p>
+
+    <p>Dear {{ application.parent_name|default:application.full_name }},</p>
+
+    <p><strong>RE: ADMISSION OFFER — {{ application.full_name|upper }}</strong></p>
+
+    <p>We are pleased to offer {{ application.full_name }} a place at
+      {{ school.name }}{% if application.target_class %} in {{ application.target_class }}{% endif %}
+      {% if application.target_stream %}({{ application.target_stream }}){% endif %}
+      for the {{ application.academic_year|default:"coming" }} academic year,
+      subject to the conditions below.</p>
+
+    <div class="letter-meta">
+      <div><span>Applicant</span>{{ application.full_name }}</div>
+      <div><span>Application reference</span>{{ application.reference }}</div>
+      <div><span>Class offered</span>{{ application.target_class|default:"To be confirmed" }}</div>
+      <div><span>Academic year</span>{{ application.academic_year|default:"To be confirmed" }}</div>
+      <div><span>Offer date</span>{{ offer.issued_at|date:"d F Y" }}</div>
+      <div><span>Acceptance deadline</span>{% if offer.expires_at %}{{ offer.expires_at|date:"d F Y" }}{% else %}—{% endif %}</div>
+      {% if application.registration_fee %}<div><span>Registration fee</span>{{ application.registration_fee }}</div>{% endif %}
+    </div>
+
+    {% if offer.conditions %}
+    <h2>Conditions of this offer</h2>
+    <p>{{ offer.conditions|linebreaksbr }}</p>
+    {% endif %}
+
+    <h2>Registration instructions</h2>
+    <p>
+      Accept this offer before the deadline above, then complete registration with the
+      admissions office.
+      {% if application.registration_fee %}
+        The registration fee is {{ application.registration_fee }}; pay through the
+        school's existing payment channels and quote application reference
+        {{ application.reference }}.
+      {% endif %}
+      {% if settings_obj.requires_payment_before_enrolment %}
+        Enrolment is confirmed once the registration payment is verified.
+      {% endif %}
+    </p>
+    {% if offer.letter_notes %}<p>{{ offer.letter_notes|linebreaksbr }}</p>{% endif %}
+
+    <div class="sign">
+      <p>Yours sincerely,</p>
+      <p style="margin-top:26px">______________________________<br>
+        {{ offer.issued_by.get_full_name|default:"Admissions Office" }}<br>
+        {{ school.name }}</p>
+      <p style="font-size:.75rem;color:#5B7480;margin-top:14px">
+        This letter was generated by EduData Hub. Verify it against application
+        {{ application.reference }} with the school's admissions office.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

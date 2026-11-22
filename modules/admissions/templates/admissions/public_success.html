@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body_class %} school-theme{% endblock %}
+{% block content %}
+<style>
+  .done{max-width:720px;margin:34px auto 50px;padding:0 16px;color:var(--sa-text);text-align:center}
+  .done-card{background:var(--sa-card);border:1px solid var(--sa-border);border-radius:16px;
+    padding:30px 26px;box-shadow:0 12px 30px -24px rgba(11,58,74,.8)}
+  .done h1{font-size:1.4rem;margin:8px 0}
+  .done .ref{display:inline-block;background:var(--sa-tint);color:var(--sa-brand-hover);
+    border-radius:10px;padding:10px 18px;font-size:1.2rem;font-weight:800;
+    letter-spacing:.03em;margin:10px 0}
+  .done p{font-size:.87rem;line-height:1.6;color:var(--sa-text)}
+  .done a.btn{display:inline-block;margin-top:12px;background:var(--sa-brand);color:#fff;
+    text-decoration:none;border-radius:9px;padding:10px 16px;font-weight:800;font-size:.85rem}
+</style>
+
+<div class="done">
+  <div class="done-card">
+    <div style="font-size:2.2rem">✅</div>
+    <h1>Application received</h1>
+    <p>Thank you. {{ school.name }} has received the application for
+      <strong>{{ application.full_name }}</strong>.</p>
+    <div class="ref">{{ application.reference }}</div>
+    <p>Keep this reference. You can check progress with it and the email or phone
+      number you provided.</p>
+    <p class="adm-muted">{% if config.contact_phone %}Questions? Call {{ config.contact_phone }}.{% endif %}
+      {% if config.contact_email %} Email {{ config.contact_email }}.{% endif %}</p>
+    <a class="btn" href="{% url 'admissions_public:status' school.code|default:school.pk %}">Check application status</a>
+  </div>
+</div>
+{% endblock %}

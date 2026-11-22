@@ -33,6 +33,9 @@ PUBLIC_MEDIA_PREFIXES = (
 NEVER_SERVED_PREFIXES = (
     "revision_materials/",
     "onboarding/",
+    # Admission documents are private: only the permission-checked
+    # module_admissions:document_download view may read them.
+    "admissions/",
 )
 
 
@@ -89,6 +92,9 @@ urlpatterns = [
     # stay before the results include so results/urls.py's legacy static()
     # append can never match a media path again.
     re_path(r"^media/(?P<path>.*)$", protected_media),
+    # Public admissions pages (school-branded, signed out)
+    path("apply/", include("modules.admissions.public_urls")),
+
     path("", include("results.urls")),
 
     # Feature modules (each module owns its own urls.py)
@@ -103,6 +109,8 @@ urlpatterns = [
     path("modules/curriculum/", include("modules.curriculum.urls")),
     path("modules/accommodation/", include("modules.accommodation.urls")),
     path("modules/discipline/", include("modules.discipline.urls")),
+    # Admissions & Enrolment Management Centre (lifecycle + Google Forms)
+    path("admissions/", include("modules.admissions.urls")),
     path("modules/payments/", include("modules.payments.urls")),
     path("modules/billing/", include("modules.billing.urls")),
     path("modules/sms/", include("modules.sms.urls")),

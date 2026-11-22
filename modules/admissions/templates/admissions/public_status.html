@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block body_class %} school-theme{% endblock %}
+{% block content %}
+<style>
+  .st-wrap{max-width:680px;margin:26px auto 50px;padding:0 16px;color:var(--sa-text)}
+  .st-head{background:linear-gradient(110deg,var(--sa-deep),#123F48 55%,var(--sa-brand) 145%);
+    color:#fff;border-radius:14px;padding:20px 22px;margin-bottom:14px}
+  .st-head h1{margin:0;font-size:1.25rem;color:#fff}
+  .st-head p{margin:4px 0 0;font-size:.8rem;color:rgba(255,255,255,.8)}
+  .st-card{background:var(--sa-card);border:1px solid var(--sa-border);border-radius:14px;
+    padding:18px 20px;box-shadow:0 4px 16px #0f172a0d}
+  .st-card label{display:block;font-size:.75rem;font-weight:700;color:var(--sa-muted);margin:8px 0 3px}
+  .st-card input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--sa-border);
+    border-radius:8px;font:inherit;font-size:.86rem;background:var(--sa-card);color:var(--sa-text)}
+  .st-card button{margin-top:12px;background:var(--sa-brand);color:#fff;border:0;
+    border-radius:9px;padding:10px 16px;font-weight:800;font-size:.85rem;cursor:pointer;font-family:inherit}
+  .st-flash{background:#FEE2E2;color:#991B1B;border:1px solid #FECACA;border-radius:8px;
+    padding:8px 12px;font-size:.82rem;margin-bottom:10px}
+  .st-result{margin-top:14px;border-top:1px solid var(--sa-border);padding-top:12px;font-size:.86rem}
+  .st-badge{display:inline-block;border-radius:999px;padding:3px 11px;font-size:.72rem;
+    font-weight:800;background:var(--sa-tint);color:var(--sa-brand-hover)}
+  .st-note{font-size:.76rem;color:var(--sa-muted);margin-top:8px}
+</style>
+
+<div class="st-wrap">
+  <div class="st-head">
+    <h1>Application status — {{ school.name }}</h1>
+    <p>Use the reference you received and the email or phone number you applied with.</p>
+  </div>
+
+  <form method="post" class="st-card">
+    {% csrf_token %}
+    {% if error %}<div class="st-flash">{{ error }}</div>{% endif %}
+    <label>Application reference</label>
+    <input type="text" name="reference" value="{{ request.POST.reference }}" required>
+    <label>Email or phone used on the application</label>
+    <input type="text" name="contact" required>
+    <button type="submit">Check status</button>
+    <p class="st-note">For your privacy only the current stage is shown. Documents and
+      family details are never displayed here.</p>
+
+    {% if result %}
+    <div class="st-result">
+      <p><strong>{{ result.full_name }}</strong> · {{ result.reference }}</p>
+      <p>Current stage: <span class="st-badge">{{ result.status_label }}</span></p>
+      {% if result.status == 'documents_required' %}
+        <p>The school needs more documents. Please contact the admissions office.</p>
+      {% elif result.status == 'assessment_scheduled' or result.status == 'interview_scheduled' %}
+        <p>An assessment or interview has been arranged. The school will confirm the date.</p>
+      {% elif result.status == 'offer_issued' %}
+        <p>An offer has been issued. Please respond before the acceptance deadline.</p>
+      {% elif result.status == 'enrolled' %}
+        <p>Enrolment is complete. Welcome to {{ school.name }}.</p>
+      {% elif result.status == 'rejected' %}
+        <p>The application was not successful on this occasion. Please contact the school for guidance.</p>
+      {% elif result.status == 'waitlisted' %}
+        <p>The application is on the waiting list. The school will contact you if a place opens.</p>
+      {% else %}
+        <p>Your application is in progress. The admissions team will contact you about the next step.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

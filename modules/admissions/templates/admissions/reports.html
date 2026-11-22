@@ -1,0 +1,87 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}Admissions reports{% endblock %}
+{% block adm_subtitle %}Every figure is counted from this school's application records.{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn primary" href="?export=csv&year={{ filters.year }}&source={{ filters.source }}&class={{ filters.class }}">Export CSV</a>
+{% endblock %}
+
+{% block adm_content %}
+<div class="adm-card">
+  <form method="get" class="adm-inline">
+    <select name="year">
+      <option value="">All academic years</option>
+      {% for row in years %}<option value="{{ row.pk }}" {% if filters.year == row.pk|stringformat:"s" %}selected{% endif %}>{{ row.name }}</option>{% endfor %}
+    </select>
+    <select name="class">
+      <option value="">All classes</option>
+      {% for row in classes %}<option value="{{ row.pk }}" {% if filters.class == row.pk|stringformat:"s" %}selected{% endif %}>{{ row.name }}</option>{% endfor %}
+    </select>
+    <select name="source">
+      <option value="">All sources</option>
+      <option value="google_forms" {% if filters.source == 'google_forms' %}selected{% endif %}>Google Forms</option>
+      <option value="native" {% if filters.source == 'native' %}selected{% endif %}>EduData Hub</option>
+      <option value="walk_in" {% if filters.source == 'walk_in' %}selected{% endif %}>Walk-in</option>
+      <option value="import" {% if filters.source == 'import' %}selected{% endif %}>Imported</option>
+    </select>
+    <button class="adm-btn primary" type="submit">Apply</button>
+  </form>
+</div>
+
+<div class="adm-kpis">
+  <div class="adm-kpi"><strong>{{ totals.total }}</strong><span>Applications in scope</span></div>
+  <div class="adm-kpi green"><strong>{{ totals.enrolled }}</strong><span>Enrolled</span></div>
+  <div class="adm-kpi red"><strong>{{ totals.rejected }}</strong><span>Rejected</span></div>
+  <div class="adm-kpi amber"><strong>{{ totals.withdrawn }}</strong><span>Withdrawn</span></div>
+  <div class="adm-kpi blue"><strong>{{ totals.google }}</strong><span>From Google Forms</span></div>
+</div>
+
+<div class="adm-grid two">
+  <div>
+    <div class="adm-card">
+      <h2>By class</h2>
+      {% if by_class %}
+        {% for row in by_class %}
+        <div style="display:grid;grid-template-columns:130px 1fr 42px;gap:8px;align-items:center;margin:5px 0;font-size:.78rem">
+          <span>{{ row.target_class__name }}</span>
+          <span style="background:var(--sa-tint);border-radius:6px;height:9px;display:block;overflow:hidden">
+            <span style="display:block;height:100%;width:{% widthratio row.n totals.total 100 %}%;background:var(--sa-brand)"></span>
+          </span>
+          <strong style="text-align:right">{{ row.n }}</strong>
+        </div>
+        {% endfor %}
+      {% else %}<div class="adm-empty">No class data.</div>{% endif %}
+    </div>
+
+    <div class="adm-card">
+      <h2>Applications by month</h2>
+      {% if month_counts %}
+      <table class="adm-table">
+        <thead><tr><th>Month</th><th style="text-align:right">Applications</th></tr></thead>
+        <tbody>
+          {% for month, count in month_counts %}<tr><td>{{ month }}</td><td style="text-align:right">{{ count }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="adm-empty">No submissions dated in scope.</div>{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="adm-card">
+      <h2>By status</h2>
+      <table class="adm-table">
+        <tbody>
+          {% for label, count in by_status %}<tr><td>{{ label }}</td><td style="text-align:right">{{ count }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="adm-card">
+      <h2>By source</h2>
+      <table class="adm-table">
+        <tbody>
+          {% for row in by_source %}<tr><td>{{ row.source|title }}</td><td style="text-align:right">{{ row.n }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

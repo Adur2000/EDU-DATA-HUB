@@ -1,0 +1,109 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}{{ title }}{% endblock %}
+{% block adm_subtitle %}{{ subtitle }}{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn primary" href="{% url 'module_admissions:application_new' %}">+ New application</a>
+  <a class="adm-btn ghost" href="{% url 'module_admissions:reports' %}">Reports</a>
+{% endblock %}
+
+{% block adm_content %}
+<div class="adm-card">
+  <form method="get" class="adm-inline" style="margin-bottom:10px">
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search name, reference, parent…">
+    <select name="status">
+      <option value="">All statuses</option>
+      {% for key, label in statuses %}
+        <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="source">
+      <option value="">All sources</option>
+      <option value="google_forms" {% if filters.source == 'google_forms' %}selected{% endif %}>Google Forms</option>
+      <option value="native" {% if filters.source == 'native' %}selected{% endif %}>EduData Hub</option>
+      <option value="walk_in" {% if filters.source == 'walk_in' %}selected{% endif %}>Walk-in</option>
+      <option value="import" {% if filters.source == 'import' %}selected{% endif %}>Imported</option>
+    </select>
+    <select name="class">
+      <option value="">All classes</option>
+      {% for row in classes %}
+        <option value="{{ row.pk }}" {% if filters.class == row.pk|stringformat:"s" %}selected{% endif %}>{{ row.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="year">
+      <option value="">All years</option>
+      {% for row in years %}
+        <option value="{{ row.pk }}" {% if filters.year == row.pk|stringformat:"s" %}selected{% endif %}>{{ row.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="adm-btn primary" type="submit">Filter</button>
+    <a class="adm-btn ghost" href="{{ request.path }}">Reset</a>
+  </form>
+
+  <p class="adm-muted">{{ total }} record{{ total|pluralize }}</p>
+
+  {% if applications %}
+  <table class="adm-table">
+    <thead>
+      <tr>
+        <th>Reference</th><th>Applicant</th><th>Class</th><th>Year</th>
+        <th>Source</th><th>Status</th>
+        {% if stage == 'offers' %}<th>Offer</th>{% endif %}
+        {% if stage == 'payments' or stage == 'registration' %}<th>Payment</th>{% endif %}
+        {% if stage == 'onboarding' or stage == 'reenrolment' %}<th>Student</th>{% endif %}
+        {% if stage == 'transfers' %}<th>Reason</th>{% endif %}
+        <th>Updated</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for app in applications %}
+      <tr>
+        <td><a href="{% url 'module_admissions:application_detail' app.pk %}">{{ app.reference }}</a></td>
+        <td>
+          <strong>{{ app.full_name }}</strong>
+          <div class="adm-muted">{{ app.parent_name }}{% if app.parent_phone %} · {{ app.parent_phone }}{% endif %}</div>
+        </td>
+        <td>{{ app.target_class|default:"—" }}</td>
+        <td>{{ app.academic_year|default:"—" }}</td>
+        <td>{% if app.source == 'google_forms' %}Google Forms{% else %}{{ app.get_source_display }}{% endif %}</td>
+        <td><span class="badge {{ app.status }}">{{ app.status_label }}</span></td>
+        {% if stage == 'offers' %}
+          <td>{% with offer=app.offer %}{% if offer %}<span class="badge {{ offer.status }}">{{ offer.get_status_display }}</span>
+            <div class="adm-muted">{% if offer.expires_at %}Due {{ offer.expires_at|date:"d M Y" }}{% endif %}</div>{% else %}—{% endif %}{% endwith %}</td>
+        {% endif %}
+        {% if stage == 'payments' or stage == 'registration' %}
+          <td>{{ app.get_payment_status_display }}
+            {% if app.registration_fee %}<div class="adm-muted">{{ app.registration_fee }}</div>{% endif %}</td>
+        {% endif %}
+        {% if stage == 'onboarding' or stage == 'reenrolment' %}
+          <td>{% if app.student %}<a href="{% url 'student_detail' app.student.pk %}">{{ app.student.student_id }}</a>{% else %}<span class="adm-muted">Not created</span>{% endif %}</td>
+        {% endif %}
+        {% if stage == 'transfers' %}
+          <td>{{ app.withdrawal_reason|default:app.transfer_school|truncatechars:40|default:"—" }}</td>
+        {% endif %}
+        <td class="adm-muted">{{ app.updated_at|date:"d M Y" }}</td>
+        <td><a class="adm-btn small" href="{% url 'module_admissions:application_detail' app.pk %}">Open</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+    {% if page_obj.has_previous %}
+      <a class="adm-btn small ghost" href="?page={{ page_obj.previous_page_number }}&q={{ filters.q }}&status={{ filters.status }}&source={{ filters.source }}&class={{ filters.class }}&year={{ filters.year }}">Previous</a>
+    {% endif %}
+    <span class="adm-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="adm-btn small ghost" href="?page={{ page_obj.next_page_number }}&q={{ filters.q }}&status={{ filters.status }}&source={{ filters.source }}&class={{ filters.class }}&year={{ filters.year }}">Next</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+    <div class="adm-empty">
+      Nothing in this queue.
+      {% if stage == 'enquiries' %}Add an enquiry or share the public application page.{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

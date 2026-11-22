@@ -1,0 +1,44 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}Connect a Google Form{% endblock %}
+{% block adm_subtitle %}Paste the form your school already uses. The next screen gives you the signing secret and the Apps Script.{% endblock %}
+
+{% block adm_content %}
+<form method="post" class="adm-card">
+  {% csrf_token %}
+  <h2>Form details</h2>
+  <div class="adm-form">
+    <div><label>Connection name *</label><input type="text" name="name" required placeholder="e.g. Form 1 2027 applications"></div>
+    <div><label>Google Form URL *</label>
+      <input type="url" name="form_url" required placeholder="https://docs.google.com/forms/d/e/…/viewform"></div>
+    <div class="full"><p class="adm-help">Open the form, click Send → link icon and paste that address. A valid form link is required; the connection stays a draft until it is mapped, tested and activated.</p></div>
+
+    <div><label>Application category</label><input type="text" name="category" placeholder="e.g. Form 1 intake"></div>
+    <div><label>Academic year</label>
+      <select name="academic_year"><option value="">—</option>
+        {% for row in years %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+    <div><label>Target class</label>
+      <select name="target_class"><option value="">—</option>
+        {% for row in classes %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+    <div><label>Target stream</label>
+      <select name="target_stream"><option value="">—</option>
+        {% for row in streams %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+    <div><label>Link to intake (optional)</label>
+      <select name="intake"><option value="">—</option>
+        {% for row in intakes %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+
+    <div><label>Response spreadsheet ID (optional)</label>
+      <input type="text" name="spreadsheet_id" placeholder="From the sheet URL between /d/ and /edit"></div>
+    <div><label>Response spreadsheet URL (optional)</label>
+      <input type="url" name="spreadsheet_url"></div>
+  </div>
+  <p class="adm-help">Google Forms cannot post an arbitrary webhook on its own. The Apps Script installed on the response spreadsheet provides that bridge, with a signed payload.</p>
+  <div style="margin-top:14px;display:flex;gap:8px">
+    <button class="adm-btn primary" type="submit">Create connection</button>
+    <a class="adm-btn ghost" href="{% url 'module_admissions:connections' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

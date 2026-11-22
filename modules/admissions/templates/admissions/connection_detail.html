@@ -1,0 +1,205 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}{{ connection.name }}{% endblock %}
+{% block adm_subtitle %}Google Form connection · {{ connection.get_integration_method_display }}{% endblock %}
+{% block adm_actions %}
+  <span class="badge {{ connection.status }}" style="align-self:center">{{ connection.get_status_display }}</span>
+  <form method="post" style="display:inline">{% csrf_token %}
+    <input type="hidden" name="action" value="test">
+    <button class="adm-btn ghost" type="submit">Test connection</button>
+  </form>
+  {% if connection.status == 'active' %}
+  <form method="post" style="display:inline">{% csrf_token %}
+    <input type="hidden" name="action" value="pause">
+    <button class="adm-btn ghost" type="submit">Pause</button>
+  </form>
+  {% else %}
+  <form method="post" style="display:inline">{% csrf_token %}
+    <input type="hidden" name="action" value="activate">
+    <button class="adm-btn primary" type="submit">Activate</button>
+  </form>
+  {% endif %}
+{% endblock %}
+
+{% block adm_content %}
+{% if secret %}
+<div class="adm-card" style="border:2px solid var(--sa-brand)">
+  <h2>🔑 Copy the signing secret now</h2>
+  <p style="font-size:.82rem;margin:0 0 8px">This is the only time the secret is shown. Paste it into the Apps Script below. If you lose it, rotate the secret — the old one stops working immediately.</p>
+  <div class="adm-code" id="secretBox">{{ secret }}</div>
+  <button class="adm-btn small" type="button" onclick="navigator.clipboard.writeText(document.getElementById('secretBox').innerText);this.innerText='Copied'">Copy secret</button>
+</div>
+{% endif %}
+
+{% if connection.last_error %}
+<div class="adm-flash error">{{ connection.last_error }}</div>
+{% endif %}
+
+<div class="adm-grid two">
+  <div>
+    <div class="adm-card">
+      <h2>Setup guide</h2>
+      <ol style="font-size:.82rem;line-height:1.65;margin:0;padding-left:20px">
+        <li>Open the Google Form, then <strong>Responses → Link to Sheets</strong> to create the response spreadsheet.</li>
+        <li>In that spreadsheet open <strong>Extensions → Apps Script</strong>.</li>
+        <li>Replace <code>Code.gs</code> with the script below and save.</li>
+        <li>Run <code>installTrigger()</code> once and approve the authorisation prompt.</li>
+        <li>Come back here, click <strong>Test connection</strong>, then <strong>Activate</strong>.</li>
+      </ol>
+      <p class="adm-help">Google Forms file-upload questions may require applicants to sign in with a Google account, depending on the form owner's settings. EduData Hub never makes submitted documents public.</p>
+
+      <h3>Integration endpoint</h3>
+      <div class="adm-code">{{ endpoint }}</div>
+
+      <h3>Apps Script template</h3>
+      <div class="adm-code" id="scriptBox" style="max-height:260px">{{ script }}</div>
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+        <button class="adm-btn small" type="button"
+          onclick="navigator.clipboard.writeText(document.getElementById('scriptBox').innerText);this.innerText='Copied'">Copy script</button>
+        <a class="adm-btn small ghost" href="{% url 'module_admissions:connection_script' connection.pk %}">Download .gs</a>
+        <form method="post" style="display:inline">{% csrf_token %}
+          <input type="hidden" name="action" value="rotate">
+          <button class="adm-btn small ghost" type="submit">Rotate secret</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="adm-card">
+      <h2>Field mapping</h2>
+      <p class="adm-help">Google Forms questions differ between schools. Map each question to the field it fills; unmapped questions are still kept in the restricted submission snapshot.</p>
+      {% if suggestions %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_mapping">
+        <table class="adm-table">
+          <thead><tr><th>Google Form question</th><th>EduData Hub field</th><th>Required</th></tr></thead>
+          <tbody>
+          {% for row in suggestions %}
+            <tr>
+              <td>{{ row.title }}<input type="hidden" name="question_title" value="{{ row.title }}"></td>
+              <td>
+                <select name="target_field" style="min-width:180px">
+                  <option value="">— ignore —</option>
+                  {% for key, label in targets %}
+                    <option value="{{ key }}" {% if row.target == key %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td style="text-align:center">
+                <input type="checkbox" name="required" value="{{ forloop.counter0 }}" {% if row.required %}checked{% endif %}>
+              </td>
+            </tr>
+          {% endfor %}
+            <tr>
+              <td><input type="text" name="question_title" placeholder="Add another question title"></td>
+              <td>
+                <select name="target_field">
+                  <option value="">— ignore —</option>
+                  {% for key, label in targets %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+                </select>
+              </td>
+              <td style="text-align:center"><input type="checkbox" name="required" value="{{ suggestions|length }}"></td>
+            </tr>
+          </tbody>
+        </table>
+        <button class="adm-btn primary" type="submit" style="margin-top:8px">Save mappings</button>
+      </form>
+      {% else %}
+        <div class="adm-empty">No question titles yet. Install the script and send one test response, or add a question title manually above.</div>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_mapping">
+          <div class="adm-inline">
+            <input type="text" name="question_title" placeholder="Google Form question title" required>
+            <select name="target_field">
+              {% for key, label in targets %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+            <label class="adm-form check" style="margin:0"><input type="checkbox" name="required" value="0"> Required</label>
+            <button class="adm-btn primary" type="submit">Add mapping</button>
+          </div>
+        </form>
+      {% endif %}
+
+      {% if mappings %}
+      <h3>Saved mappings</h3>
+      <table class="adm-table">
+        <thead><tr><th>Question</th><th>Field</th><th>Required</th><th></th></tr></thead>
+        <tbody>
+          {% for mapping in mappings %}
+          <tr>
+            <td>{{ mapping.question_title }}</td>
+            <td>{{ mapping.target_field }}</td>
+            <td>{% if mapping.is_required %}Yes{% else %}—{% endif %}</td>
+            <td>
+              <form method="post">{% csrf_token %}
+                <input type="hidden" name="action" value="delete_mapping">
+                <input type="hidden" name="mapping" value="{{ mapping.pk }}">
+                <button class="adm-btn small ghost" type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="adm-card">
+      <h2>Connection health</h2>
+      <table class="adm-table">
+        <tbody>
+          <tr><th>Status</th><td><span class="badge {{ connection.status }}">{{ connection.get_status_display }}</span></td></tr>
+          <tr><th>Form id</th><td>{{ connection.form_id|default:"Not recognised" }}</td></tr>
+          <tr><th>Secret</th><td>{{ connection.secret_hint|default:"None" }}
+            {% if connection.last_secret_rotated_at %}<div class="adm-muted">Rotated {{ connection.last_secret_rotated_at|date:"d M Y H:i" }}</div>{% endif %}</td></tr>
+          <tr><th>Last sync</th><td>{{ connection.last_synced_at|date:"d M Y H:i"|default:"Never" }}</td></tr>
+          <tr><th>Last successful submission</th><td>{{ connection.last_success_at|date:"d M Y H:i"|default:"None" }}</td></tr>
+          <tr><th>Last error</th><td>{{ connection.last_error|default:"None" }}</td></tr>
+          <tr><th>Self-test</th><td><span class="badge {{ connection.test_status }}">{{ connection.test_status|default:"Not run" }}</span>
+            {% if connection.tested_at %}<div class="adm-muted">{{ connection.tested_at|date:"d M Y H:i" }}</div>{% endif %}</td></tr>
+          <tr><th>Required fields</th><td>{{ connection.required_fields|default:"Applicant name" }}</td></tr>
+        </tbody>
+      </table>
+      <form method="post" style="margin-top:10px">{% csrf_token %}
+        <input type="hidden" name="action" value="disconnect">
+        <button class="adm-btn small danger" type="submit"
+          onclick="return confirm('Disconnect this form and revoke its secret? Existing applications are kept.')">Disconnect</button>
+      </form>
+    </div>
+
+    <div class="adm-card">
+      <h2>Submission history</h2>
+      {% if submissions %}
+      <table class="adm-table">
+        <thead><tr><th>Received</th><th>Response</th><th>Result</th><th></th></tr></thead>
+        <tbody>
+        {% for sub in submissions %}
+          <tr>
+            <td class="adm-muted">{{ sub.received_at|date:"d M H:i" }}</td>
+            <td>{{ sub.google_response_id|default:"—"|truncatechars:18 }}
+              {% if sub.application %}<div class="adm-muted"><a href="{% url 'module_admissions:application_detail' sub.application.pk %}">{{ sub.application.reference }}</a></div>{% endif %}
+              {% if sub.error %}<div class="adm-muted" style="color:var(--sa-danger)">{{ sub.error|truncatechars:80 }}</div>{% endif %}
+            </td>
+            <td><span class="badge {{ sub.status }}">{{ sub.get_status_display }}</span>
+              <div class="adm-muted">Attempts: {{ sub.attempts }}</div></td>
+            <td>
+              {% if sub.status == 'failed' %}
+              <form method="post">{% csrf_token %}
+                <input type="hidden" name="action" value="retry_submission">
+                <input type="hidden" name="submission" value="{{ sub.pk }}">
+                <button class="adm-btn small" type="submit">Retry</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="adm-empty">No submissions received yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

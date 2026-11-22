@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %} school-theme{% endblock %}
+
+{% block content %}
+<style>
+  /* Admissions Centre — same palette, cards and buttons as the School Admin
+     dashboard. Every colour comes from school_theme.css tokens, so light/dark
+     mode and future palette changes stay in sync automatically. */
+  .adm-shell{display:grid;grid-template-columns:226px minmax(0,1fr);gap:18px;
+    max-width:1500px;margin:0 auto;padding:18px 18px 40px;align-items:start}
+  .adm-nav{position:sticky;top:14px;background:var(--sa-card);border:1px solid var(--sa-border);
+    border-radius:var(--sa-radius);padding:10px 8px;box-shadow:0 2px 10px #0f172a0d}
+  .adm-nav-brand{display:flex;align-items:center;gap:8px;padding:8px 10px 12px;
+    border-bottom:1px solid var(--sa-border);margin-bottom:8px}
+  .adm-nav-brand span{font-size:.72rem;font-weight:800;letter-spacing:.09em;
+    text-transform:uppercase;color:var(--sa-muted)}
+  .adm-nav-group{padding:7px 0 2px}
+  .adm-nav-label{display:block;font-size:.58rem;font-weight:800;letter-spacing:.11em;
+    text-transform:uppercase;color:var(--sa-muted);padding:4px 10px 3px}
+  .adm-nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    text-decoration:none;color:var(--sa-text);font-size:.795rem;font-weight:600;
+    padding:6px 10px;border-radius:8px;line-height:1.25}
+  .adm-nav a:hover{background:var(--sa-tint);color:var(--sa-brand-hover)}
+  .adm-nav a.active{background:var(--sa-brand);color:#fff;font-weight:800}
+  .adm-nav a.active .adm-count{background:rgba(255,255,255,.22);color:#fff}
+  .adm-count{background:var(--sa-tint);color:var(--sa-brand);border-radius:999px;
+    padding:1px 7px;font-size:.66rem;font-weight:800}
+
+  .adm-main{min-width:0}
+  .adm-head{display:flex;justify-content:space-between;align-items:center;gap:14px;
+    flex-wrap:wrap;padding:16px 20px;border-radius:var(--sa-radius);color:#fff;
+    background:linear-gradient(105deg,var(--sa-deep) 0%,#123F48 55%,var(--sa-brand) 145%);
+    box-shadow:0 14px 30px -26px rgba(11,58,74,.9);margin-bottom:14px}
+  .adm-head .eyebrow{display:block;font-size:.6rem;font-weight:800;letter-spacing:.13em;
+    text-transform:uppercase;color:#99F6E4;margin-bottom:3px}
+  .adm-head h1{margin:0;font-size:1.4rem;line-height:1.15;letter-spacing:-.02em;color:#fff}
+  .adm-head p{margin:4px 0 0;font-size:.8rem;color:rgba(255,255,255,.78);max-width:720px}
+  .adm-head-actions{display:flex;gap:7px;flex-wrap:wrap}
+  .adm-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    border:1px solid transparent;border-radius:8px;padding:8px 12px;min-height:36px;
+    font-size:.78rem;font-weight:700;text-decoration:none;cursor:pointer;
+    background:var(--sa-tint);color:var(--sa-brand-hover);font-family:inherit}
+  .adm-btn:hover{filter:brightness(.97)}
+  .adm-btn.primary{background:var(--sa-brand);color:#fff}
+  .adm-btn.primary:hover{background:var(--sa-brand-hover)}
+  .adm-btn.ghost{background:transparent;border-color:var(--sa-border);color:var(--sa-text)}
+  .adm-head .adm-btn.ghost{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4);color:#fff}
+  .adm-btn.danger{background:var(--sa-danger);color:#fff}
+  .adm-btn.small{padding:4px 9px;min-height:28px;font-size:.72rem;border-radius:7px}
+
+  .adm-card{background:var(--sa-card);border:1px solid var(--sa-border);
+    border-radius:var(--sa-radius);padding:15px 16px;margin-bottom:14px;
+    box-shadow:0 2px 8px #0f172a0a}
+  .adm-card h2{font-size:.92rem;margin:0 0 11px;color:var(--sa-text);font-weight:800;
+    padding-bottom:8px;border-bottom:1px solid var(--sa-border)}
+  .adm-card h3{font-size:.82rem;margin:14px 0 6px;color:var(--sa-text);font-weight:800}
+  .adm-grid{display:grid;gap:14px}
+  .adm-grid.two{grid-template-columns:1.4fr .9fr}
+  .adm-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .adm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));
+    gap:10px;margin-bottom:14px}
+  .adm-kpi{background:var(--sa-card);border:1px solid var(--sa-border);
+    border-left:4px solid var(--sa-brand);border-radius:10px;padding:11px 13px}
+  .adm-kpi.green{border-left-color:var(--sa-success)}
+  .adm-kpi.amber{border-left-color:var(--sa-warning)}
+  .adm-kpi.red{border-left-color:var(--sa-danger)}
+  .adm-kpi.blue{border-left-color:var(--sa-info)}
+  .adm-kpi strong{display:block;font-size:1.35rem;line-height:1.1;color:var(--sa-text)}
+  .adm-kpi span{font-size:.71rem;font-weight:700;color:var(--sa-muted)}
+  .adm-kpi a{font-size:.68rem;font-weight:700;color:var(--sa-brand);text-decoration:none}
+
+  .adm-table{width:100%;border-collapse:collapse;font-size:.845rem}
+  .adm-table th{text-align:left;padding:8px 9px;background:var(--sa-tint);
+    color:var(--sa-muted);font-size:.66rem;letter-spacing:.05em;text-transform:uppercase;
+    font-weight:800;white-space:nowrap}
+  .adm-table td{padding:8px 9px;border-bottom:1px solid var(--sa-border);
+    color:var(--sa-text);vertical-align:top}
+  .adm-table tr:hover td{background:var(--sa-tint)}
+  .adm-table a{color:var(--sa-brand);font-weight:700;text-decoration:none}
+
+  .badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:.68rem;
+    font-weight:800;white-space:nowrap;background:var(--sa-tint);color:var(--sa-brand-hover)}
+  .badge.enquiry,.badge.draft{background:#EEF2F7;color:#475569}
+  .badge.submitted,.badge.received,.badge.under_review{background:#E0F2FE;color:#075985}
+  .badge.documents_required,.badge.assessment_scheduled,.badge.interview_scheduled,
+  .badge.waitlisted{background:#FEF3C7;color:#92400E}
+  .badge.approved,.badge.offer_accepted,.badge.payment_verified,
+  .badge.enrolled,.badge.completed{background:#DCFCE7;color:#166534}
+  .badge.rejected,.badge.offer_declined,.badge.withdrawn{background:#FEE2E2;color:#991B1B}
+  .badge.offer_issued,.badge.registration_pending,.badge.payment_pending{background:#EDE9FE;color:#5B21B6}
+  .badge.transferred{background:#E2E8F0;color:#334155}
+  .badge.active,.badge.ok,.badge.verified{background:#DCFCE7;color:#166534}
+  .badge.paused,.badge.pending,.badge.draft{background:#FEF3C7;color:#92400E}
+  .badge.error,.badge.failed,.badge.rejected,.badge.disconnected{background:#FEE2E2;color:#991B1B}
+  body.dark-mode .badge{filter:brightness(.92)}
+
+  .adm-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .adm-form.one{grid-template-columns:1fr}
+  .adm-form .full{grid-column:1/-1}
+  .adm-form label{display:block;font-size:.73rem;font-weight:800;color:var(--sa-muted);
+    margin-bottom:3px}
+  .adm-form input,.adm-form select,.adm-form textarea,.adm-inline input,.adm-inline select{
+    width:100%;box-sizing:border-box;padding:8px 9px;border:1px solid var(--sa-border);
+    border-radius:7px;font:inherit;font-size:.83rem;background:var(--sa-card);color:var(--sa-text)}
+  .adm-form textarea{min-height:70px;resize:vertical}
+  .adm-form .check{display:flex;align-items:center;gap:7px;font-size:.78rem;
+    font-weight:600;color:var(--sa-text)}
+  .adm-form .check input{width:auto}
+  .adm-help{font-size:.72rem;color:var(--sa-muted);margin:2px 0 0}
+  .adm-inline{display:flex;gap:7px;flex-wrap:wrap;align-items:flex-end}
+  .adm-inline > *{flex:1 1 130px}
+  .adm-inline .adm-btn{flex:0 0 auto}
+
+  .adm-flash{padding:9px 13px;border-radius:8px;margin-bottom:9px;font-size:.8rem;
+    background:#DCFCE7;color:#166534;border:1px solid #BBF7D0}
+  .adm-flash.error{background:#FEE2E2;color:#991B1B;border-color:#FECACA}
+  .adm-flash.warning{background:#FEF3C7;color:#92400E;border-color:#FDE68A}
+  .adm-flash.info{background:#E0F2FE;color:#075985;border-color:#BAE6FD}
+  .adm-flash.success{background:#DCFCE7;color:#166534}
+
+  .adm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .adm-tabs a,.adm-tabs span{padding:5px 10px;border-radius:7px;font-size:.75rem;
+    font-weight:700;text-decoration:none;background:var(--sa-tint);color:var(--sa-brand-hover)}
+  .adm-tabs a:hover{background:var(--sa-brand);color:#fff}
+
+  .adm-empty{padding:22px 10px;text-align:center;color:var(--sa-muted);font-size:.82rem}
+  .adm-muted{color:var(--sa-muted);font-size:.75rem}
+  .adm-code{background:#0B3A4A;color:#E6F2F4;border-radius:8px;padding:10px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.7rem;
+    white-space:pre;overflow:auto;max-height:320px}
+  .adm-timeline{list-style:none;padding:0;margin:0}
+  .adm-timeline li{padding:8px 0 8px 14px;border-left:2px solid var(--sa-border);
+    margin-left:4px;font-size:.79rem;position:relative}
+  .adm-timeline li::before{content:"";position:absolute;left:-5px;top:13px;width:8px;
+    height:8px;border-radius:50%;background:var(--sa-brand)}
+  .adm-timeline time{display:block;font-size:.68rem;color:var(--sa-muted);margin-top:2px}
+
+  @media(max-width:1080px){.adm-shell{grid-template-columns:1fr}
+    .adm-nav{position:static}.adm-grid.two,.adm-grid.three{grid-template-columns:1fr}}
+  @media(max-width:640px){.adm-shell{padding:10px 8px 30px}.adm-head{padding:14px}
+    .adm-head h1{font-size:1.15rem}.adm-form{grid-template-columns:1fr}
+    .adm-card{overflow-x:auto}.adm-table{min-width:620px}}
+</style>
+
+<div class="adm-shell">
+  <aside class="adm-nav" aria-label="Admissions sections">
+    <div class="adm-nav-brand"><span>Admissions Centre</span></div>
+
+    <div class="adm-nav-group">
+      <span class="adm-nav-label">Overview</span>
+      <a href="{% url 'module_admissions:overview' %}" class="{% if active_nav == 'overview' %}active{% endif %}">📊 Admissions overview</a>
+      <a href="{% url 'module_admissions:enquiries' %}" class="{% if active_nav == 'enquiries' %}active{% endif %}">📞 Enquiries</a>
+      <a href="{% url 'module_admissions:applications' %}" class="{% if active_nav == 'applications' %}active{% endif %}">📝 Online applications</a>
+      <a href="{% url 'module_admissions:connections' %}" class="{% if active_nav == 'connections' %}active{% endif %}">🔗 Google Forms</a>
+    </div>
+
+    <div class="adm-nav-group">
+      <span class="adm-nav-label">Processing</span>
+      <a href="{% url 'module_admissions:review' %}" class="{% if active_nav == 'review' %}active{% endif %}">🧐 Application review</a>
+      <a href="{% url 'module_admissions:documents' %}" class="{% if active_nav == 'documents' %}active{% endif %}">📎 Documents</a>
+      <a href="{% url 'module_admissions:assessments' %}" class="{% if active_nav == 'assessments' %}active{% endif %}">🎓 Assessments</a>
+      <a href="{% url 'module_admissions:decisions' %}" class="{% if active_nav == 'decisions' %}active{% endif %}">⚖️ Decisions</a>
+    </div>
+
+    <div class="adm-nav-group">
+      <span class="adm-nav-label">Admission &amp; enrolment</span>
+      <a href="{% url 'module_admissions:offers' %}" class="{% if active_nav == 'offers' %}active{% endif %}">✉️ Offers</a>
+      <a href="{% url 'module_admissions:registration' %}" class="{% if active_nav == 'registration' %}active{% endif %}">📋 Registration</a>
+      <a href="{% url 'module_admissions:payments' %}" class="{% if active_nav == 'payments' %}active{% endif %}">💳 Payments</a>
+      <a href="{% url 'module_admissions:enrolment' %}" class="{% if active_nav == 'enrolment' %}active{% endif %}">🏫 Enrolment</a>
+      <a href="{% url 'module_admissions:onboarding' %}" class="{% if active_nav == 'onboarding' %}active{% endif %}">🧭 Onboarding</a>
+    </div>
+
+    <div class="adm-nav-group">
+      <span class="adm-nav-label">Learner lifecycle</span>
+      <a href="{% url 'module_admissions:reenrolment' %}" class="{% if active_nav == 'reenrolment' %}active{% endif %}">🔁 Re-enrolment</a>
+      <a href="{% url 'module_admissions:transfers' %}" class="{% if active_nav == 'transfers' %}active{% endif %}">↔️ Transfers &amp; withdrawals</a>
+      <a href="{% url 'module_admissions:graduates' %}" class="{% if active_nav == 'graduates' %}active{% endif %}">🎉 Graduated</a>
+    </div>
+
+    <div class="adm-nav-group">
+      <span class="adm-nav-label">Insight &amp; setup</span>
+      <a href="{% url 'module_admissions:reports' %}" class="{% if active_nav == 'reports' %}active{% endif %}">📈 Admissions reports</a>
+      <a href="{% url 'module_admissions:settings' %}" class="{% if active_nav == 'settings' %}active{% endif %}">⚙️ Settings</a>
+      <a href="{% url 'student_list' %}">👥 Student register</a>
+    </div>
+  </aside>
+
+  <main class="adm-main">
+    <div class="adm-head">
+      <div>
+        <span class="eyebrow">Admissions &amp; enrolment</span>
+        <h1>{% block adm_title %}Admissions Centre{% endblock %}</h1>
+        <p>{% block adm_subtitle %}One workflow from first enquiry to enrolled learner.{% endblock %}</p>
+      </div>
+      <div class="adm-head-actions">{% block adm_actions %}{% endblock %}</div>
+    </div>
+
+    {% for message in messages %}
+      <div class="adm-flash {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+
+    {% block adm_content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

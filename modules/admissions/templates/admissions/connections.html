@@ -1,0 +1,47 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}Google Forms integration{% endblock %}
+{% block adm_subtitle %}Connect the forms your school already uses — nobody has to rebuild them in EduData Hub.{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn primary" href="{% url 'module_admissions:connection_new' %}">+ Connect a form</a>
+{% endblock %}
+
+{% block adm_content %}
+<div class="adm-card">
+  <h2>How the connection works</h2>
+  <ol style="font-size:.82rem;line-height:1.6;margin:0;padding-left:20px">
+    <li>Your school keeps its existing Google Form and links it to a Google Sheets response spreadsheet.</li>
+    <li>Add the form here. EduData Hub generates a per-connection signing secret and an Apps Script for that form.</li>
+    <li>The form owner pastes the script into the response spreadsheet and installs the form-submit trigger.</li>
+    <li>Each new response is signed (HMAC-SHA256) and posted to this school's endpoint, then validated, mapped and shown in the admissions queue.</li>
+  </ol>
+  <p class="adm-help">A pasted URL alone never marks a connection active. Status only becomes Active after the form is mapped, tested and activated here.</p>
+</div>
+
+<div class="adm-card">
+  <h2>Connections</h2>
+  {% if connections %}
+  <table class="adm-table">
+    <thead><tr><th>Form</th><th>Category</th><th>Class / year</th><th>Status</th>
+      <th>Last sync</th><th>Submissions</th><th></th></tr></thead>
+    <tbody>
+      {% for conn in connections %}
+      <tr>
+        <td><a href="{% url 'module_admissions:connection_detail' conn.pk %}">{{ conn.name }}</a>
+          <div class="adm-muted">{{ conn.form_url|truncatechars:52 }}</div></td>
+        <td>{{ conn.category|default:"—" }}</td>
+        <td>{{ conn.target_class|default:"—" }}{% if conn.academic_year %}<div class="adm-muted">{{ conn.academic_year }}</div>{% endif %}</td>
+        <td><span class="badge {{ conn.status }}">{{ conn.get_status_display }}</span>
+          {% if conn.last_error %}<div class="adm-muted" style="color:var(--sa-danger)">{{ conn.last_error|truncatechars:60 }}</div>{% endif %}</td>
+        <td class="adm-muted">{% if conn.last_success_at %}{{ conn.last_success_at|date:"d M Y H:i" }}{% elif conn.last_synced_at %}{{ conn.last_synced_at|date:"d M Y H:i" }}{% else %}Never{% endif %}</td>
+        <td>{{ conn.submission_count }}<div class="adm-muted">{{ conn.application_count }} application(s)</div></td>
+        <td><a class="adm-btn small" href="{% url 'module_admissions:connection_detail' conn.pk %}">Manage</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="adm-empty">No Google Form connected yet.
+      <a href="{% url 'module_admissions:connection_new' %}">Connect your first form</a>.</div>
+  {% endif %}
+</div>
+{% endblock %}

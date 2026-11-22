@@ -1,0 +1,68 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}New application or enquiry{% endblock %}
+{% block adm_subtitle %}Record a walk-in enquiry, or enter an application received by phone or paper.{% endblock %}
+
+{% block adm_content %}
+<form method="post" class="adm-card">
+  {% csrf_token %}
+  <h2>Applicant</h2>
+  <div class="adm-form">
+    <div class="full"><label>Full name *</label><input type="text" name="full_name" required></div>
+    <div><label>Gender</label>
+      <select name="gender"><option value="">—</option><option>Male</option><option>Female</option></select></div>
+    <div><label>Date of birth</label><input type="date" name="date_of_birth"></div>
+    <div><label>Class requested</label>
+      <select name="target_class"><option value="">—</option>
+        {% for row in classes %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+    <div><label>Stream</label>
+      <select name="target_stream"><option value="">—</option>
+        {% for row in streams %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+    <div><label>Academic year</label>
+      <select name="academic_year"><option value="">—</option>
+        {% for row in years %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+    <div><label>Day / boarding</label>
+      <select name="student_type"><option value="">—</option><option>Day Scholar</option><option>Boarding</option><option>Weekly Boarding</option></select></div>
+    <div><label>Previous school</label><input type="text" name="previous_school"></div>
+    <div><label>Application category</label><input type="text" name="category" placeholder="e.g. Form 1 intake"></div>
+    <div><label>Admission intake</label>
+      <select name="intake"><option value="">—</option>
+        {% for row in intakes %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+      </select></div>
+    <div><label>Source</label>
+      <select name="source">
+        <option value="walk_in">Walk-in / phone enquiry</option>
+        <option value="native">EduData Hub application</option>
+        <option value="import">Imported / paper</option>
+      </select></div>
+    <div><label>Status</label>
+      <select name="status">
+        {% for key, label in statuses %}{% if key == 'enquiry' or key == 'submitted' or key == 'draft' %}
+          <option value="{{ key }}">{{ label }}</option>{% endif %}{% endfor %}
+      </select></div>
+  </div>
+
+  <h2 style="margin-top:16px">Parent / guardian</h2>
+  <div class="adm-form">
+    <div><label>Name</label><input type="text" name="parent_name"></div>
+    <div><label>Email</label><input type="email" name="parent_email"></div>
+    <div><label>Phone</label><input type="text" name="parent_phone"></div>
+    <div class="full"><label>Address</label><textarea name="address"></textarea></div>
+  </div>
+
+  <h2 style="margin-top:16px">Notes</h2>
+  <div class="adm-form">
+    <div class="full"><label>Application notes</label><textarea name="notes"></textarea></div>
+    <div class="full"><label>Medical / health information (restricted)</label>
+      <textarea name="medical_notes"></textarea>
+      <p class="adm-help">Kept on the application only. Never copied into the student profile or shown to other modules.</p></div>
+  </div>
+
+  <div style="margin-top:14px;display:flex;gap:8px">
+    <button class="adm-btn primary" type="submit">Create application</button>
+    <a class="adm-btn ghost" href="{% url 'module_admissions:applications' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "admissions/base_admissions.html" %}
+{% load static %}
+{% block adm_title %}Admissions overview{% endblock %}
+{% block adm_subtitle %}Enquiries, applications, offers and enrolment across the current admission cycle.{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn primary" href="{% url 'module_admissions:application_new' %}">+ New application</a>
+  <a class="adm-btn ghost" href="{% url 'module_admissions:connections' %}">Google Forms</a>
+  <a class="adm-btn ghost" href="{% url 'module_admissions:reports' %}">Reports</a>
+{% endblock %}
+
+{% block adm_content %}
+<div class="adm-kpis">
+  <div class="adm-kpi"><strong>{{ stats.total }}</strong><span>Total enquiries &amp; applications</span></div>
+  <div class="adm-kpi blue"><strong>{{ stats.applications }}</strong><span>Submitted applications</span></div>
+  <div class="adm-kpi amber"><strong>{{ stats.awaiting_review }}</strong><span>Awaiting review</span>
+    <a href="{% url 'module_admissions:review' %}">Open queue</a></div>
+  <div class="adm-kpi red"><strong>{{ stats.documents_missing }}</strong><span>Missing documents</span>
+    <a href="{% url 'module_admissions:documents' %}">Verify</a></div>
+  <div class="adm-kpi"><strong>{{ stats.offers_accepted }}</strong><span>Offers accepted
+    ({{ stats.offers_issued }} issued)</span></div>
+  <div class="adm-kpi green"><strong>{{ stats.enrolled }}</strong><span>Enrolled learners</span>
+    <a href="{% url 'module_admissions:onboarding' %}">Onboarding</a></div>
+  <div class="adm-kpi blue"><strong>{{ stats.conversion }}%</strong><span>Enrolment conversion</span></div>
+  <div class="adm-kpi"><strong>{% if avg_processing_days is not None %}{{ avg_processing_days }}d{% else %}—{% endif %}</strong><span>Average processing time</span></div>
+</div>
+
+<div class="adm-grid two">
+  <div>
+    <div class="adm-card">
+      <h2>Recent applications</h2>
+      {% if recent %}
+      <table class="adm-table">
+        <thead><tr><th>Reference</th><th>Applicant</th><th>Class</th><th>Source</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for app in recent %}
+          <tr>
+            <td><a href="{% url 'module_admissions:application_detail' app.pk %}">{{ app.reference }}</a></td>
+            <td>{{ app.full_name }}<div class="adm-muted">{{ app.parent_name|default:app.parent_phone }}</div></td>
+            <td>{{ app.target_class|default:"—" }}</td>
+            <td>{{ app.get_source_display }}</td>
+            <td><span class="badge {{ app.status }}">{{ app.status_label }}</span></td>
+            <td><a href="{% url 'module_admissions:application_detail' app.pk %}">Open</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="adm-empty">No applications yet. Add one, or connect a Google Form.</div>
+      {% endif %}
+    </div>
+
+    <div class="adm-card">
+      <h2>Applications by class</h2>
+      {% if by_class %}
+        {% for row in by_class %}
+        <div style="display:grid;grid-template-columns:130px 1fr 42px;gap:8px;align-items:center;margin:5px 0;font-size:.78rem">
+          <span>{{ row.target_class__name }}</span>
+          <span style="background:var(--sa-tint);border-radius:6px;height:9px;overflow:hidden;display:block">
+            <span style="display:block;height:100%;width:{% widthratio row.n stats.total 100 %}%;background:var(--sa-brand)"></span>
+          </span>
+          <strong style="text-align:right">{{ row.n }}</strong>
+        </div>
+        {% endfor %}
+      {% else %}<div class="adm-empty">No class placements recorded yet.</div>{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="adm-card">
+      <h2>Application source</h2>
+      <table class="adm-table">
+        <thead><tr><th>Source</th><th style="text-align:right">Applications</th></tr></thead>
+        <tbody>
+          <tr><td>Google Forms</td><td style="text-align:right">{{ stats.google_submissions }}</td></tr>
+          <tr><td>EduData Hub native</td><td style="text-align:right">{{ stats.native_submissions }}</td></tr>
+          {% for row in by_source %}{% if row.source != 'google_forms' and row.source != 'native' %}
+          <tr><td>{{ row.source|title }}</td><td style="text-align:right">{{ row.n }}</td></tr>
+          {% endif %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="adm-card">
+      <h2>Google Forms connections</h2>
+      {% if connections %}
+        {% for conn in connections %}
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--sa-border)">
+          <div>
+            <a href="{% url 'module_admissions:connection_detail' conn.pk %}" style="color:var(--sa-brand);font-weight:700;text-decoration:none;font-size:.82rem">{{ conn.name }}</a>
+            <div class="adm-muted">
+              {% if conn.last_success_at %}Last submission {{ conn.last_success_at|date:"d M H:i" }}{% else %}No submissions yet{% endif %}
+            </div>
+            {% if conn.last_error %}<div class="adm-muted" style="color:var(--sa-danger)">{{ conn.last_error|truncatechars:90 }}</div>{% endif %}
+          </div>
+          <span class="badge {{ conn.status }}">{{ conn.get_status_display }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="adm-empty">No form connected yet. <a href="{% url 'module_admissions:connection_new' %}">Connect a Google Form</a>.</div>
+      {% endif %}
+    </div>
+
+    <div class="adm-card">
+      <h2>Needs attention</h2>
+      <ul class="adm-timeline">
+        <li><a href="{% url 'module_admissions:documents' %}">{{ pending_docs }} document(s) awaiting verification</a>
+          <time>Documents verification</time></li>
+        <li><a href="{% url 'module_admissions:assessments' %}">{{ stats.assessments_pending }} assessment(s) pending</a>
+          <time>Assessments &amp; interviews</time></li>
+        <li><a href="{% url 'module_admissions:payments' %}">Registration payments to verify</a>
+          <time>Payments</time></li>
+        <li><a href="{% url 'module_admissions:decisions' %}">{{ stats.awaiting_review }} application(s) in review</a>
+          <time>Decisions</time></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="adm-card">
+  <h2>Pipeline</h2>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    {% for label, key, count in pipeline %}
+      {% if count %}
+      <a href="{% url 'module_admissions:applications' %}?status={{ key }}"
+         style="text-decoration:none;display:inline-flex;gap:6px;align-items:center;
+                padding:5px 10px;border-radius:8px;background:var(--sa-tint);
+                color:var(--sa-text);font-size:.74rem;font-weight:700">
+        {{ label }} <strong style="color:var(--sa-brand)">{{ count }}</strong>
+      </a>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

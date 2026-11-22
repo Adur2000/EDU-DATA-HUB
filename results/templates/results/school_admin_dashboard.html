@@ -62,6 +62,7 @@
         <span class="nav-group-sub">Daily School Operations</span>
       </li>
       {% if sidebar_perms.students %}<li><a href="{% url 'student_list' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-userplus"/></svg><span class="nav-label">Admissions</span></a></li>{% endif %}
+      {% if sidebar_perms.students %}<li><a href="{% url 'module_admissions:overview' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-grad"/></svg><span class="nav-label">Admissions Centre</span> <span class="cs-mini">new</span></a></li>{% endif %}
       {% if sidebar_perms.staff %}<li><a href="{% url 'teachers_and_staff' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Teachers and Staff</span></a></li>{% endif %}
       {% if sidebar_perms.classes or sidebar_perms.results or sidebar_perms.streams or sidebar_perms.subjects or sidebar_perms.exams %}
       <li><a href="{% url 'academic_hub' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-hub"/></svg><span class="nav-label">Academic Hub</span></a></li>

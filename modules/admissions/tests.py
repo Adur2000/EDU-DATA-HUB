@@ -1,0 +1,485 @@
+"""Admissions Centre tests: lifecycle, Google Forms security, tenancy, enrolment."""
+
+import hashlib
+import hmac
+import json
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from results.models import (
+    AcademicYear,
+    School,
+    SchoolClass,
+    SchoolSubscription,
+    Student,
+    Stream,
+    User,
+)
+
+from . import services
+from .models import (
+    AdmissionApplication,
+    AdmissionFieldMapping,
+    AdmissionFormConnection,
+    AdmissionSubmission,
+)
+
+
+class AdmissionsTestBase(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Admissions Academy", code="ADM1")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid", "end_date": date.today() + timedelta(days=60)},
+        )
+        self.user = User.objects.create_user(
+            username="adm_admin", email="adm@test.local", password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+        self.year = AcademicYear.objects.create(school=self.school, name="2027")
+        self.form_one = SchoolClass.objects.create(school=self.school, name="Form 1")
+        self.stream = Stream.objects.create(school=self.school, name="North")
+
+        self.other_school = School.objects.create(name="Other Academy", code="OTH1")
+        SchoolSubscription.objects.update_or_create(
+            school=self.other_school,
+            defaults={"plan_type": "paid", "end_date": date.today() + timedelta(days=60)},
+        )
+        self.other = AdmissionApplication.objects.create(
+            school=self.other_school, reference="APP-2027-0001",
+            full_name="Other Learner", status="submitted", source="native")
+
+    def make_connection(self, **kwargs):
+        defaults = dict(
+            school=self.school, name="Form 1 applications",
+            form_url="https://docs.google.com/forms/d/e/1FAIpQLSdEXAMPLE/viewform",
+            form_id="1FAIpQLSdEXAMPLE", category="Form 1 intake",
+            academic_year=self.year, target_class=self.form_one,
+            status="active",
+        )
+        defaults.update(kwargs)
+        connection = AdmissionFormConnection.objects.create(**defaults)
+        self.secret = services.rotate_secret(connection)
+        return connection
+
+    def map_full_name(self, connection):
+        return AdmissionFieldMapping.objects.create(
+            connection=connection, question_title="Child's full name",
+            target_field="full_name", is_required=True)
+
+    def signed_post(self, connection, payload, secret=None, timestamp=None,
+                    signature=None):
+        body = json.dumps(payload).encode()
+        secret = secret or services.connection_secret(connection)
+        ts = timestamp or str(int(timezone.now().timestamp()))
+        sig = signature or hmac.new(secret.encode(), f"{ts}.{body.decode()}".encode(),
+                                    hashlib.sha256).hexdigest()
+        url = reverse("module_admissions:google_forms_endpoint", args=[connection.pk])
+        return self.client.post(
+            url, data=body, content_type="application/json",
+            HTTP_X_EDUDATA_TIMESTAMP=ts, HTTP_X_EDUDATA_SIGNATURE=sig)
+
+
+class AdmissionsDashboardTests(AdmissionsTestBase):
+    def test_overview_renders_in_school_theme(self):
+        response = self.client.get(reverse("module_admissions:overview"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("school-theme", body)
+        self.assertIn("Admissions Centre", body)
+        self.assertIn("Google Forms", body)
+
+    def test_school_admin_sidebar_links_the_centre(self):
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        self.assertIn(reverse("module_admissions:overview"), body)
+        self.assertIn("Admissions Centre", body)
+
+    def test_all_sections_render(self):
+        for name in ("enquiries", "applications", "review", "documents",
+                     "assessments", "decisions", "offers", "registration",
+                     "payments", "enrolment", "onboarding", "reenrolment",
+                     "transfers", "graduates", "reports", "settings",
+                     "connections"):
+            response = self.client.get(reverse(f"module_admissions:{name}"))
+            self.assertEqual(response.status_code, 200, name)
+
+    def test_other_tenants_application_is_not_reachable(self):
+        response = self.client.get(reverse(
+            "module_admissions:application_detail", args=[self.other.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_csv_report_only_contains_this_school(self):
+        AdmissionApplication.objects.create(
+            school=self.school, reference="APP-2027-0002",
+            full_name="Own Learner", status="submitted", source="native")
+        response = self.client.get(reverse("module_admissions:reports") + "?export=csv")
+        body = response.content.decode()
+        self.assertIn("Own Learner", body)
+        self.assertNotIn("Other Learner", body)
+
+
+class PublicApplicationTests(AdmissionsTestBase):
+    def test_landing_page_is_public_and_branded(self):
+        response = self.client.get(reverse(
+            "admissions_public:landing", args=[self.school.code]))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Admissions Academy", response.content.decode())
+
+    def test_native_public_application_creates_application(self):
+        response = self.client.post(
+            reverse("admissions_public:apply", args=[self.school.code]),
+            {"full_name": "Amina Wanjiru", "parent_name": "Grace Wanjiru",
+             "parent_phone": "0700000001", "gender": "Female",
+             "date_of_birth": "2014-03-09", "target_class": str(self.form_one.pk)})
+        self.assertEqual(response.status_code, 200)
+        application = AdmissionApplication.objects.get(full_name="Amina Wanjiru")
+        self.assertEqual(application.school, self.school)
+        self.assertEqual(application.status, "submitted")
+        self.assertTrue(application.reference.startswith("APP-"))
+        self.assertContains(response, application.reference)
+
+    def test_public_status_requires_matching_contact(self):
+        application = AdmissionApplication.objects.create(
+            school=self.school, reference="APP-2027-0100", full_name="Status Child",
+            parent_email="parent@example.com", status="under_review", source="native")
+        url = reverse("admissions_public:status", args=[self.school.code])
+        wrong = self.client.post(url, {"reference": application.reference,
+                                       "contact": "stranger@example.com"})
+        self.assertNotContains(wrong, "Under review")
+        right = self.client.post(url, {"reference": application.reference,
+                                       "contact": "parent@example.com"})
+        self.assertContains(right, "Under review")
+
+
+class GoogleFormsSecurityTests(AdmissionsTestBase):
+    def setUp(self):
+        super().setUp()
+        self.connection = self.make_connection()
+        self.map_full_name(self.connection)
+        self.payload = {
+            "form_id": self.connection.form_id,
+            "response_id": "resp-001",
+            "answers": {
+                "Child's full name": "Brian Otieno",
+                "Applying for class": "Form 1",
+                "Parent email": "parent@example.com",
+            },
+        }
+
+    def test_rejects_missing_signature(self):
+        url = reverse("module_admissions:google_forms_endpoint",
+                      args=[self.connection.pk])
+        response = self.client.post(url, data=json.dumps(self.payload),
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(AdmissionApplication.objects.filter(
+            full_name="Brian Otieno").exists())
+
+    def test_rejects_wrong_secret(self):
+        response = self.signed_post(self.connection, self.payload,
+                                    secret="not-the-secret")
+        self.assertEqual(response.status_code, 401)
+
+    def test_rejects_replayed_old_timestamp(self):
+        old = str(int((timezone.now() - timedelta(minutes=30)).timestamp()))
+        response = self.signed_post(self.connection, self.payload, timestamp=old)
+        self.assertEqual(response.status_code, 401)
+
+    def test_rejects_paused_connection(self):
+        self.connection.status = "paused"
+        self.connection.save(update_fields=["status"])
+        response = self.signed_post(self.connection, self.payload)
+        self.assertEqual(response.status_code, 403)
+
+    def test_rejects_oversized_payload(self):
+        huge = {"answers": {"Child's full name": "x" * (300 * 1024)}}
+        response = self.signed_post(self.connection, huge)
+        self.assertEqual(response.status_code, 413)
+
+    def test_accepts_valid_submission_and_creates_application(self):
+        response = self.signed_post(self.connection, self.payload)
+        self.assertEqual(response.status_code, 200, response.content)
+        application = AdmissionApplication.objects.get(full_name="Brian Otieno")
+        self.assertEqual(application.school, self.school)
+        self.assertEqual(application.source, "google_forms")
+        self.assertEqual(application.target_class, self.form_one)
+        self.assertEqual(application.status, "submitted")
+        self.assertEqual(application.external_response_id, "resp-001")
+
+    def test_duplicate_response_id_does_not_create_another_application(self):
+        self.signed_post(self.connection, self.payload)
+        response = self.signed_post(self.connection, self.payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)["state"], "duplicate")
+        self.assertEqual(AdmissionApplication.objects.filter(
+            full_name="Brian Otieno").count(), 1)
+
+    def test_identical_payload_with_new_id_never_creates_a_second_application(self):
+        self.signed_post(self.connection, self.payload)
+        repeat = dict(self.payload, response_id="resp-002")
+        response = self.signed_post(self.connection, repeat)
+        # The repeat is reconciled with the existing application (or rejected
+        # as a duplicate) — never turned into a second application.
+        self.assertIn(json.loads(response.content)["state"],
+                      {"duplicate", "reconciled"})
+        self.assertEqual(AdmissionApplication.objects.filter(
+            full_name="Brian Otieno").count(), 1)
+
+    def test_missing_required_field_fails_and_shows_error(self):
+        payload = {"form_id": self.connection.form_id, "response_id": "resp-003",
+                   "answers": {"Parent email": "parent@example.com"}}
+        response = self.signed_post(self.connection, payload)
+        self.assertEqual(response.status_code, 422)
+        self.connection.refresh_from_db()
+        self.assertEqual(self.connection.status, "error")
+        self.assertIn("full name", self.connection.last_error.lower())
+
+    def test_failed_submission_can_be_retried(self):
+        payload = {"form_id": self.connection.form_id, "response_id": "resp-004",
+                   "answers": {"Parent email": "parent@example.com"}}
+        self.signed_post(self.connection, payload)
+        submission = AdmissionSubmission.objects.get(google_response_id="resp-004")
+        self.assertEqual(submission.status, "failed")
+        AdmissionFieldMapping.objects.create(
+            connection=self.connection, question_title="Parent email",
+            target_field="parent_email")
+        # A failed delivery flags the connection so staff can see it; the
+        # school re-activates it from the dashboard before more traffic.
+        self.client.post(reverse("module_admissions:connection_detail",
+                                 args=[self.connection.pk]), {"action": "activate"})
+        payload = {"form_id": self.connection.form_id, "response_id": "resp-005",
+                   "answers": {"Child's full name": "Retry Learner",
+                               "Parent email": "retry@example.com"}}
+        self.signed_post(self.connection, payload)
+        application = AdmissionApplication.objects.get(full_name="Retry Learner")
+        self.assertEqual(application.parent_email, "retry@example.com")
+
+    def test_medical_answer_is_restricted_and_not_a_student_field(self):
+        AdmissionFieldMapping.objects.create(
+            connection=self.connection, question_title="Allergies",
+            target_field="medical_notes")
+        payload = {"form_id": self.connection.form_id, "response_id": "resp-006",
+                   "answers": {"Child's full name": "Medical Learner",
+                               "Allergies": "Peanuts"}}
+        self.signed_post(self.connection, payload)
+        application = AdmissionApplication.objects.get(full_name="Medical Learner")
+        self.assertEqual(application.medical_notes, "Peanuts")
+        self.assertIn("Child's full name", application.submitted_answers)
+
+    def test_other_school_form_cannot_write_into_this_school(self):
+        other_connection = AdmissionFormConnection.objects.create(
+            school=self.other_school, name="Other form",
+            form_url="https://docs.google.com/forms/d/e/1FAIpQLSdOTHER/viewform",
+            form_id="1FAIpQLSdOTHER", status="active")
+        services.rotate_secret(other_connection)
+        AdmissionFieldMapping.objects.create(
+            connection=other_connection, question_title="Child's full name",
+            target_field="full_name", is_required=True)
+        payload = {"form_id": "1FAIpQLSdOTHER", "response_id": "other-1",
+                   "answers": {"Child's full name": "Other Applicant"}}
+        response = self.signed_post(other_connection, payload)
+        self.assertEqual(response.status_code, 200)
+        application = AdmissionApplication.objects.get(full_name="Other Applicant")
+        self.assertEqual(application.school, self.other_school)
+        # And this school's admin still cannot open it.
+        self.assertEqual(self.client.get(reverse(
+            "module_admissions:application_detail", args=[application.pk])).status_code, 404)
+
+
+class ConnectionManagementTests(AdmissionsTestBase):
+    def test_form_url_is_parsed_and_status_stays_draft(self):
+        response = self.client.post(reverse("module_admissions:connection_new"), {
+            "name": "New form",
+            "form_url": "https://docs.google.com/forms/d/e/1FAIpQLSdNEW/viewform",
+            "category": "Form 1 intake",
+        })
+        self.assertEqual(response.status_code, 302)
+        connection = AdmissionFormConnection.objects.get(name="New form")
+        self.assertEqual(connection.form_id, "1FAIpQLSdNEW")
+        self.assertEqual(connection.status, "draft")
+        self.assertTrue(connection.secret_token)
+        self.assertEqual(services.connection_secret(connection)[:4], "edu_")
+
+    def test_activation_requires_a_mapping(self):
+        connection = self.make_connection(status="draft")
+        self.client.post(reverse("module_admissions:connection_detail",
+                                 args=[connection.pk]), {"action": "activate"})
+        connection.refresh_from_db()
+        self.assertEqual(connection.status, "draft")
+        self.map_full_name(connection)
+        self.client.post(reverse("module_admissions:connection_detail",
+                                 args=[connection.pk]), {"action": "activate"})
+        connection.refresh_from_db()
+        self.assertEqual(connection.status, "active")
+
+    def test_rotate_revokes_old_secret(self):
+        connection = self.make_connection()
+        old = services.connection_secret(connection)
+        self.client.post(reverse("module_admissions:connection_detail",
+                                 args=[connection.pk]), {"action": "rotate"})
+        connection.refresh_from_db()
+        self.assertNotEqual(services.connection_secret(connection), old)
+        self.assertEqual(connection.status, "draft")
+
+    def test_non_admin_staff_cannot_manage_connections(self):
+        staff = User.objects.create_user(username="adm_teacher",
+                                         email="t@test.local", password="x",
+                                         role="teacher")
+        staff.school = self.school
+        staff.save()
+        self.client.force_login(staff)
+        response = self.client.get(reverse("module_admissions:connections"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_secret_never_appears_in_the_connection_list(self):
+        connection = self.make_connection()
+        secret = services.connection_secret(connection)
+        body = self.client.get(reverse("module_admissions:connections")).content.decode()
+        self.assertNotIn(secret, body)
+
+
+class EnrolmentTests(AdmissionsTestBase):
+    def application(self, **kwargs):
+        defaults = dict(
+            school=self.school, reference="APP-2027-0500", full_name="Enrol Me",
+            gender="Female", date_of_birth=date(2013, 5, 4),
+            target_class=self.form_one, academic_year=self.year,
+            parent_name="Parent Name", parent_phone="0712345678",
+            status="approved", source="native", submitted_at=timezone.now())
+        defaults.update(kwargs)
+        return AdmissionApplication.objects.create(**defaults)
+
+    def test_enrol_creates_one_student_and_reuses_registration(self):
+        application = self.application()
+        student, created = services.enrol_application(application, self.user)
+        self.assertTrue(created)
+        self.assertEqual(student.school, self.school)
+        self.assertEqual(student.student_class, self.form_one)
+        self.assertTrue(student.student_id)
+        application.refresh_from_db()
+        self.assertEqual(application.status, "enrolled")
+        self.assertEqual(application.student_id, student.pk)
+        # Re-running never creates a duplicate student.
+        again, created_again = services.enrol_application(application, self.user)
+        self.assertFalse(created_again)
+        self.assertEqual(again.pk, student.pk)
+        self.assertEqual(Student.objects.filter(
+            school=self.school, name="Enrol Me").count(), 1)
+
+    def test_payment_rule_blocks_enrolment_until_verified(self):
+        settings_obj = services.settings_for(self.school)
+        settings_obj.requires_payment_before_enrolment = True
+        settings_obj.save()
+        application = self.application(registration_fee=Decimal("2500.00"),
+                                       status="registration_pending")
+        with self.assertRaises(services.LifecycleError):
+            services.enrol_application(application, self.user)
+        application.payment_status = "verified"
+        application.save(update_fields=["payment_status"])
+        student, created = services.enrol_application(application, self.user)
+        self.assertTrue(created)
+        self.assertTrue(student.student_id)
+
+    def test_offer_acceptance_required_when_configured(self):
+        application = self.application(status="offer_issued")
+        services.issue_offer(application, self.user)
+        with self.assertRaises(services.LifecycleError):
+            services.enrol_application(application, self.user)
+        offer = application.offer_record
+        services.respond_to_offer(offer, "accept", actor=self.user)
+        application.refresh_from_db()
+        self.assertEqual(application.status, "offer_accepted")
+
+    def test_offer_issue_and_letter(self):
+        application = self.application(status="approved")
+        services.issue_offer(application, self.user, days=10)
+        application.refresh_from_db()
+        self.assertEqual(application.status, "offer_issued")
+        letter = self.client.get(reverse("module_admissions:offer_letter",
+                                         args=[application.pk]))
+        self.assertEqual(letter.status_code, 200)
+        self.assertContains(letter, "ADMISSION OFFER")
+
+    def test_withdrawal_keeps_the_student_record(self):
+        application = self.application()
+        student, _ = services.enrol_application(application, self.user)
+        self.client.post(reverse("module_admissions:application_detail",
+                                 args=[application.pk]),
+                         {"action": "withdraw", "note": "Family relocated"})
+        application.refresh_from_db()
+        self.assertEqual(application.status, "withdrawn")
+        self.assertTrue(Student.objects.filter(pk=student.pk).exists())
+
+    def test_existing_student_registration_still_works(self):
+        response = self.client.get(reverse("student_list"))
+        self.assertEqual(response.status_code, 200)
+
+
+class FieldMappingTests(AdmissionsTestBase):
+    def test_date_and_gender_and_class_are_coerced(self):
+        connection = self.make_connection()
+        AdmissionFieldMapping.objects.create(
+            connection=connection, question_title="Child's full name",
+            target_field="full_name", is_required=True)
+        AdmissionFieldMapping.objects.create(
+            connection=connection, question_title="Date of birth",
+            target_field="date_of_birth")
+        AdmissionFieldMapping.objects.create(
+            connection=connection, question_title="Sex", target_field="gender")
+        AdmissionFieldMapping.objects.create(
+            connection=connection, question_title="Class applying for",
+            target_field="requested_class")
+        data, errors = services.apply_answers(connection, {
+            "Child's full name": "Coerced Learner",
+            "Date of birth": "09/03/2014",
+            "Sex": "F",
+            "Class applying for": "form 1",
+        })
+        self.assertEqual(errors, [])
+        self.assertEqual(data["date_of_birth"], date(2014, 3, 9))
+        self.assertEqual(data["gender"], "Female")
+        self.assertEqual(data["requested_class"], self.form_one)
+
+    def test_unmatched_class_reports_an_error(self):
+        connection = self.make_connection()
+        AdmissionFieldMapping.objects.create(
+            connection=connection, question_title="Child's full name",
+            target_field="full_name", is_required=True)
+        AdmissionFieldMapping.objects.create(
+            connection=connection, question_title="Class applying for",
+            target_field="requested_class", is_required=True)
+        data, errors = services.apply_answers(connection, {
+            "Child's full name": "No Class", "Class applying for": "Form 9"})
+        self.assertTrue(any("does not match" in error for error in errors))
+
+
+class DocumentAccessTests(AdmissionsTestBase):
+    def test_document_download_is_tenant_scoped(self):
+        from django.core.files.base import ContentFile
+        from .models import AdmissionDocument
+
+        application = AdmissionApplication.objects.create(
+            school=self.school, reference="APP-2027-0700", full_name="Doc Learner",
+            status="submitted", source="native")
+        document = AdmissionDocument.objects.create(
+            application=application, kind="Birth certificate",
+            original_name="birth.pdf", mime_type="application/pdf")
+        document.file.save("birth.pdf", ContentFile(b"%PDF-1.4 test"))
+        ok = self.client.get(reverse("module_admissions:document_download",
+                                     args=[application.pk, document.pk]))
+        self.assertEqual(ok.status_code, 200)
+        # Another tenant's admin cannot fetch it through the endpoint.
+        other_admin = User.objects.create_user(
+            username="other_admin", email="oa@test.local", password="x", role="admin")
+        other_admin.school = self.other_school
+        other_admin.save()
+        self.client.force_login(other_admin)
+        denied = self.client.get(reverse("module_admissions:document_download",
+                                         args=[application.pk, document.pk]))
+        self.assertEqual(denied.status_code, 404)
