@@ -34,5 +34,7 @@ Reusable pieces found and kept:
 * No change to `add_student`, `student_list`, the Student model schema or the
   existing fee workflow.
 * All new tables are additive, in one initial migration for the new app.
-* The existing sidebar entry (*Admissions* → student register) is unchanged;
-  a new **Admissions Centre** entry was added beside it.
+* One sidebar entry only: *Admissions* → student register. The
+  **Admissions Centre** is a tab inside that page, alongside the register
+  tab, so the two share a header, live pipeline counts and cross-links
+  instead of competing as separate sidebar destinations.

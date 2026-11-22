@@ -95,10 +95,28 @@ class AdmissionsDashboardTests(AdmissionsTestBase):
         self.assertIn("Admissions Centre", body)
         self.assertIn("Google Forms", body)
 
-    def test_school_admin_sidebar_links_the_centre(self):
+    def test_sidebar_keeps_one_admissions_entry(self):
+        """The Centre is a tab inside Admissions, not a second sidebar item."""
         body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        self.assertIn(reverse("student_list"), body)
+        self.assertNotIn(reverse("module_admissions:overview"), body)
+        self.assertNotIn("Admissions Centre", body)
+
+    def test_register_page_hosts_the_centre_as_a_tab(self):
+        response = self.client.get(reverse("student_list"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
         self.assertIn(reverse("module_admissions:overview"), body)
+        self.assertIn("adm-surface", body)
         self.assertIn("Admissions Centre", body)
+        self.assertIn("Admissions Centre pipeline", body)
+        self.assertIn(reverse("module_admissions:enrolment"), body)
+
+    def test_centre_links_back_to_the_register(self):
+        response = self.client.get(reverse("module_admissions:overview"))
+        body = response.content.decode()
+        self.assertIn(reverse("student_list"), body)
+        self.assertIn("Student register", body)
 
     def test_all_sections_render(self):
         for name in ("enquiries", "applications", "review", "documents",

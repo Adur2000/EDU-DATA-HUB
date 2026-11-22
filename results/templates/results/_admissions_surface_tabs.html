@@ -1,0 +1,48 @@
+{% comment %}
+  One surface, two tabs: the student register and the Admissions Centre.
+  Included by results/student_list.html (tab "register") and by
+  admissions/base_admissions.html (tab "centre"). The counts come from
+  modules.admissions.context.admissions_surface, so both tabs always show
+  the same live numbers.
+{% endcomment %}
+<style>
+  .adm-surface{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;
+    padding:6px;border-radius:12px;background:var(--sa-card,#fff);
+    border:1px solid var(--sa-border,#e2e8f0);box-shadow:0 2px 10px #0f172a0d}
+  .adm-surface a{display:flex;align-items:center;gap:9px;flex:1 1 240px;
+    min-width:0;text-decoration:none;padding:9px 13px;border-radius:9px;
+    border:1px solid transparent;color:var(--sa-text,#0f172a);transition:.12s}
+  .adm-surface a:hover{background:var(--sa-tint,#f1f5f9)}
+  .adm-surface a.active{background:var(--sa-brand,#0f766e);color:#fff;
+    border-color:var(--sa-brand,#0f766e);box-shadow:0 8px 18px -14px rgba(15,118,110,.9)}
+  .adm-surface .t-ic{font-size:1.1rem;line-height:1;flex:none}
+  .adm-surface .t-txt{min-width:0}
+  .adm-surface strong{display:block;font-size:.84rem;font-weight:800;line-height:1.2}
+  .adm-surface em{display:block;font-style:normal;font-size:.71rem;font-weight:600;
+    color:var(--sa-muted,#64748b);line-height:1.3;margin-top:1px}
+  .adm-surface a.active em{color:rgba(255,255,255,.82)}
+  .adm-surface .t-badge{flex:none;border-radius:999px;padding:2px 8px;font-size:.68rem;
+    font-weight:800;background:#fef3c7;color:#92400e}
+  .adm-surface a.active .t-badge{background:rgba(255,255,255,.22);color:#fff}
+</style>
+<nav class="adm-surface" aria-label="Admissions sections">
+  <a href="{% url 'student_list' %}"
+     class="{% if adm_surface_tab == 'register' %}active{% endif %}"
+     {% if adm_surface_tab == 'register' %}aria-current="page"{% endif %}>
+    <span class="t-ic" aria-hidden="true">👥</span>
+    <span class="t-txt">
+      <strong>Student register</strong>
+      <em>{% if adm_surface %}{{ adm_surface.learners }} registered learner{{ adm_surface.learners|pluralize }}{% else %}Enrolled learners and their records{% endif %}</em>
+    </span>
+  </a>
+  <a href="{% url 'module_admissions:overview' %}"
+     class="{% if adm_surface_tab == 'centre' %}active{% endif %}"
+     {% if adm_surface_tab == 'centre' %}aria-current="page"{% endif %}>
+    <span class="t-ic" aria-hidden="true">📋</span>
+    <span class="t-txt">
+      <strong>Admissions Centre</strong>
+      <em>{% if adm_surface %}{{ adm_surface.applications }} application{{ adm_surface.applications|pluralize }} in the pipeline · {{ adm_surface.awaiting_review }} awaiting review{% else %}Enquiries, applications, offers and enrolment{% endif %}</em>
+    </span>
+    {% if adm_surface.pending %}<span class="t-badge">{{ adm_surface.pending }}</span>{% endif %}
+  </a>
+</nav>

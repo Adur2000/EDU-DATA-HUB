@@ -79,6 +79,25 @@ table.adm tbody tr:hover{background:#f8fbff;}
 .adm-act.view{background:#eff6ff;color:#1d4ed8;} .adm-act.view:hover{background:#dbeafe;}
 .adm-act.edit{background:#f0fdf4;color:#15803d;} .adm-act.edit:hover{background:#dcfce7;}
 .adm-act.del{background:#fef2f2;color:#b91c1c;} .adm-act.del:hover{background:#fee2e2;}
+/* ── Admissions surface: the Centre lives in this page as a tab ── */
+.adm-pipe{background:#fff;border:1px solid #e8edf7;border-radius:14px;padding:12px 14px;
+    margin-bottom:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);}
+.adm-pipe-head{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    flex-wrap:wrap;margin-bottom:10px;}
+.adm-pipe-head h3{margin:0;font-size:.92rem;font-weight:800;color:#0f172a;
+    display:flex;align-items:center;gap:7px;}
+.adm-pipe-head p{margin:2px 0 0;font-size:.76rem;color:#64748b;}
+.adm-pipe-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:8px;}
+.adm-pipe-chips a{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 11px;border-radius:9px;background:#f8fbff;border:1px solid #e8edf7;
+    text-decoration:none;color:#334155;font-size:.76rem;font-weight:700;transition:.12s;}
+.adm-pipe-chips a:hover{background:#eff6ff;border-color:#bfdbfe;transform:translateY(-1px);}
+.adm-pipe-chips b{font-size:.9rem;font-weight:800;color:#1d4ed8;}
+.adm-pipe-chips a.zero b{color:#94a3b8;}
+body.dark-mode .adm-pipe{background:#1e293b;border-color:#334155;}
+body.dark-mode .adm-pipe-head h3{color:#e2e8f0;}
+body.dark-mode .adm-pipe-chips a{background:#0f172a;border-color:#334155;color:#cbd5e1;}
+
 /* ── RESPONSIVE SYSTEM ── */
   /* Mobile-first: Android phone <768px, tablet 768-1365px, desktop >=1366px */
   @media (max-width: 767px) {
@@ -251,8 +270,8 @@ table.adm tbody tr:hover{background:#f8fbff;}
     <!-- HEADER -->
     <div class="adm-head">
         <div>
-            <h2>👩‍🎓 Students</h2>
-            <p>Admissions registry — records, fee position and academic standing.</p>
+            <h2>👩‍🎓 Admissions</h2>
+            <p>Student register and the Admissions Centre — one surface, two tabs.</p>
         </div>
         <div class="adm-headactions">
             <a href="{% url 'student_id_format' %}" class="adm-btn ghost" title="Choose how admission numbers are built">🆔 ID Number Format</a>
@@ -261,6 +280,31 @@ table.adm tbody tr:hover{background:#f8fbff;}
             <a href="{% url 'add_student' %}" class="adm-btn primary">➕ Add Student</a>
         </div>
     </div>
+
+    {% include "results/_admissions_surface_tabs.html" %}
+
+    <!-- LIVE LINK TO THE ADMISSIONS CENTRE (same page, second tab) -->
+    {% if adm_surface %}
+    <section class="adm-pipe" aria-label="Admissions Centre pipeline">
+        <div class="adm-pipe-head">
+            <div>
+                <h3>📋 Admissions Centre pipeline</h3>
+                <p>{{ adm_surface.applications }} live application{{ adm_surface.applications|pluralize }}
+                   · {{ adm_surface.awaiting_review }} awaiting review
+                   · {{ adm_surface.ready_to_enrol }} ready to enrol</p>
+            </div>
+            <a href="{% url 'module_admissions:overview' %}" class="adm-btn primary">Open Admissions Centre →</a>
+        </div>
+        <div class="adm-pipe-chips">
+            <a href="{% url 'module_admissions:applications' %}" class="{% if not adm_surface.applications %}zero{% endif %}">📝 Applications <b>{{ adm_surface.applications }}</b></a>
+            <a href="{% url 'module_admissions:review' %}" class="{% if not adm_surface.awaiting_review %}zero{% endif %}">🧐 Review <b>{{ adm_surface.awaiting_review }}</b></a>
+            <a href="{% url 'module_admissions:documents' %}" class="{% if not adm_surface.documents_missing %}zero{% endif %}">📎 Documents <b>{{ adm_surface.documents_missing }}</b></a>
+            <a href="{% url 'module_admissions:assessments' %}" class="{% if not adm_surface.assessments_pending %}zero{% endif %}">🎓 Assessments <b>{{ adm_surface.assessments_pending }}</b></a>
+            <a href="{% url 'module_admissions:offers' %}" class="{% if not adm_surface.offers_issued %}zero{% endif %}">✉️ Offers <b>{{ adm_surface.offers_issued }}</b></a>
+            <a href="{% url 'module_admissions:enrolment' %}" class="{% if not adm_surface.ready_to_enrol %}zero{% endif %}">🏫 Enrolment <b>{{ adm_surface.ready_to_enrol }}</b></a>
+        </div>
+    </section>
+    {% endif %}
 
     <!-- FILTERS -->
     <form method="get" class="adm-filters">

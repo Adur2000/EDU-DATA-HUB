@@ -49,9 +49,32 @@ contact. Google Forms intakes link out to the existing form.
 
 | File | Change |
 |---|---|
-| `srms/settings.py` | added `modules.admissions.apps.AdmissionsConfig` |
+| `srms/settings.py` | added `modules.admissions.apps.AdmissionsConfig` and the `admissions_surface` context processor |
 | `srms/urls.py` | mounted `/admissions/` and `/apply/`; `admissions/` added to `NEVER_SERVED_PREFIXES` |
-| `results/templates/results/school_admin_dashboard.html` | one new sidebar entry “Admissions Centre” beside the existing Admissions entry (which is unchanged) |
+| `results/templates/results/school_admin_dashboard.html` | **no new sidebar entry** — the single *Admissions* entry is unchanged |
+| `results/templates/results/student_list.html` | the Admissions page now has a two-tab header (Student register / Admissions Centre) and a live pipeline strip linking into the Centre |
+| `results/templates/results/_admissions_surface_tabs.html` | new shared tab partial used by both tabs of the surface |
+| `modules/admissions/context.py` | new context processor that gives both tabs the same register/pipeline counts |
+
+## One Admissions surface, two tabs
+
+The school admin sidebar keeps exactly one *Admissions* entry
+(`student_list`). That page and the Admissions Centre are now two tabs of the
+same surface:
+
+| Tab | URL | Shows |
+|---|---|---|
+| Student register | `/school-admin/students/` | enrolled learners, fee position, academic standing, add/edit/delete |
+| Admissions Centre | `/admissions/` | the 18 enquiry→enrolment sections and Google Forms |
+
+`modules.admissions.context.admissions_surface` supplies both tabs with the
+same numbers (registered learners, live applications, awaiting review,
+missing documents, assessments pending, offers issued, ready to enrol) using
+the same `services.dashboard_stats` the Centre uses. The register page renders
+a pipeline strip whose chips deep-link into Applications, Review, Documents,
+Assessments, Offers and Enrolment; every Centre page links back to the
+register from the shared tab strip and the sub-navigation. Values render only
+for the two tabs of this surface, so no other page pays for the queries.
 
 No model in `results/` was modified. No view, URL or template of the existing
 student registration flow was changed.

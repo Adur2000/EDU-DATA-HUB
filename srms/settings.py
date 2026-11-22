@@ -206,6 +206,9 @@ TEMPLATES = [
                 'results.tuition_context.tuition_library_shell',
                 'results.context_processors.help_reachout_context',
                 'modules.edusport.context_processors.edusport_entry',
+                # Live register/pipeline counts for the two Admissions tabs
+                # (student register + the Admissions Centre inside it).
+                'modules.admissions.context.admissions_surface',
             ],
         },
     },
