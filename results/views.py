@@ -296,53 +296,93 @@ def _rank_map(school, exam=None):
 
 
 def _latest_exam_rank_map(school, students):
-    """student_id -> {"rank", "of", "exam"} for the latest exam each student's
-    class actually sat, ranked exactly like report-card generation:
+    """student_id -> {"rank", "of", "exam"} for the latest exam each learner
+    actually sat, ranked exactly like report-card generation:
 
-    * cohort = every student in the same class (same school)
+    * preferred comparison = the latest exam the learner's class sat, so
+      classmates are ranked against each other where possible
+    * a learner without marks in that exam (marks uploaded for an earlier
+      one only) is ranked in the latest exam they *do* have marks for —
+      otherwise a learner who clearly sat an exam showed a blank rank
+    * cohort = every student in the same class sitting that same exam
     * score  = sum(marks) / (n * exam.max_score) * 100 per student
     * competition ranking — ties share the same position
 
-    One query for the latest exam per class + one ranking query per class —
-    no per-student N+1."""
+    One query for the marks each learner has + one ranking query per
+    (class, exam) pair — no per-student N+1."""
     from .models import Result
     from django.db.models import Sum, Count
     if not students:
         return {}
-    class_ids = {s.student_class_id for s in students if s.student_class_id}
-    out = {}
-    for cls_id in class_ids:
-        latest_exam_id = (
+
+    ids = [s.id for s in students]
+    class_of = {s.id: s.student_class_id for s in students}
+
+    # Which exams each learner has marks in.
+    sat = {}
+    for sid, exam_id, year in (
+            Result.objects.filter(student_id__in=ids)
+            .values_list("student_id", "exam_id", "exam__year")):
+        sat.setdefault(sid, []).append((year or 0, exam_id or 0))
+
+    # Preferred exam per class: the most recent one any classmate sat.
+    class_latest = {}
+    for cls_id in {c for c in class_of.values() if c}:
+        class_latest[cls_id] = (
             Result.objects.filter(student__student_class_id=cls_id,
                                   student__school=school)
             .order_by("-exam__year", "-exam_id")
             .values_list("exam_id", flat=True).first()
         )
-        if not latest_exam_id:
+
+    chosen = {}
+    for sid, exams in sat.items():
+        cls_id = class_of.get(sid)
+        preferred = class_latest.get(cls_id)
+        exam_ids = [exam_id for _, exam_id in exams]
+        chosen[sid] = preferred if preferred in exam_ids else max(exams)[1]
+
+    # Rank each (class, exam) pair once, then read each learner's place.
+    cohorts = {}
+    out = {}
+    for sid, exam_id in chosen.items():
+        cls_id = class_of.get(sid)
+        if not cls_id or not exam_id:
             continue
-        exam_row = Exam.objects.filter(pk=latest_exam_id).values_list(
-            "name", "max_score").first()
-        if not exam_row:
+        key = (cls_id, exam_id)
+        if key not in cohorts:
+            exam_row = Exam.objects.filter(pk=exam_id).values_list(
+                "name", "max_score").first()
+            if not exam_row:
+                cohorts[key] = None
+                continue
+            exam_name, max_score = exam_row[0], exam_row[1] or 100
+            rows = (Result.objects.filter(
+                        exam_id=exam_id,
+                        student__student_class_id=cls_id,
+                        student__school=school)
+                    .values("student_id")
+                    .annotate(total=Sum("marks"), n=Count("id")))
+            scored = []
+            for row in rows:
+                n = row["n"] or 0
+                pct = (round((row["total"] or 0) / (n * max_score) * 100, 4)
+                       if n else 0)
+                scored.append((row["student_id"], pct))
+            scored.sort(key=lambda t: t[1], reverse=True)
+            ranks, prev, rank = {}, None, 0
+            for i, (peer_id, pct) in enumerate(scored, start=1):
+                if pct != prev:
+                    rank, prev = i, pct
+                ranks[peer_id] = rank
+            cohorts[key] = (ranks, exam_name, len(scored))
+        entry = cohorts[key]
+        if not entry:
             continue
-        exam_name, max_score = exam_row[0], exam_row[1] or 100
-        rows = (Result.objects.filter(exam_id=latest_exam_id,
-                                      student__student_class_id=cls_id,
-                                      student__school=school)
-                .values("student_id")
-                .annotate(total=Sum("marks"), n=Count("id")))
-        scored = []
-        for row in rows:
-            n = row["n"] or 0
-            pct = round((row["total"] or 0) / (n * max_score) * 100, 4) if n else 0
-            scored.append((row["student_id"], pct))
-        scored.sort(key=lambda t: t[1], reverse=True)
-        ranks, prev, rank = {}, None, 0
-        for i, (sid, pct) in enumerate(scored, start=1):
-            if pct != prev:
-                rank, prev = i, pct
-            ranks[sid] = rank
-        for sid, r in ranks.items():
-            out[sid] = {"rank": r, "of": len(scored), "exam": exam_name}
+        ranks, exam_name, cohort_size = entry
+        if sid in ranks:
+            out[sid] = {"rank": ranks[sid], "of": cohort_size,
+                        "exam": exam_name}
     return out
 
 
@@ -1477,6 +1517,7 @@ def student_list(request):
             "student_type": _s.student_type,
             "parent_name": _s.parent_name, "parent_phone": _s.parent_phone,
             "prefect_of_class": bool(_s.prefect_of_class),
+            "enrolment_state": _s.enrolment_state,
             "photo_url": _s.photo.url if _s.photo else "",
         })
         _s.delete_json = json.dumps({
@@ -1500,6 +1541,9 @@ def student_list(request):
             "in_credit": bool(_fb.get("in_credit")),
             "rank": _xr.get("rank"), "of": _xr.get("of"),
             "exam": _xr.get("exam"),
+            "enrolment_state": _s.enrolment_state,
+            "enrolment_state_label": _s.get_enrolment_state_display(),
+            "enrolment_state_note": _s.enrolment_state_note,
             "login_username": _login["username"],
             "login_password": _login["password"],
             "login_default_password": _login["default_password"],
@@ -1930,9 +1974,26 @@ def edit_student(request, student_id):
                         "id": updated_student.id,
                         "name": updated_student.name,
                         "student_id": updated_student.student_id,
-                        "class_name": str(updated_student.student_class),
+                        "gender": updated_student.gender or "",
+                        "student_class_id": updated_student.student_class_id,
+                        "class_name": str(updated_student.student_class)
+                        if updated_student.student_class else "",
+                        "stream_name": (str(updated_student.student_class.stream)
+                                        if updated_student.student_class
+                                        and updated_student.student_class.stream else ""),
+                        "type_label": updated_student.student_type_label,
+                        "student_type": updated_student.student_type or "",
+                        "dob_iso": (updated_student.date_of_birth.isoformat()
+                                    if updated_student.date_of_birth else ""),
+                        "dob_display": (updated_student.date_of_birth.strftime("%b %d, %Y")
+                                        if updated_student.date_of_birth else ""),
                         "parent_name": updated_student.parent_name,
                         "parent_phone": updated_student.parent_phone,
+                        "prefect": bool(updated_student.prefect_of_class),
+                        "enrolment_state": updated_student.enrolment_state,
+                        "enrolment_state_label":
+                            updated_student.get_enrolment_state_display(),
+                        "enrolment_state_note": updated_student.enrolment_state_note,
                         "photo_url": updated_student.photo.url if updated_student.photo else "",
                     },
                 })

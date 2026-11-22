@@ -267,6 +267,11 @@ body.dark-mode .adm-act.view{color:#052E2B;}
 .btn-del:hover{filter:brightness(.92);}
 
 /* Profile popup */
+.vp-sec{padding:11px 20px 4px;font-size:.63rem;font-weight:800;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--a-muted);background:var(--a-page);
+  border-top:1px solid var(--a-border);border-bottom:1px solid var(--a-border);}
+.vp-hero .vp-meta{display:flex;align-items:center;justify-content:center;gap:8px;
+  margin-top:7px;flex-wrap:wrap;font-size:.76rem;color:var(--a-muted);font-weight:700;}
 .vp-hero{background:linear-gradient(160deg,var(--a-tint),var(--a-card));padding:22px 20px 16px;
   text-align:center;border-bottom:1px solid var(--a-border);}
 .vp-photo{width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid var(--a-card);
@@ -275,7 +280,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
   justify-content:center;font-size:1.8rem;}
 .vp-name{font-size:1.12rem;font-weight:800;color:var(--a-text);}
 .vp-sub{font-size:.76rem;color:var(--a-muted);margin-top:3px;}
-.vp-rows{padding:6px 0;}
+.vp-rows{padding:0;}
 .vp-row{display:flex;justify-content:space-between;align-items:center;gap:14px;
   padding:10px 20px;border-bottom:1px solid var(--a-border);font-size:.85rem;}
 .vp-row:last-child{border-bottom:none;}
@@ -548,16 +553,16 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                             </div>
                         </div>
                     </td>
-                    <td>
+                    <td class="js-gender">
                         {% if student.gender == "Male" %}<span class="pill male">Male</span>
                         {% elif student.gender == "Female" %}<span class="pill female">Female</span>
                         {% else %}<span class="muted">—</span>{% endif %}
                     </td>
-                    <td>
+                    <td class="js-type">
                         {% if student.student_type_label == "Boarder" %}<span class="pill boarder">Boarder</span>
                         {% else %}<span class="pill day">Day scholar</span>{% endif %}
                     </td>
-                    <td>
+                    <td class="js-status">
                         {% if student.enrolment_state == 'graduated' %}
                             <span class="st-badge st-graduated" title="{{ student.enrolment_state_note }}">🎓 Graduated</span>
                         {% elif student.enrolment_state == 'transferred' %}
@@ -568,7 +573,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                             <span class="st-badge st-active" title="{{ student.enrolment_state_note }}">Active</span>
                         {% endif %}
                     </td>
-                    <td>
+                    <td class="js-class">
                         {% if student.student_class %}
                             <span class="pill cls">{{ student.student_class.name }}</span>
                             {% if student.student_class.stream %}<span class="adm-cell-sub">{{ student.student_class.stream.name }}</span>{% endif %}
@@ -604,12 +609,12 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                         {% endif %}
                         {% endwith %}
                     </td>
-                    <td>{{ student.date_of_birth|date:"M d, Y"|default:"—" }}</td>
-                    <td>
+                    <td class="js-dob">{{ student.date_of_birth|date:"M d, Y"|default:"—" }}</td>
+                    <td class="js-parent">
                         {{ student.parent_name|default:"—" }}
                         {% if student.parent_phone %}<span class="adm-cell-sub">{{ student.parent_phone }}</span>{% endif %}
                     </td>
-                    <td>{% if student.prefect_of_class %}<span class="star" title="Prefect of class">★</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td class="js-star">{% if student.prefect_of_class %}<span class="star" title="Prefect of class">★</span>{% else %}<span class="muted">—</span>{% endif %}</td>
                     <td>
                         <div class="adm-actions">
                             <button type="button" class="adm-act view js-view"
@@ -638,7 +643,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
 
 <!-- ═══════════ VIEW POPUP (in-page) ═══════════ -->
 <div class="modal-backdrop" id="viewBackdrop">
-    <div class="modal" style="max-width:560px;" role="dialog" aria-modal="true" aria-label="Student profile">
+    <div class="modal" style="max-width:620px;" role="dialog" aria-modal="true" aria-label="Student profile">
         <div class="modal-head">
             <h3>👤 Student Profile</h3>
             <button type="button" class="modal-close" onclick="closeModal('viewBackdrop')">✕</button>
@@ -648,7 +653,11 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                 <img id="vpPhoto" class="vp-photo" src="" alt="" style="display:none;">
                 <div id="vpAvatar" class="vp-photo ph">👤</div>
                 <div class="vp-name" id="vpName">—</div>
-                <div class="vp-sub">Student Profile Information</div>
+                <div class="vp-meta">
+                    <span id="vpSidHero">—</span>
+                    <span aria-hidden="true">·</span>
+                    <span id="vpStatus" class="st-badge st-active">Active</span>
+                </div>
             </div>
             <div class="vp-creds">
                 <div class="vp-creds-head">
@@ -670,16 +679,27 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                     <button type="button" class="vp-copy" id="vpCopyBtn">Copy credentials</button>
                 </div>
             </div>
+            <div class="vp-sec">🪪 Identity</div>
             <div class="vp-rows">
                 <div class="vp-row"><span class="vp-k">🆔 Student ID</span><span class="vp-v mono" id="vpSid">—</span></div>
                 <div class="vp-row"><span class="vp-k">👤 Full Name</span><span class="vp-v" id="vpFull">—</span></div>
                 <div class="vp-row"><span class="vp-k">⚧ Gender</span><span class="vp-v"><span id="vpGender" class="pill male">—</span></span></div>
+                <div class="vp-row"><span class="vp-k">🎂 Date of Birth</span><span class="vp-v" id="vpDob">—</span></div>
+            </div>
+            <div class="vp-sec">🏫 Placement</div>
+            <div class="vp-rows">
                 <div class="vp-row"><span class="vp-k">🏫 Class</span><span class="vp-v" id="vpClass">—</span></div>
                 <div class="vp-row"><span class="vp-k">📘 Stream</span><span class="vp-v" id="vpStream">—</span></div>
                 <div class="vp-row"><span class="vp-k">🎓 Type</span><span class="vp-v" id="vpType">—</span></div>
-                <div class="vp-row"><span class="vp-k">🎂 Date of Birth</span><span class="vp-v" id="vpDob">—</span></div>
+                <div class="vp-row"><span class="vp-k">⭐ Prefect of class</span><span class="vp-v" id="vpPrefect">—</span></div>
+            </div>
+            <div class="vp-sec">💰 Fees &amp; results</div>
+            <div class="vp-rows">
                 <div class="vp-row"><span class="vp-k">💰 Fees</span><span class="vp-v"><span id="vpFee" class="fee-pill fee-none">—</span></span></div>
-                <div class="vp-row"><span class="vp-k">🏅 Rank (latest exam)</span><span class="vp-v" id="vpRank">—</span></div>
+                <div class="vp-row"><span class="vp-k">🏅 Rank</span><span class="vp-v" id="vpRank">—</span></div>
+            </div>
+            <div class="vp-sec">👨‍👩‍👧 Parent / guardian</div>
+            <div class="vp-rows">
                 <div class="vp-row"><span class="vp-k">👨‍👩‍👧 Parent</span><span class="vp-v" id="vpParent">—</span></div>
                 <div class="vp-row"><span class="vp-k">📞 Phone</span><span class="vp-v mono" id="vpPhone">—</span></div>
             </div>
@@ -752,6 +772,14 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                         {{ edit_form.parent_phone }}
                     </div>
                     <div class="ef-section">⚙️ Status</div>
+                    <div class="ef-field full">
+                        <label for="{{ edit_form.enrolment_state.id_for_label }}">🔄 Register status</label>
+                        {{ edit_form.enrolment_state }}
+                        <span style="font-size:.72rem;color:#64748b;">
+                            The same status the Admissions Centre writes when it enrolls, re-enrols,
+                            transfers or graduates a learner. Changing it here updates the register immediately.
+                        </span>
+                    </div>
                     <div class="ef-field full" style="flex-direction:row;align-items:center;gap:9px;">
                         {{ edit_form.prefect_of_class }}
                         <label for="{{ edit_form.prefect_of_class.id_for_label }}" style="margin:0;text-transform:none;font-size:.85rem;">Prefect of Class</label>
@@ -873,6 +901,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
         set("parent_name", s.parent_name);
         set("parent_phone", s.parent_phone);
         set("prefect_of_class", s.prefect_of_class);
+        set("enrolment_state", s.enrolment_state || "active");
         var prev = document.getElementById("photoPreview");
         if(prev){
             if(s.photo_url){ prev.src = s.photo_url; prev.style.display = "block"; }
@@ -899,6 +928,146 @@ body.dark-mode .adm-act.view{color:#052E2B;}
         if(first) first.focus();
     }
 
+    /* ══════════ KEEP THE REGISTER ROW IN STEP WITH AN EDIT ══════════
+       Every cell the form can change is refreshed in place (no reload), and
+       the View / Edit / Delete payloads are rewritten so the next click sees
+       the new values too. */
+    function pill(cls, text){
+        var el = document.createElement("span");
+        el.className = "pill " + cls;
+        el.textContent = text;
+        return el;
+    }
+
+    function mutedDash(){
+        var el = document.createElement("span");
+        el.className = "muted";
+        el.textContent = "—";
+        return el;
+    }
+
+    function statusBadge(state, note){
+        var map = {
+            graduated: ["st-graduated", "🎓 Graduated"],
+            transferred: ["st-transferred", "🚚 Transferred"],
+            withdrawn: ["st-withdrawn", "🚪 Withdrawn"],
+            active: ["st-active", "Active"]
+        };
+        var pair = map[state] || map.active;
+        var el = document.createElement("span");
+        el.className = "st-badge " + pair[0];
+        el.textContent = pair[1];
+        if(note) el.title = note;
+        return el;
+    }
+
+    function updateRow(row, s){
+        var setText = function(sel, txt){
+            var el = row.querySelector(sel);
+            if(el) el.textContent = txt;
+        };
+        setText(".adm-name", s.name || "—");
+        setText(".adm-sid", s.student_id || "");
+
+        var img = row.querySelector("img.adm-ava");
+        var ph = row.querySelector(".adm-ava.ph");
+        if(s.photo_url){
+            if(img){ img.src = s.photo_url; img.alt = s.name || ""; }
+            else if(ph){
+                var ni = document.createElement("img");
+                ni.className = "adm-ava"; ni.src = s.photo_url; ni.alt = s.name || "";
+                ph.replaceWith(ni);
+            }
+        } else if(img){
+            var np = document.createElement("div");
+            np.className = "adm-ava ph"; np.textContent = "👤";
+            img.replaceWith(np);
+        }
+
+        var g = row.querySelector(".js-gender");
+        if(g){
+            g.innerHTML = "";
+            g.appendChild(s.gender === "Male" ? pill("male", "Male")
+                : s.gender === "Female" ? pill("female", "Female") : mutedDash());
+        }
+
+        var t = row.querySelector(".js-type");
+        if(t){
+            t.innerHTML = "";
+            t.appendChild(s.type_label === "Boarder" ? pill("boarder", "Boarder")
+                                                      : pill("day", "Day scholar"));
+        }
+
+        var st = row.querySelector(".js-status");
+        if(st){ st.innerHTML = ""; st.appendChild(statusBadge(s.enrolment_state, s.enrolment_state_note)); }
+
+        var c = row.querySelector(".js-class");
+        if(c){
+            c.innerHTML = "";
+            if(s.class_name){
+                c.appendChild(pill("cls", s.class_name));
+                if(s.stream_name){
+                    var sub = document.createElement("span");
+                    sub.className = "adm-cell-sub"; sub.textContent = s.stream_name;
+                    c.appendChild(sub);
+                }
+            } else {
+                var nc = document.createElement("span");
+                nc.className = "muted"; nc.textContent = "No class";
+                c.appendChild(nc);
+            }
+        }
+
+        setText(".js-dob", s.dob_display || "—");
+
+        var p = row.querySelector(".js-parent");
+        if(p){
+            p.innerHTML = "";
+            p.appendChild(document.createTextNode(s.parent_name || "—"));
+            if(s.parent_phone){
+                var ps = document.createElement("span");
+                ps.className = "adm-cell-sub"; ps.textContent = s.parent_phone;
+                p.appendChild(ps);
+            }
+        }
+
+        var star = row.querySelector(".js-star");
+        if(star){
+            star.innerHTML = s.prefect
+                ? '<span class="star" title="Prefect of class">★</span>'
+                : '<span class="muted">—</span>';
+        }
+
+        row.querySelectorAll(".js-view").forEach(function(btn){
+            var d = parsePayload(btn); if(!d) return;
+            d.name = s.name; d.student_id = s.student_id; d.gender = s.gender;
+            d.class_name = s.class_name || "—"; d.stream_name = s.stream_name || "—";
+            d.type_label = s.type_label; d.dob_display = s.dob_display || "—";
+            d.parent_name = s.parent_name || "—"; d.parent_phone = s.parent_phone || "—";
+            d.prefect = !!s.prefect; d.photo_url = s.photo_url || "";
+            d.enrolment_state = s.enrolment_state;
+            d.enrolment_state_label = s.enrolment_state_label;
+            d.enrolment_state_note = s.enrolment_state_note || "";
+            btn.setAttribute("data-student", JSON.stringify(d));
+        });
+        row.querySelectorAll(".js-edit").forEach(function(btn){
+            var d = parsePayload(btn); if(!d) return;
+            d.name = s.name; d.student_id = s.student_id; d.gender = s.gender;
+            d.student_class_id = s.student_class_id;
+            d.dob_iso = s.dob_iso; d.student_type = s.student_type;
+            d.parent_name = s.parent_name; d.parent_phone = s.parent_phone;
+            d.prefect_of_class = !!s.prefect; d.photo_url = s.photo_url || "";
+            d.enrolment_state = s.enrolment_state;
+            btn.setAttribute("data-student", JSON.stringify(d));
+        });
+        row.querySelectorAll(".js-del").forEach(function(btn){
+            var d = parsePayload(btn); if(!d) return;
+            d.name = s.name; d.student_id = s.student_id;
+            d.class_name = s.class_name || "";
+            btn.setAttribute("data-student", JSON.stringify(d));
+        });
+    }
+
     function submitEditModal(ev){
         ev.preventDefault();
         if(!editForm || editStudentId === null) return false;
@@ -918,24 +1087,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
             if(res.status === 200 && res.j.ok){
                 var s = res.j.student;
                 var row = document.getElementById("row-" + s.id);
-                if(row){
-                    var nameEl = row.querySelector(".adm-name");
-                    if(nameEl) nameEl.textContent = s.name;
-                    var sidEl = row.querySelector(".adm-sid");
-                    if(sidEl) sidEl.textContent = s.student_id;
-                    if(s.photo_url){
-                        var img = row.querySelector("img.adm-ava");
-                        if(img){ img.src = s.photo_url; }
-                        else {
-                            var ph = row.querySelector(".adm-ava.ph");
-                            if(ph){
-                                var img2 = document.createElement("img");
-                                img2.className = "adm-ava"; img2.src = s.photo_url;
-                                ph.replaceWith(img2);
-                            }
-                        }
-                    }
-                }
+                if(row) updateRow(row, s);
                 if(editForm.elements.photo){ editForm.elements.photo.value = ""; }
                 closeModal("editBackdrop");
                 toast("Student updated successfully ✔");
@@ -1012,6 +1164,15 @@ body.dark-mode .adm-act.view{color:#052E2B;}
         var set = function(id, text){ var el = document.getElementById(id); if(el) el.textContent = text; };
         set("vpName", s.name || "—");
         set("vpSid", s.student_id || "—");
+        set("vpSidHero", s.student_id || "—");
+        set("vpPrefect", s.prefect ? "Yes" : "No");
+        var vb = document.getElementById("vpStatus");
+        if(vb){
+            var badge = statusBadge(s.enrolment_state, s.enrolment_state_note);
+            vb.className = badge.className;
+            vb.textContent = badge.textContent;
+            vb.title = s.enrolment_state_note || "";
+        }
         set("vpFull", s.name || "—");
         set("vpClass", s.class_name || "—");
         set("vpStream", s.stream_name || "—");
@@ -1038,7 +1199,7 @@ body.dark-mode .adm-act.view{color:#052E2B;}
                 r.innerHTML = '<span class="vp-rank ' + (s.rank <= 3 ? "top" : "") + '">#' +
                     s.rank + " of " + s.of + medal + "</span>" +
                     (s.exam ? '<span class=\"rank-sub\">' + s.exam + "</span>" : "");
-            } else { r.textContent = "—"; }
+            } else { r.textContent = "No exam marks recorded yet"; }
         }
         /* Portal login credentials */
         set("vpUser", s.login_username || "—");

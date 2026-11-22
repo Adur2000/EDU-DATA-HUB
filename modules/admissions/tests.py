@@ -587,3 +587,69 @@ class DocumentAccessTests(AdmissionsTestBase):
         denied = self.client.get(reverse("module_admissions:document_download",
                                          args=[application.pk, document.pk]))
         self.assertEqual(denied.status_code, 404)
+
+
+class RegisterEditingTests(AdmissionsTestBase):
+    """View/Edit actions and the register's rank column."""
+
+    def setUp(self):
+        super().setUp()
+        self.student = Student.objects.create(
+            school=self.school, name="Edit Me", student_id="STU-EDIT-1",
+            gender="Male", student_class=self.form_one,
+            parent_name="Old Parent", parent_phone="0700000001")
+
+    def test_edit_returns_every_changed_field_for_the_register_row(self):
+        response = self.client.post(
+            reverse("edit_student", args=[self.student.pk]),
+            {"name": "Edited Learner", "gender": "Female",
+             "student_type": "Boarding", "date_of_birth": "2012-04-03",
+             "student_class": self.form_one.pk,
+             "parent_name": "New Parent", "parent_phone": "0711111111",
+             "enrolment_state": "graduated"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["ok"])
+        data = payload["student"]
+        for key in ("gender", "class_name", "stream_name", "type_label",
+                    "dob_display", "parent_name", "parent_phone", "prefect",
+                    "enrolment_state", "enrolment_state_label"):
+            self.assertIn(key, data)
+        self.assertEqual(data["gender"], "Female")
+        self.assertEqual(data["type_label"], "Boarder")
+        self.assertEqual(data["parent_name"], "New Parent")
+        self.assertEqual(data["dob_display"], "Apr 03, 2012")
+        self.assertEqual(data["enrolment_state"], "graduated")
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "graduated")
+        body = self.client.get(reverse("student_list")).content.decode()
+        self.assertIn("st-graduated", body)
+
+    def test_rank_falls_back_to_the_latest_exam_the_learner_sat(self):
+        from results.models import Exam, Result, Subject
+        from results.views import _latest_exam_rank_map
+
+        subject = Subject.objects.create(school=self.school, name="Maths")
+        older = Exam.objects.create(name="Term One Exam", year=2026,
+                                    school=self.school)
+        newer = Exam.objects.create(name="Term Two Exam", year=2026,
+                                    school=self.school)
+        peer = Student.objects.create(
+            school=self.school, name="Peer Learner", student_id="STU-EDIT-2",
+            student_class=self.form_one)
+        for marks, exam in ((80, older), (60, newer)):
+            Result.objects.create(student=peer, subject=subject, exam=exam,
+                                  marks=marks, school=self.school)
+        # The learner only has marks for the earlier exam.
+        Result.objects.create(student=self.student, subject=subject, exam=older,
+                              marks=70, school=self.school)
+
+        ranks = _latest_exam_rank_map(self.school, [self.student, peer])
+        self.assertIn(self.student.pk, ranks)
+        self.assertEqual(ranks[self.student.pk]["exam"], "Term One Exam")
+        # Ranked against the class cohort that sat that same exam.
+        self.assertEqual(ranks[self.student.pk]["rank"], 2)
+        self.assertEqual(ranks[self.student.pk]["of"], 2)
+        self.assertIn(peer.pk, ranks)
+        self.assertEqual(ranks[peer.pk]["exam"], "Term Two Exam")

@@ -435,6 +435,14 @@ class TeacherPermissionForm(forms.ModelForm):
 
 
 class StudentForm(forms.ModelForm):
+    # Register status is shared with the Admissions Centre. Optional here so
+    # the Add Student form (which does not render it) still saves as active.
+    enrolment_state = forms.ChoiceField(
+        choices=Student.ENROLMENT_STATE_CHOICES,
+        required=False,
+        label="Register status",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
 
     class Meta:
         model = Student
@@ -449,6 +457,7 @@ class StudentForm(forms.ModelForm):
             "parent_name",
             "parent_phone",
             "prefect_of_class",
+            "enrolment_state",
         ]
 
         widgets = {
@@ -486,6 +495,11 @@ class StudentForm(forms.ModelForm):
                 "class": "form-check-input"
             }),
         }
+
+    def clean_enrolment_state(self):
+        return (self.cleaned_data.get("enrolment_state")
+                or getattr(self.instance, "enrolment_state", "") or "active")
+
 # =====================================================
 # ELECTION FORM
 # =====================================================
