@@ -45,6 +45,14 @@ def protected_media(request, path):
         user = getattr(request, "user", None)
         if user is None or not user.is_authenticated:
             return HttpResponse(status=404)
+        # A session alone is not enough for identity documents, payslips and
+        # photographs: the file must belong to the caller's school. Paths
+        # carry no tenant segment, so ownership is resolved from the database
+        # row that references the file (deny when no row owns it).
+        from results.media_access import user_may_read_media
+
+        if not user_may_read_media(user, path):
+            return HttpResponse(status=404)
     return static_serve(request, path, document_root=settings.MEDIA_ROOT)
 
 

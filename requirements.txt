@@ -2,6 +2,10 @@
 # Mirrors pyproject.toml plus the production-only serving/database packages.
 Django>=6.0.7,<6.1
 argon2-cffi>=23.1
+# Fernet encryption for SMS / payment credentials stored in the database.
+# modules.sms.crypto and modules.billing.crypto import it directly, so a
+# deployment installed from this file must include it.
+cryptography>=49.0.0
 django-anymail>=15.1
 dj-database-url>=3.0.1
 gunicorn>=26.0.0

@@ -1153,9 +1153,24 @@ def login_view(request):
         username = (request.POST.get("username") or "").strip()
         password = request.POST.get("password")
 
+        # Brute-force guard. Checked before hashing a password so a flood of
+        # failed attempts cannot burn CPU, and worded generically so it never
+        # reveals whether the account exists.
+        from . import login_throttle
+
+        if login_throttle.is_locked(request, username):
+            return render(request, "results/login.html", {
+                "form": AuthenticationForm(),
+                "login_error": (
+                    "Too many failed sign-in attempts. Please wait 15 minutes "
+                    "and try again."
+                ),
+            }, status=429)
+
         user = authenticate(request, username=username, password=password)
 
         if user is not None:
+            login_throttle.clear(request, username)
             login(request, user)
             # Clear any stale queued messages (e.g. from failed attempts
             # before this successful login) so dashboards start clean.
@@ -1188,6 +1203,7 @@ def login_view(request):
 
         else:
 
+            login_throttle.record_failure(request, username)
 
             # No session flash here: login.html renders its own inline
             # error for failed attempts. Queueing one leaks into the next
@@ -2108,108 +2124,6 @@ def school_terms(school):
     if qs.exists():
         return qs
     return Term.objects.filter(school__isnull=True)
-
-# ---------------- SUBJECT HEADERS ----------------
-SUBJECT_HEADERS = ["ENG", "KIS", "MAT", "INTSCI", "PRETECH", "CRE", "SST"]
-
-# ---------------- PERFORMANCE LEVEL ----------------
-POINTS_MAP = {
-    "BE2": 1, "BE1": 2,
-    "AE2": 3, "AE1": 4,
-    "ME2": 5, "ME1": 6,
-    "EE2": 7, "EE1": 8,
-}
-
-def performance_level(score):
-    # Delegates to the configurable grading engine (legacy CBC fallback keeps
-    # identical boundaries for schools without a custom system).
-    return grading.calculate_grade(score)["grade_code"]
-
-# ---------------- AUTH ----------------
-
-
-def login_view(request):
-
-    if request.method == "POST":
-
-        # Surrounding whitespace from phone keyboards / copy-paste is never
-        # part of a username. The password is left exactly as typed.
-        username = (request.POST.get("username") or "").strip()
-        password = request.POST.get("password")
-
-        user = authenticate(request, username=username, password=password)
-
-        if user is not None:
-            login(request, user)
-            # Clear any stale queued messages (e.g. from failed attempts
-            # before this successful login) so dashboards start clean.
-            list(messages.get_messages(request))
-            from .audit import log_event, EVENT_TYPE_LOGIN
-            log_event(user, getattr(user, "school", None), "Signed in",
-                      action_type=EVENT_TYPE_LOGIN, module="core",
-                      model_name="Session", request=request)
-
-            # =========================
-            # SAAS TRIAL AUTO-CREATION
-            # =========================
-            if hasattr(user, "school") and user.school:
-
-                if not SchoolSubscription.objects.filter(school=user.school).exists():
-                    SchoolSubscription.create_trial(user.school)            # =========================
-            # DESTINATION — one resolver for every caller
-            # =========================
-            # This ladder used to be duplicated inside this module (twice)
-            # while portal_views._home_for_role held a second, tuition-blind
-            # one — so the shell's home link, portal_login and the news
-            # redirect disagreed with login and bounced tuition logins to the
-            # school dashboards. Both now share _home_for_role, which asks
-            # tuition_auth.tuition_home_for first: Control Tower staff,
-            # tuition tutors, tuition-only students/parents, then the
-            # unchanged school role ladder (teacher / staff-accountant /
-            # student / parent / admin) with `dashboard` as the fallback.
-            from .portal_views import _home_for_role
-            return redirect(_home_for_role(user))
-
-        else:
-
-
-            # No session flash here: login.html renders its own inline
-            # error for failed attempts. Queueing one leaks into the next
-            # page that renders the messages loop (stale-error pile-up).
-            pass
-
-    # Failed POSTs re-render with a bound form so the template's
-    # {% if form.errors %} block shows the inline error, as before.
-    if request.method == "POST":
-        bound = AuthenticationForm(request, data=request.POST)
-        bound.is_valid()
-        # "No password at all" is a different dead end from a wrong password;
-        # say which one so the account owner knows to ask for a reset.
-        login_error = ""
-        ident = (request.POST.get("username") or "").strip()
-        if ident:
-            candidates = list(User.objects.filter(username__iexact=ident)[:5])
-            if not candidates and "@" in ident:
-                candidates = list(User.objects.filter(email__iexact=ident)[:5])
-            # Only when *every* matching account is password-less: if any of
-            # them can be signed into, the generic message is the honest one.
-            # NB: Django reports has_usable_password() == True for an EMPTY
-            # hash ('' is not None and has no '!' prefix), so test it too.
-            if candidates and not any(
-                c.password and c.has_usable_password() for c in candidates
-            ):
-                login_error = (
-                    "This account has no password set yet, so it cannot be "
-                    "signed into. Ask your school administrator to reset it."
-                )
-        return render(request, "results/login.html",
-                      {"form": bound, "login_error": login_error})
-    return render(request, "results/login.html", {"form": AuthenticationForm()})
-
-def logout_view(request):
-    logout(request)
-    return redirect("login")
-
 
 # ---------------- TEACHERS CRUD ----------------
 
@@ -14204,7 +14118,7 @@ def edit_timetable_breaks(request):
 
 
 @login_required
-@csrf_exempt
+@require_POST
 def move_timetable(request):
     if not _is_school_admin(request.user):
         return JsonResponse({"ok": False, "error": "Not allowed."}, status=403)
