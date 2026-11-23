@@ -870,6 +870,10 @@ def connection_detail(request, pk):
                 _retry_submission(request, connection)
             elif action == "add_mapping":
                 _save_mappings(request, connection)
+            elif action == "fetch_questions":
+                _load_form_questions(connection, request)
+            elif action == "save_questions":
+                _save_question_titles(request, connection)
             elif action == "delete_mapping":
                 AdmissionFieldMapping.objects.filter(
                     pk=request.POST.get("mapping"), connection=connection).delete()
@@ -888,6 +892,11 @@ def connection_detail(request, pk):
     sample_titles = []
     for submission in connection.submissions.exclude(payload={})[:10]:
         sample_titles.extend(services.normalize_answers(submission.payload).keys())
+    # Questions already read from the form itself keep the mapping screen usable
+    # before the first submission has arrived.
+    for title in (connection.question_titles or []):
+        if title not in sample_titles:
+            sample_titles.append(title)
     # Keep order, drop duplicates.
     sample_titles = list(dict.fromkeys(sample_titles))
     return render(request, "admissions/connection_detail.html", {
@@ -981,6 +990,40 @@ def _retry_submission(request, connection):
     messages.success(request, f"Submission processed into {application.reference}.")
 
 
+def _store_question_titles(connection, titles):
+    cleaned = []
+    for title in titles:
+        title = " ".join(str(title or "").split())[:300]
+        if title and title not in cleaned:
+            cleaned.append(title)
+    connection.question_titles = cleaned[:200]
+    connection.save(update_fields=["question_titles", "updated_at"])
+    return len(connection.question_titles)
+
+
+def _load_form_questions(connection, request):
+    """Read the question list straight from the school's live Google Form."""
+    titles, form_title, error = services.fetch_form_questions(connection.form_id)
+    if not titles:
+        messages.warning(request, error or "No questions were returned.")
+        return
+    count = _store_question_titles(connection, titles)
+    label = f"“{form_title}”" if form_title else "the form"
+    messages.success(request, f"Loaded {count} question(s) from {label}. "
+                              "Choose the field each one fills and save.")
+
+
+def _save_question_titles(request, connection):
+    """Fallback for forms Google will not show anonymously: paste the titles."""
+    raw = request.POST.get("question_titles") or ""
+    titles = [line.strip() for line in raw.splitlines() if line.strip()]
+    if not titles:
+        messages.warning(request, "Paste at least one question title, one per line.")
+        return
+    count = _store_question_titles(connection, titles)
+    messages.success(request, f"{count} question title(s) saved. Map them below.")
+
+
 def _save_mappings(request, connection):
     titles = request.POST.getlist("question_title")
     targets = request.POST.getlist("target_field")
@@ -991,6 +1034,11 @@ def _save_mappings(request, connection):
         if not title or index >= len(targets):
             continue
         target = targets[index]
+        if not target:
+            # Setting a question back to "ignore" must drop the mapping it had.
+            AdmissionFieldMapping.objects.filter(
+                connection=connection, question_title=title[:300]).delete()
+            continue
         if target not in services.FIELD_TARGET_LABELS:
             continue
         AdmissionFieldMapping.objects.update_or_create(

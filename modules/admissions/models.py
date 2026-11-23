@@ -280,6 +280,10 @@ class AdmissionFormConnection(models.Model):
     secret_hint = models.CharField(max_length=24, blank=True)
     last_secret_rotated_at = models.DateTimeField(null=True, blank=True)
 
+    #: Question titles read from the Google Form itself, so the mapping screen
+    #: works before the first submission has arrived.
+    question_titles = models.JSONField(default=list, blank=True)
+
     #: Field targets that must be present before a submission is accepted.
     required_fields = models.JSONField(default=list, blank=True)
     auto_create_applications = models.BooleanField(default=True)

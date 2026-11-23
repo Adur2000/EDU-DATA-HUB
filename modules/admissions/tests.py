@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import urllib.error
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -712,3 +713,92 @@ class RegisterEditingTests(AdmissionsTestBase):
         self.assertEqual(ranks[self.student.pk]["of"], 2)
         self.assertIn(peer.pk, ranks)
         self.assertEqual(ranks[peer.pk]["exam"], "Term Two Exam")
+
+
+class _FakeFormResponse:
+    def __init__(self, payload):
+        self._payload = payload
+
+    def read(self):
+        return self._payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class FormQuestionImportTests(AdmissionsTestBase):
+    """The mapping screen fills itself from the form, not from traffic alone."""
+
+    def form_page(self, items, title="End Year Exam"):
+        data = [None, [None, items, None, None, None, None, None, None, title]]
+        return ("<html><script>var FB_PUBLIC_LOAD_DATA_ = " + json.dumps(data)
+                + ";</script></html>").encode()
+
+    @patch("modules.admissions.services.urllib.request.urlopen")
+    def test_loading_questions_lists_them_before_any_submission(self, mock_open):
+        mock_open.return_value = _FakeFormResponse(self.form_page([
+            ["q1", "Child's full name", None, 0],
+            ["q2", "Section break", None, 8],
+            ["q3", "Applying for class", None, 2],
+        ]))
+        connection = self.make_connection(status="draft")
+        self.assertFalse(connection.submissions.exists())
+        response = self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "fetch_questions"}, follow=True)
+
+        connection.refresh_from_db()
+        self.assertEqual(connection.question_titles,
+                         ["Child's full name", "Applying for class"])
+        body = response.content.decode()
+        self.assertIn("Child&#x27;s full name", body)
+        self.assertIn("Applying for class", body)
+        self.assertNotIn("Section break", body)
+
+    @patch("modules.admissions.services.urllib.request.urlopen")
+    def test_private_form_explains_failure_and_keeps_paste_fallback(self, mock_open):
+        mock_open.side_effect = urllib.error.URLError("blocked")
+        connection = self.make_connection(status="draft")
+        response = self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "fetch_questions"}, follow=True)
+
+        connection.refresh_from_db()
+        self.assertEqual(connection.question_titles, [])
+        self.assertContains(response, "Paste the question titles instead")
+
+    def test_pasted_question_titles_fill_the_mapping_table(self):
+        connection = self.make_connection(status="draft")
+        self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "save_questions",
+             "question_titles": "Full Name\n\n  Class  \nFull Name"})
+
+        connection.refresh_from_db()
+        self.assertEqual(connection.question_titles, ["Full Name", "Class"])
+        body = self.client.get(reverse(
+            "module_admissions:connection_detail", args=[connection.pk])).content.decode()
+        self.assertIn("Full Name", body)
+        self.assertIn("save mappings", body.lower())
+
+    def test_setting_a_question_to_ignore_removes_its_mapping(self):
+        connection = self.make_connection()
+        mapping = self.map_full_name(connection)
+        self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "add_mapping",
+             "question_title": ["Child's full name"], "target_field": [""]})
+
+        self.assertFalse(AdmissionFieldMapping.objects.filter(pk=mapping.pk).exists())
+
+    @patch("modules.admissions.services.urllib.request.urlopen")
+    def test_form_without_questions_is_reported_not_guessed(self, mock_open):
+        mock_open.return_value = _FakeFormResponse(self.form_page([
+            ["q1", "Untitled Question", None, 6],
+        ], title=""))
+        titles, form_title, error = services.fetch_form_questions("1FAIpQLSdEMPTY")
+        self.assertEqual(titles, [])
+        self.assertIn("no questions", error.lower())

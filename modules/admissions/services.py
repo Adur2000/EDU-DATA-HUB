@@ -11,6 +11,8 @@ import hmac
 import json
 import re
 import secrets
+import urllib.error
+import urllib.request
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -198,6 +200,62 @@ def parse_form_url(url):
     if match:
         return match.group(1)
     return ""
+
+
+def form_view_url(form_id):
+    return f"https://docs.google.com/forms/d/e/{form_id}/viewform"
+
+
+#: Blocks that are not questions: title/description, image, section header.
+_NON_QUESTION_BLOCKS = {6, 7, 8}
+
+
+def fetch_form_questions(form_id, timeout=8):
+    """Return ``(titles, form_title, error)`` for a published Google Form.
+
+    The public form page embeds its own question list, so the mapping screen can
+    be filled in before the first submission has arrived. Private or unpublished
+    forms expose nothing; the caller then asks the admin to paste the titles.
+    """
+    if not form_id:
+        return [], "", "This connection has no Google Form id yet."
+    request = urllib.request.Request(
+        form_view_url(form_id),
+        headers={"User-Agent": "Mozilla/5.0 (compatible; EduDataHub/1.0)"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            page = response.read().decode("utf-8", "replace")
+    except (urllib.error.URLError, OSError, ValueError):
+        return [], "", ("Google did not return this form. Check that the form is "
+                        "published and that the connection uses its live link, "
+                        "then paste the question titles below.")
+    match = re.search(r"FB_PUBLIC_LOAD_DATA_ = (.*?);</script>", page, re.S)
+    if not match:
+        return [], "", ("Google returned the form without its question list — it "
+                        "is probably not public. Paste the question titles below.")
+    try:
+        data = json.loads(match.group(1))
+        items = data[1][1] or []
+    except (ValueError, IndexError, TypeError):
+        return [], "", ("The form's question list could not be read. Paste the "
+                        "question titles below.")
+    titles = []
+    for item in items:
+        if not isinstance(item, list) or len(item) < 4:
+            continue
+        title = str(item[1] or "").strip()
+        if not title or item[3] in _NON_QUESTION_BLOCKS:
+            continue
+        titles.append(title)
+    try:
+        form_title = str(data[1][8] or "").strip() if len(data[1]) > 8 else ""
+    except (IndexError, TypeError):
+        form_title = ""
+    if not titles:
+        return [], form_title, ("This Google Form has no questions yet. Add the "
+                                "questions in Google Forms, then load them again.")
+    return list(dict.fromkeys(titles)), form_title, ""
 
 
 def endpoint_path(connection):

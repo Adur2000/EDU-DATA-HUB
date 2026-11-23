@@ -66,6 +66,22 @@
     <div class="adm-card">
       <h2>Field mapping</h2>
       <p class="adm-help">Google Forms questions differ between schools. Map each question to the field it fills; unmapped questions are still kept in the restricted submission snapshot.</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <form method="post" style="display:inline">{% csrf_token %}
+          <input type="hidden" name="action" value="fetch_questions">
+          <button class="adm-btn small" type="submit">Load questions from this Google Form</button>
+        </form>
+        <span class="adm-muted" style="font-size:.78rem">Reads the live form, so no submission is needed.</span>
+      </div>
+      <details style="margin-bottom:10px">
+        <summary style="cursor:pointer;font-size:.82rem">Form is private? Paste the question titles instead</summary>
+        <form method="post" style="margin-top:6px">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_questions">
+          <textarea name="question_titles" rows="5" style="width:100%;box-sizing:border-box;font:inherit;font-size:.82rem" placeholder="One question title per line, exactly as it appears in the form"></textarea>
+          <button class="adm-btn small ghost" type="submit" style="margin-top:6px">Use these questions</button>
+        </form>
+      </details>
       {% if suggestions %}
       <form method="post">
         {% csrf_token %}
@@ -104,13 +120,14 @@
         <button class="adm-btn primary" type="submit" style="margin-top:8px">Save mappings</button>
       </form>
       {% else %}
-        <div class="adm-empty">No question titles yet. Install the script and send one test response, or add a question title manually above.</div>
+        <div class="adm-empty">No questions loaded yet. Click <strong>Load questions from this Google Form</strong> above, or paste the titles. A submission also fills this list once the Apps Script trigger delivers one.</div>
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="add_mapping">
           <div class="adm-inline">
             <input type="text" name="question_title" placeholder="Google Form question title" required>
             <select name="target_field">
+              <option value="">— ignore —</option>
               {% for key, label in targets %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
             </select>
             <label class="adm-form check" style="margin:0"><input type="checkbox" name="required" value="0"> Required</label>
@@ -127,7 +144,7 @@
           {% for mapping in mappings %}
           <tr>
             <td>{{ mapping.question_title }}</td>
-            <td>{{ mapping.target_field }}</td>
+            <td>{% for key, label in targets %}{% if key == mapping.target_field %}{{ label }}{% endif %}{% endfor %}</td>
             <td>{% if mapping.is_required %}Yes{% else %}—{% endif %}</td>
             <td>
               <form method="post">{% csrf_token %}
