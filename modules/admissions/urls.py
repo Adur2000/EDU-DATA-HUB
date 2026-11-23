@@ -33,6 +33,7 @@ urlpatterns = [
     path("settings/", views.settings_view, name="settings"),
 
     # Google Forms integration
+    path("responses/", views.form_responses, name="form_responses"),
     path("connections/", views.connections, name="connections"),
     path("connections/new/", views.connection_new, name="connection_new"),
     path("connections/<int:pk>/", views.connection_detail, name="connection_detail"),

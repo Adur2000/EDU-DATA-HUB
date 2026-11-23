@@ -715,6 +715,90 @@ class RegisterEditingTests(AdmissionsTestBase):
         self.assertEqual(ranks[peer.pk]["exam"], "Term Two Exam")
 
 
+class FormResponsesInboxTests(AdmissionsTestBase):
+    """Staff see every delivered answer in the app, not only in Google Sheets."""
+
+    def setUp(self):
+        super().setUp()
+        self.connection = self.make_connection()
+        self.map_full_name(self.connection)
+        self.payload = {
+            "form_id": self.connection.form_id,
+            "response_id": "resp-inbox-1",
+            "answers": {
+                "Child's full name": "Brian Otieno",
+                "Parent phone": "0700111222",
+                "Medical notes": "Asthmatic",
+            },
+        }
+
+    def test_inbox_lists_every_answer_and_the_filed_application(self):
+        self.signed_post(self.connection, self.payload)
+        response = self.client.get(
+            reverse("module_admissions:form_responses"))
+
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Brian Otieno", body)
+        self.assertIn("0700111222", body)
+        self.assertIn("Medical notes", body)
+        self.assertIn("Asthmatic", body)
+        application = AdmissionApplication.objects.get(full_name="Brian Otieno")
+        self.assertIn(application.reference, body)
+
+    def test_inbox_is_scoped_to_the_signed_in_school(self):
+        other_connection = AdmissionFormConnection.objects.create(
+            school=self.other_school, name="Other form",
+            form_url="https://docs.google.com/forms/d/e/1FAIpQLSdOTHER/viewform",
+            form_id="1FAIpQLSdOTHER", status="active")
+        AdmissionSubmission.objects.create(
+            connection=other_connection, school=self.other_school,
+            google_response_id="foreign-1",
+            payload={"answers": {"Child's full name": "Foreign Learner"}},
+            status="received")
+
+        body = self.client.get(
+            reverse("module_admissions:form_responses")).content.decode()
+        self.assertNotIn("Foreign Learner", body)
+
+    def test_empty_inbox_explains_the_delivery_checks(self):
+        response = self.client.get(
+            reverse("module_admissions:form_responses"))
+        self.assertContains(response, "No response has reached EduData Hub yet")
+        self.assertContains(response, "installTrigger()")
+        self.assertContains(response, "sendExistingResponses()")
+
+    def test_manual_import_files_a_response_google_could_not_deliver(self):
+        response = self.client.post(
+            reverse("module_admissions:form_responses"),
+            {"connection": self.connection.pk,
+             "answers": "Child's full name = Manual Learner\n"
+                        "Parent phone: 0700999888"},
+            follow=True)
+
+        self.assertEqual(response.status_code, 200)
+        application = AdmissionApplication.objects.get(full_name="Manual Learner")
+        self.assertEqual(application.school, self.school)
+        self.assertEqual(application.source, "google_forms")
+        submission = AdmissionSubmission.objects.get(application=application)
+        self.assertEqual(submission.status, "processed")
+        self.assertTrue(submission.google_response_id.startswith("manual-"))
+        self.assertContains(response, application.reference)
+
+    def test_manual_import_refuses_another_schools_connection(self):
+        other_connection = AdmissionFormConnection.objects.create(
+            school=self.other_school, name="Other form",
+            form_url="https://docs.google.com/forms/d/e/1FAIpQLSdOTHER/viewform",
+            form_id="1FAQsdOTHER", status="active")
+        response = self.client.post(
+            reverse("module_admissions:form_responses"),
+            {"connection": other_connection.pk,
+             "answers": "Child's full name = Intruder"})
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(AdmissionApplication.objects.filter(
+            school=self.other_school, full_name="Intruder").exists())
+
+
 class _FakeFormResponse:
     def __init__(self, payload):
         self._payload = payload

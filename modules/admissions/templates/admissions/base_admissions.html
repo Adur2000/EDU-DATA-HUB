@@ -87,7 +87,9 @@
   .badge.waitlisted{background:#FEF3C7;color:#92400E}
   .badge.approved,.badge.offer_accepted,.badge.payment_verified,
   .badge.enrolled,.badge.completed{background:#DCFCE7;color:#166534}
-  .badge.rejected,.badge.offer_declined,.badge.withdrawn{background:#FEE2E2;color:#991B1B}
+  .badge.rejected,.badge.offer_declined,.badge.withdrawn,.badge.failed{background:#FEE2E2;color:#991B1B}
+  .badge.processed,.badge.reconciled{background:#DCFCE7;color:#166534}
+  .badge.duplicate,.badge.ignored{background:#EEF2F7;color:#475569}
   .badge.offer_issued,.badge.registration_pending,.badge.payment_pending{background:#EDE9FE;color:#5B21B6}
   .badge.transferred{background:#E2E8F0;color:#334155}
   .badge.active,.badge.ok,.badge.verified{background:#DCFCE7;color:#166534}
@@ -152,6 +154,7 @@
       <a href="{% url 'module_admissions:overview' %}" class="{% if active_nav == 'overview' %}active{% endif %}">📊 Admissions overview</a>
       <a href="{% url 'module_admissions:enquiries' %}" class="{% if active_nav == 'enquiries' %}active{% endif %}">📞 Enquiries</a>
       <a href="{% url 'module_admissions:applications' %}" class="{% if active_nav == 'applications' %}active{% endif %}">📝 Online applications</a>
+      <a href="{% url 'module_admissions:form_responses' %}" class="{% if active_nav == 'form_responses' %}active{% endif %}">📨 Form responses</a>
       <a href="{% url 'module_admissions:connections' %}" class="{% if active_nav == 'connections' %}active{% endif %}">🔗 Google Forms</a>
     </div>
 

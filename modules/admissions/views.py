@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import uuid
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
@@ -770,6 +771,130 @@ def connections(request):
 
 @_admissions_gate
 @_admin_required
+def form_responses(request):
+    """Every Google Forms delivery, with its answers — no spreadsheet needed."""
+    school = _scoped(request)
+    if request.method == "POST":
+        _import_response(request, school)
+        return redirect("module_admissions:form_responses")
+
+    qs = AdmissionSubmission.objects.filter(school=school).select_related(
+        "connection", "application")
+    status = request.GET.get("status") or ""
+    if status:
+        qs = qs.filter(status=status)
+    connection_id = request.GET.get("connection") or ""
+    if connection_id.isdigit():
+        qs = qs.filter(connection_id=int(connection_id))
+    q = (request.GET.get("q") or "").strip()
+    if q:
+        qs = qs.filter(Q(google_response_id__icontains=q) |
+                       Q(application__full_name__icontains=q) |
+                       Q(application__reference__icontains=q))
+
+    counts = {}
+    for row in (AdmissionSubmission.objects.filter(school=school)
+                .values("status").annotate(n=Count("id"))):
+        counts[row["status"]] = row["n"]
+
+    name_titles = {}
+    for mapping in AdmissionFieldMapping.objects.filter(
+            connection__school=school, target_field="full_name"):
+        name_titles.setdefault(mapping.connection_id, []).append(
+            (mapping.question_title or "").strip().lower())
+
+    rows = []
+    for sub in qs.order_by("-received_at", "-id")[:200]:
+        answers = _display_answers(sub.payload)
+        applicant = ""
+        for title, value in answers.items():
+            if title.strip().lower() in name_titles.get(sub.connection_id, []):
+                applicant = value
+                break
+        rows.append({"submission": sub, "answers": answers,
+                     "applicant": applicant})
+
+    connections = AdmissionFormConnection.objects.filter(school=school)
+    return render(request, "admissions/responses.html", {
+        "rows": rows,
+        "counts": counts,
+        "filed": counts.get("processed", 0) + counts.get("reconciled", 0),
+        "failed": counts.get("failed", 0),
+        "duplicates": counts.get("duplicate", 0),
+        "total": sum(counts.values()),
+        "connections": connections,
+        "statuses": AdmissionSubmission.STATUSES,
+        "filters": {"q": q, "status": status, "connection": connection_id},
+        "active_nav": "form_responses",
+    })
+
+
+def _display_answers(payload):
+    """Answers rendered for staff: one readable string per question."""
+    answers = {}
+    for title, value in services.normalize_answers(payload).items():
+        if isinstance(value, (list, tuple)):
+            value = ", ".join(str(part) for part in value)
+        answers[title] = "" if value is None else str(value)
+    return answers
+
+
+def _parse_pasted_answers(raw):
+    """Turn pasted ``Question = Answer`` lines into an answers mapping."""
+    answers = {}
+    for line in (raw or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        for separator in (" = ", "=", ": ", ":"):
+            if separator in line:
+                title, value = line.split(separator, 1)
+                break
+        else:
+            continue
+        title = " ".join(title.split())
+        if title:
+            answers[title] = value.strip()
+    return answers
+
+
+def _import_response(request, school):
+    """Record a response by hand when Google could not reach this server."""
+    connection = get_object_or_404(
+        AdmissionFormConnection, pk=request.POST.get("connection") or 0,
+        school=school)
+    answers = _parse_pasted_answers(request.POST.get("answers"))
+    if not answers:
+        messages.warning(
+            request,
+            "Paste at least one line as “Question title = answer”, one answer "
+            "per line.")
+        return
+    payload = {
+        "form_id": connection.form_id,
+        "response_id": "manual-" + uuid.uuid4().hex[:12],
+        "manual": True,
+        "answers": answers,
+    }
+    try:
+        submission, state = services.ingest_submission(
+            connection, payload, source_ip="manual-import")
+    except services.IntegrationError as exc:
+        messages.error(request, f"Response not imported: {exc}")
+        return
+    if state == "failed":
+        messages.error(
+            request,
+            "Response saved, but it could not become an application: "
+            + (submission.error or "check the field mapping."))
+        return
+    reference = (submission.application.reference
+                 if submission.application else "no application")
+    messages.success(request, f"Response imported and filed as {reference}.")
+
+
+@_admissions_gate
+@_admin_required
 def connection_new(request):
     school = _scoped(request)
     if request.method == "POST":
@@ -909,6 +1034,7 @@ def connection_detail(request, pk):
         "suggestions": services.suggestions_for(connection, sample_titles),
         "submissions": connection.submissions.select_related(
             "application").order_by("-received_at")[:40],
+        "delivery_count": connection.submissions.count(),
         "active_nav": "connections",
     })
 

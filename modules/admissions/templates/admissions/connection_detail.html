@@ -187,6 +187,15 @@
 
     <div class="adm-card">
       <h2>Submission history</h2>
+      <p class="adm-help" style="margin-bottom:8px">
+        {% if delivery_count %}
+          {{ delivery_count }} delivery(ies) received — newest first.
+        {% else %}
+          No delivery has reached this server yet. If Google already shows the response,
+          run <code>sendExistingResponses()</code> in the Apps Script, or record it by hand.
+        {% endif %}
+        <a href="{% url 'module_admissions:form_responses' %}">Open the responses inbox →</a>
+      </p>
       {% if submissions %}
       <table class="adm-table">
         <thead><tr><th>Received</th><th>Response</th><th>Result</th><th></th></tr></thead>

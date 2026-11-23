@@ -1,0 +1,127 @@
+{% extends "admissions/base_admissions.html" %}
+{% block adm_title %}Form responses{% endblock %}
+{% block adm_subtitle %}Every Google Form response this school has received, with the answers it arrived with.{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn ghost" href="{% url 'module_admissions:connections' %}">Google Forms</a>
+{% endblock %}
+
+{% block adm_content %}
+<div class="adm-kpis">
+  <div class="adm-kpi"><strong>{{ total }}</strong><span>Responses received</span></div>
+  <div class="adm-kpi green"><strong>{{ filed }}</strong><span>Filed as applications</span></div>
+  <div class="adm-kpi red"><strong>{{ failed }}</strong><span>Need attention</span></div>
+  <div class="adm-kpi amber"><strong>{{ duplicates }}</strong><span>Duplicates ignored</span></div>
+</div>
+
+{% if not total %}
+<div class="adm-card" style="border-left:4px solid var(--sa-warning)">
+  <h2>No response has reached EduData Hub yet</h2>
+  <p style="font-size:.82rem;line-height:1.6;margin:0 0 8px">
+    A Google Form submission only appears here after the form's Apps Script sends it to this
+    school's endpoint. If Google already shows the response under <strong>Responses</strong>,
+    one of these is still outstanding:
+  </p>
+  <ol style="font-size:.82rem;line-height:1.65;margin:0;padding-left:20px">
+    <li>Open the response spreadsheet → <strong>Extensions → Apps Script</strong> and confirm the
+      EduData Hub script is pasted and saved <em>in that spreadsheet</em>.</li>
+    <li>Run <code>installTrigger()</code> once and approve the Google authorisation prompt.</li>
+    <li>Run <code>sendExistingResponses()</code> to send responses that arrived before the trigger
+      existed, then read the execution log — every delivery prints its HTTP status.</li>
+    <li>Ask the form owner to check <strong>View → Executions</strong> in Apps Script if the
+      response still does not appear.</li>
+  </ol>
+  <p class="adm-help" style="margin-top:8px">Already have the answers? Record the response below and it is
+    filed exactly like a live delivery.</p>
+</div>
+{% endif %}
+
+<div class="adm-card">
+  <h2>Responses</h2>
+  <form method="get" class="adm-inline" style="margin-bottom:10px">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search applicant or response id">
+    <select name="status">
+      <option value="">All results</option>
+      {% for key, label in statuses %}
+        <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="connection">
+      <option value="">All forms</option>
+      {% for conn in connections %}
+        <option value="{{ conn.pk }}" {% if filters.connection == conn.pk|stringformat:"s" %}selected{% endif %}>{{ conn.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="adm-btn" type="submit">Filter</button>
+    <a class="adm-btn ghost" href="{% url 'module_admissions:form_responses' %}">Reset</a>
+  </form>
+
+  {% if rows %}
+  <table class="adm-table">
+    <thead><tr><th>Received</th><th>Applicant</th><th>Form</th><th>Result</th><th>Application</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td class="adm-muted">{{ row.submission.received_at|date:"d M Y H:i" }}</td>
+        <td>
+          <strong>{{ row.applicant|default:"—" }}</strong>
+          <details style="margin-top:3px">
+            <summary style="cursor:pointer;font-size:.75rem;color:var(--sa-brand);font-weight:700">View all answers</summary>
+            <table class="adm-table" style="margin-top:5px">
+              <tbody>
+              {% for title, value in row.answers.items %}
+                <tr><th style="width:45%">{{ title }}</th><td>{{ value|default:"—"|linebreaksbr }}</td></tr>
+              {% empty %}
+                <tr><td class="adm-muted">This delivery carried no answers.</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+            <div class="adm-muted" style="margin-top:4px">Google response id:
+              {{ row.submission.google_response_id|default:"not supplied" }}
+              {% if row.submission.error %}<br><span style="color:var(--sa-danger)">{{ row.submission.error }}</span>{% endif %}
+            </div>
+          </details>
+        </td>
+        <td><a href="{% url 'module_admissions:connection_detail' row.submission.connection.pk %}">{{ row.submission.connection.name }}</a></td>
+        <td><span class="badge {{ row.submission.status }}">{{ row.submission.get_status_display }}</span>
+          {% if row.submission.attempts > 1 %}<div class="adm-muted">{{ row.submission.attempts }} attempts</div>{% endif %}</td>
+        <td>
+          {% if row.submission.application %}
+            <a href="{% url 'module_admissions:application_detail' row.submission.application.pk %}">{{ row.submission.application.reference }}</a>
+            <div class="adm-muted">{{ row.submission.application.get_status_display }}</div>
+          {% else %}
+            <span class="adm-muted">Not filed</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="adm-empty">No responses match this filter.</div>
+  {% endif %}
+</div>
+
+<div class="adm-card">
+  <h2>Record a response by hand</h2>
+  <p class="adm-help" style="margin-bottom:8px">Use this when Google shows a response but it never reached the
+    server (for example a form submitted before the trigger was installed, or the school's hosted URL
+    changed). Question titles must match the form's mapping screen.</p>
+  {% if connections %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="adm-inline" style="margin-bottom:8px">
+      <select name="connection" required>
+        {% for conn in connections %}
+          <option value="{{ conn.pk }}" {% if filters.connection == conn.pk|stringformat:"s" %}selected{% endif %}>{{ conn.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <textarea name="answers" rows="7" style="width:100%;box-sizing:border-box;font:inherit;font-size:.8rem"
+      placeholder="Child's full name = Amina Wanjiru&#10;Applying for class = Form 1&#10;Parent phone = 0700000001"></textarea>
+    <button class="adm-btn primary" type="submit" style="margin-top:8px">Import response</button>
+  </form>
+  {% else %}
+    <div class="adm-empty">Connect a Google Form first.</div>
+  {% endif %}
+</div>
+{% endblock %}

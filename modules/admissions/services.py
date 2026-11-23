@@ -280,6 +280,9 @@ def apps_script_template(connection, secret, endpoint):
  *  2. In that response spreadsheet: Extensions -> Apps Script.
  *  3. Replace Code.gs with this whole file, then Save.
  *  4. Run installTrigger() once and approve the authorisation prompt.
+ *  5. Responses that arrived before the trigger existed: run
+ *     sendExistingResponses() once and read the log — every delivery
+ *     prints the HTTP status the server replied with.
  *
  * Do not share this file: it contains this form's signing secret.
  */
@@ -294,6 +297,19 @@ function installTrigger() {
   var form = FormApp.openById(EDUDATA_FORM_ID);
   ScriptApp.newTrigger('onFormSubmit').forForm(form).onFormSubmit().create();
   Logger.log('EduData Hub trigger installed for form ' + EDUDATA_FORM_ID);
+}
+
+/* Send every response the form already has, oldest first. Use this after
+   installing the trigger so nothing submitted earlier is lost. */
+function sendExistingResponses() {
+  var form = FormApp.openById(EDUDATA_FORM_ID);
+  var responses = form.getResponses();
+  Logger.log('Sending ' + responses.length + ' existing response(s)…');
+  responses.forEach(function (response) {
+    onFormSubmit({ response: response });
+    Utilities.sleep(250);
+  });
+  Logger.log('Finished. Every line above shows the server HTTP status.');
 }
 
 function onFormSubmit(e) {
