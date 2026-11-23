@@ -92,3 +92,19 @@ app is deployed at a public address, live deliveries work as well.
 
 Trade-off: anyone holding the spreadsheet link can read the responses until you
 stop sharing it. Undo the sharing once the app runs at its public address.
+
+## Opening and closing applications
+
+A school keeps one Google Form for the whole year — a connection never has to
+be rebuilt between intakes. Open the connection and use the **Applications**
+card to close or open it:
+
+* **Open** — every response becomes an application, as before.
+* **Closed** — the form, mappings and secret stay exactly as they are, but new
+  responses are recorded as `Ignored` with the reason "Applications are
+  closed", and no application is created. Opening the form again accepts new
+  responses; rows that arrived while it was closed are never back-filled.
+
+If the connection is linked to an intake, that intake's own `opens_on` /
+`closes_on` dates and active switch also close the window, and the card shows
+the reason.

@@ -288,6 +288,12 @@ class AdmissionFormConnection(models.Model):
     required_fields = models.JSONField(default=list, blank=True)
     auto_create_applications = models.BooleanField(default=True)
 
+    #: Whether the school is accepting applications on this form right now.
+    #: Closing keeps the form, the connection and every mapping: new responses
+    #: are recorded as ignored instead of becoming applications.
+    applications_open = models.BooleanField(default=True)
+    applications_window_changed_at = models.DateTimeField(null=True, blank=True)
+
     last_synced_at = models.DateTimeField(null=True, blank=True)
     last_success_at = models.DateTimeField(null=True, blank=True)
     last_submission_at = models.DateTimeField(null=True, blank=True)
@@ -312,6 +318,32 @@ class AdmissionFormConnection(models.Model):
     @property
     def is_active(self):
         return self.status == "active"
+
+    @property
+    def is_accepting_applications(self):
+        """Open only when the school has not closed it and its intake allows it."""
+        if not self.applications_open:
+            return False
+        if self.intake_id and not self.intake.is_open:
+            return False
+        return True
+
+    @property
+    def applications_window_note(self):
+        """Why the window is closed, so staff see the reason on screen."""
+        if not self.applications_open:
+            return "Applications were closed by the school."
+        intake = self.intake
+        if intake is None or intake.is_open:
+            return ""
+        if not intake.is_active:
+            return f"Intake “{intake.name}” is switched off."
+        today = timezone.localdate()
+        if intake.opens_on and today < intake.opens_on:
+            return f"Intake “{intake.name}” opens on {intake.opens_on:%d %b %Y}."
+        if intake.closes_on and today > intake.closes_on:
+            return f"Intake “{intake.name}” closed on {intake.closes_on:%d %b %Y}."
+        return ""
 
 
 class AdmissionFieldMapping(models.Model):

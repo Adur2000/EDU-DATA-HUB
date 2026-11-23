@@ -193,8 +193,8 @@ def overview(request):
                 for key, label in APPLICATION_STATUSES]
 
     # --- Pipeline board -----------------------------------------------------
-    # Six working stages, each with a total and its three newest applicants so
-    # the dashboard reads like a board instead of a wall of numbers.
+    # Six working stages with their totals only. The applicant lists live in
+    # their own queues, so a growing pipeline cannot stretch the dashboard.
     board_stages = [
         ("Applications", "applications", [STATUS_SUBMITTED, STATUS_RECEIVED]),
         ("Review", "review", [STATUS_UNDER_REVIEW]),
@@ -207,21 +207,10 @@ def overview(request):
          [STATUS_REGISTRATION_PENDING, STATUS_PAYMENT_PENDING,
           STATUS_PAYMENT_VERIFIED]),
     ]
-    stage_of_status = {status: label for label, _key, statuses in board_stages
-                       for status in statuses}
-    stage_cards = {label: [] for label, _key, _statuses in board_stages}
-    open_applications = (applications.filter(status__in=list(stage_of_status))
-                         .select_related("target_class", "target_stream")
-                         .order_by("-submitted_at", "-id")[:150])
-    for application in open_applications:
-        bucket = stage_cards.get(stage_of_status.get(application.status))
-        if bucket is not None and len(bucket) < 3:
-            bucket.append(application)
     pipeline_board = [
         {
             "label": label,
             "count": sum(stats["by_status"].get(status, 0) for status in statuses),
-            "cards": stage_cards[label],
             "url": reverse(f"module_admissions:{key}"),
         }
         for label, key, statuses in board_stages
@@ -1075,6 +1064,26 @@ def connection_detail(request, pk):
                 connection.status = "paused"
                 connection.save(update_fields=["status", "updated_at"])
                 messages.success(request, "Connection paused — deliveries are refused.")
+            elif action == "close_applications":
+                connection.applications_open = False
+                connection.applications_window_changed_at = timezone.now()
+                connection.save(update_fields=["applications_open",
+                                               "applications_window_changed_at",
+                                               "updated_at"])
+                messages.success(
+                    request,
+                    "Applications closed. The form stays connected, but new "
+                    "responses are refused until you open it again.")
+            elif action == "open_applications":
+                connection.applications_open = True
+                connection.applications_window_changed_at = timezone.now()
+                connection.save(update_fields=["applications_open",
+                                               "applications_window_changed_at",
+                                               "updated_at"])
+                messages.success(
+                    request,
+                    "Applications opened. New responses on this form will be "
+                    "filed as applications again.")
             elif action == "disconnect":
                 connection.status = "disconnected"
                 connection.secret_token = ""
@@ -1167,7 +1176,14 @@ def _sync_response_sheet(connection, request):
         messages.success(
             request,
             f"{result['sent']} response(s) pulled from the sheet and filed; "
-            f"{result['skipped']} row(s) were already filed.")
+            f"{result['skipped']} row(s) were already filed."
+            + (f" {result['closed']} row(s) arrived while applications were "
+               f"closed and were not accepted." if result.get("closed") else ""))
+    elif result.get("closed"):
+        messages.warning(
+            request,
+            f"Applications are closed: {result['closed']} new response(s) were "
+            "recorded as not accepted. Open applications to accept new ones.")
     elif result["failed"]:
         messages.error(
             request,

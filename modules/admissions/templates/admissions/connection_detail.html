@@ -34,6 +34,42 @@
 <div class="adm-flash error">{{ connection.last_error }}</div>
 {% endif %}
 
+<div class="adm-card"
+     style="border-left:4px solid {% if connection.is_accepting_applications %}var(--sa-brand){% else %}var(--sa-danger){% endif %}">
+  <h2 style="display:flex;align-items:center;gap:8px">
+    Applications
+    {% if connection.is_accepting_applications %}
+      <span class="badge active">Open</span>
+    {% else %}
+      <span class="badge rejected">Closed</span>
+    {% endif %}
+  </h2>
+  <p class="adm-help" style="margin-bottom:8px">
+    This form is used all year — you never have to create a new connection. While
+    applications are <strong>open</strong>, every response becomes an application. While
+    <strong>closed</strong>, responses still arrive in the sheet but are recorded as
+    <em>not accepted</em>, with the reason, instead of creating an application. Nothing is
+    deleted and all existing applications are untouched.
+  </p>
+  {% if not connection.is_accepting_applications and connection.applications_window_note %}
+  <p class="adm-help" style="margin-bottom:8px;color:var(--sa-danger)">
+    {{ connection.applications_window_note }}
+  </p>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {% if connection.is_accepting_applications %}
+      <input type="hidden" name="action" value="close_applications">
+      <button class="adm-btn primary" type="submit">🔒 Close applications</button>
+      <span class="adm-muted" style="font-size:.78rem;margin-left:6px">New responses will not be accepted.</span>
+    {% else %}
+      <input type="hidden" name="action" value="open_applications">
+      <button class="adm-btn primary" type="submit">🔓 Open applications</button>
+      <span class="adm-muted" style="font-size:.78rem;margin-left:6px">New responses will be accepted again.</span>
+    {% endif %}
+  </form>
+</div>
+
 <div class="adm-grid two">
   <div>
     <div class="adm-card">

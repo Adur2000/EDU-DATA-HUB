@@ -368,8 +368,8 @@ def sync_connection_from_sheet(connection, row_limit=500):
 
     sheet_key = parse_sheet_id(
         connection.spreadsheet_id or connection.spreadsheet_url) or "sheet"
-    result = {"sent": 0, "skipped": 0, "failed": 0, "errors": [],
-              "rows": min(len(rows), row_limit)}
+    result = {"sent": 0, "skipped": 0, "failed": 0, "closed": 0,
+              "errors": [], "rows": min(len(rows), row_limit)}
     for index, row in enumerate(rows[:row_limit], start=2):
         answers = {}
         for title, value in zip(headers, row):
@@ -401,6 +401,9 @@ def sync_connection_from_sheet(connection, row_limit=500):
             result["sent"] += 1
         elif state == "duplicate":
             result["skipped"] += 1
+        elif state == "ignored":
+            # Recorded while applications were closed; never filed later.
+            result["closed"] += 1
         else:
             result["failed"] += 1
             result["errors"].append(
@@ -986,6 +989,23 @@ def ingest_submission(connection, payload, *, source_ip="", signature=""):
             processed_at=timezone.now(),
         )
         return sub, "duplicate"
+
+    # --- application window ------------------------------------------------
+    # A closed form is not deleted and needs no reconnection: responses that
+    # arrive while it is closed are recorded as ignored so they are traceable
+    # and are never filed later when the school reopens applications.
+    if not connection.is_accepting_applications:
+        note = connection.applications_window_note or "Applications are closed."
+        submission = AdmissionSubmission.objects.create(
+            connection=connection, school=connection.school,
+            google_response_id=response_id, payload=payload,
+            payload_hash=payload_hash, status="ignored",
+            error=f"Applications are closed — response not accepted. {note}",
+            signature_fingerprint=fingerprint,
+            source_ip=(source_ip or "")[:64],
+            processed_at=timezone.now(),
+        )
+        return submission, "ignored"
 
     submission = AdmissionSubmission.objects.create(
         connection=connection, school=connection.school,

@@ -31,6 +31,9 @@
         <td>{{ conn.category|default:"—" }}</td>
         <td>{{ conn.target_class|default:"—" }}{% if conn.academic_year %}<div class="adm-muted">{{ conn.academic_year }}</div>{% endif %}</td>
         <td><span class="badge {{ conn.status }}">{{ conn.get_status_display }}</span>
+          <div class="adm-muted">Applications:
+            {% if conn.is_accepting_applications %}<b style="color:var(--sa-brand)">Open</b>
+            {% else %}<b style="color:var(--sa-danger)">Closed</b>{% endif %}</div>
           {% if conn.last_error %}<div class="adm-muted" style="color:var(--sa-danger)">{{ conn.last_error|truncatechars:60 }}</div>{% endif %}</td>
         <td class="adm-muted">{% if conn.last_success_at %}{{ conn.last_success_at|date:"d M Y H:i" }}{% elif conn.last_synced_at %}{{ conn.last_synced_at|date:"d M Y H:i" }}{% else %}Never{% endif %}</td>
         <td>{{ conn.submission_count }}<div class="adm-muted">{{ conn.application_count }} application(s)</div></td>

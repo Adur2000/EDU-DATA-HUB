@@ -27,6 +27,7 @@ from .models import (
     AdmissionApplication,
     AdmissionFieldMapping,
     AdmissionFormConnection,
+    AdmissionIntake,
     AdmissionSubmission,
 )
 
@@ -996,6 +997,104 @@ class ResponseSheetPullTests(AdmissionsTestBase):
         self.assertEqual(connection.submissions.count(), 2)
         self.assertEqual(
             connection.submissions.filter(attempts=2).count(), 2)
+
+
+class ApplicationWindowTests(AdmissionsTestBase):
+    """A school closes its one form instead of rebuilding connections; the
+    system must refuse responses while closed and accept them once reopened."""
+
+    def close(self, connection):
+        return self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "close_applications"})
+
+    def open(self, connection):
+        return self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "open_applications"})
+
+    def test_closing_refuses_new_responses_and_opening_accepts_again(self):
+        connection = self.make_connection()
+        self.map_full_name(connection)
+
+        self.assertEqual(self.close(connection).status_code, 302)
+        connection.refresh_from_db()
+        self.assertFalse(connection.applications_open)
+        self.assertFalse(connection.is_accepting_applications)
+
+        payload = {"form_id": connection.form_id, "response_id": "resp-closed-1",
+                   "answers": {"Child's full name": "Closed Learner"}}
+        submission, state = services.ingest_submission(connection, payload)
+        self.assertEqual(state, "ignored")
+        self.assertEqual(submission.status, "ignored")
+        self.assertIn("closed", submission.error.lower())
+        self.assertFalse(AdmissionApplication.objects.filter(
+            school=self.school, full_name="Closed Learner").exists())
+
+        self.assertEqual(self.open(connection).status_code, 302)
+        connection.refresh_from_db()
+        self.assertTrue(connection.is_accepting_applications)
+
+        payload["response_id"] = "resp-open-1"
+        payload["answers"] = {"Child's full name": "Open Learner"}
+        submission, state = services.ingest_submission(connection, payload)
+        self.assertIn(state, ("processed", "reconciled"))
+        self.assertTrue(AdmissionApplication.objects.filter(
+            school=self.school, full_name="Open Learner").exists())
+
+    def test_rows_seen_while_closed_are_never_filed_after_reopening(self):
+        connection = self.make_connection(
+            spreadsheet_url="https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit",
+            spreadsheet_id="1AbCd", applications_open=False)
+        self.map_full_name(connection)
+
+        def rows(connection, timeout=20):
+            return (["Timestamp", "Child's full name"],
+                    [["23/11/2026 11:33", "Late Learner"]], "")
+
+        with patch.object(services, "fetch_sheet_rows", side_effect=rows):
+            result = services.sync_connection_from_sheet(connection)
+            self.assertEqual(result["closed"], 1)
+            self.assertEqual(result["sent"], 0)
+
+            connection.applications_open = True
+            connection.save(update_fields=["applications_open"])
+            result = services.sync_connection_from_sheet(connection)
+
+        self.assertEqual(result["sent"], 0)
+        self.assertEqual(result["skipped"], 1)
+        self.assertFalse(AdmissionApplication.objects.filter(
+            school=self.school, full_name="Late Learner").exists())
+
+    def test_intake_dates_also_close_the_window(self):
+        intake = AdmissionIntake.objects.create(
+            school=self.school, name="Closed intake",
+            closes_on=timezone.localdate() - timedelta(days=1))
+        connection = self.make_connection(intake=intake)
+        self.assertFalse(connection.is_accepting_applications)
+        self.assertIn("closed on", connection.applications_window_note)
+
+    def test_connection_page_shows_the_window_and_both_actions(self):
+        connection = self.make_connection()
+        body = self.client.get(reverse(
+            "module_admissions:connection_detail",
+            args=[connection.pk])).content.decode()
+        self.assertIn("Close applications", body)
+
+        connection.applications_open = False
+        connection.save(update_fields=["applications_open"])
+        body = self.client.get(reverse(
+            "module_admissions:connection_detail",
+            args=[connection.pk])).content.decode()
+        self.assertIn("Open applications", body)
+        self.assertIn("Closed", body)
+
+    def test_dashboard_pipeline_is_numbers_only(self):
+        response = self.client.get(reverse("module_admissions:overview"))
+        self.assertEqual(response.status_code, 200)
+        for stage in response.context["pipeline_board"]:
+            self.assertEqual(set(stage), {"label", "count", "url"})
+        self.assertContains(response, "View all →", count=6)
 
 
 class AutomaticSheetPullTests(AdmissionsTestBase):

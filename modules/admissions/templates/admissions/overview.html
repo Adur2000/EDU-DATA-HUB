@@ -59,19 +59,9 @@
         <div class="ov-stage">
           <div class="ov-stage-top">
             <span>{{ stage.label }}</span>
-            <b>{{ stage.count }}</b>
           </div>
-          {% for app in stage.cards %}
-          <a class="ov-pill" href="{% url 'module_admissions:application_detail' app.pk %}"
-             title="{{ app.reference }} · {{ app.full_name }}">
-            <span class="ov-pill-ref">{{ app.reference }}</span>
-            <span class="ov-pill-name">{{ app.full_name }}</span>
-            <span class="ov-pill-meta">{{ app.target_class.name|default:"No class" }} · {{ app.submitted_at|date:"d M"|default:"—" }}</span>
-          </a>
-          {% empty %}
-          <span class="ov-stage-empty">Empty</span>
-          {% endfor %}
-          <a class="ov-meta" href="{{ stage.url }}">View all →</a>
+          <b class="ov-stage-num">{{ stage.count }}</b>
+          <a class="adm-btn small ghost" href="{{ stage.url }}">View all →</a>
         </div>
         {% endfor %}
       </div>
@@ -211,6 +201,11 @@
             </span>
           </div>
           <span class="badge {{ conn.status }}">{{ conn.get_status_display }}</span>
+          <span class="ov-meta" style="flex-basis:100%">
+            Applications:
+            {% if conn.is_accepting_applications %}<b style="color:var(--sa-brand)">Open</b>
+            {% else %}<b style="color:var(--sa-danger)">Closed</b>{% endif %}
+          </span>
         </div>
         {% endfor %}
       {% else %}
