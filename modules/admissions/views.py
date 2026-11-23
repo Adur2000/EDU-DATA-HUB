@@ -28,6 +28,7 @@ from results.views import require_perm
 from . import services
 from .models import (
     APPLICATION_STATUSES,
+    SOURCE_CHOICES,
     STATUS_APPROVED,
     STATUS_ASSESSMENT_SCHEDULED,
     STATUS_COMPLETED,
@@ -175,10 +176,12 @@ def overview(request):
     by_source = (applications.values("source").annotate(n=Count("id")).order_by("-n"))
 
     recent = applications.select_related(
-        "target_class", "academic_year", "assigned_officer")[:10]
-    connections = AdmissionFormConnection.objects.filter(school=school)
+        "target_class", "academic_year", "assigned_officer")[:8]
+    connections = list(AdmissionFormConnection.objects.filter(school=school))
+    connection_errors = [conn for conn in connections if conn.last_error]
     pending_docs = AdmissionDocument.objects.filter(
         application__school=school, status="pending").count()
+    payments_pending = applications.filter(payment_status="pending").count()
     processing_days = []
     for app in applications.filter(enrolled_at__isnull=False,
                                    submitted_at__isnull=False)[:200]:
@@ -187,15 +190,109 @@ def overview(request):
 
     pipeline = [(label, key, stats["by_status"].get(key, 0))
                 for key, label in APPLICATION_STATUSES]
+
+    # --- Pipeline board -----------------------------------------------------
+    # Six working stages, each with a total and its three newest applicants so
+    # the dashboard reads like a board instead of a wall of numbers.
+    board_stages = [
+        ("Applications", "applications", [STATUS_SUBMITTED, STATUS_RECEIVED]),
+        ("Review", "review", [STATUS_UNDER_REVIEW]),
+        ("Documents", "documents", [STATUS_DOCUMENTS_REQUIRED]),
+        ("Assessments", "assessments",
+         [STATUS_ASSESSMENT_SCHEDULED, STATUS_INTERVIEW_SCHEDULED]),
+        ("Offers", "offers",
+         [STATUS_APPROVED, STATUS_OFFER_ISSUED, STATUS_OFFER_ACCEPTED]),
+        ("Enrolment", "enrolment",
+         [STATUS_REGISTRATION_PENDING, STATUS_PAYMENT_PENDING,
+          STATUS_PAYMENT_VERIFIED]),
+    ]
+    stage_of_status = {status: label for label, _key, statuses in board_stages
+                       for status in statuses}
+    stage_cards = {label: [] for label, _key, _statuses in board_stages}
+    open_applications = (applications.filter(status__in=list(stage_of_status))
+                         .select_related("target_class", "target_stream")
+                         .order_by("-submitted_at", "-id")[:150])
+    for application in open_applications:
+        bucket = stage_cards.get(stage_of_status.get(application.status))
+        if bucket is not None and len(bucket) < 3:
+            bucket.append(application)
+    pipeline_board = [
+        {
+            "label": label,
+            "count": sum(stats["by_status"].get(status, 0) for status in statuses),
+            "cards": stage_cards[label],
+            "url": reverse(f"module_admissions:{key}"),
+        }
+        for label, key, statuses in board_stages
+    ]
+
+    # --- Needs attention ----------------------------------------------------
+    needs_attention = []
+    if stats["awaiting_review"]:
+        needs_attention.append({
+            "icon": "⏱", "tone": "amber",
+            "label": f"{stats['awaiting_review']} application(s) waiting for review",
+            "note": "Ready for an admissions officer",
+            "action": "Review", "url": reverse("module_admissions:review"),
+        })
+    if pending_docs:
+        needs_attention.append({
+            "icon": "📎", "tone": "amber",
+            "label": f"{pending_docs} document(s) awaiting verification",
+            "note": "Uploaded documents to check",
+            "action": "Verify", "url": reverse("module_admissions:documents"),
+        })
+    if stats["assessments_pending"]:
+        needs_attention.append({
+            "icon": "🎓", "tone": "amber",
+            "label": f"{stats['assessments_pending']} assessment(s) pending",
+            "note": "Entrance tests and interviews",
+            "action": "Schedule", "url": reverse("module_admissions:assessments"),
+        })
+    if payments_pending:
+        needs_attention.append({
+            "icon": "💳", "tone": "red",
+            "label": f"{payments_pending} registration payment(s) to verify",
+            "note": "Unconfirmed registration payments",
+            "action": "Payments", "url": reverse("module_admissions:payments"),
+        })
+    for conn in connection_errors:
+        needs_attention.append({
+            "icon": "🔗", "tone": "red",
+            "label": f"{conn.name} needs attention",
+            "note": (conn.last_error or "")[:90],
+            "action": "Fix",
+            "url": reverse("module_admissions:connection_detail", args=[conn.pk]),
+        })
+
+    # --- Source split -------------------------------------------------------
+    source_labels = dict(SOURCE_CHOICES)
+    source_rows = [
+        {"label": source_labels.get(row["source"], row["source"]),
+         "n": row["n"]}
+        for row in by_source
+    ]
+    max_source = max((row["n"] for row in source_rows), default=0)
+    max_class = max((row["n"] for row in by_class), default=0)
+    ready_to_enrol = (stats["by_status"].get(STATUS_APPROVED, 0)
+                      + stats["by_status"].get(STATUS_OFFER_ACCEPTED, 0))
+
     return render(request, "admissions/overview.html", {
         "stats": stats,
         "pipeline": pipeline,
+        "pipeline_board": pipeline_board,
+        "needs_attention": needs_attention,
         "by_class": by_class,
+        "max_class": max_class,
         "by_year": by_year,
         "by_source": by_source,
+        "source_rows": source_rows,
+        "max_source": max_source,
         "recent": recent,
         "connections": connections,
         "pending_docs": pending_docs,
+        "payments_pending": payments_pending,
+        "ready_to_enrol": ready_to_enrol,
         "avg_processing_days": avg_days,
         "active_nav": "overview",
     })
