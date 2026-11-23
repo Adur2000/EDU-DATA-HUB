@@ -6,8 +6,10 @@ dashboard, the public application form and the Google Forms endpoint.
 """
 
 import base64
+import csv
 import hashlib
 import hmac
+import io
 import json
 import re
 import secrets
@@ -256,6 +258,152 @@ def fetch_form_questions(form_id, timeout=8):
         return [], form_title, ("This Google Form has no questions yet. Add the "
                                 "questions in Google Forms, then load them again.")
     return list(dict.fromkeys(titles)), form_title, ""
+
+
+# ---------------------------------------------------------------------------
+# Pulling responses from the Google Form response sheet
+# ---------------------------------------------------------------------------
+# Apps Script can only *push* to a server Google's servers can reach. A private
+# preview link refuses Google, so the app also reads the response sheet itself
+# through Google's CSV view of a link-shared spreadsheet.
+_SHEET_ID_RE = re.compile(r"docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]{20,})")
+
+#: Sheet columns Google adds itself. A row holding only these has no answers.
+_SHEET_SYSTEM_COLUMNS = {"Timestamp", "Submitted At", "Submission Time"}
+
+
+def parse_sheet_id(value):
+    """Return the spreadsheet id from a Sheets URL, or a bare id."""
+    text = (value or "").strip()
+    match = _SHEET_ID_RE.search(text)
+    if match:
+        return match.group(1)
+    if re.fullmatch(r"[A-Za-z0-9_-]{25,}", text):
+        return text
+    return ""
+
+
+def parse_sheet_gid(value):
+    """Return the tab (gid) in a Sheets URL, or ``""`` for the first tab."""
+    match = re.search(r"[?&#]gid=(\d+)", value or "")
+    return match.group(1) if match else ""
+
+
+def sheet_csv_url(connection):
+    sheet_id = parse_sheet_id(connection.spreadsheet_id or connection.spreadsheet_url)
+    if not sheet_id:
+        return ""
+    url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/gviz/tq?tqx=out:csv"
+    gid = parse_sheet_gid(connection.spreadsheet_url)
+    if gid:
+        url += f"&gid={gid}"
+    return url
+
+
+def fetch_sheet_rows(connection, timeout=20):
+    """Return ``(headers, rows, error)`` read from the response spreadsheet.
+
+    The spreadsheet has to be shared as *Anyone with the link → Viewer*: a
+    private preview cannot be reached from Google, so the school app pulls the
+    answers instead of waiting for a delivery that can never arrive.
+    """
+    url = sheet_csv_url(connection)
+    if not url:
+        return [], [], ("Add the Google Form response spreadsheet link first — "
+                        "open the response sheet and copy its address bar.")
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "Mozilla/5.0 (compatible; EduDataHub/1.0)"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            text = response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            return [], [], ("Google refused to share the sheet. In the spreadsheet "
+                            "choose Share → Anyone with the link → Viewer, then "
+                            "pull again.")
+        if exc.code == 404:
+            return [], [], ("That spreadsheet was not found. Check the response "
+                            "sheet link and try again.")
+        return [], [], f"Google returned HTTP {exc.code} for the response sheet."
+    except (urllib.error.URLError, OSError, ValueError):
+        return [], [], ("Google did not return the response sheet. Check the link "
+                        "and the sheet's sharing settings, then pull again.")
+    reader = csv.reader(io.StringIO(text.lstrip("\ufeff")))
+    rows = [row for row in reader if any((cell or "").strip() for cell in row)]
+    if not rows:
+        return [], [], ("The response sheet is empty. Submit a test response, or "
+                        "check that the link points at the Answers tab.")
+    return [cell.strip() for cell in rows[0]], rows[1:], ""
+
+
+def _unique_titles(titles):
+    """Make sheet headers safe as answer keys (no blanks, no collisions)."""
+    unique, seen = [], {}
+    for index, title in enumerate(titles, start=1):
+        title = (title or "").strip() or f"Column {index}"
+        if title in seen:
+            seen[title] += 1
+            title = f"{title} ({seen[title]})"
+        else:
+            seen[title] = 1
+        unique.append(title)
+    return unique
+
+
+def sync_connection_from_sheet(connection, row_limit=500):
+    """File every answer row of the response sheet as a submission.
+
+    Row ids are stable (``sheet-<spreadsheet>-<row>``), so pulling the same
+    sheet twice skips rows that were already filed instead of duplicating them.
+    Returns ``{"sent", "skipped", "failed", "errors", "rows"}``.
+    """
+    headers, rows, error = fetch_sheet_rows(connection)
+    if error:
+        raise IntegrationError(error)
+    headers = _unique_titles(headers)
+    if len(headers) < 2:
+        raise IntegrationError(
+            "The response sheet has no answer columns yet. Submit a response "
+            "first, then pull again.")
+
+    sheet_key = parse_sheet_id(
+        connection.spreadsheet_id or connection.spreadsheet_url) or "sheet"
+    result = {"sent": 0, "skipped": 0, "failed": 0, "errors": [],
+              "rows": min(len(rows), row_limit)}
+    for index, row in enumerate(rows[:row_limit], start=2):
+        answers = {}
+        for title, value in zip(headers, row):
+            value = (value or "").strip()
+            if title and value:
+                answers[title] = value
+        if not answers or set(answers) <= _SHEET_SYSTEM_COLUMNS:
+            result["skipped"] += 1
+            continue
+        payload = {
+            "form_id": connection.form_id,
+            "response_id": f"sheet-{sheet_key}-{index}",
+            "answers": answers,
+            "sheet_row": index,
+        }
+        try:
+            submission, state = ingest_submission(
+                connection, payload, source_ip="sheet-sync")
+        except IntegrationError as exc:
+            result["failed"] += 1
+            result["errors"].append(f"Row {index}: {exc}")
+            continue
+        if state in ("processed", "reconciled"):
+            result["sent"] += 1
+        elif state == "duplicate":
+            result["skipped"] += 1
+        else:
+            result["failed"] += 1
+            result["errors"].append(
+                f"Row {index}: {submission.error or 'could not be filed'}")
+
+    connection.last_synced_at = timezone.now()
+    connection.save(update_fields=["last_synced_at", "updated_at"])
+    return result
 
 
 def endpoint_path(connection):

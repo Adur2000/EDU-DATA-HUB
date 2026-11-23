@@ -186,13 +186,42 @@
     </div>
 
     <div class="adm-card">
+      <h2>Pull responses from the response sheet</h2>
+      <p class="adm-help" style="margin-bottom:8px">
+        Use this when Google cannot reach this server — a private preview link answers
+        <code>403</code> to Google, so nothing can be pushed in. The app reads the response
+        sheet directly instead; no public address is needed.
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_sheet">
+        <input type="text" name="spreadsheet_url" value="{{ connection.spreadsheet_url }}"
+          placeholder="https://docs.google.com/spreadsheets/d/…"
+          style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--sa-border);border-radius:7px;font:inherit;font-size:.8rem">
+        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center">
+          <button class="adm-btn small" type="submit">Save sheet link</button>
+          <span class="adm-help" style="margin:0">Share the sheet: <strong>Anyone with the link → Viewer</strong>.</span>
+        </div>
+      </form>
+      {% if connection.spreadsheet_url %}
+      <form method="post" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="sync_sheet">
+        <button class="adm-btn primary small" type="submit">Pull responses now</button>
+        <span class="adm-help" style="margin:0">Rows already filed are skipped.</span>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="adm-card">
       <h2>Submission history</h2>
       <p class="adm-help" style="margin-bottom:8px">
         {% if delivery_count %}
           {{ delivery_count }} delivery(ies) received — newest first.
         {% else %}
           No delivery has reached this server yet. If Google already shows the response,
-          run <code>sendExistingResponses()</code> in the Apps Script, or record it by hand.
+          run <code>sendExistingResponses()</code> in the Apps Script, pull it from the sheet
+          above, or record it by hand.
         {% endif %}
         <a href="{% url 'module_admissions:form_responses' %}">Open the responses inbox →</a>
       </p>

@@ -30,9 +30,10 @@
       connection page again.</li>
     <li>Run <code>sendExistingResponses()</code> to send responses that arrived before the trigger
       existed, then read the execution log — every delivery prints its HTTP status.</li>
-    <li>If the log shows <code>403</code> or a Google sign-in page, this server is not publicly reachable
-      (for example a preview link). Use <strong>Record a response by hand</strong> below until the school
-      app is deployed at its public address.</li>
+    <li>If the log shows <code>403</code> or a sign-in page, this server is not publicly reachable — a
+      preview link is private to its owner, so Google can never deliver to it. That is expected:
+      open the form's connection page and use <strong>Pull responses from the response sheet</strong>.
+      The app reads the sheet itself, so nothing needs to reach this link.</li>
     <li>Ask the form owner to check <strong>View → Executions</strong> in Apps Script if the
       response still does not appear.</li>
   </ol>

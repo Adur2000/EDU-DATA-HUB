@@ -898,3 +898,101 @@ class FormQuestionImportTests(AdmissionsTestBase):
         titles, form_title, error = services.fetch_form_questions("1FAIpQLSdEMPTY")
         self.assertEqual(titles, [])
         self.assertIn("no questions", error.lower())
+
+
+class ResponseSheetPullTests(AdmissionsTestBase):
+    """A private preview cannot be pushed to, so responses are pulled from the
+    response sheet instead."""
+
+    SHEET_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
+    SHEET = ("https://docs.google.com/spreadsheets/d/" + SHEET_ID
+             + "/edit#gid=42")
+
+    def test_sheet_link_and_tab_are_parsed(self):
+        self.assertEqual(services.parse_sheet_id(self.SHEET), self.SHEET_ID)
+        self.assertEqual(services.parse_sheet_gid(self.SHEET), "42")
+        self.assertEqual(services.parse_sheet_id("not a link"), "")
+        self.assertEqual(services.parse_sheet_gid("no tab here"), "")
+
+    @patch("modules.admissions.services.urllib.request.urlopen")
+    def test_sheet_rows_are_read_as_csv(self, mock_open):
+        mock_open.return_value = _FakeFormResponse(
+            b'Timestamp,"Child\'s full name"\r\n'
+            b"11/23/2026 11:33:00,Amina Wanjiru\r\n"
+            b"11/23/2026 11:35:00,\r\n")
+        connection = self.make_connection(spreadsheet_url=self.SHEET)
+
+        headers, rows, error = services.fetch_sheet_rows(connection)
+
+        self.assertEqual(error, "")
+        self.assertEqual(headers, ["Timestamp", "Child's full name"])
+        self.assertEqual(rows, [
+            ["11/23/2026 11:33:00", "Amina Wanjiru"],
+            ["11/23/2026 11:35:00", ""],
+        ])
+
+    @patch("modules.admissions.services.urllib.request.urlopen")
+    def test_private_sheet_asks_for_link_sharing(self, mock_open):
+        """Google refusing the sheet is the common case: the sheet is private."""
+        mock_open.side_effect = urllib.error.HTTPError(
+            "https://docs.google.com", 403, "Forbidden", {}, None)
+        connection = self.make_connection(spreadsheet_url=self.SHEET)
+
+        headers, rows, error = services.fetch_sheet_rows(connection)
+
+        self.assertEqual((headers, rows), ([], []))
+        self.assertIn("Anyone with the link", error)
+
+    def test_saving_a_bad_sheet_link_is_rejected(self):
+        connection = self.make_connection()
+        response = self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "save_sheet", "spreadsheet_url": "https://example.com/nope"},
+            follow=True)
+
+        connection.refresh_from_db()
+        self.assertEqual(connection.spreadsheet_url, "")
+        self.assertContains(response, "spreadsheets/d")
+
+    def test_saved_sheet_link_enables_the_pull_button(self):
+        connection = self.make_connection()
+        self.client.post(
+            reverse("module_admissions:connection_detail", args=[connection.pk]),
+            {"action": "save_sheet", "spreadsheet_url": self.SHEET})
+
+        connection.refresh_from_db()
+        self.assertEqual(connection.spreadsheet_id, self.SHEET_ID)
+        body = self.client.get(reverse(
+            "module_admissions:connection_detail",
+            args=[connection.pk])).content.decode()
+        self.assertIn("Pull responses now", body)
+
+    @patch("modules.admissions.services.fetch_sheet_rows")
+    def test_pulling_files_rows_and_skips_repeats(self, mock_rows):
+        mock_rows.return_value = (
+            ["Timestamp", "Child's full name"],
+            [["23/11/2026 11:33", "Amina Wanjiru"],
+             ["23/11/2026 11:35", "Brian Otieno"]],
+            "")
+        connection = self.make_connection(spreadsheet_url=self.SHEET)
+        self.map_full_name(connection)
+        url = reverse("module_admissions:connection_detail", args=[connection.pk])
+
+        response = self.client.post(url, {"action": "sync_sheet"}, follow=True)
+
+        self.assertContains(response, "2 response(s) pulled")
+        self.assertEqual(
+            connection.submissions.filter(status="processed").count(), 2)
+        self.assertEqual(
+            AdmissionApplication.objects.filter(
+                school=self.school, source="google_forms").count(), 2)
+
+        # Pulling the same sheet again must not create second applications.
+        self.client.post(url, {"action": "sync_sheet"}, follow=True)
+
+        self.assertEqual(
+            AdmissionApplication.objects.filter(school=self.school).count(), 2)
+        # The same rows are recognised, not filed again.
+        self.assertEqual(connection.submissions.count(), 2)
+        self.assertEqual(
+            connection.submissions.filter(attempts=2).count(), 2)

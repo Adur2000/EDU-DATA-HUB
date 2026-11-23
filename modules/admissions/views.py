@@ -1094,6 +1094,10 @@ def connection_detail(request, pk):
                 _save_mappings(request, connection)
             elif action == "fetch_questions":
                 _load_form_questions(connection, request)
+            elif action == "save_sheet":
+                _save_response_sheet(request, connection)
+            elif action == "sync_sheet":
+                _sync_response_sheet(connection, request)
             elif action == "save_questions":
                 _save_question_titles(request, connection)
             elif action == "delete_mapping":
@@ -1132,8 +1136,47 @@ def connection_detail(request, pk):
         "submissions": connection.submissions.select_related(
             "application").order_by("-received_at")[:40],
         "delivery_count": connection.submissions.count(),
+        "sheet_csv_url": services.sheet_csv_url(connection),
         "active_nav": "connections",
     })
+
+
+def _save_response_sheet(request, connection):
+    """Store the response spreadsheet the app pulls answers from."""
+    url = (request.POST.get("spreadsheet_url") or "").strip()
+    sheet_id = services.parse_sheet_id(url)
+    if url and not sheet_id:
+        raise services.IntegrationError(
+            "Paste the response spreadsheet link — it contains "
+            "“/spreadsheets/d/…”.")
+    connection.spreadsheet_url = url[:500]
+    connection.spreadsheet_id = sheet_id[:200]
+    connection.save(update_fields=["spreadsheet_url", "spreadsheet_id", "updated_at"])
+    messages.success(
+        request,
+        "Response sheet saved. Pull the responses to file them now."
+        if url else "Response sheet link removed.")
+
+
+def _sync_response_sheet(connection, request):
+    """Pull every answer row from the sheet, for servers Google cannot reach."""
+    result = services.sync_connection_from_sheet(connection)
+    if result["sent"]:
+        messages.success(
+            request,
+            f"{result['sent']} response(s) pulled from the sheet and filed; "
+            f"{result['skipped']} row(s) were already filed.")
+    elif result["failed"]:
+        messages.error(
+            request,
+            f"{result['failed']} row(s) could not be filed. "
+            + " ".join(result["errors"][:3]))
+    else:
+        messages.info(
+            request,
+            f"No new responses: all {result['skipped']} row(s) were already filed.")
+    if result["sent"] and result["errors"]:
+        messages.warning(request, " ".join(result["errors"][:3]))
 
 
 def _test_connection(connection, request):

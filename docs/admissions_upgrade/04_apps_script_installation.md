@@ -38,7 +38,9 @@ secret.
   must retain access to the form and the spreadsheet.
 * If the endpoint answers `401`, check the server clock and that the secret in
   the script matches the connection (rotate and re-paste if unsure).
-* If it answers `403`, the connection is paused, disconnected or still a draft.
+* If it answers `403`, either the connection is paused, disconnected or still
+  a draft, or the app is running behind a private preview link that refuses
+  Google — see the next section.
 * If it answers `422`, the mapping/validation is incomplete; the error appears
   in the connection's submission history and can be retried from there.
 * File-upload questions in Google Forms may require applicants to sign in with
@@ -57,3 +59,25 @@ calls `FormApp`, so a form id is only used to label the payload.
 `sendExistingResponses()` reads the sheet rows directly and re-sends them. Row
 ids (`sheet-<sheetId>-<row>`) make it safe to run again: rows already accepted
 are recorded as duplicates instead of creating a second application.
+
+## Pulling from the response sheet (private deployments)
+
+Apps Script can only deliver to an address Google's servers can reach. A
+preview link such as `*.style.dev` is private to its owner and answers `403` to
+everyone else, so deliveries always end with `0 sent, … failed`. No trigger
+change can fix that; the app has to do the reading.
+
+For those deployments:
+
+1. In the response spreadsheet choose **Share → Anyone with the link → Viewer**.
+2. On the connection page paste the sheet's address under **Pull responses from
+the response sheet** and click **Save sheet link**.
+3. Click **Pull responses now**. Every answer row is filed exactly like a
+   delivery; rows already filed are skipped, so it is safe to pull repeatedly.
+
+EduData Hub reads the sheet through Google's CSV view, so nothing has to reach
+the app from the internet. The Apps Script trigger can stay installed: once the
+app is deployed at a public address, live deliveries work as well.
+
+Trade-off: anyone holding the spreadsheet link can read the responses until you
+stop sharing it. Undo the sharing once the app runs at its public address.
