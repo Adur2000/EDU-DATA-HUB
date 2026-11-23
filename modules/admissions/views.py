@@ -379,18 +379,66 @@ def application_detail(request, pk):
                                   note="Acceptance deadline passed.")
 
     officers = _officer_candidates(school)
+    # Loaded once and reused by the readiness checklist, the template and the
+    # blocker checks, so opening one application stays a small fixed number of
+    # queries instead of repeating them per card.
+    documents = list(application.documents.select_related("verified_by"))
+    assessments = list(application.assessments.all())
+    events = list(application.events.select_related("actor")[:60])
+    settings_obj = services.settings_for(school)
+    offer = getattr(application, "offer_record", None)
+    blockers = services.enrolment_blockers(
+        application, settings_obj=settings_obj, documents=documents)
+
+    detail_values = [
+        application.gender, application.date_of_birth, application.student_type,
+        application.target_class_id, application.target_stream_id,
+        application.academic_year_id, application.previous_school,
+        application.parent_name,
+        application.parent_email or application.parent_phone,
+    ]
+    missing_details = sum(1 for value in detail_values if not value)
+    docs_verified = sum(1 for doc in documents if doc.status == "verified")
+    docs_pending = sum(1 for doc in documents
+                       if doc.status in ("pending", "rejected"))
+    approved_statuses = {STATUS_APPROVED, STATUS_OFFER_ACCEPTED,
+                         STATUS_REGISTRATION_PENDING, STATUS_PAYMENT_PENDING,
+                         STATUS_PAYMENT_VERIFIED, STATUS_ENROLLED}
+    readiness = [
+        {"label": "Application received", "ok": True,
+         "note": application.status_label},
+        {"label": "Details complete", "ok": not missing_details,
+         "note": "All fields present" if not missing_details
+                 else f"{missing_details} missing"},
+        {"label": "Documents",
+         "ok": bool(documents) and not docs_pending,
+         "note": f"{docs_verified} of {len(documents)} verified"},
+        {"label": "Assessment", "ok": bool(assessments),
+         "note": "Scheduled" if assessments else "None scheduled"},
+        {"label": "Approved", "ok": application.status in approved_statuses,
+         "note": application.status_label},
+        {"label": "Registration payment",
+         "ok": application.payment_status == "verified"
+               or not settings_obj.requires_payment_before_enrolment,
+         "note": application.get_payment_status_display()},
+    ]
+
     return render(request, "admissions/application_detail.html", {
         "application": application,
-        "events": application.events.select_related("actor")[:60],
-        "documents": application.documents.select_related("verified_by"),
-        "assessments": application.assessments.all(),
-        "offer": getattr(application, "offer_record", None),
+        "events": events,
+        "documents": documents,
+        "assessments": assessments,
+        "offer": offer,
         "officers": officers,
         "classes": SchoolClass.objects.filter(school=school).order_by("name"),
         "streams": Stream.objects.filter(school=school).order_by("name"),
         "years": AcademicYear.objects.filter(school=school).order_by("-name"),
-        "blockers": services.enrolment_blockers(application),
-        "settings_obj": services.settings_for(school),
+        "blockers": blockers,
+        "readiness": readiness,
+        "missing_details": missing_details,
+        "docs_verified": docs_verified,
+        "docs_pending": docs_pending,
+        "settings_obj": settings_obj,
         "statuses": APPLICATION_STATUSES,
         "active_nav": "applications",
     })

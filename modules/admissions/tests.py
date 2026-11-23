@@ -1172,3 +1172,30 @@ class AutomaticSheetPullTests(AdmissionsTestBase):
             args=[connection.pk])).content.decode()
         self.assertIn("pulled about every", body)
         self.assertIn("Pull responses now", body)
+
+
+class ApplicationPageLayoutTests(AdmissionsTestBase):
+    """The application page is a dense numbered card grid, not a page with a
+    half-empty column, and every action stays on it."""
+
+    def test_page_has_numbered_cards_and_readiness(self):
+        application = AdmissionApplication.objects.create(
+            school=self.school, reference="APP-TEST-0001", full_name="Dense Layout",
+            target_class=self.form_one, academic_year=self.year, status="submitted",
+            source="google_forms", parent_name="Parent", parent_phone="0700000000")
+        response = self.client.get(reverse(
+            "module_admissions:application_detail", args=[application.pk]))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        for label in ("Applicant &amp; family", "Review &amp; decision", "Documents",
+                      "Placement &amp; registration", "Assessments &amp; interviews",
+                      "Admission offer", "Enrolment", "Registration payment",
+                      "Lifecycle", "Notes &amp; history"):
+            self.assertIn(label, body)
+        self.assertEqual(body.count('class="app-row"'), 5)
+        self.assertIn("Details complete", body)
+        for decision in ("approve", "reject", "waitlist"):
+            self.assertIn(f'name="decision" value="{decision}"', body)
+        for action in ("enrol", "issue_offer", "schedule_assessment",
+                       "upload_document", "set_placement", "payment", "note"):
+            self.assertIn(f'name="action" value="{action}"', body)

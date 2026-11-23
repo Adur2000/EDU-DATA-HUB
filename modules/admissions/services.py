@@ -1276,12 +1276,16 @@ def set_student_state(student, state, *, actor=None, note="", application=None):
     return student
 
 
-def enrolment_blockers(application):
-    """Everything that must still happen before a learner can be enrolled."""
+def enrolment_blockers(application, settings_obj=None, documents=None):
+    """Everything that must still happen before a learner can be enrolled.
+
+    ``settings_obj`` and ``documents`` let the caller pass values it already
+    loaded, so rendering one application does not repeat the same queries.
+    """
     from results.models import SchoolClass
 
     blockers = []
-    settings_obj = settings_for(application.school)
+    settings_obj = settings_obj or settings_for(application.school)
     allowed = {STATUS_APPROVED, STATUS_OFFER_ACCEPTED, STATUS_REGISTRATION_PENDING,
                STATUS_PAYMENT_PENDING, STATUS_PAYMENT_VERIFIED}
     if application.status not in allowed and application.status != STATUS_ENROLLED:
@@ -1294,15 +1298,17 @@ def enrolment_blockers(application):
     if application.target_class_id is None and SchoolClass.objects.filter(
             school=application.school).exists():
         blockers.append("Choose the class the learner is joining.")
-    pending_docs = application.documents.filter(status__in=["pending", "rejected"])
-    if pending_docs.exists():
+    docs = list(documents if documents is not None
+                else application.documents.all())
+    if any(doc.status in ("pending", "rejected") for doc in docs):
         blockers.append("Some uploaded documents are still pending verification.")
     requirements = application.school.admission_requirements.filter(
         stage="documents", is_required=True)
     requirements = requirements.filter(
         models_q_category(application.category))
+    verified_any = any(doc.status == "verified" for doc in docs)
     for requirement in requirements:
-        if not application.documents.filter(status="verified").exists():
+        if not verified_any:
             blockers.append(f"Required document not verified: {requirement.label}.")
             break
     if (settings_obj.requires_payment_before_enrolment
