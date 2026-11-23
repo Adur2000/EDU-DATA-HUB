@@ -75,6 +75,17 @@ the response sheet** and click **Save sheet link**.
 3. Click **Pull responses now**. Every answer row is filed exactly like a
    delivery; rows already filed are skipped, so it is safe to pull repeatedly.
 
+After that the pull is automatic: every connection that has a sheet link is
+checked about every 3 minutes (all forms, all schools), so staff never have to
+click anything. The button only forces an immediate check. Paused and
+disconnected connections are skipped.
+
+Two optional settings control it:
+
+* `ADMISSIONS_SHEET_SYNC_SECONDS` — pull cadence, default `180`, minimum `60`;
+* `ADMISSIONS_AUTO_SYNC_ENABLED = False` — turn the timer off (for example when
+the app is deployed publicly and Apps Script deliveries work again).
+
 EduData Hub reads the sheet through Google's CSV view, so nothing has to reach
 the app from the internet. The Apps Script trigger can stay installed: once the
 app is deployed at a public address, live deliveries work as well.

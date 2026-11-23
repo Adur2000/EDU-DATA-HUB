@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -22,7 +22,7 @@ from results.models import (
     User,
 )
 
-from . import services
+from . import services, sync
 from .models import (
     AdmissionApplication,
     AdmissionFieldMapping,
@@ -996,3 +996,80 @@ class ResponseSheetPullTests(AdmissionsTestBase):
         self.assertEqual(connection.submissions.count(), 2)
         self.assertEqual(
             connection.submissions.filter(attempts=2).count(), 2)
+
+
+class AutomaticSheetPullTests(AdmissionsTestBase):
+    """Staff should never have to click pull: every form's sheet is checked
+    on a timer, and one broken spreadsheet must not stop the rest."""
+
+    SHEET = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit"
+
+    def sheet_connection(self, name, **kwargs):
+        connection = self.make_connection(
+            name=name, spreadsheet_url=self.SHEET, spreadsheet_id="1AbCd", **kwargs)
+        self.map_full_name(connection)
+        return connection
+
+    def test_every_form_with_a_sheet_is_pulled(self):
+        self.sheet_connection("Form A")
+        self.sheet_connection("Form B")
+
+        def rows(connection, timeout=20):
+            return (["Timestamp", "Child's full name"],
+                    [["23/11/2026 11:33", f"Learner {connection.name}"]], "")
+
+        with patch.object(services, "fetch_sheet_rows", side_effect=rows):
+            summary = sync.sync_all_sheets()
+
+        self.assertEqual(summary["connections"], 2)
+        self.assertEqual(summary["sent"], 2)
+        self.assertEqual(
+            AdmissionApplication.objects.filter(
+                school=self.school, source="google_forms").count(), 2)
+
+    def test_paused_and_unlinked_connections_are_left_alone(self):
+        self.sheet_connection("Paused form", status="paused")
+        self.sheet_connection("Disconnected form", status="disconnected")
+        self.make_connection(name="No sheet link")
+
+        with patch.object(services, "fetch_sheet_rows") as fetch:
+            summary = sync.sync_all_sheets()
+
+        self.assertEqual(summary["connections"], 0)
+        fetch.assert_not_called()
+
+    def test_one_broken_sheet_does_not_stop_the_others(self):
+        self.sheet_connection("Broken form")
+        self.sheet_connection("Working form")
+
+        def rows(connection, timeout=20):
+            if connection.name == "Broken form":
+                return [], [], "Google refused to share the sheet."
+            return (["Timestamp", "Child's full name"],
+                    [["23/11/2026 11:33", "Amina Wanjiru"]], "")
+
+        with patch.object(services, "fetch_sheet_rows", side_effect=rows):
+            summary = sync.sync_all_sheets()
+
+        self.assertEqual(summary["failed"], 1)
+        self.assertEqual(summary["sent"], 1)
+        self.assertTrue(any("Broken form" in error for error in summary["errors"]))
+        self.assertTrue(AdmissionApplication.objects.filter(
+            school=self.school, full_name="Amina Wanjiru").exists())
+
+    def test_pull_interval_defaults_to_three_minutes(self):
+        self.assertEqual(sync.interval_seconds(), 180)
+        with override_settings(ADMISSIONS_SHEET_SYNC_SECONDS="5"):
+            self.assertEqual(sync.interval_seconds(), 60)
+
+    @override_settings(ADMISSIONS_AUTO_SYNC_ENABLED=False)
+    def test_scheduler_can_be_switched_off(self):
+        self.assertFalse(sync.start_scheduler())
+
+    def test_connection_page_states_the_pull_is_automatic(self):
+        connection = self.sheet_connection("Form A")
+        body = self.client.get(reverse(
+            "module_admissions:connection_detail",
+            args=[connection.pk])).content.decode()
+        self.assertIn("pulled about every", body)
+        self.assertIn("Pull responses now", body)

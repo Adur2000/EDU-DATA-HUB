@@ -60,6 +60,7 @@ from .models import (
     AdmissionSettings,
     AdmissionSubmission,
 )
+from .sync import interval_seconds as sheet_sync_interval
 
 OPEN_STATUSES = [STATUS_ENQUIRY, STATUS_SUBMITTED, STATUS_RECEIVED,
                  STATUS_UNDER_REVIEW, STATUS_DOCUMENTS_REQUIRED,
@@ -1137,6 +1138,7 @@ def connection_detail(request, pk):
             "application").order_by("-received_at")[:40],
         "delivery_count": connection.submissions.count(),
         "sheet_csv_url": services.sheet_csv_url(connection),
+        "sheet_sync_minutes": max(1, round(sheet_sync_interval() / 60)),
         "active_nav": "connections",
     })
 

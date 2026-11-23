@@ -188,9 +188,15 @@
     <div class="adm-card">
       <h2>Pull responses from the response sheet</h2>
       <p class="adm-help" style="margin-bottom:8px">
-        Use this when Google cannot reach this server — a private preview link answers
-        <code>403</code> to Google, so nothing can be pushed in. The app reads the response
-        sheet directly instead; no public address is needed.
+        <strong>Automatic:</strong> once the link is saved, this sheet is pulled about every
+        {{ sheet_sync_minutes }} minutes, so new answers appear without anyone clicking
+        anything. Paused and disconnected connections are skipped. Every form keeps its own
+        link, so several forms can run at the same time.
+      </p>
+      <p class="adm-help" style="margin-bottom:8px">
+        Pull now when you want an answer immediately — or when Google cannot reach this server
+        (a private preview link answers <code>403</code> to Google). The app reads the response
+        sheet itself; no public address is needed.
       </p>
       <form method="post">
         {% csrf_token %}

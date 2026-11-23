@@ -388,6 +388,11 @@ def sync_connection_from_sheet(connection, row_limit=500):
         try:
             submission, state = ingest_submission(
                 connection, payload, source_ip="sheet-sync")
+        except IntegrityError:
+            # Two workers pulled the same row at once: the unique response id
+            # already recorded it, so this row is simply already filed.
+            result["skipped"] += 1
+            continue
         except IntegrationError as exc:
             result["failed"] += 1
             result["errors"].append(f"Row {index}: {exc}")
