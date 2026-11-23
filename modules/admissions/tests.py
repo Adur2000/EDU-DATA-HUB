@@ -326,6 +326,18 @@ class ConnectionManagementTests(AdmissionsTestBase):
         self.assertTrue(connection.secret_token)
         self.assertEqual(services.connection_secret(connection)[:4], "edu_")
 
+    def test_script_installs_its_trigger_on_the_response_sheet(self):
+        """FormApp.openById(publishedFormId) fails in Apps Script with
+        "No item with the given ID could be found", so the generated script
+        must install a spreadsheet trigger and never open the form."""
+        connection = self.make_connection()
+        body = self.client.get(
+            reverse("module_admissions:connection_detail",
+                    args=[connection.pk])).content.decode()
+        self.assertIn("forSpreadsheet", body)
+        self.assertIn("sendExistingResponses", body)
+        self.assertNotIn("FormApp.openById", body)
+
     def test_activation_requires_a_mapping(self):
         connection = self.make_connection(status="draft")
         self.client.post(reverse("module_admissions:connection_detail",

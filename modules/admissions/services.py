@@ -284,6 +284,10 @@ def apps_script_template(connection, secret, endpoint):
  *     sendExistingResponses() once and read the log — every delivery
  *     prints the HTTP status the server replied with.
  *
+ * The script works entirely from the response spreadsheet: it needs no
+ * permission to open the form itself, so installTrigger() cannot fail with
+ * "No item with the given ID could be found".
+ *
  * Do not share this file: it contains this form's signing secret.
  */
 var EDUDATA_ENDPOINT = %(endpoint)s;
@@ -291,43 +295,107 @@ var EDUDATA_SECRET   = %(secret)s;
 var EDUDATA_FORM_ID  = %(form_id)s;
 
 function installTrigger() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!sheet) {
+    throw new Error(
+        'Open the Google Form response spreadsheet (Responses -> Link to ' +
+        'Sheets), then run installTrigger() from there.');
+  }
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'onFormSubmit') ScriptApp.deleteTrigger(t);
   });
-  var form = FormApp.openById(EDUDATA_FORM_ID);
-  ScriptApp.newTrigger('onFormSubmit').forForm(form).onFormSubmit().create();
-  Logger.log('EduData Hub trigger installed for form ' + EDUDATA_FORM_ID);
+  ScriptApp.newTrigger('onFormSubmit')
+      .forSpreadsheet(sheet)
+      .onFormSubmit()
+      .create();
+  Logger.log('EduData Hub trigger installed on spreadsheet "' +
+      sheet.getName() + '". Every new response is now sent automatically.');
 }
 
-/* Send every response the form already has, oldest first. Use this after
-   installing the trigger so nothing submitted earlier is lost. */
+/* Send every response already sitting in the sheet, oldest first. Use this
+   after installing the trigger so nothing submitted earlier is lost. */
 function sendExistingResponses() {
-  var form = FormApp.openById(EDUDATA_FORM_ID);
-  var responses = form.getResponses();
-  Logger.log('Sending ' + responses.length + ' existing response(s)…');
-  responses.forEach(function (response) {
-    onFormSubmit({ response: response });
-    Utilities.sleep(250);
-  });
-  Logger.log('Finished. Every line above shows the server HTTP status.');
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('Open the Google Form response spreadsheet first.');
+  }
+  var sheet = ss.getSheets()[0];
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) {
+    Logger.log('The response sheet is empty — nothing to send yet.');
+    return;
+  }
+  var headers = values[0];
+  var sent = 0;
+  var failed = 0;
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    var answers = {};
+    var hasAnswer = false;
+    for (var c = 0; c < headers.length; c++) {
+      if (!headers[c]) continue;
+      var value = row[c] === null || row[c] === undefined ? '' : String(row[c]);
+      answers[String(headers[c])] = value;
+      if (value) hasAnswer = true;
+    }
+    if (!hasAnswer) continue;
+    var code = edudataSend_(answers, 'sheet-' + sheet.getSheetId() + '-' + (r + 1));
+    if (code === 200) { sent++; } else { failed++; }
+    Utilities.sleep(300);
+  }
+  Logger.log('Finished: ' + sent + ' sent, ' + failed + ' failed. ' +
+      'Each status line above shows what the server replied.');
 }
 
+/* Installed trigger target: works for spreadsheet "on form submit" events
+   (namedValues/values) and for form events (response). */
 function onFormSubmit(e) {
-  var answers = {};
+  var answers = edudataAnswers_(e);
+  if (!answers) {
+    Logger.log('No answers in this event; nothing sent.');
+    return;
+  }
   var responseId = '';
   try {
-    var response = e.response;
-    responseId = response.getId();
-    response.getItemResponses().forEach(function (item) {
+    if (e && e.response) responseId = e.response.getId();
+  } catch (err) {
+    responseId = '';
+  }
+  if (!responseId && e && e.range) {
+    responseId = 'sheet-' + e.range.getSheet().getSheetId() + '-' + e.range.getRow();
+  }
+  edudataSend_(answers, responseId);
+}
+
+function edudataAnswers_(e) {
+  var answers = {};
+  if (!e) return null;
+  if (e.namedValues) {
+    Object.keys(e.namedValues).forEach(function (k) {
+      var v = e.namedValues[k];
+      answers[k] = (v instanceof Array) ? v.join(', ') : v;
+    });
+    return answers;
+  }
+  if (e.response) {
+    e.response.getItemResponses().forEach(function (item) {
       answers[item.getItem().getTitle()] = item.getResponse();
     });
-  } catch (err) {
-    answers = sheetRowAnswers_(e);
+    return answers;
   }
+  if (e.values && e.range) {
+    var headers = e.range.getSheet()
+        .getRange(1, 1, 1, e.values.length).getValues()[0];
+    headers.forEach(function (header, i) { answers[header] = e.values[i]; });
+    return answers;
+  }
+  return null;
+}
 
+function edudataSend_(answers, responseId) {
   var body = JSON.stringify({
     form_id: EDUDATA_FORM_ID,
-    response_id: responseId,
+    response_id: responseId || '',
     submitted_at: new Date().toISOString(),
     answers: answers
   });
@@ -339,27 +407,24 @@ function onFormSubmit(e) {
     return v.length === 1 ? '0' + v : v;
   }).join('');
 
-  var res = UrlFetchApp.fetch(EDUDATA_ENDPOINT, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: body,
-    muteHttpExceptions: true,
-    headers: {
-      'X-EduData-Timestamp': timestamp,
-      'X-EduData-Signature': signature
-    }
-  });
-  Logger.log(res.getResponseCode() + ' ' + res.getContentText());
-}
-
-/* Fallback for spreadsheet-bound "on form submit" triggers. */
-function sheetRowAnswers_(e) {
-  var out = {};
-  if (!e || !e.namedValues) return out;
-  Object.keys(e.namedValues).forEach(function (k) {
-    out[k] = e.namedValues[k].join(', ');
-  });
-  return out;
+  var code = 0;
+  try {
+    var res = UrlFetchApp.fetch(EDUDATA_ENDPOINT, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: body,
+      muteHttpExceptions: true,
+      headers: {
+        'X-EduData-Timestamp': timestamp,
+        'X-EduData-Signature': signature
+      }
+    });
+    code = res.getResponseCode();
+    Logger.log(code + ' ' + (responseId || '(no id)') + ' ' + res.getContentText());
+  } catch (err) {
+    Logger.log('Delivery failed: ' + err);
+  }
+  return code;
 }
 """ % {
         "name": connection.name.replace("*/", ""),

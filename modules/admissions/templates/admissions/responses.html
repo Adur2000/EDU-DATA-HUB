@@ -24,9 +24,15 @@
   <ol style="font-size:.82rem;line-height:1.65;margin:0;padding-left:20px">
     <li>Open the response spreadsheet → <strong>Extensions → Apps Script</strong> and confirm the
       EduData Hub script is pasted and saved <em>in that spreadsheet</em>.</li>
-    <li>Run <code>installTrigger()</code> once and approve the Google authorisation prompt.</li>
+    <li>Run <code>installTrigger()</code> once, <em>from the response spreadsheet</em>, and approve the
+      Google authorisation prompt. If it reports <code>No item with the given ID could be found</code>,
+      the script is an old copy that opened the form with its published id — paste the script from the
+      connection page again.</li>
     <li>Run <code>sendExistingResponses()</code> to send responses that arrived before the trigger
       existed, then read the execution log — every delivery prints its HTTP status.</li>
+    <li>If the log shows <code>403</code> or a Google sign-in page, this server is not publicly reachable
+      (for example a preview link). Use <strong>Record a response by hand</strong> below until the school
+      app is deployed at its public address.</li>
     <li>Ask the form owner to check <strong>View → Executions</strong> in Apps Script if the
       response still does not appear.</li>
   </ol>
