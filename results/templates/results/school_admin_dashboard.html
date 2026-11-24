@@ -796,7 +796,7 @@ function openAcademicReportExport() {
             {% endif %}
             {% if sidebar_perms.students %}
             <div class="kpi-card green">
-                <h3>{{ students.count }}</h3>
+                <h3>{{ student_count }}</h3>
                 <p>Students</p>
             </div>
             {% endif %}
@@ -808,7 +808,7 @@ function openAcademicReportExport() {
             {% endif %}
             {% if sidebar_perms.results %}
             <div class="kpi-card red">
-                <h3>{{ results.count }}</h3>
+                <h3>{{ result_count }}</h3>
                 <p>Results</p>
             </div>
             <div class="kpi-card">
@@ -992,10 +992,9 @@ function openAcademicReportExport() {
                 <tbody>
                     {% for item in students_card %}
                     <tr>
-                        {% with s=item.s %}
-                        <td class="ana-who" data-label="Name"><span class="ana-avatar" aria-hidden="true">{{ s.name|slice:":2"|upper }}</span><span class="ana-name">{{ s.name|default:"—" }}</span></td>
-                        <td data-label="ID">{{ s.student_id|default:"—" }}</td>
-                        <td data-label="Class">{{ s.student_class.name|default:"—" }}</td>
+                        <td class="ana-who" data-label="Name"><span class="ana-avatar" aria-hidden="true">{{ item.name|slice:":2"|upper }}</span><span class="ana-name">{{ item.name|default:"—" }}</span></td>
+                        <td data-label="ID">{{ item.student_id|default:"—" }}</td>
+                        <td data-label="Class">{{ item.class|default:"—" }}</td>
                         <td data-label="Fees">
                             {% if item.fee == "paid" %}<span class="ana-badge green">Paid</span>
                             {% elif item.fee == "partial" %}<span class="ana-badge amber">Partial</span>
@@ -1006,7 +1005,6 @@ function openAcademicReportExport() {
                             {% if item.rank == 1 %}🥇{% elif item.rank == 2 %}🥈{% elif item.rank == 3 %}🥉
                             {% elif item.rank %}{{ item.rank }}{% else %}<span class="ana-dash">—</span>{% endif %}
                         </td>
-                        {% endwith %}
                     </tr>
                     {% empty %}
                     <tr><td colspan="5">{% include "results/partials/empty_state.html" with title="No students in this school" subtitle="Register students to populate the matrix." %}</td></tr>
@@ -1410,52 +1408,29 @@ attendanceChart = new Chart(document.getElementById('attendanceChart'), {
         <h3 class="ana-card-title-lg"><span class="ana-ic">🔐</span> Staff Permissions</h3>
         <a class="ana-viewall" href="{% url 'admin_staff_permissions' %}">Manage Permissions →</a>
     </div>
-    <form method="post" action="{% url 'bulk_update_staff_permissions' %}" id="permCardForm">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button type="button" class="perm-select-toggle" id="permSelectToggle"
-            aria-expanded="false" aria-controls="permTableWrap">
-        Select all by permission
-    </button>
-    <div style="max-width:100%; overflow-x:auto;" id="permTableWrap">
-        <div class="ana-cardcap">
-        <table class="table table-sm ana-compact permissions-table stack-table perm-cards">
-            <thead>
-                <tr>
-                    <th class="ana-stickycell">Staff</th>
-                    <th>Type</th>
-                    {% for f in perm_card_fields %}
-                    <th title="{{ f.2 }}">{{ f.1 }}</th>
-                    {% endfor %}
-                </tr>
-            </thead>
-            <tbody>
-                {% for entry in perm_page_entries %}
-                <tr>
-                    <td class="ana-stickycell ana-who" data-label="Staff"><span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span><span class="ana-name">{{ entry.name|default:"—" }}</span></td>
-                    <td data-label="Type">{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
-                    {% for f in perm_card_fields %}
-                    <td title="{% if f.2 %}{{ f.2|title }}{% else %}{{ f.0|title }}{% endif %}" data-label="{{ f.1 }}">
-                        <input class="real-checkbox" type="checkbox"
-                               name="{{ f.0 }}_{{ entry.kind }}_{{ entry.id }}"
-                               aria-label="{{ entry.name }} — {{ f.1 }}"
-                               {% if entry.granted|get_item:f.2 %}checked{% endif %}>
-                    </td>
-                    {% endfor %}
-                </tr>
-                {% empty %}
-                <tr><td colspan="2">{% include "results/partials/empty_state.html" with title="No staff yet" subtitle="Add teachers or staff to manage permissions." %}</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        </div>
+    <p class="ana-sub" style="margin:0 0 8px;">Granted rights per staff member — open Manage Permissions to change them.</p>
+    <div class="ana-cardcap">
+    <table class="table table-sm ana-compact stack-table perm-summary">
+        <thead>
+            <tr><th>Staff</th><th>Type</th><th>Permissions</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for p in perm_summary %}
+            <tr>
+                <td class="ana-who" data-label="Staff"><span class="ana-avatar" aria-hidden="true">{{ p.name|slice:":2"|upper }}</span><span class="ana-name">{{ p.name|default:"—" }}</span></td>
+                <td data-label="Type">{% if p.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
+                <td data-label="Permissions"><b>{{ p.granted }}</b> of {{ p.total }}</td>
+                <td><a href="{% url 'admin_staff_permissions' %}">Manage →</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4">{% include "results/partials/empty_state.html" with title="No staff yet" subtitle="Add teachers or staff to manage permissions." %}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
     </div>
-        {% include "results/partials/pager.html" with page_obj=perm_page param="perm_page" request=request label="Staff Permissions" %}
-        <div class="perm-card-foot">
-            <span class="perm-card-hint">Tick to grant · untick to revoke — saves for everyone shown</span>
-            <button type="submit" class="sap-btn teal">💾 Save Permissions</button>
-        </div>
-    </form>
+    <div class="perm-card-foot">
+        <span class="perm-card-hint">The full permission matrix is on the Staff Permissions page</span>
+    </div>
     </div>
 
 

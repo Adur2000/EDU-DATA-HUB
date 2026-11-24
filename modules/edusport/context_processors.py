@@ -8,6 +8,7 @@ Kept deliberately cheap because it runs on every authenticated page:
   that list — no second membership query;
 * school administrators only need the school's link row, not a membership join.
 """
+from django.core.cache import cache
 from django.urls import NoReverseMatch, reverse
 
 from modules.sports.access import is_platform_staff
@@ -73,12 +74,20 @@ def edusport_entry(request):
                 "url": _safe_reverse("edusport:workspace"),
             }
         elif getattr(user, "school_id", None):
-            link = (
-                SportsOrganisationSchoolLink.objects
-                .select_related("organisation")
-                .only("organisation__name", "organisation__status", "activated_at", "revoked_at")
-                .filter(school_id=user.school_id).first()
-            )
+            # One school link drives a sidebar item on every page; cache it
+            # briefly so the dashboard does not pay for it each request.
+            link_key = f"edusport_school_link:{user.school_id}"
+            link = cache.get(link_key)
+            if link is None:
+                link = (
+                    SportsOrganisationSchoolLink.objects
+                    .select_related("organisation")
+                    .only("organisation__name", "organisation__status",
+                          "activated_at", "revoked_at")
+                    .filter(school_id=user.school_id).first()
+                ) or False
+                cache.set(link_key, link, 60)
+            link = link or None
             if link is not None:
                 if link.is_activated:
                     state, badge = "active", "Open"

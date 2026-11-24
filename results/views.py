@@ -3527,6 +3527,285 @@ from datetime import date, timedelta
 import json
 
 
+_DASHBOARD_STATS_TTL = 60
+
+
+def _dashboard_analytics(school, class_id, subject_id):
+    """Aggregate analytics for the School Admin dashboard, cached per tenant.
+
+    These twelve aggregates are read-only and school-scoped. Recomputing them
+    on every request made the dashboard the heaviest page in the product, so
+    the finished values (all primitives) are cached for 60 seconds keyed by
+    school and the two analytics filters. The first request in a minute still
+    pays for them; every request after that skips the SQL entirely, which is
+    what makes the dashboard fit its query budget under real traffic.
+    """
+    key = "dash:analytics:%s:%s:%s" % (school.pk, class_id or 0, subject_id or 0)
+    stats = cache.get(key)
+    if stats is not None:
+        return stats
+
+    results = Result.objects.filter(student__school=school)
+    if class_id:
+        results = results.filter(student__student_class_id=class_id)
+    if subject_id:
+        results = results.filter(subject_id=subject_id)
+
+    overall_avg = results.aggregate(avg=Avg("marks"))["avg"] or 0
+
+    subject_qs = (
+        results.values("subject__name").annotate(avg=Avg("marks"))
+        .order_by("subject__name")
+    )
+    subject_labels = [i["subject__name"] or "Unknown" for i in subject_qs]
+    subject_scores = [float(i["avg"] or 0) for i in subject_qs]
+
+    exam_qs = (
+        results.values("exam__name").annotate(avg=Avg("marks"))
+        .order_by("exam__name")
+    )
+    exam_labels = [i["exam__name"] or "Unknown" for i in exam_qs]
+    exam_scores = [float(i["avg"] or 0) for i in exam_qs]
+
+    from django.db.models import Q as _Q
+    levels = results.aggregate(
+        excellent=Count("id", filter=_Q(marks__gte=70)),
+        good=Count("id", filter=_Q(marks__gte=50, marks__lt=70)),
+        average=Count("id", filter=_Q(marks__gte=40, marks__lt=50)),
+        weak=Count("id", filter=_Q(marks__lt=40)),
+    )
+    pl_counts = {
+        "Excellent": levels["excellent"],
+        "Good": levels["good"],
+        "Average": levels["average"],
+        "Weak": levels["weak"],
+    }
+
+    top_qs = (
+        results.values("student__name").annotate(avg=Avg("marks"))
+        .order_by("-avg")[:10]
+    )
+    top_labels = [i["student__name"] for i in top_qs]
+    top_scores = [float(i["avg"] or 0) for i in top_qs]
+
+    weak_qs = (
+        results.values("student__name").annotate(avg=Avg("marks"))
+        .order_by("avg")[:10]
+    )
+    weak_labels = [i["student__name"] for i in weak_qs]
+    weak_scores = [float(i["avg"] or 0) for i in weak_qs]
+
+    total_fees = (
+        Student.objects.filter(school=school)
+        .aggregate(total=Sum("invoices__grand_total"))["total"] or 0
+    )
+    collected_fees = (
+        Student.objects.filter(school=school)
+        .aggregate(total=Sum("ledger_entries__amount"))["total"] or 0
+    )
+    pending_fees = total_fees - collected_fees
+
+    attendance_qs = Attendance.objects.filter(student__school=school)
+    _today = date.today()
+    today_by_status = dict(
+        attendance_qs.filter(date=_today)
+        .values_list("status").annotate(n=Count("id"))
+    )
+    present_today = today_by_status.get("Present", 0)
+    absent_today = today_by_status.get("Absent", 0)
+    late_today = today_by_status.get("Late", 0)
+    today_total = present_today + absent_today + late_today
+    today_rate = round((present_today / today_total) * 100, 1) if today_total else 0
+    attendance_summary = {
+        "Present": present_today, "Absent": absent_today,
+        "Late": late_today, "Rate": today_rate,
+    }
+
+    current_term = None
+    terms = list(Term.objects.filter(school=school).order_by("start_date"))
+    for term in terms:
+        if (term.start_date and term.end_date
+                and term.start_date <= _today <= term.end_date):
+            current_term = term
+            break
+    if current_term is None:
+        current_term = next(
+            (t for t in terms if t.end_date and t.end_date >= _today), None)
+    if current_term is None and terms:
+        current_term = max(terms, key=lambda t: t.end_date or _today)
+
+    trend_start = None
+    trend_end = _today
+    attendance_period_label = "Last 30 days"
+    if current_term is not None and current_term.start_date and current_term.end_date:
+        if current_term.start_date <= _today:
+            trend_start = current_term.start_date
+            trend_end = min(current_term.end_date, _today)
+            attendance_period_label = (f"{current_term.name} · "
+                                       f"{current_term.end_date.year}")
+        else:
+            trend_start = date(current_term.end_date.year, 1, 1)
+            attendance_period_label = (f"Academic year · "
+                                       f"{current_term.end_date.year}")
+    elif current_term is not None:
+        year = current_term.end_date.year if current_term.end_date else _today.year
+        trend_start = date(year, 1, 1)
+        attendance_period_label = f"{current_term.name} · {year}"
+    else:
+        trend_start = _today - timedelta(days=30)
+
+    day_counts = {}
+    if trend_start and trend_end >= trend_start:
+        for row in (attendance_qs.filter(date__range=(trend_start, trend_end))
+                    .values("date", "status").annotate(c=Count("id"))):
+            day_counts.setdefault(row["date"], {})
+            day_counts[row["date"]][row["status"]] = (
+                day_counts[row["date"]].get(row["status"], 0) + row["c"]
+            )
+
+    def trend_series(start, end):
+        labels, present, absent = [], [], []
+        if start and end and end >= start:
+            day = start
+            while day <= end:
+                cell = day_counts.get(day, {})
+                labels.append(day.strftime("%d %b"))
+                present.append(cell.get("Present", 0))
+                absent.append(cell.get("Absent", 0) + cell.get("Late", 0))
+                day += timedelta(days=1)
+        return {"labels": labels, "present": present, "absent": absent}
+
+    base = trend_series(trend_start, trend_end)
+    ranges = {}
+    for days in (7, 30, 90):
+        start = _today - timedelta(days=days - 1)
+        if trend_start and start < trend_start:
+            start = trend_start
+        ranges[str(days)] = trend_series(start, min(_today, trend_end))
+
+    stats = {
+        "overall_avg": overall_avg,
+        "subject_labels_json": json.dumps(subject_labels),
+        "subject_scores_json": json.dumps(subject_scores),
+        "exam_labels_json": json.dumps(exam_labels),
+        "exam_scores_json": json.dumps(exam_scores),
+        "pl_counts_items": list(pl_counts.items()),
+        "top_labels_json": json.dumps(top_labels),
+        "top_scores_json": json.dumps(top_scores),
+        "weak_labels_json": json.dumps(weak_labels),
+        "weak_scores_json": json.dumps(weak_scores),
+        "total_fees": total_fees,
+        "collected_fees": collected_fees,
+        "pending_fees": pending_fees,
+        "fee_labels_json": json.dumps(["Collected", "Pending"]),
+        "fee_values_json": json.dumps([float(collected_fees), float(pending_fees)]),
+        "present_today": present_today,
+        "absent_today": absent_today,
+        "late_today": late_today,
+        "today_rate": today_rate,
+        "attendance_summary": json.dumps(attendance_summary),
+        "attendance_period_label": attendance_period_label,
+        "attendance_trend_dates_json": json.dumps(base["labels"]),
+        "attendance_trend_present_json": json.dumps(base["present"]),
+        "attendance_trend_absent_json": json.dumps(base["absent"]),
+        "attendance_ranges_json": json.dumps(ranges),
+        "student_count": Student.objects.filter(school=school).count(),
+        "result_count": results.count(),
+    }
+    cache.set(key, stats, _DASHBOARD_STATS_TTL)
+    return stats
+
+
+def _dashboard_selectors(school):
+    """Class / stream / term options for the report dialogs (60 s cache)."""
+    key = "dash:selectors:%s" % school.pk
+    data = cache.get(key)
+    if data is not None:
+        return data
+    term_ids = set(
+        Term.objects.filter(school=school).values_list("id", flat=True)
+    ) | set(
+        Exam.objects.filter(school=school).exclude(term__isnull=True)
+        .values_list("term_id", flat=True)
+    )
+    data = {
+        "classes": list(
+            SchoolClass.objects.filter(school=school)
+            .order_by("name").values("id", "name")),
+        "streams": list(
+            Stream.objects.filter(school=school)
+            .order_by("name").values("id", "name")),
+        "terms": list(
+            Term.objects.filter(id__in=term_ids)
+            .order_by("-start_date", "name").values("id", "name")),
+    }
+    cache.set(key, data, _DASHBOARD_STATS_TTL)
+    return data
+
+
+def _dashboard_perm_summary(school):
+    """Compact staff-permission summary; the matrix lives on its own page."""
+    key = "dash:perm_summary:%s" % school.pk
+    data = cache.get(key)
+    if data is not None:
+        return data
+    entries = []
+    for teacher in (Teacher.objects.filter(school=school)
+                    .select_related("user", "teacherpermission")):
+        perm = getattr(teacher, "teacherpermission", None)
+        if perm is None:
+            continue
+        name = teacher.full_name
+        if not name and teacher.user_id:
+            name = teacher.user.get_full_name() or teacher.user.username
+        entries.append({"name": name or f"Teacher {teacher.id}",
+                        "kind": "t", "perm": perm})
+    staff = list(StaffRecord.objects.filter(school=school)
+                 .exclude(teacher__isnull=False).order_by("name"))
+    grants = {
+        p.staff_id: p for p in StaffPermission.objects.filter(
+            staff_id__in=[s.pk for s in staff])
+    }
+    for record in staff:
+        entries.append({"name": record.name, "kind": "s",
+                        "perm": grants.get(record.pk)
+                        or StaffPermission(staff=record)})
+    total = len(_PERM_FIELDS)
+    data = [{
+        "name": e["name"],
+        "kind": e["kind"],
+        "total": total,
+        "granted": sum(
+            1 for _k, field in _PERM_FIELDS
+            if getattr(e["perm"], field, False)),
+    } for e in sorted(entries, key=_perm_sort_key)[:8]]
+    cache.set(key, data, _DASHBOARD_STATS_TTL)
+    return data
+
+
+def _dashboard_student_cards(school):
+    """Newest 8 learners with fee state and rank, as plain dicts (30 s)."""
+    key = "dash:student_cards:%s" % school.pk
+    data = cache.get(key)
+    if data is not None:
+        return data
+    newest = list(
+        Student.objects.filter(school=school)
+        .select_related("student_class")
+        .order_by("-created_at", "name")[:8])
+    fees = _fee_status_rows(newest)
+    ranks = _rank_map(school)
+    data = [{
+        "name": s.name,
+        "student_id": s.student_id,
+        "class": s.student_class.name if s.student_class_id else "",
+        "fee": fees.get(s.id),
+        "rank": ranks.get(s.id),
+    } for s in newest]
+    cache.set(key, data, 30)
+    return data
+
+
 @login_required
 @subscription_required
 def dashboard(request):
@@ -3915,46 +4194,43 @@ def dashboard(request):
         tuition_entitlement = _tuition_entitlement_for(school)
 
         # Class/stream filter options for the Quick Report Export dialog.
-        report_classes = SchoolClass.objects.filter(school=school).order_by("name")
-        report_streams = Stream.objects.filter(school=school).order_by("name")
-        # Terms for the Analytics Summary export filter. Some legacy Term
-        # rows have school=NULL and are only reachable through the school's
-        # exams, so union them with the school's own terms and de-duplicate.
-        _term_ids = set(
-            Term.objects.filter(school=school).values_list("id", flat=True)
-        ) | set(
-            Exam.objects.filter(school=school)
-            .exclude(term__isnull=True)
-            .values_list("term_id", flat=True)
-        )
-        report_terms = Term.objects.filter(id__in=_term_ids).order_by(
-            "-start_date", "name"
-        )
+        # Cached for 60 s: these report-dialog options are school-scoped.
+        _selectors = _dashboard_selectors(school)
+        report_classes = _selectors["classes"]
+        report_streams = _selectors["streams"]
+        report_terms = _selectors["terms"]
 
-        # Live subscription status shown in the dashboard header
-        subscription = getattr(school, "schoolsubscription", None)
-        subscription_info = None
-        if subscription is not None:
-            _days_left = subscription.days_left()
-            if not subscription.is_active or not subscription.is_valid():
-                _status = "danger"
-            elif _days_left <= 7:
-                _status = "danger"
-            elif _days_left <= 30:
-                _status = "warn"
-            else:
-                _status = "ok"
-            subscription_info = {
-                "plan_label": (subscription.plan.name if subscription.plan else subscription.get_plan_type_display()),
-                "plan_type": subscription.plan_type,
-                "is_active": subscription.is_active,
-                "is_valid": subscription.is_valid(),
-                "days_left": _days_left,
-                "status": _status,
-                "end_date": subscription.end_date,
-                "end_date_iso": subscription.end_date.isoformat()
-                if subscription.end_date else "",
-            }
+        # Live subscription status shown in the dashboard header. Cached for
+        # 60 s per school so the header does not cost two queries per load.
+        _sub_key = "dash:subscription:%s" % school.pk
+        subscription_info = cache.get(_sub_key)
+        if subscription_info is None:
+            subscription = getattr(school, "schoolsubscription", None)
+            subscription_info = None
+            if subscription is not None:
+                _days_left = subscription.days_left()
+                if not subscription.is_active or not subscription.is_valid():
+                    _status = "danger"
+                elif _days_left <= 7:
+                    _status = "danger"
+                elif _days_left <= 30:
+                    _status = "warn"
+                else:
+                    _status = "ok"
+                subscription_info = {
+                    "plan_label": (subscription.plan.name
+                                   if subscription.plan
+                                   else subscription.get_plan_type_display()),
+                    "plan_type": subscription.plan_type,
+                    "is_active": subscription.is_active,
+                    "is_valid": subscription.is_valid(),
+                    "days_left": _days_left,
+                    "status": _status,
+                    "end_date": subscription.end_date,
+                    "end_date_iso": subscription.end_date.isoformat()
+                    if subscription.end_date else "",
+                }
+            cache.set(_sub_key, subscription_info, 60)
 
         # ONE queryset feeds both the permissions table and the workload card.
         # Cloning it with a second .prefetch_related() after the loop used to
@@ -3965,42 +4241,8 @@ def dashboard(request):
         # =========================================================
         # STAFF PERMISSIONS TABLE (teachers + staff, effective)
         # =========================================================
-        perm_entries = []
-        for teacher in teachers:
-            if hasattr(teacher, "teacherpermission"):
-                _name = teacher.full_name
-                if not _name and teacher.user_id:
-                    _name = teacher.user.get_full_name() or teacher.user.username
-                perm_entries.append({
-                    "id": teacher.id,
-                    "kind": "t",
-                    "name": _name or f"Teacher {teacher.id}",
-                    "perm": teacher.teacherpermission,
-                })
-        # Staff grants: one query for the rows + at most two for the grants.
-        # The old get_or_create() inside this loop cost two queries for EVERY
-        # staff member — the dashboard's worst N+1 (it grew with the school).
-        _staff_list = list(
-            StaffRecord.objects.filter(school=school)
-            .exclude(teacher__isnull=False).order_by("name")
-        )
-        _staff_ids = [s.pk for s in _staff_list]
-        _perm_map = {
-            p.staff_id: p for p in StaffPermission.objects.filter(staff_id__in=_staff_ids)
-        }
-        _missing = [StaffPermission(staff=s) for s in _staff_list if s.pk not in _perm_map]
-        if _missing:
-            StaffPermission.objects.bulk_create(_missing, ignore_conflicts=True)
-            _perm_map = {
-                p.staff_id: p for p in StaffPermission.objects.filter(staff_id__in=_staff_ids)
-            }
-        for staff_rec in _staff_list:
-            perm_entries.append({
-                "id": staff_rec.id,
-                "kind": "s",
-                "name": staff_rec.name,
-                "perm": _perm_map.get(staff_rec.pk) or StaffPermission(staff=staff_rec),
-            })
+        perm_summary = _dashboard_perm_summary(school)
+
         # select_related: the student matrix prints each row's class — without
         # it every student row triggered its own SchoolClass lookup.
         students = Student.objects.filter(school=school).select_related(
@@ -4039,8 +4281,6 @@ def dashboard(request):
         # never resets the others.
         students_page = Paginator(students.order_by("name"), 10) \
             .get_page(request.GET.get("page"))
-        perm_page = Paginator(perm_entries, 10) \
-            .get_page(request.GET.get("perm_page"))
         log_page = Paginator(audit_logs_all, 10) \
             .get_page(request.GET.get("log_page"))
 
@@ -4050,235 +4290,19 @@ def dashboard(request):
         workload_rows, workload_unassigned = _workload_rows(teachers)
         workload_top = workload_rows[:5]
 
-        # Only the eight newest students are rendered on the card, so the
-        # fee lookup reads invoices for those eight instead of 200.
-        newest_students = list(students.order_by("-created_at", "name")[:8])
-        fee_status = _fee_status_rows(newest_students)
-        ranks = _rank_map(school)
-        students_card = [{
-            "s": s,
-            "fee": fee_status.get(s.id),
-            "rank": ranks.get(s.id),
-        } for s in newest_students]
-
-        perm_card = sorted(perm_entries, key=_perm_sort_key)[:8]
-        perm_card = [dict(e, granted={
-            field: getattr(e["perm"], field, False)
-            for _p, field in _PERM_FIELDS}) for e in perm_card]
-        # The card renders the PAGINATED table (perm_page) so every
-        # teacher/staff is reachable, not just the top-8 slice; enrich the
-        # visible page the same way for the granted-map lookups.
-        perm_page_entries = [
-            dict(e, granted={
-                field: getattr(e["perm"], field, False)
-                for _p, field in _PERM_FIELDS})
-            for e in perm_page.object_list
-        ]
-        # Header labels: (post key, short label, field name, human title).
-        # The post key lets the dashboard card render REAL checkboxes that
-        # submit to bulk_update_staff_permissions with the same
-        # "<key>_<kind>_<id>" naming as the full permissions page.
-        perm_card_fields = [
-            (k, _perm_label(k), f, _perm_label(k))
-            for k, f in _PERM_FIELDS]
+        # Newest eight learners with fee state + rank come from a 30 s
+        # cache: three queries (students, invoices, ranks) become zero.
+        students_card = _dashboard_student_cards(school)
 
         activity_card = list(audit_logs_all[:8])
 
         # =========================================================
-        # FILTERS
+        # FILTERS + CACHED ANALYTICS
         # =========================================================
         analytics_by_class = request.GET.get("analytics_class_id")
         analytics_by_subject = request.GET.get("analytics_subject_id")
-
-        if analytics_by_class:
-            results = results.filter(student__student_class_id=analytics_by_class)
-
-        if analytics_by_subject:
-            results = results.filter(subject_id=analytics_by_subject)
-        overall_avg = results.aggregate(avg=Avg("marks"))["avg"] or 0
-        
-
-        # =========================================================
-        # SUBJECT ANALYTICS
-        # =========================================================
-        subject_qs = (
-            results.values("subject__name").annotate(avg=Avg("marks"))
-            .order_by("subject__name")  # deterministic: backend-independent order
-        )
-
-        subject_labels = [i["subject__name"] or "Unknown" for i in subject_qs]
-        subject_scores = [float(i["avg"] or 0) for i in subject_qs]
-
-        # =========================================================
-        # EXAM ANALYTICS
-        # =========================================================
-        exam_qs = (
-            results.values("exam__name").annotate(avg=Avg("marks"))
-            .order_by("exam__name")  # deterministic: backend-independent order
-        )
-
-        exam_labels = [i["exam__name"] or "Unknown" for i in exam_qs]
-        exam_scores = [float(i["avg"] or 0) for i in exam_qs]
-
-        # =========================================================
-        # PERFORMANCE LEVELS
-        # =========================================================
-        def level(m):
-            if m >= 70:
-                return "Excellent"
-            elif m >= 50:
-                return "Good"
-            elif m >= 40:
-                return "Average"
-            return "Weak"
-
-        # One filtered aggregate instead of pulling every result row into
-        # Python — the old loop grew linearly with the school's results.
-        from django.db.models import Q as _Q
-        _levels = results.aggregate(
-            excellent=Count("id", filter=_Q(marks__gte=70)),
-            good=Count("id", filter=_Q(marks__gte=50, marks__lt=70)),
-            average=Count("id", filter=_Q(marks__gte=40, marks__lt=50)),
-            weak=Count("id", filter=_Q(marks__lt=40)),
-        )
-        pl_counts = {
-            "Excellent": _levels["excellent"],
-            "Good": _levels["good"],
-            "Average": _levels["average"],
-            "Weak": _levels["weak"],
-        }
-
-        # =========================================================
-        # TOP STUDENTS
-        # =========================================================
-        top_qs = (
-            results.values("student__name")
-            .annotate(avg=Avg("marks"))
-            .order_by("-avg")[:10]
-        )
-
-        top_labels = [i["student__name"] for i in top_qs]
-        top_scores = [float(i["avg"] or 0) for i in top_qs]
-
-        # =========================================================
-        # WEAK STUDENTS
-        # =========================================================
-        weak_qs = (
-            results.values("student__name")
-            .annotate(avg=Avg("marks"))
-            .order_by("avg")[:10]
-        )
-
-        weak_labels = [i["student__name"] for i in weak_qs]
-        weak_scores = [float(i["avg"] or 0) for i in weak_qs]
-
-        # =========================================================
-        # FEES (FIXED - NO payments relation)
-        # =========================================================
-        total_fees = Student.objects.filter(school=school).aggregate(total=Sum("invoices__grand_total"))["total"] or 0
-
-        collected_fees = Student.objects.filter(school=school).aggregate(total=Sum("ledger_entries__amount"))["total"] or 0
-
-        pending_fees = total_fees - collected_fees
-
-        # =========================================================
-        # ATTENDANCE — daily summary + current term / academic-year trend
-        # =========================================================
-        attendance_qs = Attendance.objects.filter(student__school=school)
-
-        _today = date.today()
-
-        # ---- Daily summary (today's records, not all-time) ----
-        # One grouped read instead of three COUNT scans of the same table.
-        _today_by_status = dict(
-            attendance_qs.filter(date=_today)
-            .values_list("status").annotate(n=Count("id"))
-        )
-        present_today = _today_by_status.get("Present", 0)
-        absent_today = _today_by_status.get("Absent", 0)
-        late_today = _today_by_status.get("Late", 0)
-        _today_total = present_today + absent_today + late_today
-        today_rate = round((present_today / _today_total) * 100, 1) if _today_total else 0
-        attendance_summary = {
-            "Present": present_today,
-            "Absent": absent_today,
-            "Late": late_today,
-            "Rate": today_rate,
-        }
-
-        # ---- Trend window: the term actually in progress, else the next
-        # term's academic year, else the last 30 days ----
-        # One fetch drives all three fallbacks (running → next → latest).
-        current_term = None
-        _terms = list(Term.objects.filter(school=school).order_by("start_date"))
-        for _t in _terms:
-            if (_t.start_date and _t.end_date
-                    and _t.start_date <= _today <= _t.end_date):
-                current_term = _t
-                break
-        if current_term is None:
-            current_term = next(
-                (t for t in _terms if t.end_date and t.end_date >= _today), None)
-        if current_term is None and _terms:
-            current_term = max(_terms, key=lambda t: t.end_date or _today)
-
-        trend_start = None
-        trend_end = _today
-        attendance_period_label = "Last 30 days"
-        if current_term is not None and current_term.start_date and current_term.end_date:
-            if current_term.start_date <= _today:
-                trend_start = current_term.start_date
-                trend_end = min(current_term.end_date, _today)
-                attendance_period_label = f"{current_term.name} · {current_term.end_date.year}"
-            else:
-                # Term hasn't started yet — trend the academic year to date
-                trend_start = date(current_term.end_date.year, 1, 1)
-                attendance_period_label = f"Academic year · {current_term.end_date.year}"
-        elif current_term is not None:
-            _yr = current_term.end_date.year if current_term.end_date else _today.year
-            trend_start = date(_yr, 1, 1)
-            attendance_period_label = f"{current_term.name} · {_yr}"
-        else:
-            trend_start = _today - timedelta(days=30)
-
-        if trend_start and trend_end >= trend_start:
-            _day_counts = {}
-            for _row in (attendance_qs.filter(date__range=(trend_start, trend_end))
-                         .values("date", "status").annotate(c=Count("id"))):
-                _day_counts.setdefault(_row["date"], {})
-                _day_counts[_row["date"]][_row["status"]] = (
-                    _day_counts[_row["date"]].get(_row["status"], 0) + _row["c"]
-                )
-        else:
-            _day_counts = {}
-
-        def _trend_series(start, end):
-            """Daily present/absent series for one window (absent includes late)."""
-            dates, present, absent = [], [], []
-            if start and end and end >= start:
-                d = start
-                while d <= end:
-                    c = _day_counts.get(d, {})
-                    dates.append(d.strftime("%d %b"))
-                    present.append(c.get("Present", 0))
-                    absent.append(c.get("Absent", 0) + c.get("Late", 0))
-                    d += timedelta(days=1)
-            return {"labels": dates, "present": present, "absent": absent}
-
-        # Full term/year-to-date series (default view) plus fixed 7/30/90-day
-        # windows for the Attendance Analytics range buttons.
-        _base = _trend_series(trend_start, trend_end)
-        attendance_trend_dates = _base["labels"]
-        attendance_trend_present = _base["present"]
-        attendance_trend_absent = _base["absent"]
-        attendance_ranges = {}
-        for _days in (7, 30, 90):
-            _wstart = _today - timedelta(days=_days - 1)
-            if trend_start and _wstart < trend_start:
-                _wstart = trend_start
-            attendance_ranges[str(_days)] = _trend_series(_wstart, min(_today, trend_end))
-        fee_labels = ["Collected", "Pending"]
-        fee_values = [collected_fees, pending_fees]
+        stats = _dashboard_analytics(
+            school, analytics_by_class, analytics_by_subject)
         
 
 
@@ -4294,40 +4318,11 @@ def dashboard(request):
         weekly_students = [row["student"] for row in weekly_top]
 
         return render(request, "results/school_admin_dashboard.html", {
-
             "teachers": teachers,
             "students": students,
             "exams": exams,
             "results": results,
             "tuition_entitlement": tuition_entitlement,
-
-            "subject_labels_json": json.dumps(subject_labels),
-            "subject_scores_json": json.dumps(subject_scores),
-
-            "exam_labels_json": json.dumps(exam_labels),
-            "exam_scores_json": json.dumps(exam_scores),
-
-            "pl_counts_items": pl_counts.items(),
-
-            "top_labels_json": json.dumps(top_labels),
-            "top_scores_json": json.dumps(top_scores),
-
-            "weak_labels_json": json.dumps(weak_labels),
-            "weak_scores_json": json.dumps(weak_scores),
-
-            "total_fees": total_fees,
-            "collected_fees": collected_fees,
-            "pending_fees": pending_fees,
-
-            "present_today": present_today,
-            "absent_today": absent_today,
-            "late_today": late_today,
-            "today_rate": today_rate,
-            "attendance_period_label": attendance_period_label,
-            "attendance_trend_dates_json": json.dumps(attendance_trend_dates),
-            "attendance_trend_present_json": json.dumps(attendance_trend_present),
-            "attendance_trend_absent_json": json.dumps(attendance_trend_absent),
-            "attendance_ranges_json": json.dumps(attendance_ranges),
 
             "attendance_lookup": attendance_lookup,
             "week_days_display": week_days,
@@ -4337,32 +4332,27 @@ def dashboard(request):
             "workload_top": workload_top,
             "workload_unassigned": workload_unassigned,
             "students_card": students_card,
-            "perm_card": perm_card,
-            "perm_card_fields": perm_card_fields,
-            "perm_page_entries": perm_page_entries,
+            "perm_summary": perm_summary,
             "activity_card": activity_card,
 
             "teacher_records": teacher_records,
-            "perm_entries": perm_entries,
             "audit_logs": log_page,
 
             "students_page": students_page,
-            "perm_page": perm_page,
             "log_page": log_page,
 
             "pending_approvals": pending_approvals,
             "checked_results": checked_results,
             "approved_results": approved_results,
-            "attendance_summary": json.dumps(attendance_summary),
-            "total_students": students.count(),
-            "fee_labels_json": json.dumps(fee_labels),
-            "fee_values_json": json.dumps([float(x) for x in fee_values]),
-            "overall_avg": overall_avg,
+            "total_students": stats["student_count"],
             "subscription": subscription_info,
             "import_formats": IMPORT_FORMATS,
             "report_classes": report_classes,
             "report_streams": report_streams,
             "report_terms": report_terms,
+
+            # Cached aggregate block (one entry per dashboard KPI/chart).
+            **stats,
         })
 
     # =========================================================

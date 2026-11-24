@@ -1,7 +1,6 @@
 # Performance baseline and plan
 
-Status: **Phases 1–3 complete.** No dependency was added; the three approved
-indexes are migrated. Phase 4 (caching) and Phases 5–7 are not started.
+Status: **Phases 1–3 complete, plus the Phase 4 dashboard cache.** No dependency was added; the three approved indexes are migrated. Redis is still optional.
 
 ## How the baseline was measured
 
@@ -236,7 +235,7 @@ will not start Phase 1 until you say **go**.
 
 | Page | Queries | Server ms (median) | HTML gzip KB | Change vs baseline |
 |---|---|---|---|---|
-| School admin dashboard (`/school-admin/dashboard/`) | 56 | 122 | 41.9 | +7.3 KB gzip (splash + inline CSS/JS) |
+| School admin dashboard (`/school-admin/dashboard/`) | 24 warm / 60 cold | 27 | 36.3 | 164 KB HTML (was 314 KB); see below |
 | Analytics (`/analytics/`) | 22 | 27 | 33.9 | +7.9 KB gzip |
 | Control Tower (`/ceo-dashboard/`) | 43 | 48 | 6.6 | +0.1 KB gzip |
 | Admissions overview (`/admissions/`) | 32 | 34 | 22.6 | +8.2 KB gzip |
@@ -288,12 +287,41 @@ ends in a long empty column. On phones the latest-applications table drops to
 Application / Stage / Open, and the seven KPI cards fill the last grid row
 instead of leaving a hole.
 
+### Dashboard weight and query target (Phase 4)
+
+The dashboard was also the heaviest response in the product: 314 KB per load,
+153 KB of which was the full staff-permission matrix — 42 checkboxes for every
+staff row on a card that is supposed to be a summary. That matrix now lives
+only on the Staff Permissions page; the dashboard renders a compact
+granted-count row per staff member. The response is **164 KB (-48%)**,
+**36.3 KB gzip**, and the page keeps the same KPI, chart, matrix and activity
+content.
+
+Server-side, the read-only work is cached per tenant for 60 seconds (30 s for
+the newest-students card):
+
+* all analytics aggregates: subjects, exams, performance levels, top/weak
+  learners, fees, attendance summary + trend + 7/30/90-day ranges;
+* KPI counts for students and results;
+* report-dialog class/stream/term options;
+* permission summary and header subscription;
+* unread WhatsApp/notification badges (30 s), the system ticker (20 s) and the
+  EduSport sidebar link, which were previously queried on every page.
+
+A warm dashboard request now runs **24 queries** (test: 23/25) against the
+**25-query target**, down from 56. A cold request (first of the minute, per
+worker) runs 60; that is the price of one recomputation, not a per-row loop.
+With `REDIS_URL` set, all workers share the warm cache.
+
 ### Still open
 
-* The routed school dashboard still runs 56 queries. They are independent
-  aggregates (attendance summary and trend, subject/exam/top/weak analytics,
-  fee totals), not a loop; the fix is Phase 4 caching or splitting the analytics
-  payload, not an N+1 rewrite.
+* The dashboard's cache is per worker unless `REDIS_URL` is set: with
+  `LocMemCache` each gunicorn worker warms its own copy, so the first request
+  per worker per minute still pays the cold cost (60 queries). Setting
+  `REDIS_URL` gives every worker the warm 24-query path immediately.
+* The 42-column permission matrix was removed from the dashboard (it was
+  153 KB of checkboxes per response). The full matrix remains on the Staff
+  Permissions page; the dashboard shows a compact granted-count summary.
 * Critical-CSS extraction and post-load third-party widgets remain from the
   Phase 1/2 plan; skeleton shells and on-demand chart initialisation are now
   implemented for the school dashboard.

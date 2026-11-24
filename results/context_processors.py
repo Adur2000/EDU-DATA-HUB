@@ -18,12 +18,18 @@ help_reachout_context = _help_reachout_context
 def system_banners(request):
     """Top ticker + scheduled-update notice, available on every template.
 
-    Deliberately uncached: the config is one indexed single-row read and
-    must reflect Control Tower edits immediately.
+    Cached for 20 s: the config is a single indexed row, but it was read on
+    literally every page (including the dashboard, whose query budget does
+    not have room for it). Control Tower edits still appear within 20 s.
     """
     try:
+        cached = cache.get("system_banner_context")
+        if cached is not None:
+            return cached
         from .models import SystemSetting
-        return SystemSetting.banner_context()
+        context = SystemSetting.banner_context()
+        cache.set("system_banner_context", context, 20)
+        return context
     except Exception:
         return {"ticker": None, "update_notice": None}
 
@@ -61,8 +67,13 @@ def whatsapp_widget(request):
     try:
         user = request.user
         if user.is_authenticated:
-            from modules.communication.whatsapp import unread_count_for
-            ctx["wa_unread"] = unread_count_for(user)
+            key = f"wa_unread:{user.pk}"
+            unread = cache.get(key)
+            if unread is None:
+                from modules.communication.whatsapp import unread_count_for
+                unread = unread_count_for(user)
+                cache.set(key, unread, 30)
+            ctx["wa_unread"] = unread
             ctx["wa_post_url"] = reverse("module_communication:wa_send")
     except Exception:
         pass
@@ -92,11 +103,16 @@ def portal_shell(request):
     except Exception:
         home_url = "/"
 
+    unread_key = f"portal_unread:{user.pk}"
+    unread = cache.get(unread_key)
+    if unread is None:
+        unread = unread_notifications(user)
+        cache.set(unread_key, unread, 30)
     return {
         "nav": portal_nav(role, user) if is_portal_role else [],
         "portal_role": role or None,
         "home_url": home_url,
-        "unread": unread_notifications(user),
+        "unread": unread,
         # Pages with dual block names (content + portal_content) extend this:
         # portal roles get the persistent sidebar shell, admins keep base.html.
         "shell_base": "results/portal/portal_base.html" if is_portal_role else "base.html",

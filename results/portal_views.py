@@ -34,7 +34,7 @@ from .portal import (
 
 
 # Note: _home_for_role is defined once above — do not duplicate.
-def _home_for_role(user):
+def _home_for_role_live(user):
     role = getattr(user, "role", "")
     if user.is_superuser or role in ("ceo", "super_admin"):
         # Control Tower staff must never land on a school dashboard — that is
@@ -80,6 +80,25 @@ def _home_for_role(user):
         "student": "student_dashboard",
         "parent": "parent_dashboard",
     }.get(role, "dashboard")
+
+
+def _home_for_role(user):
+    """Cached ``_home_for_role_live`` (60 s).
+
+    The live ladder asks the tuition tables whether the account owns a
+    tuition identity, which cost two queries on every authenticated page via
+    the portal shell's home link. The destination only changes when an
+    account is granted or loses a tuition identity, so 60 s is safe.
+    """
+    from django.core.cache import cache
+    key = ("home_for_role:%s:%s:%s" % (
+        user.pk, getattr(user, "role", ""), getattr(user, "school_id", None)))
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    result = _home_for_role_live(user)
+    cache.set(key, result, 60)
+    return result
 
 
 def _portal_ctx(user, data, request=None):
