@@ -1,0 +1,151 @@
+{% extends "promotion/base_promotion.html" %}
+
+{% block adm_title %}Student Promotion &amp; Class Transition{% endblock %}
+{% block adm_subtitle %}Move this year's learners into next year's classes with an approval trail — historical results, attendance and fees stay exactly where they were recorded.{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn ghost" href="{% url 'module_promotion:placements' %}">🗂 Placement history</a>
+  <a class="adm-btn ghost" href="{% url 'module_promotion:periods' %}">⚙️ Periods &amp; class ladder</a>
+  {% if period %}<a class="adm-btn primary" href="{% url 'module_promotion:batch_new' %}?period={{ period.pk }}">＋ New promotion batch</a>{% endif %}
+{% endblock %}
+
+{% block promo_content %}
+{% if not period %}
+  <div class="adm-card">
+    <h2>Start with a promotion period</h2>
+    <p class="promo-note">A promotion period sets the two academic years, the window when staff may prepare batches, and whether an administrator must approve them. Nothing is promoted automatically.</p>
+    <div class="promo-actions" style="margin-top:10px">
+      <a class="adm-btn primary" href="{% url 'module_promotion:periods' %}">Create a promotion period</a>
+      <a class="adm-btn ghost" href="{% url 'student_list' %}">Open student register</a>
+    </div>
+  </div>
+{% else %}
+  <div class="promo-kpis">
+    <div class="promo-kpi"><strong>{{ stats.learners }}</strong><span>Active learners</span><em>{{ stats.classes }} classes</em></div>
+    <div class="promo-kpi blue"><strong>{{ stats.batches }}</strong><span>Batches</span><em>{{ stats.waiting }} awaiting approval</em></div>
+    <div class="promo-kpi {% if stats.ready %}amber{% endif %}"><strong>{{ stats.ready }}</strong><span>Approved</span><em>ready to apply</em></div>
+    <div class="promo-kpi green"><strong>{{ stats.placements }}</strong><span>Placed</span><em>{{ period.to_academic_year|default:"target year" }}</em></div>
+    <div class="promo-kpi {% if stats.pending_review %}red{% endif %}"><strong>{{ stats.pending_review }}</strong><span>Pending review</span><em>needs a decision</em></div>
+    <div class="promo-kpi"><strong>{{ stats.retained }}</strong><span>Retained</span><em>this period</em></div>
+  </div>
+
+  <div class="promo-grid">
+    <div class="promo-stack">
+      <section class="adm-card">
+        <h2>Promotion batches</h2>
+        {% if batches %}
+        <div class="promo-table-wrap">
+          <table class="adm-table">
+            <thead><tr><th>Batch</th><th>Status</th><th>Learners</th><th>Scope</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+              {% for batch in batches %}
+              <tr>
+                <td><div class="promo-name"><b>{{ batch.reference }}</b><span>{{ batch.period.name }}</span></div></td>
+                <td><span class="promo-pill {{ batch.status }}">{{ batch.get_status_display }}</span></td>
+                <td>{{ batch.total }}{% if batch.applied_total %} <span class="promo-row-note">· {{ batch.applied_total }} applied</span>{% endif %}</td>
+                <td>{% if batch.source_class %}{{ batch.source_class }}{% else %}Whole school{% endif %}</td>
+                <td><div class="promo-name"><b>{{ batch.created_at|date:"j M Y" }}</b><span>{{ batch.created_by.get_full_name|default:batch.created_by.username|default:"—" }}</span></div></td>
+                <td style="text-align:right"><a class="adm-btn small" href="{% url 'module_promotion:batch_detail' batch.pk %}">Open</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="promo-empty">No batches in this period yet. <a href="{% url 'module_promotion:batch_new' %}?period={{ period.pk }}">Prepare the first batch</a> — the preview shows every active learner and the class we suggest next.</div>
+        {% endif %}
+      </section>
+
+      <section class="adm-card">
+        <h2>Latest class placements</h2>
+        {% if placements %}
+        <div class="promo-table-wrap">
+          <table class="adm-table">
+            <thead><tr><th>Learner</th><th>Class</th><th>Year</th><th>Source</th><th>Since</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for placement in placements %}
+              <tr>
+                <td><div class="promo-name"><b>{{ placement.student.name }}</b><span>{{ placement.student.student_id }}</span></div></td>
+                <td>{{ placement.school_class|default:"—" }}{% if placement.stream %} <span class="promo-row-note">· {{ placement.stream }}</span>{% endif %}</td>
+                <td>{{ placement.academic_year|default:"—" }}</td>
+                <td>{{ placement.get_source_display }}</td>
+                <td>{{ placement.started_on|date:"j M Y" }}</td>
+                <td>{% if placement.is_current %}<span class="promo-pill open">Current</span>{% else %}<span class="promo-pill muted">Ended {{ placement.ended_on|date:"j M Y" }}</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="promo-note" style="margin:8px 0 0"><a href="{% url 'module_promotion:placements' %}">See the full placement history →</a></p>
+        {% else %}
+          <div class="promo-empty">Placement history starts with the first applied batch. Existing learners get a baseline entry automatically, and earlier rows are never overwritten.</div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="promo-stack">
+      <section class="adm-card">
+        <h2>Promotion window</h2>
+        <div class="promo-actions" style="margin-bottom:8px">
+          <span class="promo-pill {{ period.window_state }}">{{ period.window_label }}</span>
+          <span class="promo-note">{{ period.name }}</span>
+        </div>
+        <div class="promo-meta">
+          <div><span>From</span><b>{{ period.from_academic_year|default:"Not set" }}</b></div>
+          <div><span>To</span><b>{{ period.to_academic_year|default:"Not set" }}</b></div>
+          <div><span>Opens</span><b>{{ period.opens_on|date:"j M Y"|default:"Any time" }}</b></div>
+          <div><span>Closes</span><b>{{ period.closes_on|date:"j M Y"|default:"Any time" }}</b></div>
+        </div>
+        <ul class="promo-note" style="margin:8px 0 0;padding-left:16px">
+          <li>{% if period.requires_approval %}Administrator approval is required before applying.{% else %}Approval is not required, but a batch is still only applied when you press Apply.{% endif %}</li>
+          <li>{% if period.allow_retention %}Retention allowed, review after {{ period.max_retention_years }} repeat(s).{% else %}Retention is disabled for this period.{% endif %}</li>
+          <li>{% if period.block_on_arrears %}Learners with an outstanding balance are flagged.{% else %}Finance balances are shown but never block a promotion.{% endif %}</li>
+        </ul>
+        <p class="promo-note" style="margin:8px 0 0"><a href="{% url 'module_promotion:periods' %}?edit={{ period.pk }}">Edit this period →</a></p>
+      </section>
+
+      <section class="adm-card">
+        <h2>Waiting for you</h2>
+        {% if waiting_batches %}
+          <div class="promo-ladder">
+            {% for batch in waiting_batches %}
+            <a class="promo-ladder-row" href="{% url 'module_promotion:batch_detail' batch.pk %}" style="text-decoration:none">
+              <b>{{ batch.reference }}</b>
+              <span class="promo-pill {{ batch.status }}">{{ batch.get_status_display }}</span>
+            </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="promo-note">Nothing is waiting. Approved batches appear here until they are applied.</p>
+        {% endif %}
+      </section>
+
+      <section class="adm-card">
+        <h2>Class ladder</h2>
+        {% if progression %}
+          <div class="promo-ladder">
+            {% for row in progression|slice:":9" %}
+            <div class="promo-ladder-row">
+              <b>{{ row.klass }}</b>
+              <span>{% if row.next %}→ {{ row.next }}{% elif row.final %}Final class{% else %}Choose stream{% endif %}</span>
+            </div>
+            {% endfor %}
+          </div>
+          <p class="promo-note" style="margin:8px 0 0">{% if has_explicit_order %}Using your saved class order.{% else %}Inferred from class names — set an explicit order on the periods screen for exact CBC or 8-4-4 control.{% endif %} <a href="{% url 'module_promotion:periods' %}">Adjust →</a></p>
+        {% else %}
+          <div class="promo-empty">Add classes in the student register to build the ladder.</div>
+        {% endif %}
+      </section>
+
+      <section class="adm-card">
+        <h2>Connected records</h2>
+        <p class="promo-note">A transition updates the learner's class on the register. The parent and student portals read that class immediately; timetables and class attendance follow the new class, while past attendance and results keep their original year.</p>
+        <div class="promo-actions" style="margin-top:8px">
+          <a class="adm-btn small ghost" href="{% url 'student_list' %}">Student register</a>
+          <a class="adm-btn small ghost" href="{% url 'module_admissions:reenrolment' %}">Re-enrolment</a>
+          <a class="adm-btn small ghost" href="{% url 'module_admissions:overview' %}">Admissions Centre</a>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

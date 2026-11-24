@@ -887,6 +887,17 @@ class SchoolClass(models.Model):
         related_name="prefect_in_classes"
     )
 
+    # Additive: explicit position in the school's promotion ladder. Set on the
+    # Promotion & transition screen; when every class has one, the promotion
+    # preview follows this order instead of inferring it from class names.
+    # Lets a school model CBC (PP1, PP2, Grade 1…) or 8-4-4 exactly.
+    promotion_order = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Optional order on the promotion ladder (1, 2, 3…).",
+    )
+
     def __str__(self):
         return f"{self.name} {self.stream or ''}".strip()
 

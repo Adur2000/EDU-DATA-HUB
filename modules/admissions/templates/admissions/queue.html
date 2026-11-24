@@ -3,6 +3,7 @@
 {% block adm_subtitle %}{{ subtitle }}{% endblock %}
 {% block adm_actions %}
   <a class="adm-btn primary" href="{% url 'module_admissions:application_new' %}">+ New application</a>
+  {% if stage == 'reenrolment' %}<a class="adm-btn ghost" href="{% url 'module_promotion:dashboard' %}">⬆️ Promotion &amp; transitions</a>{% endif %}
   <a class="adm-btn ghost" href="{% url 'module_admissions:reports' %}">Reports</a>
 {% endblock %}
 

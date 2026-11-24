@@ -1,0 +1,66 @@
+{% extends "promotion/base_promotion.html" %}
+
+{% block adm_title %}Class placement history{% endblock %}
+{% block adm_subtitle %}Every class a learner has occupied, with dates, year and the batch that moved them. Closing a placement never deletes it.{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn ghost" href="{% url 'module_promotion:dashboard' %}">← Dashboard</a>
+{% endblock %}
+
+{% block promo_content %}
+<form method="get" class="adm-card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+  <div>
+    <label style="display:block;font-size:.67rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sa-muted);margin-bottom:3px">Learner</label>
+    <input type="text" name="q" value="{{ query }}" placeholder="Name or admission number"
+           style="padding:6px 9px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.78rem;min-width:190px">
+  </div>
+  <div>
+    <label style="display:block;font-size:.67rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sa-muted);margin-bottom:3px">Class</label>
+    <select name="class" style="padding:6px 9px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.78rem">
+      <option value="">All classes</option>
+      {% for klass in classes %}<option value="{{ klass.pk }}" {% if selected_class == klass.pk|stringformat:"s" %}selected{% endif %}>{{ klass }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label style="display:block;font-size:.67rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sa-muted);margin-bottom:3px">Year</label>
+    <select name="year" style="padding:6px 9px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.78rem">
+      <option value="">All years</option>
+      {% for year in academic_years %}<option value="{{ year.pk }}" {% if selected_year == year.pk|stringformat:"s" %}selected{% endif %}>{{ year.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <label class="promo-check" style="padding:6px 0"><input type="checkbox" name="current" value="1" {% if current_only %}checked{% endif %}> Current placements only</label>
+  <button class="adm-btn" type="submit">Filter</button>
+  <span class="promo-note">{{ total }} placement{{ total|pluralize }}</span>
+</form>
+
+<section class="adm-card">
+  <h2>Placements</h2>
+  {% if page.object_list %}
+  <div class="promo-table-wrap">
+    <table class="adm-table">
+      <thead><tr><th>Learner</th><th>Class</th><th>Stream</th><th>Academic year</th><th>Source</th><th>Started</th><th>Ended</th><th>Batch</th></tr></thead>
+      <tbody>
+        {% for placement in page.object_list %}
+        <tr>
+          <td><div class="promo-name"><b>{{ placement.student.name }}</b><span>{{ placement.student.student_id }}</span></div></td>
+          <td>{{ placement.school_class|default:"—" }}</td>
+          <td>{{ placement.stream|default:"—" }}</td>
+          <td>{{ placement.academic_year|default:"—" }}</td>
+          <td>{{ placement.get_source_display }}</td>
+          <td>{{ placement.started_on|date:"j M Y" }}</td>
+          <td>{% if placement.is_current %}<span class="promo-pill open">Current</span>{% else %}{{ placement.ended_on|date:"j M Y"|default:"—" }}{% endif %}</td>
+          <td>{% if placement.promotion_record %}<a href="{% url 'module_promotion:batch_detail' placement.promotion_record.batch_id %}">{{ placement.promotion_record.batch.reference }}</a>{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="promo-actions" style="margin-top:9px">
+    {% if page.has_previous %}<a class="adm-btn small ghost" href="?page={{ page.previous_page_number }}&q={{ query }}&class={{ selected_class }}&year={{ selected_year }}{% if current_only %}&current=1{% endif %}">← Previous</a>{% endif %}
+    <span class="promo-note">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="adm-btn small ghost" href="?page={{ page.next_page_number }}&q={{ query }}&class={{ selected_class }}&year={{ selected_year }}{% if current_only %}&current=1{% endif %}">Next →</a>{% endif %}
+  </div>
+  {% else %}
+  <div class="promo-empty">No placements match. They are created when an enrolment or promotion batch is applied.</div>
+  {% endif %}
+</section>
+{% endblock %}

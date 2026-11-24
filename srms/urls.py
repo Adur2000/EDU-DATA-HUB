@@ -111,6 +111,8 @@ urlpatterns = [
     path("modules/discipline/", include("modules.discipline.urls")),
     # Admissions & Enrolment Management Centre (lifecycle + Google Forms)
     path("admissions/", include("modules.admissions.urls")),
+    # Student Promotion & Class Transition (additive to Admissions)
+    path("promotion/", include("modules.promotion.urls")),
     path("modules/payments/", include("modules.payments.urls")),
     path("modules/billing/", include("modules.billing.urls")),
     path("modules/sms/", include("modules.sms.urls")),

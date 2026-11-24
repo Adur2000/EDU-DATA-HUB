@@ -1,0 +1,210 @@
+{% extends "promotion/base_promotion.html" %}
+
+{% block adm_title %}Batch {{ batch.reference }}{% endblock %}
+{% block adm_subtitle %}{{ batch.period.name }} · {{ batch.period.from_academic_year|default:"—" }} → {{ batch.period.to_academic_year|default:"—" }}{% if batch.source_class %} · {{ batch.source_class }}{% else %} · whole school{% endif %}{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn ghost" href="{% url 'module_promotion:dashboard' %}">← Dashboard</a>
+  <a class="adm-btn ghost" href="{% url 'module_promotion:batch_new' %}?period={{ batch.period.pk }}">＋ Another batch</a>
+{% endblock %}
+
+{% block promo_content %}
+<div class="adm-card" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center">
+  <div class="promo-actions">
+    <span class="promo-pill {{ batch.status }}">{{ batch.get_status_display }}</span>
+    <span class="promo-note">Created {{ batch.created_at|date:"j M Y H:i" }} by {{ batch.created_by.get_full_name|default:batch.created_by.username|default:"—" }}</span>
+    {% if batch.approved_by %}<span class="promo-note">· Approved by {{ batch.approved_by.get_full_name|default:batch.approved_by.username }} on {{ batch.approved_at|date:"j M Y H:i" }}</span>{% endif %}
+    {% if batch.applied_by %}<span class="promo-note">· Applied {{ batch.applied_at|date:"j M Y H:i" }}</span>{% endif %}
+  </div>
+  {% if batch.notes %}<div class="promo-row-note" style="max-width:520px">{{ batch.notes }}</div>{% endif %}
+</div>
+
+<div class="promo-split">
+  <div><b>{{ summary.total }}</b><span>Learners</span></div>
+  <div><b>{{ summary.promote }}</b><span>Promote</span></div>
+  <div><b>{{ summary.retain }}</b><span>Retain</span></div>
+  <div><b>{{ summary.graduate }}</b><span>Graduate</span></div>
+  <div><b>{{ summary.exceptional|add:summary.pending }}</b><span>Exceptional / review</span></div>
+</div>
+
+<div class="promo-grid">
+  <div class="promo-stack">
+    <form method="post">
+      {% csrf_token %}
+      <section class="adm-card">
+        <h2>Decisions</h2>
+        {% if batch.can_edit %}
+        <p class="promo-note" style="margin:0 0 7px">Edit any row, then save before approving. A promote or exceptional outcome needs a target class; retention keeps the same class; graduation closes the placement.</p>
+        {% else %}
+        <p class="promo-note" style="margin:0 0 7px">This batch is locked{% if batch.status == 'applied' %} because it has been applied{% endif %}. History is read-only.</p>
+        {% endif %}
+        <div class="promo-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr><th>Learner</th><th>From</th><th>Outcome</th><th>To</th><th>Status</th><th>Note</th></tr>
+            </thead>
+            <tbody>
+              {% for record in records %}
+              <tr>
+                <td>
+                  <div class="promo-name"><b>{{ record.student.name }}</b><span>{{ record.student.student_id }}{% if record.balance_snapshot > 0 %} · balance {{ record.balance_snapshot|floatformat:2 }}{% endif %}</span></div>
+                  {% if record.requires_placement %}<div class="promo-row-note">Stream redistribution needed.</div>{% endif %}
+                  {% if record.repeat_count %} <div class="promo-row-note">Previously retained {{ record.repeat_count }} time(s).</div>{% endif %}
+                </td>
+                <td>{{ record.from_class|default:"—" }}{% if record.from_stream %} <span class="promo-row-note">· {{ record.from_stream }}</span>{% endif %}</td>
+                <td>
+                  {% if batch.can_edit %}
+                  <select name="outcome_{{ record.pk }}" style="padding:5px 7px;border:1px solid var(--sa-border);border-radius:6px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.74rem">
+                    {% for value, label in outcomes %}
+                    <option value="{{ value }}" {% if record.outcome == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                  {% else %}{{ record.get_outcome_display }}{% endif %}
+                </td>
+                <td>
+                  {% if batch.can_edit %}
+                  <select name="to_class_{{ record.pk }}" style="padding:5px 7px;border:1px solid var(--sa-border);border-radius:6px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.74rem">
+                    <option value="">—</option>
+                    {% for klass in classes %}
+                    <option value="{{ klass.pk }}" {% if record.to_class_id == klass.pk %}selected{% endif %}>{{ klass }}</option>
+                    {% endfor %}
+                  </select>
+                  {% else %}{{ record.to_class|default:"—" }}{% endif %}
+                </td>
+                <td><span class="promo-pill {% if record.status == 'applied' %}applied{% elif record.status == 'approved' %}approved{% elif record.status == 'pending_approval' %}pending_approval{% elif record.status == 'rejected' or record.status == 'cancelled' %}red{% else %}draft{% endif %}">{{ record.get_status_display }}</span></td>
+                <td>
+                  {% if batch.can_edit %}
+                  <input type="text" name="note_{{ record.pk }}" value="{{ record.note }}" maxlength="200" placeholder="Reason / note"
+                         style="width:170px;padding:5px 7px;border:1px solid var(--sa-border);border-radius:6px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.74rem">
+                  {% else %}<span class="promo-row-note">{{ record.note|default:"—" }}</span>{% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="6"><div class="promo-empty">This batch has no learners.</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if batch.can_edit %}
+        <div class="promo-actions" style="margin-top:9px">
+          <button class="adm-btn" type="submit" name="action" value="save">Save decisions</button>
+        </div>
+        {% endif %}
+      </section>
+    </form>
+
+    {% if batch.can_edit and can_approve %}
+    <section class="adm-card">
+      <h2>Bulk placement</h2>
+      <p class="promo-note" style="margin:0 0 7px">Assign the same target class and outcome to every decision that is still editable — useful when redistributing a whole level across streams.</p>
+      <form method="post" class="promo-actions">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="bulk_assign">
+        <select name="bulk_outcome" style="padding:6px 8px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.76rem">
+          <option value="promote">Promote</option>
+          <option value="exceptional">Exceptional placement</option>
+          <option value="retain">Retain</option>
+          <option value="graduate">Graduate</option>
+          <option value="pending_review">Pending review</option>
+        </select>
+        <select name="bulk_class" style="padding:6px 8px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.76rem">
+          <option value="">Choose class…</option>
+          {% for klass in classes %}<option value="{{ klass.pk }}">{{ klass }}</option>{% endfor %}
+        </select>
+        <button class="adm-btn ghost" type="submit">Apply to all editable rows</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="adm-card">
+      <h2>Approval &amp; application</h2>
+      <div class="promo-actions" style="align-items:flex-start">
+        {% if batch.status == 'draft' %}
+          <form method="post" style="display:inline">
+            {% csrf_token %}<input type="hidden" name="action" value="submit">
+            <button class="adm-btn" type="submit">Submit for approval</button>
+          </form>
+        {% endif %}
+        {% if batch.status == 'draft' or batch.status == 'pending_approval' %}
+          {% if can_approve %}
+          <form method="post" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">
+            {% csrf_token %}<input type="hidden" name="action" value="approve">
+            <input type="text" name="approval_note" placeholder="Approval note (optional)" maxlength="200"
+                   style="padding:6px 8px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.75rem">
+            <button class="adm-btn primary" type="submit">Approve batch</button>
+          </form>
+          {% else %}
+          <span class="promo-pill amber">Waiting for an administrator</span>
+          {% endif %}
+        {% endif %}
+        {% if batch.can_apply %}
+          {% if can_approve %}
+          <form method="post" style="display:inline" onsubmit="return confirm('Apply this batch? Each learner\'s class will change and the previous placement will be closed. Historical results, attendance and fees are not edited.');">
+            {% csrf_token %}<input type="hidden" name="action" value="apply">
+            <button class="adm-btn primary" type="submit">Apply promotion</button>
+          </form>
+          {% else %}
+          <span class="promo-pill approved">Approved — an administrator must apply it</span>
+          {% endif %}
+        {% endif %}
+        {% if batch.status == 'draft' or batch.status == 'pending_approval' %}
+          <form method="post" style="display:inline" onsubmit="return confirm('Cancel this batch? No learner will be moved.');">
+            {% csrf_token %}<input type="hidden" name="action" value="cancel">
+            <button class="adm-btn danger" type="submit">Cancel batch</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if batch.status == 'applied' %}
+      <p class="promo-note" style="margin:9px 0 0">Applied. Each learner's register class is updated, their previous placement is closed and the parent portal reads the new class. To correct a decision, create a new batch — applied history is never rewritten.</p>
+      {% elif batch.status == 'approved' %}
+      <p class="promo-note" style="margin:9px 0 0">Approved but not applied: no learner has moved yet.</p>
+      {% else %}
+      <p class="promo-note" style="margin:9px 0 0">Nothing is automatic: approval alone does not move a learner, and applying needs a second explicit click.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="promo-stack">
+    <section class="adm-card">
+      <h2>Audit timeline</h2>
+      {% if events %}
+      <div class="promo-timeline">
+        {% for event in events %}
+        <div class="promo-timeline-row">
+          <i></i>
+          <div>
+            <b>{{ event.kind|title|cut:"_" }}</b>
+            {% if event.note %}<div class="promo-note">{{ event.note }}</div>{% endif %}
+            <div class="promo-row-note">{{ event.actor.get_full_name|default:event.actor.username|default:"System" }}</div>
+          </div>
+          <span>{{ event.created_at|date:"j M H:i" }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="promo-empty">Actions on this batch will appear here.</div>
+      {% endif %}
+    </section>
+
+    <section class="adm-card">
+      <h2>What applying changes</h2>
+      <ul class="promo-note" style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px">
+        <li>Register class and a new current placement.</li>
+        <li>Previous placement closed with an end date — never deleted.</li>
+        <li>Parent/student portal class follows automatically.</li>
+        <li>Linked enrolled application marked re-enrolled for the new year.</li>
+        <li>Audit entry with before/after values.</li>
+      </ul>
+      <p class="promo-note" style="margin:9px 0 0">Results, attendance, invoices and timetable rows are not edited.</p>
+    </section>
+
+    <section class="adm-card">
+      <h2>Related records</h2>
+      <div class="promo-actions" style="flex-direction:column;align-items:stretch;gap:5px">
+        <a class="adm-btn small ghost" href="{% url 'student_list' %}">Student register</a>
+        <a class="adm-btn small ghost" href="{% url 'module_promotion:placements' %}">Placement history</a>
+        <a class="adm-btn small ghost" href="{% url 'module_admissions:reenrolment' %}">Re-enrolment queue</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

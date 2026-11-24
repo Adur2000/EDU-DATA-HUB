@@ -1,0 +1,140 @@
+{% extends "promotion/base_promotion.html" %}
+
+{% block adm_title %}Prepare a promotion batch{% endblock %}
+{% block adm_subtitle %}Every active learner is listed with the class we suggest next. Change any outcome or target, tick the learners to include, then save the batch. Saving does not move anyone.{% endblock %}
+{% block adm_actions %}
+  <a class="adm-btn ghost" href="{% url 'module_promotion:dashboard' %}">← Dashboard</a>
+{% endblock %}
+
+{% block promo_content %}
+<form method="get" class="adm-card" style="display:flex;gap:9px;flex-wrap:wrap;align-items:flex-end">
+  <div>
+    <label style="display:block;font-size:.67rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sa-muted);margin-bottom:3px">Promotion period</label>
+    <select name="period" onchange="this.form.submit()" style="padding:6px 9px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.78rem">
+      {% for item in periods %}
+      <option value="{{ item.pk }}" {% if item.pk == period.pk %}selected{% endif %}>{{ item.name }} · {{ item.window_label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label style="display:block;font-size:.67rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sa-muted);margin-bottom:3px">Only this class</label>
+    <select name="source_class" onchange="this.form.submit()" style="padding:6px 9px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.78rem">
+      <option value="">Whole school</option>
+      {% for klass in classes %}
+      <option value="{{ klass.pk }}" {% if source_class and source_class.pk == klass.pk %}selected{% endif %}>{{ klass }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="promo-actions">
+    <button class="adm-btn" type="submit">Refresh preview</button>
+    <span class="promo-pill {{ period.window_state }}">{{ period.window_label }}</span>
+  </div>
+</form>
+
+<div class="promo-kpis">
+  <div class="promo-kpi"><strong>{{ summary.total }}</strong><span>Active learners</span><em>in this scope</em></div>
+  <div class="promo-kpi green"><strong>{{ summary.eligible }}</strong><span>Ready</span><em>can join a batch</em></div>
+  <div class="promo-kpi {% if summary.blocked %}red{% endif %}"><strong>{{ summary.blocked }}</strong><span>No class</span><em>place on the register first</em></div>
+  <div class="promo-kpi {% if summary.needs_placement %}amber{% endif %}"><strong>{{ summary.needs_placement }}</strong><span>Stream choice</span><em>needs a target class</em></div>
+  <div class="promo-kpi {% if summary.final_class %}blue{% endif %}"><strong>{{ summary.final_class }}</strong><span>Final class</span><em>graduate or review</em></div>
+  <div class="promo-kpi {% if summary.arrears %}amber{% endif %}"><strong>{{ summary.arrears }}</strong><span>With balance</span><em>shown, not edited</em></div>
+</div>
+
+{% if not period.is_open %}
+<div class="adm-card" style="border-left:4px solid var(--sa-warning)">
+  <h2>Window is {{ period.window_label|lower }}</h2>
+  <p class="promo-note">A batch cannot be created outside the configured window. Adjust the dates on the <a href="{% url 'module_promotion:periods' %}?edit={{ period.pk }}">period settings</a> when the school is ready.</p>
+</div>
+{% endif %}
+
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="period" value="{{ period.pk }}">
+  <input type="hidden" name="source_class" value="{{ source_class.pk|default:'' }}">
+  <section class="adm-card">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+      <h2 style="margin:0;border:0;padding:0">Learners</h2>
+      <div class="promo-actions">
+        <label class="promo-check" style="padding:0"><input type="checkbox" id="select-all"> Select all ready learners</label>
+      </div>
+    </div>
+    <div class="promo-table-wrap">
+      <table class="adm-table">
+        <thead>
+          <tr>
+            <th style="width:34px"></th>
+            <th>Learner</th>
+            <th>Current class</th>
+            <th>Suggested</th>
+            <th>Outcome</th>
+            <th>Move to</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr {% if not row.eligible %}style="opacity:.62"{% endif %}>
+            <td>
+              <input type="checkbox" name="select" value="{{ row.student.pk }}"
+                     class="promo-select" {% if row.eligible %}checked{% else %}disabled{% endif %}>
+            </td>
+            <td>
+              <div class="promo-name"><b>{{ row.student.name }}</b><span>{{ row.student.student_id }}{% if row.balance > 0 %} · balance {{ row.balance|floatformat:2 }}{% endif %}</span></div>
+              {% if row.reasons %}<div class="promo-row-note">{{ row.reasons|join:" " }}</div>{% endif %}
+            </td>
+            <td>{% if row.from_class %}{{ row.from_class }}{% else %}<span class="promo-pill red">No class</span>{% endif %}</td>
+            <td>
+              {% if row.suggested_class %}{{ row.suggested_class }}
+              {% elif row.final %}<span class="promo-pill muted">Final class</span>
+              {% else %}<span class="promo-pill amber">Choose</span>{% endif %}
+            </td>
+            <td>
+              <select name="outcome_{{ row.student.pk }}" style="padding:5px 7px;border:1px solid var(--sa-border);border-radius:6px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.74rem">
+                {% for value, label in outcomes %}
+                <option value="{{ value }}" {% if row.suggested_outcome == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select name="to_class_{{ row.student.pk }}" style="padding:5px 7px;border:1px solid var(--sa-border);border-radius:6px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.74rem">
+                <option value="">—</option>
+                {% for klass in classes %}
+                <option value="{{ klass.pk }}" {% if row.suggested_class and row.suggested_class.pk == klass.pk %}selected{% endif %}>{{ klass }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input type="text" name="note_{{ row.student.pk }}" maxlength="200" placeholder="Optional"
+                       style="width:150px;padding:5px 7px;border:1px solid var(--sa-border);border-radius:6px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.74rem"></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7"><div class="promo-empty">No active learners match this scope.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="adm-card">
+    <h2>Batch note</h2>
+    <textarea name="notes" placeholder="Why this batch exists, who reviewed it, anything the approver should know."
+              style="width:100%;min-height:64px;padding:7px 9px;border:1px solid var(--sa-border);border-radius:7px;background:var(--sa-card);color:var(--sa-text);font:inherit;font-size:.78rem"></textarea>
+    <div class="promo-actions" style="margin-top:9px">
+      <button class="adm-btn primary" type="submit">Save batch{% if period.requires_approval %} for approval{% endif %}</button>
+      <a class="adm-btn ghost" href="{% url 'module_promotion:dashboard' %}">Cancel</a>
+    </div>
+    <p class="promo-note" style="margin:8px 0 0">Saving creates a {% if period.requires_approval %}batch waiting for administrator approval{% else %}draft batch{% endif %}. No learner's class changes until the batch is approved and applied.</p>
+  </section>
+</form>
+
+<script>
+  (function () {
+    var all = document.getElementById('select-all');
+    if (!all) return;
+    all.addEventListener('change', function () {
+      document.querySelectorAll('.promo-select').forEach(function (box) {
+        if (!box.disabled) box.checked = all.checked;
+      });
+    });
+  })();
+</script>
+{% endblock %}
