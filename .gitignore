@@ -31,3 +31,6 @@ scripts/_debug*.py
 # User uploads / collected static files
 media/
 staticfiles/
+
+# Local Netlify folder
+.netlify
