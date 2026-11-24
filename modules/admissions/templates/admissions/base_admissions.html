@@ -228,6 +228,9 @@
   .ov-table .ov-open{font-size:.63rem;font-weight:800}
   .ov-scroll-hint{margin-top:6px;font-size:.61rem;color:var(--sa-muted);
     font-weight:600;display:flex;justify-content:space-between;gap:8px}
+  .ov-quick{margin-bottom:0}
+  .ov-actions{display:grid;grid-template-columns:1fr;gap:6px}
+  .ov-actions .adm-btn{justify-content:flex-start;text-align:left;min-height:32px}
 
   .ov-bars{display:flex;flex-direction:column;gap:6px}
   .ov-bar-row{display:grid;grid-template-columns:minmax(70px,1.15fr) minmax(50px,2fr) 26px;
@@ -271,7 +274,11 @@
     .adm-grid.two,.adm-grid.three{grid-template-columns:1fr}
     .ov-grid{grid-template-columns:1fr}}
 
-  @media(max-width:640px){.adm-shell{padding:10px 8px 30px}.adm-head{padding:10px 12px}
+  @media (max-width:640px){
+  /* Seven KPIs in a two-column grid leave one empty cell; let the odd
+     last card span the row instead of leaving a hole. */
+  .ov-kpis > *:last-child:nth-child(odd){grid-column:1 / -1}
+    .adm-shell{padding:10px 8px 30px}.adm-head{padding:10px 12px}
     .adm-head h1{font-size:1.1rem}.adm-form{grid-template-columns:1fr}
     .adm-card{overflow-x:auto}.adm-table{min-width:620px}
     .ov-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}

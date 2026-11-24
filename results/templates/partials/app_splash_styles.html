@@ -1,0 +1,48 @@
+{% comment %}
+Branded first-paint experience. Inline critical CSS: no extra request and no
+flash of unstyled loading screen. The splash stays invisible for 150 ms, so a
+fast page never shows it.
+{% endcomment %}
+<style>
+  #app-splash{
+    position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;
+    justify-content:center;background:var(--surface-page,#F7F9F8);
+    opacity:0;visibility:hidden;
+    animation:app-splash-reveal 0s linear .15s forwards;
+  }
+  @keyframes app-splash-reveal{to{opacity:1;visibility:visible}}
+  #app-splash.is-done{
+    opacity:0;visibility:hidden;animation:none;
+    transition:opacity .22s ease,visibility 0s linear .22s;
+  }
+  .app-splash__inner{display:flex;flex-direction:column;align-items:center;
+    gap:14px;padding:24px;text-align:center}
+  .app-splash__logo{width:88px;height:88px;object-fit:contain;
+    filter:drop-shadow(0 8px 20px rgba(15,58,74,.12))}
+  .app-splash__name{font:800 15px/1.1 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    letter-spacing:.01em;color:var(--text-primary,#12303A)}
+  .app-splash__tag{font:500 11.5px/1.3 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    color:var(--text-muted,#5B7480);margin-top:-8px}
+  .app-splash__bar{width:132px;height:3px;border-radius:999px;overflow:hidden;
+    background:rgba(15,118,110,.16);position:relative}
+  .app-splash__bar::after{content:"";position:absolute;inset:0;width:42%;
+    border-radius:999px;background:linear-gradient(90deg,#087f5b,#f59e0b);
+    animation:app-splash-bar 1.15s ease-in-out infinite}
+  @keyframes app-splash-bar{0%{transform:translateX(-115%)}100%{transform:translateX(340%)}}
+  body.dark-mode #app-splash{background:var(--surface-page,#0b1520)}
+  @media (prefers-color-scheme:dark){
+    #app-splash{background:var(--surface-page,#0b1520)}
+    .app-splash__name{color:#E6EEF2}
+    .app-splash__tag{color:#9FB3BC}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .app-splash__bar::after{animation:none;width:100%;opacity:.55}
+    #app-splash.is-done{transition:none}
+  }
+
+  /* 3 px navigation progress bar (same-origin links + form submits). */
+  #nav-progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:2147482999;
+    background:linear-gradient(90deg,#087f5b,#1D6FA5,#f59e0b);border-radius:0 2px 2px 0;
+    opacity:0;transition:width .25s ease,opacity .18s ease;pointer-events:none}
+  #nav-progress.is-on{opacity:1}
+</style>

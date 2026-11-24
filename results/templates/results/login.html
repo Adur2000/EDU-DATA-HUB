@@ -304,8 +304,10 @@
             .form-inner .brand-logo { width: 160px; }
         }
     </style>
+    {% include "partials/app_splash_styles.html" %}
 </head>
 <body>
+{% include "partials/app_splash.html" %}
 
 <div class="login-split">
 
@@ -477,6 +479,7 @@
         });
     })();
 </script>
+{% include "partials/app_speed.html" %}
 
 </body>
 </html>

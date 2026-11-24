@@ -309,6 +309,11 @@ class Student(models.Model):
                 name="unique_student_id_per_school"
             )
         ]
+        indexes = [
+            # The register's lifecycle filter is always school + state.
+            models.Index(fields=["school", "enrolment_state"],
+                         name="student_school_state_idx"),
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.student_id})"
@@ -1282,6 +1287,10 @@ class Attendance(models.Model):
         # (30/90/365 days) grouped by learner — index the window column.
         indexes = [
             models.Index(fields=["date"], name="attendance_date_idx"),
+            # The dashboard week grid and per-learner history read one
+            # student's dates: the composite covers both columns.
+            models.Index(fields=["student", "date"],
+                         name="attendance_student_date_idx"),
         ]
 
 

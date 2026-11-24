@@ -114,7 +114,6 @@
       {% endif %}
     </section>
 
-    <div class="ov-duo">
       <section class="ov-card">
         <div class="ov-head">
           <h2>Intake by class</h2>
@@ -134,26 +133,6 @@
         <div class="ov-empty">No class placements recorded yet.</div>
         {% endif %}
       </section>
-
-      <section class="ov-card">
-        <div class="ov-head">
-          <h2>Applications by year</h2>
-        </div>
-        {% if by_year %}
-        <div class="ov-bars">
-          {% for row in by_year %}
-          <div class="ov-bar-row">
-            <span class="ov-bar-label">{{ row.academic_year__name }}</span>
-            <span class="ov-bar"><i style="width:{% widthratio row.n stats.total 100 %}%"></i></span>
-            <b>{{ row.n }}</b>
-          </div>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="ov-empty">No academic year recorded yet.</div>
-        {% endif %}
-      </section>
-    </div>
   </div>
 
   <div class="ov-col">
@@ -202,6 +181,25 @@
 
     <section class="ov-card">
       <div class="ov-head">
+        <h2>Applications by year</h2>
+      </div>
+      {% if by_year %}
+      <div class="ov-bars">
+        {% for row in by_year %}
+        <div class="ov-bar-row">
+          <span class="ov-bar-label">{{ row.academic_year__name }}</span>
+          <span class="ov-bar"><i style="width:{% widthratio row.n stats.total 100 %}%"></i></span>
+          <b>{{ row.n }}</b>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="ov-empty">No academic year recorded yet.</div>
+      {% endif %}
+    </section>
+
+    <section class="ov-card">
+      <div class="ov-head">
         <h2>Google Forms connections</h2>
         <a href="{% url 'module_admissions:connections' %}">Manage →</a>
       </div>
@@ -226,6 +224,19 @@
       {% else %}
         <div class="ov-empty">No form connected yet. <a href="{% url 'module_admissions:connection_new' %}">Connect a Google Form</a>.</div>
       {% endif %}
+    </section>
+
+    <section class="ov-card ov-quick">
+      <div class="ov-head">
+        <h2>Quick actions</h2>
+        <span class="ov-meta">Common tasks</span>
+      </div>
+      <div class="ov-actions">
+        <a class="adm-btn primary" href="{% url 'module_admissions:application_new' %}">+ New application</a>
+        <a class="adm-btn ghost" href="{% url 'module_admissions:connection_new' %}">Connect a Google Form</a>
+        <a class="adm-btn ghost" href="{% url 'module_admissions:reenrolment' %}">Re-enrol continuing learners</a>
+        <a class="adm-btn ghost" href="{% url 'module_admissions:reports' %}">Open admissions reports</a>
+      </div>
     </section>
   </div>
 </div>

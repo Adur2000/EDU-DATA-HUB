@@ -5380,12 +5380,15 @@ def school_admin_dashboard(request):
     start_of_week = today - datetime.timedelta(days=today.weekday())  # Monday
     week_days = [start_of_week + datetime.timedelta(days=i) for i in range(5)]
 
-    # Build attendance lookup for weekly overview
+    # Build attendance lookup for weekly overview.
+    # One window query for the whole school instead of one query per learner:
+    # the old loop cost a query for every student on the register.
     attendance_lookup = {}
-    for student in students:
-        records = Attendance.objects.filter(student=student, date__in=week_days)
-        student_attendance = {rec.date: rec.status for rec in records}
-        attendance_lookup[student.id] = student_attendance
+    for student_id, day, status in (
+            Attendance.objects
+            .filter(student__school=school, date__in=week_days)
+            .values_list("student_id", "date", "status")):
+        attendance_lookup.setdefault(student_id, {})[day] = status
 
     return render(request, "results/school_admin_dashboard.html", {
         "students": students,

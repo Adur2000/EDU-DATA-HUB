@@ -530,9 +530,11 @@
     {% block extra_head %}{% endblock %}
     <link rel="stylesheet" href="{% static 'css/app_shell_theme.css' %}?v=20261114">
     <link rel="stylesheet" href="{% static 'css/eye_comfort.css' %}?v=20261115">
+    {% include "partials/app_splash_styles.html" %}
 </head>
 
 <body class="app-shell{% block body_class %}{% endblock %}">
+{% include "partials/app_splash.html" %}
 
 <!-- ================= TOP NAV ================= -->
 {% if ticker and ticker.enabled %}
@@ -590,9 +592,9 @@
         <div class="profile" onclick="toggleProfile()">
 
             {% if avatar %}
-                <img src="{{ avatar }}" alt="{{ user|display_name }}">
+                <img src="{{ avatar }}" alt="{{ user|display_name }}" width="42" height="42" decoding="async">
             {% else %}
-                <img src="{% static 'images/default-avatar.png' %}" alt="{{ user|display_name }}">
+                <img src="{% static 'images/default-avatar.png' %}" alt="{{ user|display_name }}" width="42" height="42" decoding="async">
             {% endif %}
 
             <div class="profile-details">
@@ -715,5 +717,6 @@ function closeLockModal(){
 </script>
 {# School-admin modules load this last so they all share one palette and one card/button language with the School Admin dashboard. #}
 <link rel="stylesheet" href="{% static 'css/school_theme.css' %}">
+{% include "partials/app_speed.html" %}
 </body>
 </html>

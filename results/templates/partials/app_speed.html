@@ -1,0 +1,111 @@
+{% comment %}
+Perceived-speed helpers shared by every full page load.
+- 3 px top progress bar for same-origin navigation and form submits
+- prefetch of same-origin GET pages on hover / touch (never logout/delete/pay)
+- double-submit guard on POST forms
+{% endcomment %}
+<script>
+(function () {
+  "use strict";
+  var bar = document.getElementById("nav-progress");
+  function barStart() {
+    if (!bar) return;
+    bar.classList.add("is-on");
+    bar.style.width = "8%";
+    requestAnimationFrame(function () { bar.style.width = "72%"; });
+  }
+  function barDone() {
+    if (!bar) return;
+    bar.style.width = "100%";
+    setTimeout(function () {
+      bar.classList.remove("is-on");
+      bar.style.width = "0";
+    }, 200);
+  }
+
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    if (a.target === "_blank" || a.hasAttribute("download")) return;
+    var href = a.getAttribute("href") || "";
+    if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0) return;
+    var url;
+    try { url = new URL(a.href, location.href); } catch (err) { return; }
+    if (url.origin !== location.origin) return;
+    barStart();
+  }, true);
+
+  document.addEventListener("submit", function (e) {
+    barStart();
+  }, true);
+
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted && bar) {
+      bar.classList.remove("is-on");
+      bar.style.width = "0";
+    }
+  });
+
+  // Double-submit guard: only POST forms, so GET filter forms keep working.
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form || (form.method || "").toLowerCase() !== "post") return;
+    if (form.dataset.submitting === "1") { e.preventDefault(); return; }
+    form.dataset.submitting = "1";
+    var btn = form.querySelector('button[type="submit"], input[type="submit"]');
+    if (btn) {
+      var label = btn.textContent;
+      setTimeout(function () {
+        if (btn.tagName === "INPUT") { btn.value = "Working…"; }
+        else { btn.textContent = "Working…"; }
+        btn.disabled = true;
+        btn.dataset.originalLabel = label;
+      }, 0);
+    }
+    setTimeout(function () {
+      form.dataset.submitting = "0";
+      if (btn) {
+        btn.disabled = false;
+        if (btn.dataset.originalLabel) {
+          if (btn.tagName === "INPUT") btn.value = btn.dataset.originalLabel;
+          else btn.textContent = btn.dataset.originalLabel;
+        }
+      }
+    }, 15000);
+  }, false);
+
+  // Prefetch only safe, same-origin GET pages. Save-Data / slow networks skip.
+  var prefetched = {};
+  function canPrefetch() {
+    var c = navigator.connection;
+    if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ""))) return false;
+    return true;
+  }
+  function prefetch(a) {
+    if (!canPrefetch()) return;
+    if (!a || a.dataset.noPrefetch !== undefined) return;
+    if (a.target === "_blank" || a.hasAttribute("download")) return;
+    var url;
+    try { url = new URL(a.href, location.href); } catch (err) { return; }
+    if (url.origin !== location.origin) return;
+    if (url.pathname === location.pathname) return;
+    if (/\/(logout|delete|remove|payment|pay|checkout)(\/|$)/i.test(url.pathname)) return;
+    if (/\.(pdf|zip|xlsx?|csv|docx?|png|jpe?g|gif)$/i.test(url.pathname)) return;
+    if (prefetched[url.href]) return;
+    prefetched[url.href] = 1;
+    var l = document.createElement("link");
+    l.rel = "prefetch";
+    l.href = url.href;
+    l.as = "document";
+    document.head.appendChild(l);
+  }
+  document.addEventListener("pointerover", function (e) {
+    var a = e.target.closest ? e.target.closest("a[href]") : null;
+    if (a) prefetch(a);
+  }, { passive: true });
+  document.addEventListener("touchstart", function (e) {
+    var a = e.target.closest ? e.target.closest("a[href]") : null;
+    if (a) prefetch(a);
+  }, { passive: true });
+})();
+</script>

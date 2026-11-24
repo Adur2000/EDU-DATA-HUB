@@ -179,7 +179,7 @@
                             <td><span class="rank r{{ s.rank }}">{{ s.rank }}</span></td>
                             <td>
                                 <div class="ct-sch-cell">
-                                    {% if s.school.logo %}<img src="{{ s.school.logo.url }}" alt="">{% else %}<img src="{% static 'images/EduData Hub logo design.png' %}" alt="">{% endif %}
+                                    {% if s.school.logo %}<img src="{{ s.school.logo.url }}" alt="{{ s.school.name }} logo" width="30" height="30" loading="lazy" decoding="async">{% else %}<img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub" width="30" height="30" loading="lazy" decoding="async">{% endif %}
                                     <div>
                                         <b>{{ s.school.name }}</b>
                                         <small>{{ s.school.code|default:"—" }}</small>

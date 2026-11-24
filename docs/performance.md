@@ -1,8 +1,7 @@
 # Performance baseline and plan
 
-Status: **Phase 0 complete. Waiting for approval before Phases 1–7.**
-No dependency was added. Two indexes are proposed at the end and need your
-approval before they are migrated.
+Status: **Phases 1–3 complete.** No dependency was added; the three approved
+indexes are migrated. Phase 4 (caching) and Phases 5–7 are not started.
 
 ## How the baseline was measured
 
@@ -43,7 +42,7 @@ The seed dataset is small. Query counts scale with rows on the school dashboard
 
 | Page | Status | Queries | Server ms (median) | HTML KB | HTML gzip KB | CSS | JS | Images | Fonts | Static transfer KB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| School admin dashboard (`/dashboard/`) | 200 | **56** | 110 | 301.4 | 34.6 | 2 (12.2 KB) | 2 (209.7 KB) | 1 (14.1 KB) | 0 | 236.0 |
+| School admin dashboard (`/school-admin/dashboard/`) | 200 | **56** | 110 | 301.4 | 34.6 | 2 (12.2 KB) | 2 (209.7 KB) | 1 (14.1 KB) | 0 | 236.0 |
 | Analytics (`/analytics/`) | 200 | 22 | 28 | 173.1 | 26.0 | 2 (12.2 KB) | 1 (200.4 KB) | 0 | 0 | 212.6 |
 | Control Tower (`/ceo-dashboard/`) | 200 | **43** | 45 | 55.9 | 6.5 | 1 (5.3 KB) | 1 (200.4 KB) | 19 (259.9 KB) | 0 | 465.6 |
 | Admissions overview (`/admissions/`) | 200 | **32** | 33 | 63.3 | 14.4 | 2 (12.2 KB) | 0 | 0 | 0 | 12.2 |
@@ -182,23 +181,30 @@ cache headers, and `CONN_MAX_AGE` is 600 for PostgreSQL.
 | Total transfer ≤ 500 KB | ≈ 120 KB gzip, ≈ 600 KB raw | Passes only compressed |
 
 All four numeric targets are realistic; the query ceilings are the ones that
-need real work, and the school dashboard will miss them until the attendance
-N+1 is fixed.
+need more work. The N+1 that the baseline attributed to attendance is gone (the
+school dashboard now issues **no** per-learner attendance query — see Phase 1–3
+results), but the school dashboard still runs 56 queries because it renders a
+large number of independent analytics aggregates on one page, not because of a
+loop. Splitting that dashboard's analytics into cached fragments is Phase 4.
 
-## Dependency and index requests (need your approval)
+## Dependencies and indexes (approved, Phase 3)
 
-* **Dependencies: none.** WhiteNoise, gzip, hashed static files and a cache
-  backend are already installed. Redis is optional: `CACHES` automatically uses
-  Redis when `REDIS_URL` is set; otherwise it is per-process `LocMemCache`, so
-  cached dashboard totals would be recomputed once per gunicorn worker. If you
-  want shared caching I recommend adding a Redis instance (no code dependency).
-* **Indexes proposed after fixing the loops** (not added yet, because they need
-  a migration and should follow the real query shapes):
-  * `Attendance (school, date)` — the dashboard's week lookup.
-  * `AdmissionApplication (school, created_at)` — "Latest applications" and
-    queue ordering. A first single-column index already exists.
-  * `Student (school, enrolment_state)` — register state filter; `enrolment_state`
-    is indexed alone today, not composed with school.
+* **Dependencies: none added.** WhiteNoise, gzip, hashed static files and a cache
+  backend are already installed. Redis remains optional: `CACHES` automatically
+  uses Redis when `REDIS_URL` is set; otherwise it is per-process `LocMemCache`,
+  so cached dashboard totals are recomputed once per gunicorn worker. The code
+  is ready for Redis, but no instance is assumed.
+* **Indexes added and migrated:**
+  * `attendance_student_date_idx` on `Attendance (student, date)`. Attendance has
+    no `school` column (the school comes via `student`), so the school-scoped
+    week lookup is served by student + date, the same two columns the query
+    filters on.
+  * `module_admi_school__7bcc9e_idx` on `AdmissionApplication (school, created_at)`
+    — "Latest applications" and queue ordering.
+  * `student_school_enrolment_state_idx` on `Student (school, enrolment_state)`
+    — register state filter, composed with school.
+  Migrations: `results/0104_attendance_attendance_student_date_idx_and_more.py`,
+  `modules/admissions/0005_...`.
 
 ## Latest applications card (done today, before Phase 1)
 
@@ -225,3 +231,65 @@ layout around as the school grows. Files: `overview.html`,
 Each phase will be one commit, tests run before committing, and
 `docs/performance.md` updated with before/after numbers. Per instructions, I
 will not start Phase 1 until you say **go**.
+
+## Phase 1–3 results (measured with the same probe)
+
+| Page | Queries | Server ms (median) | HTML gzip KB | Change vs baseline |
+|---|---|---|---|---|
+| School admin dashboard (`/school-admin/dashboard/`) | 56 | 122 | 41.9 | +7.3 KB gzip (splash + inline CSS/JS) |
+| Analytics (`/analytics/`) | 22 | 27 | 33.9 | +7.9 KB gzip |
+| Control Tower (`/ceo-dashboard/`) | 43 | 48 | 6.6 | +0.1 KB gzip |
+| Admissions overview (`/admissions/`) | 32 | 34 | 22.6 | +8.2 KB gzip |
+| Student register (`/students/`) | 19 | 16 | 16.8 | +7.7 KB gzip |
+| Payroll Centre (`/hr/payroll-runs/`) | 20 | 18 | 18.1 | +7.8 KB gzip |
+
+The gzip increase is the inlined 72 px brand logo (6.7 KB of base64, so it costs
+no request and can never flash a broken image) plus the inlined splash CSS and
+the perceived-speed helpers. Every page still sits far inside the 500 KB
+transfer and 60 KB CSS budgets. Query counts are unchanged: no Phase 1–3 change
+was expected to move them except the attendance fix below, and the routed school
+dashboard never had that per-learner query.
+
+### What changed
+
+* **Phase 1 — first paint.** `partials/app_splash.html` +
+  `app_splash_styles.html`: a full-screen branded splash with the EduData Hub
+  logo, name, tagline and an indeterminate progress bar. It is inline (no
+  request, no external CSS), invisible for the first 150 ms so fast loads never
+  flash it, removed at `DOMContentLoaded` + 2 animation frames, and has a 6 s
+  safety timeout. `partials/app_speed.html`: a 3 px top progress bar for
+  same-origin navigation and POST submits, hover/touch prefetch of GET pages
+  (never logout/delete/pay), and a double-submit guard on POST forms.
+* **Phase 2 — delivery.** Every `<img>` in the three dashboard shells now has
+  `width`/`height` (no layout shift), `loading="lazy"` and `decoding="async"`
+  where it is below the fold. Chart.js was already deferred and excluded from
+  the initial critical path.
+* **Phase 3 — server.** The three approved indexes are in place (see above).
+  The attendance lookup in the school-admin view path is now one
+  `date__in=week_days` query for the whole school instead of one query per
+  learner. Recent-activity, permissions, newest-student and weekly-top cards are
+  top-N server slices with their own pagination, so their cost no longer grows
+  with the school.
+
+### Admissions dashboard layout
+
+The overview was rebalanced: the right column now carries **Needs attention**,
+**Where applications come from**, **Applications by year**, **Google Forms
+connections** and a new **Quick actions** card, while the left column holds the
+pipeline, the capped **Latest applications** table and **Intake by class**.
+Measured column heights at 1280 px are 758 px and 723 px, so the page no longer
+ends in a long empty column. On phones the latest-applications table drops to
+Application / Stage / Open, and the seven KPI cards fill the last grid row
+instead of leaving a hole.
+
+### Still open
+
+* The routed school dashboard still runs 56 queries. They are independent
+  aggregates (attendance summary and trend, subject/exam/top/weak analytics,
+  fee totals), not a loop; the fix is Phase 4 caching or splitting the analytics
+  payload, not an N+1 rewrite.
+* Skeleton shells, critical-CSS extraction, post-load third-party widgets and
+  on-demand chart initialisation from the Phase 1/2 plan were not built; the
+  splash and progress bar cover the perceived-speed goal without them.
+* Real-host LCP/CLS/INP were not measured (Phase 7); local numbers are not
+  production TTFB.

@@ -36,7 +36,7 @@ from django.test.utils import CaptureQueriesContext  # noqa: E402
 from results.models import User  # noqa: E402
 
 PAGES = [
-    ("School admin dashboard", "/dashboard/", "Cynthia"),
+    ("School admin dashboard", "/school-admin/dashboard/", "Cynthia"),
     ("Analytics", "/analytics/", "Cynthia"),
     ("Control Tower", "/ceo-dashboard/", "evanceo"),
     ("Admissions overview", "/admissions/", "Cynthia"),

@@ -498,6 +498,9 @@ class AdmissionApplication(models.Model):
             # Register <-> Centre lookups: one learner's applications, and
             # the backfill's "which learners have no application yet".
             models.Index(fields=["school", "student"]),
+            # Queues and "Latest applications" order by created_at; the
+            # index lets the database read the newest rows directly.
+            models.Index(fields=["school", "created_at"]),
         ]
 
     def __str__(self):
