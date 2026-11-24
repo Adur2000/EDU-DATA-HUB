@@ -60,8 +60,10 @@ class BackfillTests(BridgeTestBase):
         self.assertTrue(AdmissionApplication.objects.filter(
             school=self.school, student=self.learner, status="enrolled").exists())
         body = response.content.decode()
-        self.assertIn("Continuing", body)
-        self.assertIn("1", body)
+        self.assertIn("Register Learner", body)
+        self.assertIn("Student register", body)
+        self.assertIn("Showing latest", body)
+        self.assertIn('class="ov-scroll"', body)
 
     def test_manual_sync_button_reports_the_result(self):
         bridge.reconcile_school(self.school)
