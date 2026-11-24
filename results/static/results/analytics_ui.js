@@ -36,13 +36,16 @@
     }
 
     ready(function () {
-        /* --- Skeleton failsafe: never leave a card shimmering ------ */
-        setTimeout(function () {
+        /* --- Skeleton failsafe -----------------------------------
+           Charts clear their own skeleton when initialised. Only drop the
+           placeholders if Chart.js never arrived, so a library failure can
+           never leave a card shimmering forever. */
+        if (typeof window.Chart === "undefined") {
             Array.prototype.forEach.call(
                 document.querySelectorAll(".chart-card.loading"),
                 function (c) { c.classList.remove("loading"); }
             );
-        }, 2500);
+        }
 
         /* --- Teacher workload: sort by load + mini bars ------------ */
         var body = document.getElementById("workloadBody");

@@ -2264,3 +2264,33 @@ body{ padding-bottom:0; }
 @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ transition:none!important; animation:none!important; }
 }
+
+/* ================= CHART SKELETONS (Phase 2) =================
+   Each canvas sits in a .chart-frame that shrink-wraps it, so the overlay
+   covers the canvas exactly at every breakpoint and can never overlap the
+   card title. The page script removes .loading once that chart initialises;
+   the skeleton is display:none until then, so charts are never covered. */
+.chart-frame{ position:relative; min-width:0; }
+.chart-skeleton{ position:absolute; inset:0; display:none; border-radius:10px;
+  pointer-events:none; overflow:hidden; opacity:.55;
+  background:
+    linear-gradient(var(--border), var(--border)) 0 100%/100% 2px no-repeat,
+    repeating-linear-gradient(to right,
+      var(--border) 0 16px, transparent 16px 34px) 0 100%/100% 55% no-repeat; }
+.chart-card.loading .chart-skeleton{ display:block; }
+.chart-skeleton::after{ content:""; position:absolute; inset:0;
+  background:linear-gradient(100deg,
+    transparent 25%, rgba(255,255,255,.6) 45%, transparent 65%);
+  background-size:220% 100%; background-repeat:no-repeat;
+  animation:chartSkeletonSweep 1.4s linear infinite; }
+@keyframes chartSkeletonSweep{
+  from{ background-position:180% 0; }
+  to{ background-position:-80% 0; }
+}
+body.dark-mode .chart-skeleton::after{
+  background-image:linear-gradient(100deg,
+    transparent 25%, rgba(255,255,255,.09) 45%, transparent 65%);
+}
+@media (prefers-reduced-motion:reduce){
+  .chart-skeleton::after{ animation:none; background-image:none; }
+}

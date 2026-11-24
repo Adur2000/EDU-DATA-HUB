@@ -262,8 +262,14 @@ dashboard never had that per-learner query.
   (never logout/delete/pay), and a double-submit guard on POST forms.
 * **Phase 2 — delivery.** Every `<img>` in the three dashboard shells now has
   `width`/`height` (no layout shift), `loading="lazy"` and `decoding="async"`
-  where it is below the fold. Chart.js was already deferred and excluded from
-  the initial critical path.
+  where it is below the fold. Each canvas sits in a `.chart-frame` with a
+  `.chart-skeleton` placeholder that exactly covers the canvas at every
+  breakpoint; an `IntersectionObserver` (240 px root margin) initialises
+  Chart.js only when that chart approaches the viewport, then removes the
+  placeholder. On a 1280×800 first load the three upper charts start
+  immediately (they are already inside the margin) and Attendance Analytics
+  stays a skeleton until it is scrolled to. Chart.js remains deferred; the
+  event listeners and range buttons are unchanged.
 * **Phase 3 — server.** The three approved indexes are in place (see above).
   The attendance lookup in the school-admin view path is now one
   `date__in=week_days` query for the whole school instead of one query per
@@ -288,8 +294,8 @@ instead of leaving a hole.
   aggregates (attendance summary and trend, subject/exam/top/weak analytics,
   fee totals), not a loop; the fix is Phase 4 caching or splitting the analytics
   payload, not an N+1 rewrite.
-* Skeleton shells, critical-CSS extraction, post-load third-party widgets and
-  on-demand chart initialisation from the Phase 1/2 plan were not built; the
-  splash and progress bar cover the perceived-speed goal without them.
+* Critical-CSS extraction and post-load third-party widgets remain from the
+  Phase 1/2 plan; skeleton shells and on-demand chart initialisation are now
+  implemented for the school dashboard.
 * Real-host LCP/CLS/INP were not measured (Phase 7); local numbers are not
   production TTFB.

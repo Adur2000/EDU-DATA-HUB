@@ -205,7 +205,7 @@ function toggleSubmenu(caret) {
 
 
 
-<link rel="stylesheet" href="{% static 'css/school_admin_dashboard.css' %}?v=20261120">
+<link rel="stylesheet" href="{% static 'css/school_admin_dashboard.css' %}?v=20261124b">
     <!-- Main -->
 <div class="main">
 
@@ -825,12 +825,15 @@ function openAcademicReportExport() {
 {% if sidebar_perms.analytics %}
 
         <!-- Charts -->
+        <noscript><style>.chart-card.loading .chart-skeleton{display:none}</style></noscript>
         <div class="charts">
             <div class="chart-card loading">
-                <h4 class="ana-card-title"><span class="ana-ic">📘</span> Subject Performance</h4><canvas id="subjectChart"></canvas>
+                <h4 class="ana-card-title"><span class="ana-ic">📘</span> Subject Performance</h4>
+                <div class="chart-frame"><canvas id="subjectChart"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
             </div>
             <div class="chart-card loading">
-                <h4 class="ana-card-title"><span class="ana-ic">📈</span> Performance Trend</h4><canvas id="trendChart"></canvas>
+                <h4 class="ana-card-title"><span class="ana-ic">📈</span> Performance Trend</h4>
+                <div class="chart-frame"><canvas id="trendChart"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
             </div>
             <div class="chart-card">
                 <h4 class="ana-card-title"><span class="ana-ic">📊</span> Performance Level Distribution</h4>
@@ -872,7 +875,8 @@ function openAcademicReportExport() {
                 <div class="ana-rank-list warn" id="weakStudentsList"></div>
             </div>
             <div class="chart-card loading">
-                <h4 class="ana-card-title"><span class="ana-ic">💰</span> Fees Collection Overview</h4><canvas id="feesChart"></canvas>
+                <h4 class="ana-card-title"><span class="ana-ic">💰</span> Fees Collection Overview</h4>
+                <div class="chart-frame"><canvas id="feesChart"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
             </div>
             <div class="chart-card loading attendance-card">
                 <div class="ana-card-head">
@@ -885,7 +889,7 @@ function openAcademicReportExport() {
                         <button type="button" class="ana-range-btn" data-range="90">90d</button>
                     </div>
                 </div>
-                <canvas id="attendanceChart"></canvas>
+                <div class="chart-frame"><canvas id="attendanceChart"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
             </div>
             <div class="chart-card workload-card">
                 <div class="ana-cardhead">
@@ -1103,6 +1107,31 @@ Chart.defaults.color = C.muted;
 // Instant charts: four animated canvases on first paint was a measurable
 // main-thread cost on low-end phones and hid the data for a second.
 Chart.defaults.animation = false;
+
+// Phase 2: a canvas initialises only when it approaches the viewport. The
+// card keeps its `.loading` skeleton until then, so nothing moves when the
+// chart appears and offscreen charts never cost layout time.
+function initChart(canvasId, factory) {
+    var canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    var card = canvas.closest('.chart-card');
+    if (card) card.setAttribute('aria-busy', 'true');
+    function reveal() {
+        factory();
+        if (card) {
+            card.classList.remove('loading');
+            card.removeAttribute('aria-busy');
+        }
+    }
+    if (!('IntersectionObserver' in window)) { reveal(); return; }
+    var observer = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        observer.disconnect();
+        reveal();
+    }, { rootMargin: '240px 0px' });
+    observer.observe(canvas);
+}
+
 const chartScales = function (rotate) {
     return {
         x: { grid: { display: false }, border: { color: C.border },
@@ -1116,6 +1145,7 @@ const subjectLabels = safeParse('{{ subject_labels_json|default:"[]"|escapejs }}
 const subjectScores = safeParse('{{ subject_scores_json|default:"[]"|escapejs }}', []);
 
 if (subjectLabels.length && subjectScores.length) {
+    initChart('subjectChart', function () {
     new Chart(document.getElementById('subjectChart'), {
         type: 'bar',
         data: {
@@ -1135,6 +1165,7 @@ if (subjectLabels.length && subjectScores.length) {
             scales: chartScales(38)
         }
     });
+    });
 }
 
 // =========================
@@ -1144,6 +1175,7 @@ const examLabels = safeParse('{{ exam_labels_json|default:"[]"|escapejs }}', [])
 const examScores = safeParse('{{ exam_scores_json|default:"[]"|escapejs }}', []);
 
 if (examLabels.length && examScores.length) {
+    initChart('trendChart', function () {
     new Chart(document.getElementById('trendChart'), {
         type: 'line',
         data: {
@@ -1166,6 +1198,7 @@ if (examLabels.length && examScores.length) {
             plugins: { legend: { display: false } },
             scales: chartScales(30)
         }
+    });
     });
 }
 
@@ -1220,6 +1253,7 @@ const feePct = feeValues.map(function (v) {
     return feeTotal ? Math.round(Number(v || 0) * 100 / feeTotal) : 0;
 });
 
+initChart('feesChart', function () {
 new Chart(document.getElementById('feesChart'), {
     type: 'doughnut',
     data: {
@@ -1290,6 +1324,7 @@ new Chart(document.getElementById('feesChart'), {
         }
     }]
 });
+});
 
 // =========================
 // ATTENDANCE — present vs absent trend over the current term / year
@@ -1301,7 +1336,9 @@ const attendanceTrendAbsent = safeParse('{{ attendance_trend_absent_json|default
 const attendanceRanges = safeParse('{{ attendance_ranges_json|default:"{}"|escapejs }}', {});
 const attendanceRangeLabels = { '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' };
 
-const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
+let attendanceChart = null;
+initChart('attendanceChart', function () {
+attendanceChart = new Chart(document.getElementById('attendanceChart'), {
     type: 'line',
     data: {
         labels: attendanceTrendDates,
@@ -1343,6 +1380,7 @@ const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
         scales: chartScales(0)
     }
 });
+});
 
 // Range buttons: 7d / 30d / 90d swap the chart data + card label instantly.
 (function () {
@@ -1355,7 +1393,7 @@ const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
             const win = attendanceRanges[days];
             card.querySelectorAll('.ana-range-btn').forEach(function (b) { b.classList.remove('active'); });
             btn.classList.add('active');
-            if (!win) return;
+            if (!win || !attendanceChart) return;
             attendanceChart.data.labels = win.labels || [];
             attendanceChart.data.datasets[0].data = win.present || [];
             attendanceChart.data.datasets[1].data = win.absent || [];
@@ -1500,7 +1538,7 @@ document.addEventListener('click', function (e) {
 
 <!-- Analytics presentation helpers: avatars, workload bars, medals,
      reltime, empty states. Presentation only. -->
-<script src="{% static 'results/analytics_ui.js' %}" defer></script>
+<script src="{% static 'results/analytics_ui.js' %}?v=20261124b" defer></script>
 
 
 <script>
