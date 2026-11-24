@@ -122,11 +122,14 @@ SOURCE_NATIVE = "native"
 SOURCE_GOOGLE_FORMS = "google_forms"
 SOURCE_IMPORT = "import"
 SOURCE_WALK_IN = "walk_in"
+#: A learner already in the student register — the Centre mirrors the register.
+SOURCE_STUDENT_REGISTER = "student_register"
 SOURCE_CHOICES = [
     (SOURCE_NATIVE, "EduData Hub application"),
     (SOURCE_GOOGLE_FORMS, "Google Forms"),
     (SOURCE_IMPORT, "Imported"),
     (SOURCE_WALK_IN, "Walk-in / phone enquiry"),
+    (SOURCE_STUDENT_REGISTER, "Student register"),
 ]
 
 CONNECTION_STATUSES = [
@@ -492,6 +495,9 @@ class AdmissionApplication(models.Model):
         indexes = [
             models.Index(fields=["school", "status"]),
             models.Index(fields=["school", "source"]),
+            # Register <-> Centre lookups: one learner's applications, and
+            # the backfill's "which learners have no application yet".
+            models.Index(fields=["school", "student"]),
         ]
 
     def __str__(self):

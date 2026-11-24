@@ -1501,7 +1501,8 @@ def student_list(request):
     page_students = list(page_obj.object_list)
     fee_status = _fee_status_rows(page_students)
     fee_balances = _fee_balance_rows(page_students)
-    ranks = _rank_map(request.user.school)
+    # No school-wide rank aggregate here: the table only shows the latest
+    # exam rank per row, and the unused query was a full Result scan.
     exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
 
     # Row-action payloads for the in-page edit/delete/view modals.
@@ -1599,7 +1600,6 @@ def student_list(request):
             "selected_gender": gender,
             "fee_status": fee_status,
             "fee_balances": fee_balances,
-            "ranks": ranks,
             "exam_ranks": exam_ranks,
             "outstanding_total": outstanding_total,
             "classes": classes,
@@ -1776,6 +1776,16 @@ def add_student(request):
                 object_id=str(student.id),
             )
 
+            # The learner is visible in the Admissions Centre immediately as
+            # an enrolled, continuing learner — one register, two views.
+            try:
+                from modules.admissions import bridge as admissions_bridge
+
+                admissions_bridge.ensure_application_for_student(
+                    student, actor=request.user)
+            except Exception:
+                pass
+
             # Boarding allocation, claimed atomically so two admissions can
             # never take the same bed.
             if bed is not None:
@@ -1947,6 +1957,7 @@ def edit_student(request, student_id):
             # entry. Saving it through the form would change the register
             # silently, so the form's value is routed through the service.
             from django.db import transaction
+            from modules.admissions import bridge as admissions_bridge
             from modules.admissions import services as admissions_services
 
             requested_state = (form.cleaned_data.get("enrolment_state")
@@ -1958,6 +1969,10 @@ def edit_student(request, student_id):
                 if requested_state != previous_enrolment_state:
                     admissions_services.set_student_state(
                         updated_student, requested_state, actor=request.user)
+                # Mirror name / class / parent changes onto the learner's
+                # Admissions Centre record (creating it for an older learner).
+                admissions_bridge.sync_application_from_student(
+                    updated_student, actor=request.user)
 
             # 🔵 Capture NEW data AFTER edit
             new_data = {

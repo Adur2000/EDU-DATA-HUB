@@ -60,6 +60,7 @@ from .models import (
     AdmissionOffer,
     AdmissionSettings,
     AdmissionSubmission,
+    SOURCE_STUDENT_REGISTER,
 )
 
 # ---------------------------------------------------------------------------
@@ -935,6 +936,13 @@ def set_status(application, new_status, *, actor=None, note="", force=False,
     application.save(update_fields=list(dict.fromkeys(update)))
     record_event(application, event_type, actor=actor, from_status=old,
                  to_status=new_status, note=note)
+    # Keep the register in step: an application that has a learner follows
+    # the centre's lifecycle (enrolled / withdrawn / transferred / completed).
+    if application.student_id and new_status in {
+            STATUS_ENROLLED, STATUS_WITHDRAWN, STATUS_TRANSFERRED, STATUS_COMPLETED}:
+        from . import bridge
+
+        bridge.sync_student_from_application(application, actor=actor)
     return application
 
 
@@ -1273,6 +1281,14 @@ def set_student_state(student, state, *, actor=None, note="", application=None):
             note=note or f"Student register updated: {state}.",
             meta={"student_id": student.pk, "state": state},
         )
+    # The register is also a view of the learner's admissions record: an
+    # enrolled application's status follows the register's lifecycle.
+    try:
+        from . import bridge
+
+        bridge.sync_application_from_student(student, actor=actor, note=note)
+    except Exception:
+        pass
     return student
 
 
@@ -1483,15 +1499,25 @@ def enrol_application(application, actor=None, *, force=False):
 # Analytics
 # ---------------------------------------------------------------------------
 def dashboard_stats(school):
-    from django.db.models import Count
+    from django.db.models import Count, Q
 
     qs = AdmissionApplication.objects.filter(school=school)
+    # One grouped query for the pipeline and one aggregate for the rest:
+    # these numbers are requested on the Centre and on the register tab, so
+    # six round trips per page became two.
     by_status = {row["status"]: row["n"]
                  for row in qs.values("status").annotate(n=Count("id"))}
+    totals = qs.aggregate(
+        offers_issued=Count("id", filter=Q(offer_record__isnull=False)),
+        offers_accepted=Count("id", filter=Q(offer_record__status="accepted")),
+        google_submissions=Count("id", filter=Q(source=SOURCE_GOOGLE_FORMS)),
+        native_submissions=Count("id", filter=Q(source=SOURCE_NATIVE)),
+        continuing=Count("id", filter=Q(source=SOURCE_STUDENT_REGISTER)),
+    )
     total = sum(by_status.values())
     enrolled = by_status.get(STATUS_ENROLLED, 0)
-    offers_issued = qs.filter(offer_record__isnull=False).count()
-    offers_accepted = qs.filter(offer_record__status="accepted").count()
+    offers_issued = totals["offers_issued"]
+    offers_accepted = totals["offers_accepted"]
     conversion = round((enrolled / total) * 100, 1) if total else 0.0
     return {
         "total": total,
@@ -1509,8 +1535,9 @@ def dashboard_stats(school):
         "waitlisted": by_status.get(STATUS_WAITLISTED, 0),
         "rejected": by_status.get(STATUS_REJECTED, 0),
         "withdrawn": by_status.get(STATUS_WITHDRAWN, 0),
-        "google_submissions": qs.filter(source=SOURCE_GOOGLE_FORMS).count(),
-        "native_submissions": qs.filter(source=SOURCE_NATIVE).count(),
+        "google_submissions": totals["google_submissions"],
+        "native_submissions": totals["native_submissions"],
+        "continuing": totals["continuing"],
         "conversion": conversion,
         "by_status": by_status,
     }

@@ -25,7 +25,7 @@ from results.models import AcademicYear, Invoice, School, SchoolClass, Stream, S
 from results.utils.school import get_school
 from results.views import require_perm
 
-from . import services
+from . import bridge, services
 from .models import (
     APPLICATION_STATUSES,
     SOURCE_CHOICES,
@@ -164,6 +164,21 @@ def _scoped(request):
 @_admissions_gate
 def overview(request):
     school = _scoped(request)
+    if request.method == "POST" and request.POST.get("action") == "sync_register":
+        result = bridge.reconcile_school(school, actor=request.user)
+        if result["created"]:
+            messages.success(
+                request,
+                f"{result['created']} continuing learner(s) added to the "
+                "Admissions Centre from the student register.")
+        else:
+            messages.info(
+                request,
+                "The Admissions Centre and the student register already agree.")
+        return redirect("module_admissions:overview")
+    # Learners who were already on the register before the Centre existed get
+    # their continuing-learner record here. A no-op after the first load.
+    bridge.reconcile_school(school, actor=request.user)
     services.settings_for(school)
     stats = services.dashboard_stats(school)
     applications = AdmissionApplication.objects.filter(school=school)
@@ -297,6 +312,10 @@ def queue(request, stage):
     if stage not in STAGES:
         raise Http404("Unknown admissions section")
     title, subtitle, filters = STAGES[stage]
+    if stage in ("reenrolment", "onboarding"):
+        # Continuing learners must be here even if they were admitted before
+        # the Centre was switched on.
+        bridge.reconcile_school(school, actor=request.user)
     qs = AdmissionApplication.objects.filter(school=school).select_related(
         "target_class", "target_stream", "academic_year", "assigned_officer",
         "student", "offer_record")
@@ -611,6 +630,9 @@ def _handle_application_action(request, application):
         application.save()
         services.record_event(application, "placement", actor=request.user,
                               note="Class placement / registration fee updated.")
+        # A placement made in the Centre is the learner's class in the
+        # register too.
+        bridge.sync_student_from_application(application, actor=request.user)
         messages.success(request, "Placement saved.")
         return
 
@@ -890,6 +912,24 @@ def offer_letter(request, pk):
 # ---------------------------------------------------------------------------
 # Google Forms connections
 # ---------------------------------------------------------------------------
+@_admissions_gate
+def sync_register(request):
+    """Explicit one-click backfill from the student register."""
+    school = _scoped(request)
+    if request.method != "POST":
+        return redirect("module_admissions:overview")
+    result = bridge.reconcile_school(school, actor=request.user)
+    if result["created"]:
+        messages.success(
+            request,
+            f"{result['created']} continuing learner(s) added from the "
+            "student register.")
+    else:
+        messages.info(request, "Every learner on the register is already "
+                               "in the Admissions Centre.")
+    return redirect("module_admissions:overview")
+
+
 @_admissions_gate
 @_admin_required
 def connections(request):

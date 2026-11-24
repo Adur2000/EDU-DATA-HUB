@@ -6,6 +6,7 @@ app_name = "module_admissions"
 
 urlpatterns = [
     path("", views.overview, name="overview"),
+    path("sync-register/", views.sync_register, name="sync_register"),
 
     # Application workspace
     path("applications/new/", views.application_new, name="application_new"),

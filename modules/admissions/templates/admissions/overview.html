@@ -3,6 +3,10 @@
 {% block adm_title %}Admissions overview{% endblock %}
 {% block adm_subtitle %}Every applicant, from first enquiry to enrolled learner.{% endblock %}
 {% block adm_actions %}
+  <form method="post" action="{% url 'module_admissions:sync_register' %}" style="display:inline">
+    {% csrf_token %}
+    <button class="adm-btn ghost" type="submit" title="Add every learner on the student register to the Centre">⟳ Sync register</button>
+  </form>
   <a class="adm-btn ghost" href="{% url 'module_admissions:reports' %}">Reports</a>
   <a class="adm-btn ghost" href="{% url 'module_admissions:connections' %}">Google Forms</a>
   <a class="adm-btn primary" href="{% url 'module_admissions:application_new' %}">+ New application</a>
@@ -44,6 +48,11 @@
     <span class="ov-k-label">Enrolled</span>
     <strong>{{ stats.enrolled }}</strong>
     <span class="ov-k-sub">{{ stats.conversion }}% conversion</span>
+  </a>
+  <a class="ov-kpi green" href="{% url 'module_admissions:reenrolment' %}">
+    <span class="ov-k-label">Continuing</span>
+    <strong>{{ stats.continuing }}</strong>
+    <span class="ov-k-sub">From the student register</span>
   </a>
 </div>
 
