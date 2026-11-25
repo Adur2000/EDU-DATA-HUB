@@ -17,6 +17,7 @@ from .analytics import (
 )
 from .demo_views import demo_login
 from .report_exports import report_export
+from .finance_exports import finance_report_export
 from . import grading_views
 from . import academic_hub_views
 from .help_reachout import save_help_reachout
@@ -500,6 +501,8 @@ path("upload-material/<int:pk>/file/", views.download_material,
     # so old links and the accounting CRUD redirects land on the hub.
     path("accounting/",                          views.accountant_dashboard, name="accounting_dashboard"),
     path("accountant/",                          views.accountant_dashboard, name="accountant_dashboard"),
+    path("accountant/reports/<str:key>/<str:fmt>/", finance_report_export,
+         name="finance_report_export"),
     path("accounting/expense/add/",              views.add_expense,          name="add_expense"),
     path("accounting/expense/<int:pk>/delete/",  views.delete_expense,       name="delete_expense"),
     path("accounting/bank/add/",                 views.add_bank_account,     name="add_bank_account"),

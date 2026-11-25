@@ -4,59 +4,95 @@
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <style>
 body{background:#f0f2f5;}
-.wrap{max-width:1600px;margin:0 auto;padding:20px 16px 50px;}
+.wrap{max-width:1720px;margin:0 auto;padding:14px 14px 36px;}
 
 /* HEADER */
-.ac-hdr{background:linear-gradient(135deg,#0f2a5f,#1e4fa0 55%,#2a6bc8);color:#fff;border-radius:16px;
-  padding:24px 28px;margin-bottom:20px;display:flex;align-items:center;
-  justify-content:space-between;flex-wrap:wrap;gap:14px;position:relative;overflow:hidden;}
+.ac-hdr{background:linear-gradient(135deg,#0f2a5f,#1e4fa0 55%,#2a6bc8);color:#fff;border-radius:12px;
+  padding:14px 20px;margin-bottom:12px;display:flex;align-items:center;
+  justify-content:space-between;flex-wrap:wrap;gap:10px;position:relative;overflow:hidden;}
 .ac-hdr::after{content:"";position:absolute;right:-40px;top:-60px;width:220px;height:220px;
   border-radius:50%;background:rgba(255,255,255,.07);}
 .ac-hdr::before{content:"";position:absolute;right:60px;bottom:-90px;width:180px;height:180px;
   border-radius:50%;background:rgba(255,255,255,.05);}
-.ac-hdr h2{margin:0;font-size:20pt;font-weight:800;letter-spacing:.2px;}
-.ac-hdr .sub{opacity:.85;font-size:9.5pt;margin-top:4px;}
-.ac-hdr .hdr-actions{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:2;}
+.ac-hdr h2{margin:0;font-size:15pt;font-weight:800;letter-spacing:.2px;}
+.ac-hdr .sub{opacity:.85;font-size:8.5pt;margin-top:2px;}
+.ac-hdr .hdr-actions{display:flex;gap:6px;flex-wrap:wrap;position:relative;z-index:2;}
+.ac-hdr .hdr-actions .btn{padding:6px 11px;font-size:8.8pt;}
 
 /* FILTER BAR */
-.filter-bar{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);
-  padding:12px 16px;margin-bottom:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
-.filter-bar label{font-size:9pt;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
-.filter-bar select{padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:10pt;background:#fff;cursor:pointer;}
-.filter-bar .fbtn{padding:8px 14px;border:none;border-radius:8px;background:#1e3c72;color:#fff;
-  font-size:10pt;font-weight:600;cursor:pointer;}
+.filter-bar{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);
+  padding:8px 12px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.filter-bar label{font-size:8.2pt;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+.filter-bar select{padding:5px 9px;border:1px solid #d1d5db;border-radius:7px;font-size:9pt;background:#fff;cursor:pointer;}
+.filter-bar .fbtn{padding:6px 11px;border:none;border-radius:7px;background:#1e3c72;color:#fff;
+  font-size:9pt;font-weight:600;cursor:pointer;}
 .filter-bar .fbtn:hover{background:#2a5298;}
 
-/* KPI STRIP */
-.kpi-strip{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
-.kpi{background:#fff;border-radius:12px;padding:16px 18px;flex:1;min-width:150px;
-  box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:5px solid;transition:transform .15s ease,box-shadow .15s ease;}
-.kpi:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.1);}
+/* KPI STRIP — compact cards, one row on wide screens */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));
+  gap:9px;margin-bottom:12px;align-items:stretch;}
+.kpi{background:#fff;border-radius:9px;padding:8px 10px;min-width:0;
+  box-shadow:0 1px 4px rgba(0,0,0,.07);border-left:3px solid;
+  transition:box-shadow .15s ease;position:relative;}
+.kpi:hover{box-shadow:0 3px 10px rgba(0,0,0,.1);}
 .kpi.c1{border-color:#1e3c72;}.kpi.c2{border-color:#16a34a;}.kpi.c3{border-color:#dc2626;}
 .kpi.c4{border-color:#d97706;}.kpi.c5{border-color:#7c3aed;}.kpi.c6{border-color:#0891b2;}
-.kpi .n{font-size:19pt;font-weight:800;color:#0f2a5f;}
-.kpi .l{font-size:8.5pt;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-top:2px;}
-.kpi .ic{float:right;font-size:16pt;opacity:.8;}
+/* !important: the shared base.html compact-KPI policy sets its own
+   !important sizes; these keep the accountant cards even tighter. */
+.kpi .n{font-size:12pt !important;font-weight:800;color:#0f2a5f;line-height:1.15 !important;
+  padding-right:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi .l{font-size:7.3pt !important;color:#7b8794;text-transform:uppercase;letter-spacing:.04em;margin-top:1px !important;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi .s{font-size:7.2pt !important;color:#94a3b8;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi .ic{position:absolute;right:8px;top:7px;font-size:10.5pt;opacity:.35;}
 .kpi.surplus .n{color:#16a34a;}.kpi.deficit .n{color:#dc2626;}
+.kpi .chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;}
+.kpi .chips span{font-size:7pt;font-weight:700;border-radius:9px;padding:1px 5px;}
+.kpi .chips .ok{background:#d1fae5;color:#065f46;}
+.kpi .chips .mid{background:#fef3c7;color:#92400e;}
+.kpi .chips .bad{background:#fee2e2;color:#991b1b;}
 
-/* TABS */
-.tab-nav{display:flex;gap:4px;border-bottom:2px solid #dee2e6;margin-bottom:18px;
-  flex-wrap:wrap;position:sticky;top:0;z-index:20;background:#f0f2f5;padding-top:8px;}
-.tb{padding:9px 16px;border:none;background:none;cursor:pointer;font-size:9.5pt;
-  color:#555;border-bottom:3px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;white-space:nowrap;}
+/* TABS — single scrollable row so 19 tabs never eat three lines */
+.tab-nav{display:flex;gap:2px;border-bottom:2px solid #dee2e6;margin-bottom:12px;
+  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;position:sticky;z-index:20;
+  background:#f0f2f5;padding-top:4px;scrollbar-width:thin;
+  top:var(--topbar-h,0px);}
+.tab-nav::-webkit-scrollbar{height:5px;}
+.tab-nav::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:9px;}
+.tb{padding:6px 11px;border:none;background:none;cursor:pointer;font-size:8.7pt;
+  color:#555;border-bottom:2px solid transparent;margin-bottom:-2px;border-radius:5px 5px 0 0;white-space:nowrap;}
 .tb:hover{background:#e8edf5;color:#1e3c72;}
 .tb.active{color:#1e3c72;border-bottom-color:#1e3c72;font-weight:700;background:#fff;}
 .tp{display:none;}.tp.active{display:block;}
 
 /* CARDS */
-.card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.07);
-  padding:20px;margin-bottom:20px;}
-.card h4{color:#0f2a5f;margin:0 0 14px;font-size:12pt;}
-.card h3{color:#0f2a5f;margin:0 0 6px;font-size:13pt;}
-.card p.sub{margin:0 0 14px;color:#64748b;font-size:9.5pt;}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.07);
+  padding:13px 15px;margin-bottom:12px;}
+.card h4{color:#0f2a5f;margin:0 0 9px;font-size:10.5pt;}
+.card h3{color:#0f2a5f;margin:0 0 4px;font-size:11.5pt;}
+.card p.sub{margin:0 0 10px;color:#64748b;font-size:8.6pt;}
 
 /* TOOLBAR */
-.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:9px;}
+.toolbar .btn{padding:5px 10px;font-size:8.6pt;}
+.toolbar .btn-xls{margin-left:5px;}
+
+/* REPORT DOWNLOAD BUTTONS */
+.btn-pdf{background:#b91c1c;color:#fff;}.btn-pdf:hover{background:#991b1b;}
+.btn-xls{background:#15803d;color:#fff;}.btn-xls:hover{background:#166534;}
+.rep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:10px;}
+.rep-card{border:1px solid #e2e8f0;border-radius:9px;padding:10px 12px;background:#fbfcfe;
+  display:flex;flex-direction:column;gap:7px;}
+.rep-card .rt{font-size:9.3pt;font-weight:800;color:#0f2a5f;display:flex;align-items:center;gap:6px;}
+.rep-card .rd{font-size:8pt;color:#64748b;line-height:1.35;}
+.rep-card .rb{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;}
+.rep-card .rb .btn{padding:4px 9px;font-size:7.8pt;}
+
+/* DASHBOARD GRIDS: 4 charts, then activity panels, then the two tables */
+.grid-pair{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;align-items:start;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;}
+.grid-2 > .card,.grid-pair > .card,.chart-grid > *{margin-bottom:0;}
+.section-gap{height:12px;}
 
 /* BUTTONS */
 .btn{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:10pt;
@@ -71,9 +107,9 @@ body{background:#f0f2f5;}
 
 /* TABLE */
 .tbl-wrap{overflow-x:auto;}
-table{width:100%;border-collapse:collapse;font-size:10pt;}
-th{background:#0f2a5f;color:#fff;padding:10px 12px;white-space:nowrap;text-align:center;}
-td{padding:9px 12px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle;}
+table{width:100%;border-collapse:collapse;font-size:8.9pt;}
+th{background:#0f2a5f;color:#fff;padding:7px 9px;white-space:nowrap;text-align:center;font-size:8.3pt;}
+td{padding:6px 9px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle;}
 tr:nth-child(even) td{background:#f9fafb;}tr:hover td{background:#eff6ff;}
 td.left{text-align:left;}
 .status-ok{color:#16a34a;font-weight:700;}.status-warn{color:#d97706;font-weight:700;}
@@ -106,9 +142,10 @@ td.left{text-align:left;}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
 
 /* CHARTS */
-.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
-.chart-box{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:18px;}
-.chart-box h5{color:#0f2a5f;margin:0 0 12px;font-size:10.5pt;}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;align-items:start;}
+.chart-box{background:#fff;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.07);padding:12px 14px;}
+.chart-box h5{color:#0f2a5f;margin:0 0 8px;font-size:9.3pt;}
+.chart-box canvas{max-height:190px;}
 
 /* ALERTS */
 .alert{padding:10px 16px;border-radius:8px;margin-bottom:14px;font-weight:600;}
@@ -117,22 +154,22 @@ td.left{text-align:left;}
 .alert-warning{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
 
 /* QUICK ACTIONS */
-.qa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
-.qa{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px;
-  border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;
-  text-decoration:none;color:#0f2a5f;font-size:9.5pt;font-weight:700;transition:all .15s ease;text-align:center;}
-.qa:hover{border-color:#1e3c72;background:#eef4ff;transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.08);}
-.qa .ic{font-size:17pt;}
+.qa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:7px;}
+.qa{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 7px;
+  border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;
+  text-decoration:none;color:#0f2a5f;font-size:8.3pt;font-weight:700;transition:all .15s ease;text-align:center;}
+.qa:hover{border-color:#1e3c72;background:#eef4ff;box-shadow:0 3px 8px rgba(0,0,0,.08);}
+.qa .ic{font-size:13pt;}
 
 /* ACTIVITY FEED */
-.act{display:flex;gap:12px;padding:10px 4px;border-bottom:1px solid #f1f5f9;align-items:center;}
+.act{display:flex;gap:9px;padding:7px 2px;border-bottom:1px solid #f1f5f9;align-items:center;}
 .act:last-child{border-bottom:none;}
-.act .ai{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15pt;flex-shrink:0;}
+.act .ai{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11.5pt;flex-shrink:0;}
 .act .ai.in{background:#e8f7ee;}.act .ai.out{background:#fee2e2;}
 .act .at{flex:1;min-width:0;}
-.act .at .t{font-weight:700;font-size:10pt;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.act .at .m{font-size:8.5pt;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.act .am{font-weight:800;font-size:10.5pt;}
+.act .at .t{font-weight:700;font-size:8.9pt;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act .at .m{font-size:7.7pt;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act .am{font-weight:800;font-size:9pt;}
 .act .am.in{color:#16a34a;}.act .am.out{color:#dc2626;}
 
 /* PAYMENT FORM */
@@ -145,10 +182,27 @@ td.left{text-align:left;}
 .perm-note{background:#eef4ff;border:1px solid #c7d7f5;border-radius:10px;padding:12px 16px;
   font-size:9.5pt;color:#1e3c72;margin-bottom:18px;}
 
+@media(max-width:1100px){
+  .grid-pair,.grid-2{grid-template-columns:1fr;}
+}
 @media(max-width:768px){
   .chart-grid{grid-template-columns:1fr;}
   .form-grid{grid-template-columns:1fr;}
-  .kpi{min-width:130px;}
+  .wrap{padding:10px 8px 28px;}
+  .ac-hdr{padding:12px 14px;}
+  .ac-hdr h2{font-size:13pt;}
+  .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .kpi .n{font-size:11pt;}
+}
+
+/* Reports and downloads are deliberately screen-only: printing or saving
+   the page from the browser can never include the dashboard KPI cards. */
+@media print{
+  .ac-hdr,.filter-bar,.kpi-strip,.tab-nav,.hdr-actions,.toolbar .btn,
+  .qa-grid,.modal-bd,#waWidget{display:none !important;}
+  .wrap{max-width:100%;padding:0;}
+  .card{box-shadow:none;border:1px solid #e5e7eb;break-inside:avoid;}
+  body{background:#fff;}
 }
 </style>
 
@@ -200,45 +254,51 @@ td.left{text-align:left;}
   <span style="font-size:9pt;color:#64748b;">Showing: <strong>{{ term_filter|default:"All Terms" }}</strong> · {{ year_filter }}</span>
 </form>
 
-<!-- ================= KPI STRIP ================= -->
+<!-- ================= KPI STRIP (compact, one row) ================= -->
 <div class="kpi-strip">
   <div class="kpi c2"><span class="ic">💵</span>
     <div class="n">KES {{ collected|floatformat:0 }}</div><div class="l">Collected</div></div>
   <div class="kpi c3"><span class="ic">⚠️</span>
     <div class="n">KES {{ outstanding|floatformat:0 }}</div><div class="l">Outstanding</div></div>
   <div class="kpi c1"><span class="ic">🧾</span>
-    <div class="n">{{ invoices_count }}</div><div class="l">Invoices · KES {{ invoices_value|floatformat:0 }}</div></div>
+    <div class="n">{{ invoices_count }}</div><div class="l">Invoices</div>
+    <div class="s">KES {{ invoices_value|floatformat:0 }}</div></div>
   <div class="kpi c4"><span class="ic">📄</span>
-    <div class="n">{{ receipts_count }}</div><div class="l">Receipts · KES {{ receipts_value|floatformat:0 }}</div></div>
+    <div class="n">{{ receipts_count }}</div><div class="l">Receipts</div>
+    <div class="s">KES {{ receipts_value|floatformat:0 }}</div></div>
   <div class="kpi c5"><span class="ic">💸</span>
     <div class="n">KES {{ total_expenses|floatformat:0 }}</div><div class="l">Expenses</div></div>
   <div class="kpi {% if net_position >= 0 %}c2 surplus{% else %}c3 deficit{% endif %}"><span class="ic">🏦</span>
     <div class="n">KES {{ net_position|floatformat:0 }}</div>
     <div class="l">{% if net_position >= 0 %}Net Position{% else %}Deficit{% endif %}</div></div>
+  <div class="kpi c1"><span class="ic">👨‍🎓</span>
+    <div class="n">{{ total_students }}</div><div class="l">Students</div></div>
+  <div class="kpi c4"><span class="ic">📅</span>
+    <div class="n">KES {{ today_total|floatformat:0 }}</div><div class="l">Collected Today</div></div>
 </div>
 
 <!-- ================= TABS ================= -->
 <div class="tab-nav">
-  <button class="tb active" onclick="showTab('overview',this)">📊 Overview</button>
-  {% if tab_flags.fee_structure %}<button class="tb" onclick="showTab('fee_structure',this)">💰 Fee Structure</button>{% endif %}
-  {% if tab_flags.invoices %}<button class="tb" onclick="showTab('invoices',this)">🧾 Invoices</button>{% endif %}
-  {% if tab_flags.payments %}<button class="tb" onclick="showTab('payments',this)">💳 Payments &amp; Receipts</button>{% endif %}
-  {% if tab_flags.defaulters %}<button class="tb" onclick="showTab('defaulters',this)">📋 Defaulters</button>{% endif %}
-  {% if tab_flags.students %}<button class="tb" onclick="showTab('students',this)">👨‍🎓 Students</button>{% endif %}
-  {% if tab_flags.statements %}<button class="tb" onclick="showTab('statements',this)">📄 Statements</button>{% endif %}
-  {% if tab_flags.trends %}<button class="tb" onclick="showTab('trends',this)">📈 Trends</button>{% endif %}
-  {% if tab_flags.receipt_history %}<button class="tb" onclick="showTab('receipt_history',this)">🧾 Receipt History</button>{% endif %}
-  {% if tab_flags.income %}<button class="tb" onclick="showTab('income',this)">📊 Income Analytics</button>{% endif %}
-  {% if tab_flags.daily %}<button class="tb" onclick="showTab('daily',this)">📅 Daily Collections</button>{% endif %}
-  {% if tab_flags.methods %}<button class="tb" onclick="showTab('methods',this)">💳 Payment Methods</button>{% endif %}
-  {% if tab_flags.store %}<button class="tb" onclick="showTab('store',this)">🏫 Store</button>{% endif %}
-  {% if tab_flags.permissions %}<button class="tb" onclick="showTab('permissions',this)">🔐 Permissions</button>{% endif %}
-  {% if tab_flags.ledger %}<button class="tb" onclick="showTab('ledger',this)">📒 Ledger</button>{% endif %}
-  {% if tab_flags.cashbook %}<button class="tb" onclick="showTab('cashbook',this)">💵 Cashbook &amp; Banks</button>{% endif %}
-  {% if tab_flags.expenses %}<button class="tb" onclick="showTab('expenses',this)">💸 Expenses</button>{% endif %}
-  {% if tab_flags.budgets %}<button class="tb" onclick="showTab('budgets',this)">📋 Budgets</button>{% endif %}
-  {% if tab_flags.payroll %}<button class="tb" onclick="showTab('payroll',this)">🧑‍💼 Payroll</button>{% endif %}
-  {% if tab_flags.reports %}<button class="tb" onclick="showTab('reports',this)">📑 Reports</button>{% endif %}
+  <button class="tb active" data-tab="overview" onclick="showTab('overview',this)">📊 Overview</button>
+  {% if tab_flags.fee_structure %}<button class="tb" data-tab="fee_structure" onclick="showTab('fee_structure',this)">💰 Fee Structure</button>{% endif %}
+  {% if tab_flags.invoices %}<button class="tb" data-tab="invoices" onclick="showTab('invoices',this)">🧾 Invoices</button>{% endif %}
+  {% if tab_flags.payments %}<button class="tb" data-tab="payments" onclick="showTab('payments',this)">💳 Payments &amp; Receipts</button>{% endif %}
+  {% if tab_flags.defaulters %}<button class="tb" data-tab="defaulters" onclick="showTab('defaulters',this)">📋 Defaulters</button>{% endif %}
+  {% if tab_flags.students %}<button class="tb" data-tab="students" onclick="showTab('students',this)">👨‍🎓 Students</button>{% endif %}
+  {% if tab_flags.statements %}<button class="tb" data-tab="statements" onclick="showTab('statements',this)">📄 Statements</button>{% endif %}
+  {% if tab_flags.trends %}<button class="tb" data-tab="trends" onclick="showTab('trends',this)">📈 Trends</button>{% endif %}
+  {% if tab_flags.receipt_history %}<button class="tb" data-tab="receipt_history" onclick="showTab('receipt_history',this)">🧾 Receipt History</button>{% endif %}
+  {% if tab_flags.income %}<button class="tb" data-tab="income" onclick="showTab('income',this)">📊 Income Analytics</button>{% endif %}
+  {% if tab_flags.daily %}<button class="tb" data-tab="daily" onclick="showTab('daily',this)">📅 Daily Collections</button>{% endif %}
+  {% if tab_flags.methods %}<button class="tb" data-tab="methods" onclick="showTab('methods',this)">💳 Payment Methods</button>{% endif %}
+  {% if tab_flags.store %}<button class="tb" data-tab="store" onclick="showTab('store',this)">🏫 Store</button>{% endif %}
+  {% if tab_flags.permissions %}<button class="tb" data-tab="permissions" onclick="showTab('permissions',this)">🔐 Permissions</button>{% endif %}
+  {% if tab_flags.ledger %}<button class="tb" data-tab="ledger" onclick="showTab('ledger',this)">📒 Ledger</button>{% endif %}
+  {% if tab_flags.cashbook %}<button class="tb" data-tab="cashbook" onclick="showTab('cashbook',this)">💵 Cashbook &amp; Banks</button>{% endif %}
+  {% if tab_flags.expenses %}<button class="tb" data-tab="expenses" onclick="showTab('expenses',this)">💸 Expenses</button>{% endif %}
+  {% if tab_flags.budgets %}<button class="tb" data-tab="budgets" onclick="showTab('budgets',this)">📋 Budgets</button>{% endif %}
+  {% if tab_flags.payroll %}<button class="tb" data-tab="payroll" onclick="showTab('payroll',this)">🧑‍💼 Payroll</button>{% endif %}
+  {% if tab_flags.reports %}<button class="tb" data-tab="reports" onclick="showTab('reports',this)">📑 Reports</button>{% endif %}
 </div>
 
 <!-- ─── TAB: OVERVIEW ─────────────────────────────────────── -->
@@ -262,7 +322,7 @@ td.left{text-align:left;}
     </div>
   </div>
 
-  <div class="chart-grid">
+  <div class="grid-pair" style="grid-template-columns:1fr 1.35fr;margin-bottom:12px;">
     <div class="card">
       <h4>⚡ Quick Actions</h4>
       <div class="qa-grid">
@@ -296,16 +356,16 @@ td.left{text-align:left;}
     </div>
   </div>
 
-  <div class="kpi-strip">
-    <div class="kpi c1"><span class="ic">👨‍🎓</span><div class="n">{{ total_students }}</div><div class="l">Total Students</div></div>
-    <div class="kpi c2"><span class="ic">💵</span><div class="n">KES {{ total_paid_amount|floatformat:0 }}</div><div class="l">Total Paid</div></div>
-    <div class="kpi c3"><span class="ic">⚠️</span><div class="n">KES {{ total_balance|floatformat:0 }}</div><div class="l">Total Pending</div></div>
-    <div class="kpi c4"><span class="ic">📅</span><div class="n">KES {{ today_total|floatformat:0 }}</div><div class="l">Today</div></div>
-    <div class="kpi c5"><span class="ic">✅</span><div class="n">{{ cleared_students }} / {{ partial_students }} / {{ pending_students }}</div><div class="l">Cleared / Partial / Pending</div></div>
-  </div>
-
+  <div class="grid-2">
   <div class="card">
-    <h4>📊 Fee Summary Per Class</h4>
+    <div class="toolbar">
+      <h4 style="margin:0;">📊 Fee Summary Per Class</h4>
+      <span style="font-size:8pt;color:#64748b;">
+        <strong style="color:#16a34a;">{{ cleared_students }}</strong> cleared ·
+        <strong style="color:#d97706;">{{ partial_students }}</strong> partial ·
+        <strong style="color:#dc2626;">{{ pending_students }}</strong> pending
+      </span>
+    </div>
     <div class="tbl-wrap">
     <table>
       <thead><tr><th>Class</th><th>Total Due</th><th>Total Paid</th><th>Balance</th><th>Status</th></tr></thead>
@@ -351,7 +411,8 @@ td.left{text-align:left;}
     </table>
     </div>
   </div>
-</div>
+  </div><!-- /.grid-2 -->
+</div><!-- /tab-overview -->
 
 <!-- ─── TAB: FEE STRUCTURE ────────────────────────────────── -->
 {% if tab_flags.fee_structure %}
@@ -359,7 +420,11 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">Fee Structures</strong>
-    <a href="{% url 'fee_structure' %}" class="btn btn-primary">✏️ Edit Fee Structure</a>
+    <div>
+      <a href="{% url 'finance_report_export' 'fee_structure' 'pdf' %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'fee_structure' 'excel' %}" class="btn btn-xls">⬇ Excel</a>
+      <a href="{% url 'fee_structure' %}" class="btn btn-primary">✏️ Edit Fee Structure</a>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -396,7 +461,11 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">Invoices{% if term_filter %} · {{ term_filter }}{% endif %}</strong>
-    <a href="{% url 'generate_invoice' %}" class="btn btn-primary">+ Generate Invoice</a>
+    <div>
+      <a href="{% url 'finance_report_export' 'invoices' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'invoices' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+      <a href="{% url 'generate_invoice' %}" class="btn btn-primary">+ Generate Invoice</a>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -471,8 +540,16 @@ td.left{text-align:left;}
   </div>
 
   <div class="card">
-    <h3>📄 Receipt History</h3>
-    <p class="sub">Every payment is stored as a receipt — view or download it.</p>
+    <div class="toolbar">
+      <div>
+        <h3>📄 Receipt History</h3>
+        <p class="sub" style="margin-bottom:0;">Every payment is stored as a receipt — view or download it.</p>
+      </div>
+      <div>
+        <a href="{% url 'finance_report_export' 'receipts' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+        <a href="{% url 'finance_report_export' 'receipts' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+      </div>
+    </div>
     <div class="tbl-wrap">
     <table>
       <thead><tr>
@@ -509,9 +586,15 @@ td.left{text-align:left;}
 <!-- ─── TAB: DEFAULTERS ───────────────────────────────────── -->
 {% if tab_flags.defaulters %}
 <div id="tab-defaulters" class="tp">
-<div class="chart-grid">
+<div class="grid-pair" style="grid-template-columns:1.25fr 1fr;">
   <div class="card">
-    <h4>📋 Defaulters{% if term_filter %} · {{ term_filter }}{% endif %}</h4>
+    <div class="toolbar">
+      <h4 style="margin:0;">📋 Defaulters{% if term_filter %} · {{ term_filter }}{% endif %}</h4>
+      <div>
+        <a href="{% url 'finance_report_export' 'defaulters' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+        <a href="{% url 'finance_report_export' 'defaulters' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+      </div>
+    </div>
     <div class="tbl-wrap">
     <table>
       <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead>
@@ -533,7 +616,13 @@ td.left{text-align:left;}
     </div>
   </div>
   <div class="card">
-    <h4>📊 Class Summary</h4>
+    <div class="toolbar">
+      <h4 style="margin:0;">📊 Class Summary</h4>
+      <div>
+        <a href="{% url 'finance_report_export' 'class_summary' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+        <a href="{% url 'finance_report_export' 'class_summary' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+      </div>
+    </div>
     <div class="tbl-wrap">
     <table>
       <thead><tr><th>Class</th><th>Due</th><th>Paid</th><th>Pending</th></tr></thead>
@@ -562,7 +651,11 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">👨‍🎓 Student Finance Records{% if term_filter %} · {{ term_filter }}{% endif %}</strong>
-    <a href="{% url 'export_defaulters_pdf' %}" class="btn btn-primary">⬇ Fee Defaulters PDF</a>
+    <div>
+      <a href="{% url 'finance_report_export' 'students' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'students' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+      <a href="{% url 'export_defaulters_pdf' %}" class="btn btn-primary">⚠️ Defaulters PDF</a>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -604,6 +697,10 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">📄 Student Statements</strong>
+    <div>
+      <a href="{% url 'finance_report_export' 'students' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ Statements PDF</a>
+      <a href="{% url 'finance_report_export' 'students' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -643,7 +740,13 @@ td.left{text-align:left;}
 {% if tab_flags.trends %}
 <div id="tab-trends" class="tp">
 <div class="card">
-  <h4>📈 Monthly Fee Collection Trend{% if year_filter %} ({{ year_filter }}){% endif %}</h4>
+  <div class="toolbar">
+    <h4 style="margin:0;">📈 Monthly Fee Collection Trend{% if year_filter %} ({{ year_filter }}){% endif %}</h4>
+    <div>
+      <a href="{% url 'finance_report_export' 'income' 'pdf' %}?year={{ year_filter }}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'income' 'excel' %}?year={{ year_filter }}" class="btn btn-xls">⬇ Excel</a>
+    </div>
+  </div>
   <div style="height:300px;"><canvas id="feeTrendChart"></canvas></div>
 </div>
 </div>
@@ -655,7 +758,10 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">🧾 Receipt History</strong>
-    <a href="?tab=receipt_history&download=1{% if student_filter %}&student={{ student_filter }}{% endif %}{% if class_filter %}&class={{ class_filter }}{% endif %}{% if term_filter %}&term={{ term_filter }}{% endif %}" class="btn btn-primary">⬇ Download PDF</a>
+    <div>
+      <a href="?tab=receipt_history&download=1{% if student_filter %}&student={{ student_filter }}{% endif %}{% if class_filter %}&class={{ class_filter }}{% endif %}{% if term_filter %}&term={{ term_filter }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'receipts' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+    </div>
   </div>
   <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
     <input type="hidden" name="tab" value="receipt_history">
@@ -718,7 +824,13 @@ td.left{text-align:left;}
 <div id="tab-income" class="tp">
 <div class="chart-grid">
   <div class="card">
-    <h4>📊 Income Analytics</h4>
+    <div class="toolbar">
+      <h4 style="margin:0;">📊 Income Analytics</h4>
+      <div>
+        <a href="{% url 'finance_report_export' 'income' 'pdf' %}?year={{ year_filter }}" class="btn btn-pdf">⬇ PDF</a>
+        <a href="{% url 'finance_report_export' 'income' 'excel' %}?year={{ year_filter }}" class="btn btn-xls">⬇ Excel</a>
+      </div>
+    </div>
     <div class="kpi-strip" style="margin-bottom:0;">
       <div class="kpi c2"><span class="ic">💰</span><div class="n">KES {{ total_income|floatformat:0 }}</div><div class="l">Total Income</div></div>
       <div class="kpi c1"><span class="ic">🔮</span><div class="n">KES {{ forecast|floatformat:0 }}</div><div class="l">Forecast</div></div>
@@ -752,7 +864,13 @@ td.left{text-align:left;}
   <div style="height:240px;"><canvas id="dailyChart"></canvas></div>
 </div>
 <div class="card">
-  <h4>🧾 Today's Transactions</h4>
+  <div class="toolbar">
+    <h4 style="margin:0;">🧾 Today's Transactions</h4>
+    <div>
+      <a href="{% url 'finance_report_export' 'receipts' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'receipts' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+    </div>
+  </div>
   <div class="tbl-wrap">
   <table>
     <thead><tr><th>Student</th><th>Amount</th><th>Method</th><th>Category</th><th>Time</th></tr></thead>
@@ -789,7 +907,13 @@ td.left{text-align:left;}
   <div style="height:240px;"><canvas id="methodChart"></canvas></div>
 </div>
 <div class="card">
-  <h4>📊 Method Breakdown</h4>
+      <div class="toolbar">
+      <h4 style="margin:0;">📊 Method Breakdown</h4>
+      <div>
+        <a href="{% url 'finance_report_export' 'methods' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+        <a href="{% url 'finance_report_export' 'methods' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+      </div>
+    </div>
   <div class="tbl-wrap">
   <table>
     <thead><tr><th>Method</th><th>Total Amount</th><th>Transactions</th></tr></thead>
@@ -872,7 +996,11 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">Audit Ledger{% if term_filter %} · {{ term_filter }}{% endif %}</strong>
-    <a href="{% url 'ledger_view' %}" class="btn btn-primary">Open Full Ledger</a>
+    <div>
+      <a href="{% url 'finance_report_export' 'ledger' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'ledger' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}" class="btn btn-xls">⬇ Excel</a>
+      <a href="{% url 'ledger_view' %}" class="btn btn-primary">Open Full Ledger</a>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -903,11 +1031,15 @@ td.left{text-align:left;}
 <!-- ─── TAB: CASHBOOK & BANKS ─────────────────────────────── -->
 {% if tab_flags.cashbook %}
 <div id="tab-cashbook" class="tp">
-<div class="chart-grid">
+<div class="grid-pair" style="grid-template-columns:1.35fr 1fr;">
   <div class="card">
     <div class="toolbar">
       <strong style="color:#0f2a5f;">Cashbook</strong>
-      <button class="btn btn-success" onclick="openModal('addCashbookModal')">+ Add Entry</button>
+      <div>
+        <a href="{% url 'finance_report_export' 'cashbook' 'pdf' %}" class="btn btn-pdf">⬇ PDF</a>
+        <a href="{% url 'finance_report_export' 'cashbook' 'excel' %}" class="btn btn-xls">⬇ Excel</a>
+        <button class="btn btn-success" onclick="openModal('addCashbookModal')">+ Add Entry</button>
+      </div>
     </div>
     <div style="display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
       <div style="background:#d1fae5;border-radius:8px;padding:9px 14px;font-weight:700;color:#065f46;">Income: KES {{ cashbook_income|floatformat:0 }}</div>
@@ -938,7 +1070,11 @@ td.left{text-align:left;}
   <div class="card">
     <div class="toolbar">
       <strong style="color:#0f2a5f;">Bank Accounts</strong>
-      <button class="btn btn-success" onclick="openModal('addBankModal')">+ Add Bank</button>
+      <div>
+        <a href="{% url 'finance_report_export' 'banks' 'pdf' %}" class="btn btn-pdf">⬇ PDF</a>
+        <a href="{% url 'finance_report_export' 'banks' 'excel' %}" class="btn btn-xls">⬇ Excel</a>
+        <button class="btn btn-success" onclick="openModal('addBankModal')">+ Add Bank</button>
+      </div>
     </div>
     <div class="tbl-wrap">
     <table>
@@ -968,7 +1104,11 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">Expense Records · Total KES {{ total_expenses|floatformat:0 }}</strong>
-    <button class="btn btn-success" onclick="openModal('addExpenseModal')">+ Add Expense</button>
+    <div>
+      <a href="{% url 'finance_report_export' 'expenses' 'pdf' %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'expenses' 'excel' %}" class="btn btn-xls">⬇ Excel</a>
+      <button class="btn btn-success" onclick="openModal('addExpenseModal')">+ Add Expense</button>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -1002,7 +1142,11 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">Budgets</strong>
-    <button class="btn btn-success" onclick="openModal('addBudgetModal')">+ Add Budget</button>
+    <div>
+      <a href="{% url 'finance_report_export' 'budgets' 'pdf' %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'budgets' 'excel' %}" class="btn btn-xls">⬇ Excel</a>
+      <button class="btn btn-success" onclick="openModal('addBudgetModal')">+ Add Budget</button>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -1048,7 +1192,11 @@ td.left{text-align:left;}
 <div class="card">
   <div class="toolbar">
     <strong style="color:#0f2a5f;">Payroll Records</strong>
-    <a href="{% url 'hr_dashboard' %}" class="btn btn-primary">+ Generate Payslip</a>
+    <div>
+      <a href="{% url 'finance_report_export' 'payroll' 'pdf' %}" class="btn btn-pdf">⬇ PDF</a>
+      <a href="{% url 'finance_report_export' 'payroll' 'excel' %}" class="btn btn-xls">⬇ Excel</a>
+      <a href="{% url 'hr_dashboard' %}" class="btn btn-primary">+ Generate Payslip</a>
+    </div>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -1081,16 +1229,174 @@ td.left{text-align:left;}
 {% if tab_flags.reports %}
 <div id="tab-reports" class="tp">
 <div class="card">
-  <h4>📑 Finance Reports</h4>
-  <div class="qa-grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));">
-    <a class="qa" href="{% url 'export_finance_pdf' %}"><span class="ic">📤</span>Finance Report (PDF)</a>
-    <a class="qa" href="{% url 'export_finance_excel' %}"><span class="ic">📊</span>Finance Report (Excel)</a>
-    <a class="qa" href="{% url 'fee_report' %}"><span class="ic">💰</span>Fee Report</a>
-    {% if tab_flags.receipt_history %}<a class="qa" href="#receipt_history" onclick="jumpTab('receipt_history')"><span class="ic">📄</span>Receipt History</a>{% endif %}
-    {% if tab_flags.defaulters %}<a class="qa" href="#defaulters" onclick="jumpTab('defaulters')"><span class="ic">📋</span>Defaulters</a>{% endif %}
-    {% if tab_flags.income %}<a class="qa" href="#income" onclick="jumpTab('income')"><span class="ic">📈</span>Income Analytics</a>{% endif %}
-    {% if tab_flags.daily %}<a class="qa" href="#daily" onclick="jumpTab('daily')"><span class="ic">📅</span>Daily Collections</a>{% endif %}
-    {% if tab_flags.methods %}<a class="qa" href="#methods" onclick="jumpTab('methods')"><span class="ic">💳</span>Payment Methods</a>{% endif %}
+  <div class="toolbar">
+    <div>
+      <h4 style="margin:0;">📑 Finance Reports</h4>
+      <p class="sub" style="margin:2px 0 0;">Client-branded PDF and Excel downloads — each file contains only the report table, never the dashboard.</p>
+    </div>
+    <span class="badge b-approved">{{ school.name }}</span>
+  </div>
+  <div class="rep-grid">
+
+    {% if tab_flags.payments %}
+    <div class="rep-card">
+      <div class="rt">💵 Fee Collections</div>
+      <div class="rd">Every receipt received{% if term_filter %} in {{ term_filter }}{% endif %}: student, class, category, method and amount, with totals.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'collections' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'collections' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.invoices %}
+    <div class="rep-card">
+      <div class="rt">🧾 Invoices Register</div>
+      <div class="rd">Invoice number, billed, paid, balance and status for every invoice{% if term_filter %} in {{ term_filter }}{% endif %}.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'invoices' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'invoices' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.defaulters %}
+    <div class="rep-card">
+      <div class="rt">⚠️ Fee Defaulters</div>
+      <div class="rd">Students still owing, with billed, paid and outstanding balances and the total owed.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'defaulters' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'defaulters' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    <div class="rep-card">
+      <div class="rt">🏫 Class Fee Summary</div>
+      <div class="rd">Billed, collected and outstanding per class — the same figures as the class summary table.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'class_summary' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'class_summary' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.receipt_history %}
+    <div class="rep-card">
+      <div class="rt">🧾 Receipt Register</div>
+      <div class="rd">A clean receipt ledger for auditing and hand-over, filterable by term.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'receipts' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'receipts' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.students %}
+    <div class="rep-card">
+      <div class="rt">👨‍🎓 Student Balances</div>
+      <div class="rd">Every student's billed, paid and balance position with a Cleared / Partial / Pending status.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'students' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'students' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.fee_structure %}
+    <div class="rep-card">
+      <div class="rt">💰 Fee Structure</div>
+      <div class="rd">The approved fee schedule per class and term — day, boarding, weekly and other charges.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'fee_structure' 'pdf' %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'fee_structure' 'excel' %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.expenses %}
+    <div class="rep-card">
+      <div class="rt">💸 Expenditure</div>
+      <div class="rd">All recorded expenses by date, category, vendor and payment method, with the total spent.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'expenses' 'pdf' %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'expenses' 'excel' %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.cashbook %}
+    <div class="rep-card">
+      <div class="rt">📒 Cashbook</div>
+      <div class="rd">Income and expense entries with the period's cash position.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'cashbook' 'pdf' %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'cashbook' 'excel' %}">Excel</a>
+      </div>
+    </div>
+    <div class="rep-card">
+      <div class="rt">🏦 Bank Accounts</div>
+      <div class="rd">Every bank account with its number, branch and current balance.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'banks' 'pdf' %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'banks' 'excel' %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.budgets %}
+    <div class="rep-card">
+      <div class="rt">📋 Budgets</div>
+      <div class="rd">Approved and draft budgets with income, expenditure and net position.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'budgets' 'pdf' %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'budgets' 'excel' %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.payroll %}
+    <div class="rep-card">
+      <div class="rt">🧑‍💼 Payroll</div>
+      <div class="rd">Payslip register: gross, deductions, net pay and paid/pending status per staff member.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'payroll' 'pdf' %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'payroll' 'excel' %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.methods %}
+    <div class="rep-card">
+      <div class="rt">💳 Payment Methods</div>
+      <div class="rd">Collections split by Cash, M-Pesa, Bank and Cheque with transaction counts.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'methods' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'methods' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.ledger %}
+    <div class="rep-card">
+      <div class="rt">📒 Finance Ledger</div>
+      <div class="rd">Chronological journal of invoices raised and payments received, for audit and reconciliation.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'ledger' 'pdf' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'ledger' 'excel' %}{% if term_filter %}?term={{ term_filter|urlencode }}{% endif %}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if tab_flags.income %}
+    <div class="rep-card">
+      <div class="rt">📈 Income vs Expenditure</div>
+      <div class="rd">Month-by-month income, expenses and net position for {{ year_filter }}.</div>
+      <div class="rb">
+        <a class="btn btn-pdf" href="{% url 'finance_report_export' 'income' 'pdf' %}?year={{ year_filter }}">PDF</a>
+        <a class="btn btn-xls" href="{% url 'finance_report_export' 'income' 'excel' %}?year={{ year_filter }}">Excel</a>
+      </div>
+    </div>
+    {% endif %}
+
   </div>
 </div>
 </div>
@@ -1242,10 +1548,19 @@ td.left{text-align:left;}
 function showTab(name, btn){
   document.querySelectorAll('.tp').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tb').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + name).classList.add('active');
-  if (btn) btn.classList.add('active');
-  // sync URL hash
-  history.replaceState(null, '', '?tab=' + name);
+  var panel = document.getElementById('tab-' + name);
+  if (!panel) return;
+  panel.classList.add('active');
+  if (!btn) btn = document.querySelector('.tb[data-tab="' + name + '"]');
+  if (btn) {
+    btn.classList.add('active');
+    // Keep the chosen tab visible in the single-line tab strip.
+    if (btn.scrollIntoView) btn.scrollIntoView({block:'nearest', inline:'center'});
+  }
+  // Sync the URL, preserving the term/year filters.
+  var params = new URLSearchParams(window.location.search);
+  params.set('tab', name);
+  history.replaceState(null, '', '?' + params.toString());
 }
 function jumpTab(name){
   showTab(name, document.querySelector('.tb[data-tab="' + name + '"]'));

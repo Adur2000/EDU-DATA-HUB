@@ -178,6 +178,17 @@ tr:hover{ background:#f9fbff; }
 }
 
 /* ================= MOBILE ================= */
+/* Print only the statement: never the portal chrome (ticker, user bar,
+   sidebar, WhatsApp widget) that used to come along with Ctrl+P. */
+@media print{
+  .site-ticker,.sys-update-bar,.user-bar,.sidebar,.sidebar-backdrop,
+  .nav-progress,#nav-progress,#app-splash,#waWidget,#ctx-help-panel,
+  .print-btn,.no-print{display:none !important;}
+  body{background:#fff !important;}
+  .page-wrapper{padding:0 !important;max-width:100% !important;}
+  .statement-card,.statement-header{box-shadow:none !important;}
+}
+
 @media(max-width:768px){
     .page-wrapper{ padding:12px; }
     .statement-header h2{ font-size:22px; }

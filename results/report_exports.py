@@ -9,6 +9,11 @@ so every report in the dropdown can be downloaded in either format.
 
 import datetime
 import os
+import re
+
+# Money rendered as "1,234.00" is converted back to a real number in Excel so
+# totals, sorting and charts work, while the PDF keeps the readable format.
+_MONEY_TEXT = re.compile(r"^-?\d{1,3}(,\d{3})*(\.\d{2})$")
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -606,6 +611,11 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle="",
 
     for row_idx, row in enumerate(rows, start_row + 1):
         for col, value in enumerate(row, 1):
+            if isinstance(value, str) and _MONEY_TEXT.match(value.strip()):
+                cell = ws.cell(row=row_idx, column=col,
+                               value=float(value.replace(",", "")))
+                cell.number_format = "#,##0.00"
+                continue
             ws.cell(row=row_idx, column=col, value=value)
 
     if rows:

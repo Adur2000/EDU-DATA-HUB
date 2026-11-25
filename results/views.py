@@ -12410,167 +12410,19 @@ def _client_pdf_header(school, title, subtitle=""):
 
 @login_required
 def export_finance_pdf(request):
+    """Legacy finance-report URL: delegates to the client-branded, report-only
+    collections export used by the accountant dashboard."""
+    from .finance_exports import build_report_response
+    return build_report_response(request, "collections", "pdf")
 
-    if not has_access(request.user, "finance", "export"):
-        return HttpResponse("Unauthorized", status=403)
 
-    school = request.user.school
-
-    payments = Fee.objects.filter(
-        student__school=school
-    ).select_related("student", "student__student_class")
-
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename="finance_report.pdf"'
-
-    # 🔥 LANDSCAPE to allow long rows
-    doc = SimpleDocTemplate(
-        response,
-        pagesize=landscape(letter)
-    )
-
-    elements = []
-    styles = getSampleStyleSheet()
-
-    # ================= BRANDED TITLE =================
-    elements.extend(_client_pdf_header(
-        school, "Finance Report", "Fee payments recorded"))
-
-    # ================= TABLE HEADER =================
-    data = [[
-        "Date",
-        "Student",
-        "Class",
-        "Amount",
-        "Method"
-    ]]
-
-    total = 0
-
-    # ================= ROWS =================
-    for p in payments:
-
-        data.append([
-            str(p.date_paid)[:16],   # 🔥 trimmed datetime for clean layout
-            p.student.name,
-            p.student.student_class.name if p.student.student_class else "-",
-            f"KES {p.amount}",
-            p.payment_method
-        ])
-
-        total += float(p.amount)
-
-    # ================= TOTAL ROW =================
-    data.append([
-        "", "", "", "TOTAL", f"KES {total}"
-    ])
-
-    # ================= TABLE =================
-    table = Table(
-        data,
-        colWidths=[120, 150, 120, 120, 120]  # 🔥 wider rows for readability
-    )
-
-    table.setStyle(TableStyle([
-
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3c72")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-
-        ("BACKGROUND", (0, 1), (-1, -2), colors.whitesmoke),
-
-        ("BACKGROUND", (0, -1), (-1, -1), colors.lightgrey),
-        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-
-        ("FONTSIZE", (0, 0), (-1, -1), 9),
-
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 10),
-    ]))
-
-    elements.append(table)
-
-    doc.build(elements)
-
-    return response
-
-# =========================================
-# EXPORT EXCEL
-# =========================================
 @login_required
 def export_finance_excel(request):
-    if not has_access(request.user, "finance", "export"):
-        return HttpResponse("Unauthorized", status=403)
+    """Legacy finance-report URL: delegates to the branded collections
+    workbook (logo + school name on the sheet, no dashboard chrome)."""
+    from .finance_exports import build_report_response
+    return build_report_response(request, "collections", "excel")
 
-    school = request.user.school
-
-    payments = Fee.objects.filter(
-        student__school=school
-    ).select_related("student", "student__student_class")
-
-    wb = Workbook()
-    ws = wb.active
-
-    ws.title = "Finance Report"
-
-    # ================= HEADERS =================
-    headers = [
-        "Date",
-        "Student",
-        "Class",
-        "Amount",
-        "Payment Method"
-    ]
-
-    ws.append(headers)
-
-    # BOLD HEADERS
-    for cell in ws[1]:
-        cell.font = Font(bold=True)
-
-    total = 0
-
-    # ================= DATA =================
-    for p in payments:
-
-        ws.append([
-            str(p.date_paid),
-            p.student.name,
-            p.student.student_class.name if p.student.student_class else "-",
-            float(p.amount),
-            p.payment_method
-        ])
-
-        total += float(p.amount)
-
-    # ================= TOTAL =================
-    ws.append([])
-    ws.append([
-        "",
-        "",
-        "TOTAL",
-        total,
-        ""
-    ])
-
-    # AUTO WIDTH
-    for column_cells in ws.columns:
-        length = max(len(str(cell.value)) if cell.value else 0 for cell in column_cells)
-        ws.column_dimensions[column_cells[0].column_letter].width = length + 5
-
-    response = HttpResponse(
-        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    )
-
-    response['Content-Disposition'] = 'attachment; filename="finance_report.xlsx"'
-
-    wb.save(response)
-
-    return response
 
 
 from django.shortcuts import render, get_object_or_404
@@ -18562,16 +18414,12 @@ def accountant_dashboard(request):
         receipts_qs = receipts_qs.filter(student__student_class__name=class_filter)
     receipts = receipts_qs[:40]
 
+    # Receipt history download: a standalone, client-branded report (logo,
+    # school name, only the receipt table) with the same student/class/term
+    # filters as the tab. Never a render of the dashboard itself.
     if request.GET.get("download") and tab_flags["payments"]:
-        html_string = render_to_string("results/receipt_history_pdf.html", {
-            "school": school,
-            "receipts": receipts_qs,
-        })
-        result = io.BytesIO()
-        pisa.CreatePDF(html_string, dest=result)
-        response = HttpResponse(result.getvalue(), content_type="application/pdf")
-        response["Content-Disposition"] = 'attachment; filename="receipt_history.pdf"'
-        return response
+        from .finance_exports import build_report_response
+        return build_report_response(request, "receipts", "pdf")
 
     # ---------------- DEFAULTERS (per student, bulk) ----------------
     # Position comes from the invoice the student was billed (its own paid
@@ -18688,7 +18536,19 @@ def accountant_dashboard(request):
             "amount": float(e.amount or 0), "date": e.date,
             "type": "out",
         })
-    activity.sort(key=lambda x: x["date"] or timezone.now(), reverse=True)
+    # Payments carry a datetime, expenses carry a date; normalise both to a
+    # timestamp before sorting (a raw sort raised TypeError and blanked the
+    # whole dashboard as soon as both kinds of activity existed).
+    def _activity_stamp(item):
+        value = item.get("date")
+        if value is None:
+            return timezone.now().timestamp()
+        if hasattr(value, "timestamp"):
+            return value.timestamp()
+        return timezone.datetime.combine(
+            value, timezone.datetime.min.time()).timestamp()
+
+    activity.sort(key=_activity_stamp, reverse=True)
     activity = activity[:10]
 
     # ---------------- TAB DATA (only when granted) ----------------
