@@ -607,6 +607,24 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
     if rows:
         ws.auto_filter.ref = f"A{start_row}:{last_col}{start_row + len(rows)}"
     ws.freeze_panes = f"A{start_row + 1}"
+
+    # Charts travel with the workbook: only when the report has at least two
+    # numeric rows, so no sheet gets a meaningless empty graphic.
+    if rows and len(headers) >= 2:
+        try:
+            import io
+            from .analytics import _chart_png
+            png = _chart_png({
+                "title": subtitle or title,
+                "headers": headers,
+                "rows": [list(r) for r in rows[:40]],
+            })
+            if png:
+                chart = XLImage(io.BytesIO(png))
+                chart.width, chart.height = 760, 276
+                ws.add_image(chart, f"A{start_row + len(rows) + 3}")
+        except Exception:  # pragma: no cover - chart is best effort
+            pass
     for col_idx in range(1, len(headers) + 1):
         ws.column_dimensions[chr(64 + col_idx)].width = 24
 
@@ -689,8 +707,25 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
     widths = _column_widths(headers, rows)
     cols = [{"label": str(h), "width": w} for h, w in zip(headers, widths)]
 
+    # A chart of the report's numeric columns, embedded above the table.
+    chart_png = ""
+    try:
+        import base64
+        from .analytics import _chart_png
+        png = _chart_png({
+            "title": heading or title,
+            "headers": headers,
+            "rows": [list(r) for r in rows[:40]],
+        })
+        if png:
+            chart_png = ("data:image/png;base64,"
+                         + base64.b64encode(png).decode("ascii"))
+    except Exception:  # pragma: no cover - chart is best effort
+        chart_png = ""
+
     html = render_to_string("results/report_pdf.html", {
         "title": title,
+        "chart_png": chart_png,
         "report_heading": heading or "Report",
         "headers": headers,
         "cols": cols,

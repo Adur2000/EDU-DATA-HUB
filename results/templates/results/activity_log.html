@@ -47,8 +47,10 @@
   @media(max-width:900px){.ct-table.live-table{min-width:900px;}}
   @media(max-width:640px){.ct-tbl-wrap{overflow-x:auto;}}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -277,5 +279,6 @@
     {% endif %}
 
 </main>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

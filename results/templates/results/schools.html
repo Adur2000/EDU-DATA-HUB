@@ -45,8 +45,10 @@
   .empty{text-align:center;color:#8ea0bd;padding:60px 20px;background:#101a30;border:1px dashed #2b3a5c;border-radius:14px;}
   @media(max-width:640px){.sch-filters .ct-input{width:100%;}.sch-grid{grid-template-columns:1fr;}}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -166,5 +168,6 @@
     </div>
 </main>
 
+{% include "partials/app_speed.html" %}
 </body>
 </html>

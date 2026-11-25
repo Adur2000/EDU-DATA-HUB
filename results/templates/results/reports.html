@@ -34,8 +34,10 @@
   .ct-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   @media(max-width:640px){.ct-tbl-wrap{overflow-x:auto;}}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -263,5 +265,6 @@ new Chart(document.getElementById('passChart'), {
     }
 });
 </script>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

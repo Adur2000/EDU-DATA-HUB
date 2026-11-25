@@ -33,8 +33,10 @@
   .plan-tag{position:absolute;top:12px;right:12px;font-size:9.5px;padding:2px 8px;border-radius:20px;background:#7c3aed;color:#ddd6fe;font-weight:700;}
   @media(max-width:760px){.as-grid{grid-template-columns:1fr;}}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -159,5 +161,6 @@ document.querySelectorAll('.plan-opt input').forEach(function (r) {
     });
 })();
 </script>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

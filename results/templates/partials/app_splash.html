@@ -15,12 +15,28 @@
 (function(){
   var el=document.getElementById('app-splash');
   if(!el) return;
-  var removed=false;
+  var hidden=false, safety=null;
   function hide(){
-    if(removed) return; removed=true;
+    if(hidden) return; hidden=true;
     el.classList.add('is-done');
-    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },260);
+    el.style.animation='none';
+    el.style.opacity='0';
+    el.style.visibility='hidden';
+    if(safety){ clearTimeout(safety); safety=null; }
   }
+  function show(){
+    if(!el) return;
+    hidden=false;
+    el.classList.remove('is-done');
+    el.style.animation='none';
+    el.style.opacity='1';
+    el.style.visibility='visible';
+    if(safety) clearTimeout(safety);
+    safety=setTimeout(hide,15000);
+  }
+  // Slow navigations and form submits reuse the same branded screen; the
+  // 350 ms delay in app_speed means fast page loads never flash it.
+  window.AppSplash={show:show,hide:hide};
   function afterPaint(){
     requestAnimationFrame(function(){ requestAnimationFrame(hide); });
   }

@@ -44,8 +44,10 @@
   .tip{background:#15223c;border:1px solid #1e2a44;border-radius:12px;padding:14px;font-size:12px;color:#aab8d0;line-height:1.6;}
   @media(max-width:760px){.au-grid{grid-template-columns:1fr;} .role-grid{grid-template-columns:1fr 1fr;}}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -301,5 +303,6 @@ if (presel) {
     });
 }
 </script>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

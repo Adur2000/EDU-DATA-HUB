@@ -80,8 +80,10 @@
   @media(max-width:560px){.activation-grid{grid-template-columns:1fr;}.es-feature-grid{grid-template-columns:1fr;}}
 </style>
 {% include "results/id_format/_styles.html" %}
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -1289,5 +1291,6 @@ if (SETTINGS_TAB && SETTINGS_TAB !== 'offers') {
 }
 </script>
 {% if idf %}{% include "results/id_format/_script.html" %}{% endif %}
+{% include "partials/app_speed.html" %}
 </body>
 </html>

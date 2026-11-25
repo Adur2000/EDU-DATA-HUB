@@ -18,8 +18,10 @@
   .ct-tbl-wrap{overflow-x:auto;}
   .ct-tbl td,.ct-tbl th{font-size:12.5px;}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -123,5 +125,6 @@
         {% endif %}
     </div>
 </main>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

@@ -22,8 +22,10 @@
   .ct-tbl a{color:#93c5fd;text-decoration:none;}
   .ct-tbl a:hover{text-decoration:underline;}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -105,6 +107,63 @@
         {% endif %}
     </div>
 
+
+    <!-- Google Forms admission tracking -->
+    {% if google_forms %}
+    <div class="ct-panel" style="margin-bottom:18px;">
+        <h3 style="margin:0 0 4px;color:#fff;">📝 Google Forms — Admission Centre</h3>
+        <p style="margin:0 0 14px;color:#8ea0bd;font-size:12.5px;">
+            Every connected admission form and the responses it delivered in this range.
+        </p>
+        <div class="ct-kpi-grid" style="margin-bottom:16px;">
+            <div class="ct-kpi blue"><div class="k-label">Connections</div><div class="k-value">{{ google_forms.connection_count }}</div></div>
+            <div class="ct-kpi green"><div class="k-label">Active</div><div class="k-value">{{ google_forms.active_count }}</div></div>
+            <div class="ct-kpi cyan"><div class="k-label">Accepting applications</div><div class="k-value">{{ google_forms.accepting_count }}</div></div>
+            <div class="ct-kpi gold"><div class="k-label">Responses (range)</div><div class="k-value">{{ google_forms.submissions }}</div></div>
+            <div class="ct-kpi"><div class="k-label">Processed</div><div class="k-value">{{ google_forms.processed }}</div></div>
+            <div class="ct-kpi red"><div class="k-label">Failed</div><div class="k-value">{{ google_forms.failed }}</div></div>
+        </div>
+        {% if google_forms.connections %}
+        <div class="ct-tbl-wrap" style="margin-bottom:16px;">
+            <table class="ct-table ct-tbl">
+                <thead><tr><th>Form</th><th>Status</th><th>Applications</th><th>Last response</th><th>Last sync</th><th>Health</th></tr></thead>
+                <tbody>
+                    {% for c in google_forms.connections %}
+                    <tr>
+                        <td><b style="color:#fff;">{{ c.name }}</b><br><small style="color:#8ea0bd;">{{ c.category|default:"Admissions" }}{% if c.target_class %} · {{ c.target_class.name }}{% endif %}</small></td>
+                        <td><span class="lg-badge lg-{{ c.status }}">{{ c.status|title }}</span></td>
+                        <td>{% if c.is_accepting_applications %}<span style="color:#4ade80;">Open</span>{% else %}<span style="color:#f87171;">Closed</span>{% endif %}</td>
+                        <td><small style="color:#8ea0bd;">{{ c.last_submission_at|date:"d M Y · H:i"|default:"No responses yet" }}</small></td>
+                        <td><small style="color:#8ea0bd;">{{ c.last_synced_at|date:"d M Y · H:i"|default:"Never" }}</small></td>
+                        <td>{% if c.last_error %}<small style="color:#f87171;">{{ c.last_error|truncatechars:70 }}</small>{% else %}<span style="color:#4ade80;">Healthy</span>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="t-empty">No Google Form connected in the Admission Centre yet.</p>
+        {% endif %}
+        {% if google_forms.recent %}
+        <div class="ct-tbl-wrap">
+            <table class="ct-table ct-tbl">
+                <thead><tr><th>Received</th><th>Form</th><th>Outcome</th><th>Application</th></tr></thead>
+                <tbody>
+                    {% for sub in google_forms.recent %}
+                    <tr>
+                        <td><small style="color:#8ea0bd;">{{ sub.received_at|date:"d M Y · H:i" }}</small></td>
+                        <td>{{ sub.connection.name }}</td>
+                        <td><span class="lg-badge lg-{{ sub.status }}">{{ sub.get_status_display }}</span></td>
+                        <td>{% if sub.application %}{{ sub.application }}{% else %}<small style="color:#8ea0bd;">—</small>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
     <!-- Module usage for this school -->
     <div class="ct-panel" style="margin-bottom:18px;">
         <h3 style="margin:0 0 12px;color:#fff;">📊 Module usage</h3>
@@ -166,5 +225,6 @@
     </div>
     {% endif %}
 </main>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

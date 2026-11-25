@@ -76,6 +76,50 @@ def _filters_qs(request, start_d, end_d, school=None, user=None):
     return qs
 
 
+def _google_form_stats(school, start_d, end_d):
+    """Google Forms admission tracking for one school in the audit range."""
+    try:
+        from modules.admissions.models import (
+            AdmissionFormConnection, AdmissionSubmission,
+        )
+    except Exception:  # pragma: no cover - module is optional
+        return None
+    dt0, dt1 = _range_dt(start_d, end_d)
+    connections = list(
+        AdmissionFormConnection.objects.filter(school=school)
+        .select_related("intake").order_by("-id")
+    )
+    submissions = AdmissionSubmission.objects.filter(
+        school=school, received_at__range=(dt0, dt1))
+    status_counts = {
+        row["status"]: row["c"] for row in
+        submissions.values("status").annotate(c=Count("id"))
+    }
+    recent = list(
+        submissions.select_related("connection", "application")
+        .order_by("-received_at")[:12]
+    )
+    active = sum(1 for c in connections if c.status == "active")
+    accepting = sum(1 for c in connections if c.is_accepting_applications)
+    return {
+        "connections": connections,
+        "connection_count": len(connections),
+        "active_count": active,
+        "accepting_count": accepting,
+        "submissions": submissions.count(),
+        "processed": status_counts.get("processed", 0),
+        "reconciled": status_counts.get("reconciled", 0),
+        "duplicates": status_counts.get("duplicate", 0),
+        "failed": status_counts.get("failed", 0),
+        "ignored": status_counts.get("ignored", 0),
+        "recent": recent,
+        "last_submission": max(
+            (c.last_submission_at for c in connections if c.last_submission_at),
+            default=None,
+        ),
+    }
+
+
 def _page_url(request, **overrides):
     params = {
         k: request.GET[k] for k in request.GET.keys()
@@ -210,6 +254,7 @@ def audit_school_detail(request, school_id):
 
     logs_page = Paginator(qs.order_by("-timestamp"), _PAGE_SIZE).get_page(
         request.GET.get("page"))
+    google_forms = _google_form_stats(school, start_d, end_d)
 
     base_qs = {"school": school_id, "start": start_d.isoformat(),
                "end": end_d.isoformat()}
@@ -218,6 +263,7 @@ def audit_school_detail(request, school_id):
         "kpis": kpis,
         "actors": actors,
         "module_rows": module_rows,
+        "google_forms": google_forms,
         "logs": logs_page,
         "start": start_d.isoformat(), "end": end_d.isoformat(),
         "f_module": request.GET.get("module", ""),

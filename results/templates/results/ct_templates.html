@@ -30,8 +30,10 @@
   .tpl-notes{font-size:11.5px;color:#8ea0bd;margin:0 0 12px;line-height:1.5;}
   .tpl-dl{margin-top:auto;}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_sidebar.html" with active="templates" %}
 
 <main class="ct-main">
@@ -88,5 +90,6 @@
     {% endfor %}
   </div>
 </main>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

@@ -8,13 +8,24 @@ Perceived-speed helpers shared by every full page load.
 (function () {
   "use strict";
   var bar = document.getElementById("nav-progress");
+  var splashTimer = null;
+  function splashSoon() {
+    if (!window.AppSplash) return;
+    if (splashTimer) clearTimeout(splashTimer);
+    splashTimer = setTimeout(function () { window.AppSplash.show(); }, 350);
+  }
+  function splashCancel() {
+    if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
+  }
   function barStart() {
     if (!bar) return;
     bar.classList.add("is-on");
     bar.style.width = "8%";
     requestAnimationFrame(function () { bar.style.width = "72%"; });
+    splashSoon();
   }
   function barDone() {
+    splashCancel();
     if (!bar) return;
     bar.style.width = "100%";
     setTimeout(function () {
@@ -40,6 +51,8 @@ Perceived-speed helpers shared by every full page load.
   }, true);
 
   window.addEventListener("pageshow", function (e) {
+    splashCancel();
+    if (window.AppSplash) window.AppSplash.hide();
     if (e.persisted && bar) {
       bar.classList.remove("is-on");
       bar.style.width = "0";

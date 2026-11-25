@@ -137,8 +137,10 @@
     </style>
     <link rel="stylesheet" href="{% static 'css/app_shell_theme.css' %}?v=20261114">
     <link rel="stylesheet" href="{% static 'css/eye_comfort.css' %}?v=20261115">
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="portal{% if portal_role == 'teacher' %} portal-teacher{% elif portal_role == 'parent' %} portal-parent{% elif portal_role == 'student' %} portal-student{% endif %}">
+{% include "partials/app_splash.html" %}
 <div class="portal-shell">
     <input type="checkbox" id="portalNavToggle" class="p-nav-check"
            aria-hidden="true" tabindex="-1">
@@ -410,5 +412,6 @@
 </script>
 
 {% include "communication/_wa_widget.html" %}
+{% include "partials/app_speed.html" %}
 </body>
 </html>

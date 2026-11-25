@@ -58,8 +58,10 @@
     .um-actions{justify-content:flex-start;}
   }
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 {% include "partials/ct_sidebar.html" with active="add_user" %}
 
@@ -248,5 +250,6 @@
     </div>
     {% endif %}
 </main>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

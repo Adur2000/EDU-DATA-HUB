@@ -9,8 +9,10 @@
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <link rel="stylesheet" href="{% static 'css/control_tower_dashboard.css' %}?v=20261114">
 {% load static %}
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body ct-dashboard">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -497,5 +499,6 @@ ctInitChart('passChart', function () {
 });
 </script>
 
+{% include "partials/app_speed.html" %}
 </body>
 </html>

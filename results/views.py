@@ -7368,9 +7368,18 @@ def export_teacher_attendance_pdf(request):
     width, height = 595, 842  # A4 size
     y = height - 50
 
-    # Title
+    # Branded header: client logo + client name + report name.
+    school = getattr(request.user, "school", None)
+    try:
+        if school is not None and getattr(school, "logo", None) and school.logo.path:
+            p.drawImage(school.logo.path, 40, y - 12, 36, 36, mask="auto")
+    except Exception:  # pragma: no cover - branding is best effort
+        pass
     p.setFont("Helvetica-Bold", 14)
     p.drawString(180, y, "Teacher Attendance Report")
+    if school is not None:
+        p.setFont("Helvetica", 9)
+        p.drawString(180, y - 14, school.name)
     y -= 40
 
     # Table Header
@@ -7882,10 +7891,47 @@ def download_school_report(request, school_id):
 from .decorators import control_tower_required
 
 #: Section order shared by the Executive Report page and its PDF twin.
+def _exec_google_forms():
+    """Google Forms admission connections and response outcomes platform-wide."""
+    try:
+        from modules.admissions.models import (
+            AdmissionFormConnection, AdmissionSubmission,
+        )
+    except Exception:  # pragma: no cover - module is optional
+        return [("Google Forms module", "Not available")]
+    connections = AdmissionFormConnection.objects.all()
+    submissions = AdmissionSubmission.objects.all()
+    total = connections.count()
+    active = connections.filter(status="active").count()
+    accepting = sum(1 for c in connections if c.is_accepting_applications)
+    processed = submissions.filter(status="processed").count()
+    reconciled = submissions.filter(status="reconciled").count()
+    duplicates = submissions.filter(status="duplicate").count()
+    failed = submissions.filter(status="failed").count()
+    ignored = submissions.filter(status="ignored").count()
+    last = connections.order_by("-last_submission_at").values_list(
+        "last_submission_at", flat=True).first()
+    schools_connected = connections.values("school_id").distinct().count()
+    return [
+        ("Schools with a connected form", str(schools_connected)),
+        ("Connections", f"{total} ({active} active)"),
+        ("Accepting applications now", str(accepting)),
+        ("Responses received", str(submissions.count())),
+        ("Processed into applications", str(processed)),
+        ("Reconciled with existing applications", str(reconciled)),
+        ("Duplicates ignored", str(duplicates)),
+        ("Failed responses", str(failed)),
+        ("Ignored (window closed)", str(ignored)),
+        ("Last response", (timezone.localtime(last).strftime("%d %b %Y, %H:%M")
+                           if last else "No responses yet")),
+    ]
+
+
 _EXEC_SECTIONS = [
     ("platform", "🏫 Platform Overview"),
     ("revenue", "💰 Revenue & Collections"),
     ("funnel", "🧭 Growth Funnel"),
+    ("google_forms", "📝 Google Forms — Admissions"),
     ("website", "🌐 Website & Marketing"),
     ("academics", "🎓 Academic & Engagement"),
     ("assessment", "📝 Exams, Marks & Report Cards"),
@@ -7897,7 +7943,7 @@ _EXEC_SECTIONS = [
 #: Executive Report / PDF loads stay instant on large datasets.
 #: (Bump the version whenever the context shape changes so a stale cache
 #: from the previous shape never leaks into a fresh render.)
-EXEC_CTX_CACHE_KEY = "exec_report_ctx_v3"
+EXEC_CTX_CACHE_KEY = "exec_report_ctx_v4"
 EXEC_CTX_CACHE_TTL = 90
 
 #: Every school-facing service module and the model whose rows count as its
@@ -8127,6 +8173,7 @@ def _executive_summary():
              f"{att_ok} succeeded · {att_fail} failed"),
             ("Awaiting your activation decision", f"{pending_acts} unmatched payments"),
         ],
+        "google_forms": _exec_google_forms(),
         "funnel": [
             ("Demo requests received", str(demo_total)),
             ("New / unworked leads", str(demo_new)),
@@ -8311,6 +8358,47 @@ def _executive_deep_dive():
              if s.pk in last_act else "No activity"),
         ))
     ops_rows.sort(key=lambda r: (-r[6], -r[3]))
+
+    # ------------------------------------------- Google Forms admissions
+    try:
+        from modules.admissions.models import (
+            AdmissionFormConnection, AdmissionSubmission,
+        )
+        gf_conns = {
+            row["school_id"]: row for row in
+            AdmissionFormConnection.objects.values("school_id").annotate(
+                total=Count("id"),
+                active=Count("id", filter=Q(status="active")),
+            )
+        }
+        gf_subs = {
+            row["school_id"]: row for row in
+            AdmissionSubmission.objects.values("school_id").annotate(
+                total=Count("id"),
+                processed=Count("id", filter=Q(status="processed")),
+                failed=Count("id", filter=Q(status="failed")),
+                last=Max("received_at"),
+            )
+        }
+        gf_rows = []
+        for s_obj in schools:
+            c = gf_conns.get(s_obj.pk)
+            sub = gf_subs.get(s_obj.pk)
+            if not c and not sub:
+                continue
+            gf_rows.append((
+                s_obj.name,
+                (c or {}).get("total", 0),
+                (c or {}).get("active", 0),
+                (sub or {}).get("total", 0),
+                (sub or {}).get("processed", 0),
+                (sub or {}).get("failed", 0),
+                (timezone.localtime(sub["last"]).strftime("%d %b %Y")
+                 if sub and sub.get("last") else "No responses"),
+            ))
+        gf_rows.sort(key=lambda r: (-r[3], r[0]))
+    except Exception:  # pragma: no cover - optional module
+        gf_rows = []
 
     # ------------------------------------------- exams / marks / cards
     marks_stats = list(
@@ -8578,6 +8666,7 @@ def _executive_deep_dive():
     return {
         "assessment": assessment,
         "ops_rows": ops_rows,
+        "google_form_rows": gf_rows,
         "marks_rows": marks_rows,
         "uploader_rows": uploader_rows,
         "rc_school_rows": rc_school_rows,
@@ -8844,6 +8933,11 @@ def ceo_executive_pdf(request):
          "Marks", "Marks 30d", "Attendance 30d", "Report cards",
          "Modules on", "Last activity"],
         ctx.get("ops_rows", []), first_col=110)
+    _exec_pdf_table(
+        story, styles, "Google Forms — Admission Connections by School",
+        ["School", "Connections", "Active", "Responses", "Processed",
+         "Failed", "Last response"],
+        ctx.get("google_form_rows", []), first_col=150)
     _exec_pdf_table(
         story, styles, "Tuition Management — Status Mix",
         ["Status", "Customers", "Share"],
@@ -12283,6 +12377,31 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.pagesizes import letter, landscape
 
 
+def _client_pdf_header(school, title, subtitle=""):
+    """Branded masthead for ReportLab report exports: client logo, client
+    name, report title and generation date — never dashboard KPI cards."""
+    from reportlab.platypus import Image as RLImage
+
+    styles = getSampleStyleSheet()
+    out = []
+    try:
+        if school is not None and getattr(school, "logo", None) and school.logo.path:
+            out.append(RLImage(school.logo.path, width=40, height=40))
+            out.append(Spacer(1, 6))
+    except Exception:  # pragma: no cover - branding is best effort
+        pass
+    out.append(Paragraph(
+        school.name if school is not None else "EduData Hub", styles["Title"]))
+    out.append(Paragraph(title, styles["Heading2"]))
+    if subtitle:
+        out.append(Paragraph(subtitle, styles["Normal"]))
+    out.append(Paragraph(
+        "Generated %s · EduData Hub" %
+        timezone.localtime().strftime("%d %b %Y, %H:%M"), styles["Normal"]))
+    out.append(Spacer(1, 12))
+    return out
+
+
 @login_required
 def export_finance_pdf(request):
 
@@ -12307,9 +12426,9 @@ def export_finance_pdf(request):
     elements = []
     styles = getSampleStyleSheet()
 
-    # ================= TITLE =================
-    elements.append(Paragraph("<b>School Finance Report</b>", styles['Title']))
-    elements.append(Spacer(1, 15))
+    # ================= BRANDED TITLE =================
+    elements.extend(_client_pdf_header(
+        school, "Finance Report", "Fee payments recorded"))
 
     # ================= TABLE HEADER =================
     data = [[
@@ -13025,8 +13144,8 @@ def ledger_view(request):
         styles = getSampleStyleSheet()
         elements = []
 
-        elements.append(Paragraph("<b>School Finance Ledger Report</b>", styles["Title"]))
-        elements.append(Spacer(1, 12))
+        elements.extend(_client_pdf_header(
+            school, "Finance Ledger Report", "Payments and invoices"))
 
         data = [[
             "Date", "Student", "Gender", "Term",
@@ -15098,15 +15217,10 @@ def export_store_pdf(request):
     elements = []
 
     # =========================
-    # TITLE
+    # BRANDED TITLE
     # =========================
-    title = Paragraph(
-        "School Store Inventory Report",
-        styles["Title"]
-    )
-
-    elements.append(title)
-    elements.append(Spacer(1, 12))
+    elements.extend(_client_pdf_header(
+        school, "Store Inventory Report", "Stock, usage and value"))
 
     # =========================
     # TABLE DATA

@@ -7,8 +7,10 @@
 <title>School Control Center — EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -176,5 +178,6 @@
     {% endif %}
 </main>
 
+{% include "partials/app_speed.html" %}
 </body>
 </html>

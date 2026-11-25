@@ -81,6 +81,9 @@
             color: #eef2f7;
         }
 
+        .chart { margin: 4px 0 10px; text-align: center; page-break-inside: avoid; }
+        .chart img { width: 700px; }
+
         .report-footer {
             margin-top: 14px;
             color: #94a3b8;
@@ -101,6 +104,10 @@
         <p class="report-title">{{ report_heading }}</p>
         <div class="meta">Generated on {{ today|date:"F j, Y" }} · EduData Hub Quick Report Export</div>
     </div>
+
+    {% if chart_png %}
+    <div class="chart"><img src="{{ chart_png }}" alt="Report chart"></div>
+    {% endif %}
 
     {% if cols %}
     <table class="data" cellpadding="4" cellspacing="0" width="774">

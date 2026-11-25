@@ -8,8 +8,10 @@
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
 <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 {% include "partials/ct_sidebar.html" with active="tuition" %}
 
@@ -34,5 +36,6 @@
         {% block content %}{% endblock %}
     </div>
 </main>
+{% include "partials/app_speed.html" %}
 </body>
 </html>

@@ -3942,14 +3942,6 @@ def analytics_export_xlsx(request):
     ws["A3"] = timezone.localtime().strftime("Exported %d %b %Y, %H:%M")
     ws["A3"].font = Font(size=9, color="94A3B8")
     row = 5
-    ws.cell(row=row, column=1, value="Headline KPI").font = Font(bold=True)
-    ws.cell(row=row, column=2, value="Value").font = Font(bold=True)
-    row += 1
-    for kpi in pack["kpis"]:
-        ws.cell(row=row, column=1, value=kpi["label"])
-        ws.cell(row=row, column=2, value=kpi["value"])
-        row += 1
-    row += 1
     ws.cell(row=row, column=1, value="Cards in this export").font = Font(bold=True)
     row += 1
     for section in pack["sections"]:
@@ -4031,10 +4023,6 @@ def analytics_export_csv(request):
         writer.writerow(["Cards", "All in this view" if not pack.get("section_key")
                          else pack["sections"][0]["title"] if pack["sections"] else "—"])
         writer.writerow(["Exported", timezone.localtime().strftime("%d %b %Y %H:%M")])
-        writer.writerow([])
-        writer.writerow(["KPI", "Value", "Detail"])
-        for kpi in pack["kpis"]:
-            writer.writerow([kpi["label"], kpi["value"], kpi.get("sub", "")])
         writer.writerow([])
         writer.writerow(["Card", "Tab"])
         for section in pack["sections"]:

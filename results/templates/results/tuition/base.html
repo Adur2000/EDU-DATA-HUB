@@ -492,6 +492,7 @@
 </style>
 <link rel="stylesheet" href="{% static 'css/app_shell_theme.css' %}?v=20261114">
 <link rel="stylesheet" href="{% static 'css/eye_comfort.css' %}?v=20261115">
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="app-shell school-theme">
 
@@ -809,5 +810,7 @@
 </script>
 {% block extra_js %}{% endblock %}
 <link rel="stylesheet" href="{% static 'css/school_theme.css' %}">
+{% include "partials/app_splash.html" %}
+{% include "partials/app_speed.html" %}
 </body>
 </html>

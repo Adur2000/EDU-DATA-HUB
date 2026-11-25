@@ -42,17 +42,6 @@
         .group { page-break-before: always; }
         .group.first { page-break-before: auto; }
 
-        /* ── KPI band: single-row table of headline numbers ───────── */
-        table.kpi { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
-        table.kpi td {
-            background-color: #f1f5f9;
-            border: 0.5px solid #cbd5e1;
-            text-align: center;
-            padding: 6px 3px;
-        }
-        .kpi .num { font-size: 13px; font-weight: bold; color: #16324f; }
-        .kpi .lbl { font-size: 7px; color: #64748b; margin-top: 2px; }
-
         /* ── Insights box ─────────────────────────────────────────── */
         .insights {
             background-color: #eff6ff;
@@ -125,18 +114,6 @@
         Control Tower → School Governance.
     </div>
     {% else %}
-
-    <!-- Headline KPIs -->
-    <table class="kpi" cellpadding="0" cellspacing="0">
-        <tr>
-            {% for k in kpi_band %}
-            <td style="width:{{ kpi_w }}%">
-                <div class="num">{{ k.value }}</div>
-                <div class="lbl">{{ k.label }}</div>
-            </td>
-            {% endfor %}
-        </tr>
-    </table>
 
     <!-- Key insights -->
     <h2 class="section">Key Insights</h2>

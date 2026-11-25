@@ -43,8 +43,10 @@
   .pc-notice{padding:10px 12px;border-radius:8px;font-size:13px;background:#0c2416;color:#4ade80;border:1px solid #14532d;margin-top:10px;}
   .pc-notice.warn{background:#2a1e05;color:#fbbf24;border-color:#713f12;}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_bars.html" %}
 
 
@@ -461,5 +463,6 @@
 </script>
 {% endif %}
 
+{% include "partials/app_speed.html" %}
 </body>
 </html>

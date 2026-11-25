@@ -13,7 +13,10 @@
     border:1px solid rgba(245,185,66,.45);color:#f5d68a;border-radius:12px;
     padding:12px 16px;font-size:13px;margin-top:6px;line-height:1.5;}
   .ex-banner b{color:#ffe1a1;}
-  .ex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;margin-top:16px;}
+  /* Masonry-style columns: each card keeps its natural height and the next
+     one flows into the space below, so no row is left with a half-empty gap. */
+  .ex-grid{columns:3 300px;column-gap:14px;margin-top:16px;}
+  .ex-grid>.ex-sec{break-inside:avoid;display:inline-block;width:100%;margin:0 0 14px;}
   .ex-grid>*,.ex-wide,.ex-scroll{min-width:0;max-width:100%;}
   .ex-sec{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
     border-radius:14px;padding:18px;}
@@ -47,13 +50,17 @@
   .ex-feed .ef-action{color:#e8eefb;white-space:normal;}
   .ex-tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10.5px;
     font-weight:700;background:#0f172a;border:1px solid #2b3a5c;color:#9fb0cb;}
+  @media(max-width:1100px){.ex-grid{columns:2 300px;}}
+  @media(max-width:700px){.ex-grid{columns:1;}}
   @media(max-width:900px){.ex-cols{grid-template-columns:1fr;}
     .ex-feed{grid-template-columns:1fr;gap:2px;}
     .ex-data{min-width:620px;}
     .ct-main{padding-left:14px;padding-right:14px;}}
 </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
 <body class="ct-body">
+{% include "partials/app_splash.html" %}
 {% include "partials/ct_sidebar.html" with active="executive_report" %}
 
 <main class="ct-main">
@@ -92,6 +99,32 @@
     </div>
     {% endfor %}
   </div>
+
+  {% if google_form_rows %}
+  <!-- ══ Google Forms admission tracking ══ -->
+  <div class="ex-wide">
+    <h3>📝 Google Forms — Admission Centre by School</h3>
+    <p class="ex-note">Every school's connected admission forms and how their Google Forms responses were processed.</p>
+    <div class="ex-scroll">
+    <table class="ex-data">
+      <thead><tr>
+        <th>School</th><th>Connections</th><th>Active</th><th>Responses</th>
+        <th>Processed</th><th>Failed</th><th>Last response</th>
+      </tr></thead>
+      <tbody>
+      {% for r in google_form_rows %}
+        <tr>
+          <td>{{ r.0 }}</td><td>{{ r.1 }}</td><td>{{ r.2 }}</td><td>{{ r.3 }}</td>
+          <td>{{ r.4 }}</td>
+          <td>{% if r.5 %}<span style="color:#f87171;">{{ r.5 }}</span>{% else %}0{% endif %}</td>
+          <td>{{ r.6 }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% endif %}
 
   {% if ops_rows %}
   <!-- ══ School operations deep dive ══ -->
@@ -418,5 +451,6 @@
     <a href="{% url 'website:ct_home' %}" style="color:#f5b942;">Website Management</a>.
   </p>
 </main>
+{% include "partials/app_speed.html" %}
 </body>
 </html>
