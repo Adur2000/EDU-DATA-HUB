@@ -327,7 +327,7 @@ def dashboard(request):
         elif tab == "depreciation":
             ctx["all_assets"] = asset_queryset(school).order_by("name")
         else:
-            page_obj = Paginator(asset_qs, 25).get_page(request.GET.get("page"))
+            page_obj = Paginator(asset_qs, 20).get_page(request.GET.get("page"))
             ctx["page_obj"] = page_obj
             ctx["assets"] = page_obj.object_list
             ctx["filtered_count"] = page_obj.paginator.count

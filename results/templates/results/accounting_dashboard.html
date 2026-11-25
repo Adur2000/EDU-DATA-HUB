@@ -236,6 +236,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+  {% include "results/partials/pagination.html" with page_obj=expense_page item_name="expenses" %}
   {% if all_expenses %}
   <div style="text-align:right;margin-top:10px;font-weight:700;color:#1e3c72;">
     Total: KES {{ total_expenses|floatformat:2 }}
@@ -302,6 +303,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+  {% include "results/partials/pagination.html" with page_obj=cashbook_page item_name="cashbook entries" %}
 </div>
 </div>
 

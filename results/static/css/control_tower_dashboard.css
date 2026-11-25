@@ -358,11 +358,46 @@
     margin: 2px 0 7px;
 }
 .ct-dashboard .ct-dashboard-charts .ct-chart {
+    position: relative;
     min-height: 178px;
     height: 178px;
 }
 .ct-dashboard .ct-dashboard-charts .ct-chart canvas {
     max-height: 178px !important;
+}
+
+/* Lazy chart skeleton: covers exactly the canvas frame and disappears the
+   moment that chart initialises (or when Chart.js is unavailable). */
+.ct-chart-skeleton {
+    position: absolute;
+    inset: 0;
+    display: none;
+    border-radius: 8px;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: .55;
+    background:
+        linear-gradient(#e2e8f0, #e2e8f0) 0 100%/100% 2px no-repeat,
+        repeating-linear-gradient(to right,
+            #e2e8f0 0 16px, transparent 16px 34px) 0 100%/100% 55% no-repeat;
+}
+.ct-chart.loading .ct-chart-skeleton { display: block; }
+.ct-chart-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg,
+        transparent 25%, rgba(255,255,255,.6) 45%, transparent 65%);
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    animation: ctChartSweep 1.4s linear infinite;
+}
+@keyframes ctChartSweep {
+    from { background-position: 180% 0; }
+    to { background-position: -80% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ct-chart-skeleton::after { animation: none; background-image: none; }
 }
 
 /* ---------- Tabs ---------- */

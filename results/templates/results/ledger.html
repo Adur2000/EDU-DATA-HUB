@@ -224,7 +224,15 @@ td{
 
         {% endif %}
 
+        {% include "results/partials/pagination.html" with page_obj=page_obj item_name="ledger entries" %}
+
     </div>
+
+    {% if ledger_total %}
+    <p style="color:#64748b;font-size:12px;margin:8px 2px">
+        {{ ledger_total }} total transaction{{ ledger_total|pluralize }} in this view. Exports include every matching record, not just this page.
+    </p>
+    {% endif %}
 
 </div>
 

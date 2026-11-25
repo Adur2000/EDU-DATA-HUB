@@ -1175,7 +1175,7 @@ def communication_report(request):
     from django.core.paginator import Paginator
     from urllib.parse import urlencode
     page_num = request.GET.get("page", "1")
-    paginator = Paginator(rows, 25)
+    paginator = Paginator(rows, 20)
     page_obj = paginator.get_page(page_num)
 
     def _page_link(n):

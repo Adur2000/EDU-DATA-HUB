@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<style>
+  .att-rep{max-width:1080px;margin:18px auto 48px;padding:0 16px;color:var(--text-primary,#172033);}
+  .att-rep-back{display:inline-flex;align-items:center;gap:5px;margin-bottom:10px;color:var(--text-secondary,#64748b);font-size:12.5px;font-weight:700;text-decoration:none;}
+  .att-rep-back:hover{color:var(--brand-green-dark,#087f5b);}
+  .att-rep h1{margin:0;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;}
+  .att-rep .intro{margin:6px 0 20px;color:var(--text-secondary,#64748b);font-size:13.5px;line-height:1.6;max-width:720px;}
+  .att-rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;}
+  .att-rep-card{display:flex;flex-direction:column;gap:5px;padding:16px;border:1px solid var(--border-default,#e2e8f0);border-radius:13px;background:var(--surface-card,#fff);text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s,transform .15s;}
+  .att-rep-card:hover{border-color:var(--brand-green,#0ca678);transform:translateY(-1px);}
+  .att-rep-card .ic{font-size:22px;line-height:1;}
+  .att-rep-card b{font-size:14px;margin-top:5px;}
+  .att-rep-card span{color:var(--text-secondary,#64748b);font-size:12px;line-height:1.5;}
+  .att-rep-card em{align-self:flex-start;margin-top:8px;font-style:normal;font-size:11.5px;font-weight:800;color:var(--brand-green-dark,#087f5b);}
+  @media(max-width:480px){.att-rep{margin-top:12px;padding:0 12px}.att-rep-card{padding:14px}}
+</style>
+<div class="att-rep">
+  <a class="att-rep-back" href="{% url 'reports' %}">← Reports</a>
+  <h1>📅 Attendance Reports</h1>
+  <p class="intro">Daily attendance, absentee trends and teacher attendance — open the report that matches what you need. Every list can be filtered, printed and exported from its own page.</p>
+
+  <div class="att-rep-grid">
+    <a class="att-rep-card" href="{% url 'attendance_list' %}">
+      <span class="ic">🗒️</span><b>Attendance records</b>
+      <span>Every student attendance entry with date and status, filterable by class and learner.</span>
+      <em>Open records →</em>
+    </a>
+    <a class="att-rep-card" href="{% url 'admin_weekly_attendance' %}">
+      <span class="ic">🗓️</span><b>Weekly register</b>
+      <span>Week-by-week present / absent matrix for every class in the school.</span>
+      <em>Open register →</em>
+    </a>
+    <a class="att-rep-card" href="{% url 'admin_attendance_overview' %}">
+      <span class="ic">📊</span><b>Attendance overview</b>
+      <span>Whole-school attendance rate, absentees and trends across the term.</span>
+      <em>Open overview →</em>
+    </a>
+    <a class="att-rep-card" href="{% url 'teacher_attendance' %}">
+      <span class="ic">👩‍🏫</span><b>Teacher attendance</b>
+      <span>Clock-in / clock-out history and off-duty days for teaching staff.</span>
+      <em>Open teacher log →</em>
+    </a>
+  </div>
+</div>
+{% endblock %}

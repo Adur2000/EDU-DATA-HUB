@@ -2271,6 +2271,9 @@ body{ padding-bottom:0; }
    card title. The page script removes .loading once that chart initialises;
    the skeleton is display:none until then, so charts are never covered. */
 .chart-frame{ position:relative; min-width:0; }
+/* Remove the inline-canvas baseline gap so the skeleton overlay is exactly
+   the canvas box, not 4px taller. */
+.chart-frame > canvas{ display:block; }
 .chart-skeleton{ position:absolute; inset:0; display:none; border-radius:10px;
   pointer-events:none; overflow:hidden; opacity:.55;
   background:

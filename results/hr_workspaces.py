@@ -390,7 +390,7 @@ def _employees(school, request):
             Q(name__icontains=query) | Q(payroll_number__icontains=query)
             | Q(email__icontains=query)
         )
-    page = Paginator(staff, 25).get_page(request.GET.get("page"))
+    page = Paginator(staff, 20).get_page(request.GET.get("page"))
     rows = []
     for member in page.object_list:
         contract = contracts.get(member.user_id)

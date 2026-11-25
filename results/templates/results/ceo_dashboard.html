@@ -121,33 +121,35 @@
     </div>
 
     <!-- ============ CHARTS ============ -->
+    {# Skeletons match the chart frame at every breakpoint; .loading is removed only after that canvas initialises. #}
+    <noscript><style>.ct-chart.loading .ct-chart-skeleton{display:none}</style></noscript>
     <div class="ct-dashboard-charts ct-dashboard-charts-main">
         <div class="ct-panel">
             <h3>Revenue Trend</h3>
             <p class="p-sub">KES collected per month</p>
-            <div class="ct-chart"><canvas id="revenueChart"></canvas></div>
+            <div class="ct-chart loading" aria-busy="true"><canvas id="revenueChart"></canvas><div class="ct-chart-skeleton" aria-hidden="true"></div></div>
         </div>
         <div class="ct-panel">
             <h3>Student Growth</h3>
             <p class="p-sub">Students added per month</p>
-            <div class="ct-chart"><canvas id="studentChart"></canvas></div>
+            <div class="ct-chart loading" aria-busy="true"><canvas id="studentChart"></canvas><div class="ct-chart-skeleton" aria-hidden="true"></div></div>
         </div>
         <div class="ct-panel">
             <h3>Subscription Mix</h3>
             <p class="p-sub">Plan types across all schools</p>
-            <div class="ct-chart"><canvas id="planChart"></canvas></div>
+            <div class="ct-chart loading" aria-busy="true"><canvas id="planChart"></canvas><div class="ct-chart-skeleton" aria-hidden="true"></div></div>
         </div>
     </div>
     <div class="ct-dashboard-charts ct-dashboard-charts-secondary">
         <div class="ct-panel">
             <h3>Attendance by School</h3>
             <p class="p-sub">% present</p>
-            <div class="ct-chart"><canvas id="attendanceChart"></canvas></div>
+            <div class="ct-chart loading" aria-busy="true"><canvas id="attendanceChart"></canvas><div class="ct-chart-skeleton" aria-hidden="true"></div></div>
         </div>
         <div class="ct-panel">
             <h3>Pass Rate by School</h3>
             <p class="p-sub">% marks ≥ 50</p>
-            <div class="ct-chart"><canvas id="passChart"></canvas></div>
+            <div class="ct-chart loading" aria-busy="true"><canvas id="passChart"></canvas><div class="ct-chart-skeleton" aria-hidden="true"></div></div>
         </div>
     </div>
 
@@ -304,67 +306,137 @@ function ctTab(name, btn) {
     document.getElementById('pane-' + name).classList.add('active');
 }
 
-Chart.defaults.color = '#64748b';
-Chart.defaults.borderColor = '#e8eef5';
-Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
-Chart.defaults.font.size = 10.5;
+if (window.Chart) {
+    Chart.defaults.color = '#64748b';
+    Chart.defaults.borderColor = '#e8eef5';
+    Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+    Chart.defaults.font.size = 10.5;
+}
+
+// Phase 2 (Control Tower): a chart initialises only as its canvas approaches
+// the viewport. Until then the card shows a skeleton sized to the frame, so
+// the page paints immediately and offscreen charts never cost layout time.
+var ctChartPending = [];
+var ctChartFlushQueued = false;
+function ctFlushChartPending() {
+    ctChartFlushQueued = false;
+    var limit = window.innerHeight + 240;
+    ctChartPending.slice().forEach(function (item) {
+        var rect = item.canvas.getBoundingClientRect();
+        // top < limit covers frames still below the fold as well as every
+        // frame the reader has already scrolled past.
+        if (rect.top < limit) item.reveal();
+    });
+}
+function ctQueueChartFlush() {
+    if (ctChartFlushQueued) return;
+    ctChartFlushQueued = true;
+    requestAnimationFrame(ctFlushChartPending);
+}
+// IntersectionObserver may coalesce a very fast scroll; this passive fallback
+// guarantees every frame that has been reached is initialised.
+window.addEventListener('scroll', ctQueueChartFlush, { passive: true });
+window.addEventListener('resize', ctQueueChartFlush);
+
+function ctInitChart(canvasId, factory) {
+    var canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    var frame = canvas.closest('.ct-chart');
+    var done = false;
+
+    function reveal() {
+        if (done) return;
+        done = true;
+        ctChartPending = ctChartPending.filter(function (item) {
+            return item.canvas !== canvas;
+        });
+        if (typeof window.Chart === 'undefined') {
+            if (frame) frame.classList.remove('loading');
+            return;
+        }
+        factory();
+        if (frame) {
+            frame.classList.remove('loading');
+            frame.removeAttribute('aria-busy');
+        }
+    }
+
+    ctChartPending.push({ canvas: canvas, reveal: reveal });
+    if (canvas.getBoundingClientRect().top < window.innerHeight + 240) {
+        reveal();
+        return;
+    }
+    if (!('IntersectionObserver' in window)) { reveal(); return; }
+    var observer = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        observer.disconnect();
+        reveal();
+    }, { rootMargin: '240px 0px' });
+    observer.observe(canvas);
+}
 
 var revenueMonths = {{ revenue_months_json|safe }};
 var revenueVals = {{ revenue_values_json|safe }};
 var studentMonths = {{ student_months_json|safe }};
 var studentVals = {{ student_counts_json|safe }};
 
-new Chart(document.getElementById('revenueChart'), {
-    type: 'line',
-    data: {
-        labels: revenueMonths,
-        datasets: [{
-            label: 'Revenue (KES)',
-            data: revenueVals,
-            borderColor: '#0f766e',
-            backgroundColor: 'rgba(15,118,110,0.10)',
-            fill: true,
-            tension: 0.35,
-            pointRadius: 3,
-        }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+ctInitChart('revenueChart', function () {
+    new Chart(document.getElementById('revenueChart'), {
+        type: 'line',
+        data: {
+            labels: revenueMonths,
+            datasets: [{
+                label: 'Revenue (KES)',
+                data: revenueVals,
+                borderColor: '#0f766e',
+                backgroundColor: 'rgba(15,118,110,0.10)',
+                fill: true,
+                tension: 0.35,
+                pointRadius: 3,
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
 });
 
-new Chart(document.getElementById('studentChart'), {
-    type: 'line',
-    data: {
-        labels: studentMonths,
-        datasets: [{
-            label: 'Students',
-            data: studentVals,
-            borderColor: '#2563eb',
-            backgroundColor: 'rgba(37,99,235,0.09)',
-            fill: true,
-            tension: 0.35,
-            pointRadius: 3,
-        }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+ctInitChart('studentChart', function () {
+    new Chart(document.getElementById('studentChart'), {
+        type: 'line',
+        data: {
+            labels: studentMonths,
+            datasets: [{
+                label: 'Students',
+                data: studentVals,
+                borderColor: '#2563eb',
+                backgroundColor: 'rgba(37,99,235,0.09)',
+                fill: true,
+                tension: 0.35,
+                pointRadius: 3,
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
 });
 
-// Plan mix from the leaderboard
-var planCounts = {};
-{% for s in school_data %}
-planCounts['{{ s.plan }}'] = (planCounts['{{ s.plan }}'] || 0) + 1;
-{% endfor %}
-new Chart(document.getElementById('planChart'), {
-    type: 'doughnut',
-    data: {
-        labels: Object.keys(planCounts),
-        datasets: [{
-            data: Object.values(planCounts),
-            backgroundColor: ['#0f766e', '#f59e0b', '#6366f1', '#ef4444'],
-            borderColor: '#ffffff',
-            borderWidth: 3,
-        }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+ctInitChart('planChart', function () {
+    // Plan mix from the leaderboard
+    var planCounts = {};
+    {% for s in school_data %}
+    planCounts['{{ s.plan }}'] = (planCounts['{{ s.plan }}'] || 0) + 1;
+    {% endfor %}
+    new Chart(document.getElementById('planChart'), {
+        type: 'doughnut',
+        data: {
+            labels: Object.keys(planCounts),
+            datasets: [{
+                data: Object.values(planCounts),
+                backgroundColor: ['#0f766e', '#f59e0b', '#6366f1', '#ef4444'],
+                borderColor: '#ffffff',
+                borderWidth: 3,
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
 });
 
 </script>
@@ -380,44 +452,48 @@ att.push({{ s.attendance_rate }});
 pas.push({{ s.pass_rate }});
 {% endfor %}
 
-new Chart(document.getElementById('attendanceChart'), {
-    type: 'bar',
-    data: {
-        labels: names,
-        datasets: [{
-            label: 'Attendance %',
-            data: att,
-            backgroundColor: 'rgba(8,145,178,0.62)',
-            borderRadius: 6,
-        }]
-    },
-    options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { x: { max: 100 } }
-    }
+ctInitChart('attendanceChart', function () {
+    new Chart(document.getElementById('attendanceChart'), {
+        type: 'bar',
+        data: {
+            labels: names,
+            datasets: [{
+                label: 'Attendance %',
+                data: att,
+                backgroundColor: 'rgba(8,145,178,0.62)',
+                borderRadius: 6,
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { max: 100 } }
+        }
+    });
 });
 
-new Chart(document.getElementById('passChart'), {
-    type: 'bar',
-    data: {
-        labels: names,
-        datasets: [{
-            label: 'Pass rate %',
-            data: pas,
-            backgroundColor: 'rgba(99,102,241,0.62)',
-            borderRadius: 6,
-        }]
-    },
-    options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { x: { max: 100 } }
-    }
+ctInitChart('passChart', function () {
+    new Chart(document.getElementById('passChart'), {
+        type: 'bar',
+        data: {
+            labels: names,
+            datasets: [{
+                label: 'Pass rate %',
+                data: pas,
+                backgroundColor: 'rgba(99,102,241,0.62)',
+                borderRadius: 6,
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { max: 100 } }
+        }
+    });
 });
 </script>
 

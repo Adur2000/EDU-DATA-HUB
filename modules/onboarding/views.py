@@ -110,7 +110,7 @@ def dashboard(request):
     ctx.update(_filters(request))
 
     queryset = _filtered_cases(request)
-    ctx["page"] = Paginator(queryset, 25).get_page(request.GET.get("page"))
+    ctx["page"] = Paginator(queryset, 20).get_page(request.GET.get("page"))
 
     if tab == "overview":
         ctx.update(_overview_context(request, queryset))

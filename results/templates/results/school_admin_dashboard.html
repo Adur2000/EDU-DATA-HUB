@@ -1109,18 +1109,45 @@ Chart.defaults.animation = false;
 // Phase 2: a canvas initialises only when it approaches the viewport. The
 // card keeps its `.loading` skeleton until then, so nothing moves when the
 // chart appears and offscreen charts never cost layout time.
+var chartPending = [];
+var chartFlushQueued = false;
+function flushChartPending() {
+    chartFlushQueued = false;
+    var limit = window.innerHeight + 240;
+    chartPending.slice().forEach(function (item) {
+        if (item.canvas.getBoundingClientRect().top < limit) item.reveal();
+    });
+}
+function queueChartFlush() {
+    if (chartFlushQueued) return;
+    chartFlushQueued = true;
+    requestAnimationFrame(flushChartPending);
+}
+// A fast scroll can skip an IntersectionObserver frame; this passive fallback
+// initialises every chart the reader has actually reached.
+window.addEventListener('scroll', queueChartFlush, { passive: true });
+window.addEventListener('resize', queueChartFlush);
+
 function initChart(canvasId, factory) {
     var canvas = document.getElementById(canvasId);
     if (!canvas) return;
     var card = canvas.closest('.chart-card');
     if (card) card.setAttribute('aria-busy', 'true');
+    var done = false;
     function reveal() {
+        if (done) return;
+        done = true;
+        chartPending = chartPending.filter(function (item) {
+            return item.canvas !== canvas;
+        });
         factory();
         if (card) {
             card.classList.remove('loading');
             card.removeAttribute('aria-busy');
         }
     }
+    chartPending.push({ canvas: canvas, reveal: reveal });
+    if (canvas.getBoundingClientRect().top < window.innerHeight + 240) { reveal(); return; }
     if (!('IntersectionObserver' in window)) { reveal(); return; }
     var observer = new IntersectionObserver(function (entries) {
         if (!entries[0].isIntersecting) return;

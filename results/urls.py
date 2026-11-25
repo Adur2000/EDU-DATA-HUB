@@ -555,6 +555,7 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("hr/departments/add/",                  views.department_add,       name="department_add"),
     path("hr/departments/<int:pk>/delete/",      views.department_delete,    name="department_delete"),    path("hr/biometric/",                        hr_biometric.biometric_dashboard, name="hr_biometric"),
     path("hr/biometric/pdf/",                    hr_biometric.biometric_pdf,       name="hr_biometric_pdf"),
+    path("hr/biometric/template.csv",            hr_biometric.biometric_csv_template, name="biometric_csv_template"),
     path("hr/biometric/import/",                 views.biometric_import,          name="biometric_import"),
 
     # ── MODULE 1c: SUGGESTIONS & FEEDBACK (teacher/parent → HR inbox) ───

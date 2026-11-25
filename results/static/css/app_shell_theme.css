@@ -597,3 +597,133 @@ body.app-shell.dark-mode .btn-secondary {
     body.app-shell [class*="-kpis"],
     body.portal [class*="-kpis"] { grid-template-columns: 1fr !important; }
 }
+
+/* ============================================================================
+   COMPACT ENTERPRISE LAYER (system-wide)
+   ----------------------------------------------------------------------------
+   One additive policy for the KPI/card/table language used by Control Tower,
+   HR, Tuition, EduSport, School Admin, Analytics and the shared shells.
+   It only tightens spacing and type scale; every existing colour, action and
+   data field stays exactly where it was.
+   ========================================================================== */
+body.app-shell .ct-kpi-grid,
+body.app-shell .hr-kpi-grid,
+body.app-shell .sport-kpis,
+body.app-shell .so-kpis,
+body.app-shell .stat-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+    gap: 10px !important;
+    align-items: stretch;
+}
+body.app-shell .ct-kpi-grid > *,
+body.app-shell .hr-kpi-grid > *,
+body.app-shell .sport-kpis > *,
+body.app-shell .so-kpis > * { min-width: 0 !important; }
+
+body.app-shell .ct-kpi,
+body.app-shell .hr-kpi-card,
+body.app-shell .tr-kpi,
+body.app-shell .sport-kpi,
+body.app-shell .so-kpi,
+body.app-shell .stat-card {
+    min-height: 0 !important;
+    padding: 12px 14px !important;
+    border-radius: 12px !important;
+}
+body.app-shell .ct-kpi .k-value,
+body.app-shell .hr-kpi-value,
+body.app-shell .tr-kpi .kpi-value,
+body.app-shell .sport-kpi b,
+body.app-shell .so-kpi b,
+body.app-shell .stat-card h3 {
+    font-size: 22px !important;
+    line-height: 1.15 !important;
+}
+body.app-shell .ct-kpi .k-label,
+body.app-shell .hr-kpi-label,
+body.app-shell .tr-kpi .kpi-label,
+body.app-shell .sport-kpi span,
+body.app-shell .so-kpi span,
+body.app-shell .stat-card p {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+}
+body.app-shell .ct-kpi .k-delta,
+body.app-shell .hr-kpi-hint { font-size: 10px !important; }
+body.app-shell .hr-kpi-icon,
+body.app-shell .ct-kpi::after { opacity: .9; }
+
+/* Data cards: same radius and density without changing their internal grid. */
+body.app-shell .hr-card,
+body.app-shell .ct-card,
+body.app-shell .ct-panel,
+body.app-shell .ana-card,
+body.app-shell .emp-card,
+body.app-shell .td-card,
+body.app-shell .el-card,
+body.app-shell .sport-card { border-radius: 12px !important; }
+
+body.app-shell .hr-table td,
+body.app-shell .hr-table th,
+body.app-shell .ct-table td,
+body.app-shell .ct-table th,
+body.app-shell .emp td,
+body.app-shell .emp th,
+body.app-shell .ana-table td,
+body.app-shell .ana-table th,
+body.app-shell .sport-table td,
+body.app-shell .sport-table th {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+}
+
+/* Long record areas scroll independently, with the header kept in view. */
+body.app-shell .emp-scroll,
+body.app-shell .hr-table-wrap,
+body.app-shell .ct-table-wrap {
+    overflow: auto;
+    scrollbar-gutter: stable;
+}
+body.app-shell .emp-scroll { max-height: calc(100vh - 260px); }
+body.app-shell .emp-scroll thead th,
+body.app-shell .hr-table-wrap thead th,
+body.app-shell .ct-table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+@media (max-width: 767px) {
+    body.app-shell .emp-scroll { max-height: none; }
+    body.app-shell .ct-kpi,
+    body.app-shell .hr-kpi-card,
+    body.app-shell .tr-kpi,
+    body.app-shell .sport-kpi,
+    body.app-shell .so-kpi,
+    body.app-shell .stat-card { padding: 8px 9px !important; border-radius: 10px !important; }
+    body.app-shell .ct-kpi .k-value,
+    body.app-shell .hr-kpi-value,
+    body.app-shell .tr-kpi .kpi-value,
+    body.app-shell .sport-kpi b,
+    body.app-shell .so-kpi b,
+    body.app-shell .stat-card h3 { font-size: 18px !important; }
+    body.app-shell .ct-kpi .k-label,
+    body.app-shell .hr-kpi-label,
+    body.app-shell .tr-kpi .kpi-label,
+    body.app-shell .sport-kpi span,
+    body.app-shell .so-kpi span,
+    body.app-shell .stat-card p { font-size: 10px !important; }
+}
+
+/* Shared pager: readable and thumb-sized on Android, wraps instead of clipping. */
+body.app-shell .pgn-wrap {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 2px;
+}
+body.app-shell .pgn-nav { max-width: 100%; }
+@media (max-width: 520px) {
+    body.app-shell .pgn-wrap { flex-direction: column; align-items: flex-start; }
+    body.app-shell .pgn-btn { padding: 7px 10px; min-height: 36px; display: inline-flex; align-items: center; }
+}

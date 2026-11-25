@@ -509,7 +509,7 @@ def admin_teacher_workload_page(request):
     elif status_f == "unassigned":
         rows = [r for r in rows if r["load"] == 0]
 
-    page_obj = Paginator(rows, 25).get_page(request.GET.get("page"))
+    page_obj = Paginator(rows, 20).get_page(request.GET.get("page"))
     return render(request, "results/school_admin/teacher_workload.html", {
         "page_obj": page_obj,
         "rows": page_obj.object_list,
@@ -549,8 +549,8 @@ def admin_weekly_attendance_page(request):
         students = students.filter(_Q(name__icontains=q)
                                    | _Q(student_id__icontains=q))
 
-    # Paginate students first (25/page), build the grid for that page only.
-    page_obj = Paginator(students.order_by("name"), 25).get_page(request.GET.get("page"))
+    # Paginate students first (20/page), build the grid for that page only.
+    page_obj = Paginator(students.order_by("name"), 20).get_page(request.GET.get("page"))
     rows = _weekly_rows(school, page_obj.object_list, days)
 
     return render(request, "results/school_admin/weekly_attendance.html", {
@@ -601,7 +601,7 @@ def admin_staff_permissions_page(request):
     if kind_f in ("t", "s"):
         perm_entries = [e for e in perm_entries if e["kind"] == kind_f]
 
-    page_obj = Paginator(perm_entries, 25).get_page(request.GET.get("page"))
+    page_obj = Paginator(perm_entries, 20).get_page(request.GET.get("page"))
     return render(request, "results/school_admin/staff_permissions.html", {
         "page_obj": page_obj,
         "entries": page_obj.object_list,
@@ -665,7 +665,7 @@ def admin_activity_log(request):
              .exclude(action_type__isnull=True).values_list("action_type", flat=True)
              .distinct().order_by("action_type"))
 
-    page_obj = Paginator(qs, 25).get_page(request.GET.get("page"))
+    page_obj = Paginator(qs, 20).get_page(request.GET.get("page"))
     from .audit import MODULE_LABELS
     used_modules = (AuditLog.objects.filter(school=school).exclude(module="")
                     .values_list("module", flat=True).distinct()
@@ -1492,9 +1492,9 @@ def student_list(request):
         "withdrawn": school_students.filter(enrolment_state="withdrawn").count(),
     }
 
-    # ---- Pagination: 50 records per page (FIX 1.2) ----
+    # ---- Pagination: 20 records per page ----
     from django.core.paginator import Paginator
-    paginator = Paginator(students, 50)
+    paginator = Paginator(students, 20)
     page_obj = paginator.get_page(request.GET.get("page", 1))
 
     # Fee badge + rank data for the table columns.
@@ -5593,14 +5593,10 @@ def exam_history(request):
     if school_id and is_ceo:
         exam_results = exam_results.filter(student__school_id=school_id)
 
-    # ── Default cap: last 300 when no filters active ───────────────────────
+    # ── Paginate the full queryset (20 per page); never truncate the list ──
     total_count = exam_results.count()
-    if not filters_active:
-        results_for_page = list(exam_results[:300])
-        capped_at = 300
-    else:
-        results_for_page = exam_results
-        capped_at = None
+    results_for_page = exam_results
+    capped_at = None
 
     # ── Export to Excel ────────────────────────────────────────────────────
     if request.GET.get("export") == "excel":
@@ -5650,7 +5646,7 @@ def exam_history(request):
         return resp
 
     # ── Pagination ─────────────────────────────────────────────────────────
-    paginator  = Paginator(results_for_page, 50)
+    paginator  = Paginator(results_for_page, 20)
     page_obj   = paginator.get_page(request.GET.get("page", 1))
 
     # This list is ordered by approval, so the approval date has to be on it.
@@ -5735,8 +5731,8 @@ def teacher_history(request):
     inactive_count = teacher_records.filter(date_left__isnull=False).count()
     department_count = teacher_records.order_by().values("teacher_type").distinct().count()
 
-    # Paginate 25 per page
-    paginator = Paginator(teacher_records, 25)
+    # Paginate 20 per page
+    paginator = Paginator(teacher_records, 20)
     page_number = request.GET.get("page", 1)
     page_obj = paginator.get_page(page_number)
 
@@ -5811,8 +5807,8 @@ def attendance_list(request):
 
     total_count = len(records) if not filters_active else records.count()
 
-    # Paginate 100 per page
-    paginator = Paginator(records, 25)
+    # Paginate 20 per page
+    paginator = Paginator(records, 20)
     page_number = request.GET.get("page", 1)
     page_obj = paginator.get_page(page_number)
 
@@ -9243,7 +9239,7 @@ def user_list(request):
         if role_rows.get(value)
     ]
 
-    page_obj = Paginator(users, 25).get_page(request.GET.get("page"))
+    page_obj = Paginator(users, 20).get_page(request.GET.get("page"))
     return render(request, "results/user_list.html", {
         "users": page_obj.object_list,
         "page_obj": page_obj,
@@ -11063,7 +11059,7 @@ def activity_log(request):
     deletes = qs.filter(action_type="delete").count()
     actors = qs.values("user_id").distinct().count()
 
-    paginator = Paginator(qs, 50)
+    paginator = Paginator(qs, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
 
     return render(request, "results/activity_log.html", {
@@ -13003,9 +12999,12 @@ def ledger_view(request):
     # RENDER HTML
     # =========================================================
     students = Student.objects.filter(school=school).order_by("name")
+    ledger_page = Paginator(ledger, 20).get_page(request.GET.get("page"))
 
     return render(request, "results/ledger.html", {
-        "ledger": ledger,
+        "ledger": ledger_page,
+        "page_obj": ledger_page,
+        "ledger_total": len(ledger),
         "students": students,
         "selected_student": student_id if student_id != "None" else "",
         "selected_term": term_filter,
@@ -13015,9 +13014,12 @@ def ledger_view(request):
     # STUDENTS
     # =========================================================
     students = Student.objects.filter(school=school).order_by("name")
+    ledger_page = Paginator(ledger, 20).get_page(request.GET.get("page"))
 
     return render(request, "results/ledger.html", {
-        "ledger": ledger,
+        "ledger": ledger_page,
+        "page_obj": ledger_page,
+        "ledger_total": len(ledger),
         "students": students,
         "selected_student": student_id if student_id != "None" else "",
         "selected_term": term_filter,
@@ -13414,8 +13416,8 @@ def approval_dashboard(request):
     approvals_qs = approvals_qs.order_by("-created_at")
     total_count  = approvals_qs.count()
 
-    # ── Pagination (30 per page) ──────────────────────────────────────────
-    paginator = Paginator(approvals_qs, 30)
+    # ── Pagination (20 per page) ──────────────────────────────────────────
+    paginator = Paginator(approvals_qs, 20)
     page_obj  = paginator.get_page(request.GET.get("page", 1))
 
     _qp = request.GET.copy()
@@ -15444,8 +15446,24 @@ def account_management(request):
     from .presence import live_snapshot
     live = live_snapshot(school_id=school.pk, limit=100) if school else None
 
+    # Standard 20-row page. Search/filter state is kept in the query string.
+    q = (request.GET.get("q") or "").strip()
+    if q:
+        needle = q.lower()
+        all_users = [
+            entry for entry in all_users
+            if needle in " ".join(str(entry.get(k) or "") for k in (
+                "username", "email", "role", "role_label", "school_name"
+            )).lower()
+        ]
+    total_users = len(all_users)
+    users_page = Paginator(all_users, 20).get_page(request.GET.get("page"))
+
     return render(request, "results/account_management.html", {
-        "users": all_users,
+        "users": users_page,
+        "page_obj": users_page,
+        "total_users": total_users,
+        "q": q,
         "logs": logs,
         "live": live,
         "school": school,
@@ -16265,6 +16283,10 @@ def hr_dashboard(request):
                 latest_run_paid_count / latest_run_record_count * 100, 1,
             )
 
+    biometric_page = Paginator(
+        BiometricScan.objects.filter(school=school).select_related("user"), 20
+    ).get_page(request.GET.get("scan_page"))
+
     return render(request, "results/hr_dashboard.html", {
         "contracts":          contracts,
         "contracts_total":    contracts_total,
@@ -16312,9 +16334,8 @@ def hr_dashboard(request):
         "role_breakdown":     role_breakdown,
         "department_breakdown": department_breakdown,
         "pending_leave_list": pending_leave_list,
-        "biometric_scans":    BiometricScan.objects.filter(
-            school=school,
-        ).select_related("user")[:50],
+        "biometric_page":     biometric_page,
+        "biometric_scans":    biometric_page.object_list,
         "staff_user_choices": staff_user_choices,
         "payroll_run_form_open": request.GET.get("new_run") == "1",
         "feedback_stats": feedback_stats,
@@ -17367,21 +17388,30 @@ def accounting_dashboard(request):
     # ── Budgets ───────────────────────────────────────────────────────
     budgets = Budget.objects.filter(school=school).prefetch_related("line_items")
 
+    # Expenses and cashbook are the two long ledgers on this workspace; both
+    # use the standard 20-row page while their totals stay whole-school.
+    expense_page = Paginator(all_expenses.order_by("-date", "-id"), 20).get_page(
+        request.GET.get("page")
+    )
+    cashbook_page = Paginator(cashbook_entries, 20).get_page(request.GET.get("page"))
+
     return render(request, "results/accounting_dashboard.html", {
+        "expense_page":       expense_page,
+        "cashbook_page":      cashbook_page,
         "total_fee_income":   total_fee_income,
         "other_income":       other_income,
         "gross_income":       gross_income,
         "total_expenses":     total_expenses,
         "net_surplus":        net_surplus,
         "expense_count":      expense_count,
-        "all_expenses":       all_expenses,
+        "all_expenses":       expense_page,
         "recent_expenses":    recent_expenses,
         "expense_by_category": expense_by_category,
         "exp_cats_json":      exp_cats_json,
         "exp_amounts_json":   exp_amounts_json,
         "fee_months_json":    fee_months_json,
         "fee_totals_json":    fee_totals_json,
-        "cashbook_entries":   cashbook_entries,
+        "cashbook_entries":   cashbook_page,
         "cashbook_income":    cashbook_income,
         "cashbook_expense":   cashbook_expense,
         "cashbook_balance":   cashbook_balance,
@@ -17717,9 +17747,19 @@ def teachers_and_staff(request):
             return needle in haystack.lower()
         teachers = [t for t in teachers if _matches(t)]
 
+    # One standard 20-row page for whichever directory tab is active.
+    directory = teachers if tab == "teachers" else staff_list
+    page_obj = Paginator(directory, 20).get_page(request.GET.get("page"))
+    if tab == "teachers":
+        teachers = page_obj
+    else:
+        staff_list = page_obj
+
     return render(request, "results/teachers_and_staff.html", {
         "active_tab": tab,
         "staff_list": staff_list,
+        "page_obj": page_obj,
+        "directory_total": page_obj.paginator.count,
         "roles": StaffRecord.ROLE_CHOICES,
         "docs_on_file": docs_on_file,
         "total_staff": total_staff,

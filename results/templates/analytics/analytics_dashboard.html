@@ -113,13 +113,12 @@
 .ana-delta.bad { background: var(--status-danger-bg, #FEE2E2); color: var(--status-danger, #B91C1C); }
 .ana-delta.flat { background: var(--a-soft); color: var(--a-muted); }
 
-/* ── Section grid ───────────────────────────────────────────────────────── */
-/* Full-width cards keep the board free of half-empty grid cells; cards that
-   hold both a chart and a table split them side by side inside the row. */
-.ana-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.ana-card { display: flex; flex-direction: column; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 15px; overflow: hidden; box-shadow: 0 1px 2px rgba(18, 48, 90, .04); transition: border-color .15s, box-shadow .15s; }
+/* ── Section board ──────────────────────────────────────────────────────── */
+/* Two balanced columns (a masonry flow) so short cards do not leave a wide
+   empty band beside them. Wide matrices still take the full width. */
+.ana-grid { columns: 2; column-gap: 14px; }
+.ana-card { display: inline-flex; width: 100%; flex-direction: column; margin: 0 0 14px; break-inside: avoid; vertical-align: top; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 15px; overflow: hidden; box-shadow: 0 1px 2px rgba(18, 48, 90, .04); transition: border-color .15s, box-shadow .15s; }
 .ana-card:hover { border-color: var(--a-line-strong); box-shadow: var(--shadow-card); }
-.ana-card-wide { grid-column: auto; }
 .ana-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 15px 16px 0; }
 .ana-card-head h3 { font-size: 14.5px; font-weight: 800; letter-spacing: -.15px; line-height: 1.3; }
 .ana-card-sub { margin-top: 3px !important; color: var(--a-muted); font-size: 11px; line-height: 1.45; }
@@ -128,10 +127,27 @@
 .ana-insights p + p { margin-top: 4px; }
 .ana-insights p::before { content: ""; position: absolute; left: 0; top: .58em; width: 4px; height: 4px; border-radius: 50%; background: var(--a-green); }
 .ana-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; flex: 1; padding: 12px 16px 16px; align-items: start; }
-.ana-card-body.has-chart { grid-template-columns: minmax(280px, .85fr) minmax(0, 1.15fr); }
-.ana-card-body.has-chart > .ana-chart { height: 300px; }
-.ana-card-body.has-chart > .ana-table-wrap { max-height: 340px; }
+.ana-card-body.has-chart { grid-template-columns: minmax(0, 1fr); }
+.ana-card-body.has-chart > .ana-chart { height: 210px; }
+.ana-card-tight .ana-card-body.has-chart > .ana-chart { height: 170px; }
+.ana-card-body.has-chart > .ana-table-wrap { max-height: 260px; }
 .ana-chart { position: relative; height: 260px; }
+/* Lazy chart skeleton: covers exactly the chart frame and is removed when
+   that canvas initialises (or if Chart.js never arrived). */
+.ana-chart-skeleton { position: absolute; inset: 0; display: none; border-radius: 10px;
+    pointer-events: none; overflow: hidden; opacity: .55;
+    background:
+        linear-gradient(var(--a-line), var(--a-line)) 0 100%/100% 2px no-repeat,
+        repeating-linear-gradient(to right,
+            var(--a-line) 0 16px, transparent 16px 34px) 0 100%/100% 55% no-repeat; }
+.ana-chart.loading .ana-chart-skeleton { display: block; }
+.ana-chart-skeleton::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(100deg,
+        transparent 25%, rgba(255,255,255,.6) 45%, transparent 65%);
+    background-size: 220% 100%; background-repeat: no-repeat;
+    animation: anaChartSweep 1.4s linear infinite; }
+@keyframes anaChartSweep { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+@media (prefers-reduced-motion: reduce) { .ana-chart-skeleton::after { animation: none; background-image: none; } }
 .ana-table-wrap { overflow: auto; max-height: 470px; border: 1px solid var(--a-line); border-radius: 10px; }
 .ana-page .ana-table-wrap table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .ana-page .ana-table-wrap th { position: sticky; top: 0; z-index: 1; padding: 8px 9px; background: var(--a-soft); color: var(--a-muted); font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-align: center; white-space: nowrap; border: 0; border-bottom: 1px solid var(--a-line); }
@@ -376,6 +392,9 @@
     .ana-cards { max-height: 360px; }
     .ana-stepbody .ana-statlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; max-height: none; }
     .ana-stepbody .ana-stat:nth-child(2) { border-top: 0; }
+}
+@media (max-width: 1100px) {
+    .ana-grid { columns: 1; }
 }
 @media (max-width: 900px) {
     .ana-page { margin: 10px; padding: 18px 16px 28px; border-radius: 17px; }
@@ -934,9 +953,10 @@
 {% endif %}
 
 <!-- Sections -->
+<noscript><style>.ana-chart.loading .ana-chart-skeleton{display:none}</style></noscript>
 <div class="ana-grid">
     {% for s in sections %}
-    <section class="ana-card{% if not s.chart or s.ncols < 5 %} ana-card-wide{% endif %}">
+    <section class="ana-card{% if s.rows|length <= 2 %} ana-card-tight{% endif %}">
         <div class="ana-card-head">
             <div>
                 <h3>{{ s.title }}</h3>
@@ -953,7 +973,7 @@
         {% endif %}
         <div class="ana-card-body{% if s.chart and s.headers %} has-chart{% endif %}">
             {% if s.chart %}
-            <div class="ana-chart"><canvas id="ch_{{ s.key }}" aria-label="{{ s.title }} chart" role="img"></canvas></div>
+            <div class="ana-chart loading" aria-busy="true"><canvas id="ch_{{ s.key }}" aria-label="{{ s.title }} chart" role="img"></canvas><div class="ana-chart-skeleton" aria-hidden="true"></div></div>
             {% endif %}
             {% if s.headers %}
             <div class="ana-table-wrap">
@@ -1282,10 +1302,72 @@
         });
     }
 
-    if (window.Chart && CHARTS) {
+    /* Phase 2: each chart initialises only as its canvas approaches the
+       viewport. The skeleton stays until then, so nothing shifts when the
+       chart appears and offscreen cards never cost layout time. */
+    function anaHideChartSkeletons() {
+        document.querySelectorAll(".ana-chart.loading").forEach(function (frame) {
+            frame.classList.remove("loading");
+            frame.removeAttribute("aria-busy");
+        });
+    }
+
+    var anaChartPending = [];
+    var anaChartFlushQueued = false;
+    function anaFlushChartPending() {
+        anaChartFlushQueued = false;
+        var limit = window.innerHeight + 240;
+        anaChartPending.slice().forEach(function (item) {
+            var rect = item.canvas.getBoundingClientRect();
+            // top < limit covers frames below the fold and every frame the
+            // reader has already scrolled past.
+            if (rect.top < limit) { item.reveal(); }
+        });
+    }
+    function anaQueueChartFlush() {
+        if (anaChartFlushQueued) { return; }
+        anaChartFlushQueued = true;
+        requestAnimationFrame(anaFlushChartPending);
+    }
+    // A fast scroll can skip an IntersectionObserver frame; this passive
+    // fallback initialises every chart the reader has actually reached.
+    window.addEventListener("scroll", anaQueueChartFlush, {passive: true});
+    window.addEventListener("resize", anaQueueChartFlush);
+
+    if (!window.Chart) {
+        anaHideChartSkeletons();
+    } else if (CHARTS) {
         Object.keys(CHARTS).forEach(function (key) {
             var el = document.getElementById("ch_" + key);
-            if (el) { new Chart(el, anaChartConfig(CHARTS[key])); }
+            if (!el) { return; }
+            var frame = el.closest(".ana-chart");
+            var done = false;
+
+            function reveal() {
+                if (done) { return; }
+                done = true;
+                anaChartPending = anaChartPending.filter(function (item) {
+                    return item.canvas !== el;
+                });
+                new Chart(el, anaChartConfig(CHARTS[key]));
+                if (frame) {
+                    frame.classList.remove("loading");
+                    frame.removeAttribute("aria-busy");
+                }
+            }
+
+            anaChartPending.push({canvas: el, reveal: reveal});
+            if (el.getBoundingClientRect().top < window.innerHeight + 240) {
+                reveal();
+                return;
+            }
+            if (!("IntersectionObserver" in window)) { reveal(); return; }
+            var observer = new IntersectionObserver(function (entries) {
+                if (!entries[0].isIntersecting) { return; }
+                observer.disconnect();
+                reveal();
+            }, {rootMargin: "240px 0px"});
+            observer.observe(el);
         });
     }
     anaRenderCharts(document);

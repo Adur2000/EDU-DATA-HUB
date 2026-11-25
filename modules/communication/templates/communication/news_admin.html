@@ -39,7 +39,9 @@
   .nc-empty { text-align: center; color: var(--ct-muted); padding: 30px 16px; font-size: 13px; }
 
   .nc-two { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
-  @media (max-width: 1000px) { .nc-two { grid-template-columns: 1fr; } }
+  .nc-two > * { min-width: 0; }
+  .nc-two .ct-panel { width: 100%; max-width: 100%; }
+  @media (max-width: 1000px) { .nc-two { grid-template-columns: minmax(0, 1fr); } }
   .nc-editor-row { display: flex; align-items: center; gap: 8px; padding: 7px 0;
                    border-bottom: 1px dashed rgba(51,65,85,.7); font-size: 12.5px; }
   .nc-editor-row:last-child { border-bottom: none; }

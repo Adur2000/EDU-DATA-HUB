@@ -368,11 +368,7 @@ body.modal-open{overflow:hidden;}
         <div class="emp-card-head">
             <h2>{% if active_tab == 'teachers' %}Teacher directory{% elif active_tab == 'non_teaching' %}Non-teaching staff{% else %}Staff directory{% endif %}</h2>
             <span class="count">
-                {% if active_tab == 'teachers' %}
-                    {{ teachers|length }} record{{ teachers|length|pluralize }}
-                {% else %}
-                    {{ staff_list|length }} record{{ staff_list|length|pluralize }}
-                {% endif %}
+                {{ directory_total }} record{{ directory_total|pluralize }}
                 {% if has_filters %} · filtered{% endif %}
             </span>
         </div>
@@ -625,6 +621,8 @@ body.modal-open{overflow:hidden;}
         </table>
         {% endif %}
         </div>
+
+        {% include "results/partials/pagination.html" with page_obj=page_obj item_name="records" %}
 
         <div class="emp-foot">
             <span>Showing

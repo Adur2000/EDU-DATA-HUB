@@ -695,7 +695,7 @@
         <div class="hr-panel-head">
             <div>
                 <div class="hr-panel-title"><span class="dot" style="background:#be123c;box-shadow:0 0 0 4px #fff1f2;"></span> Biometric attendance</div>
-                <div class="hr-panel-sub">Import staff clock-in and clock-out scans</div>
+                <div class="hr-panel-sub">Import staff clock-in and clock-out scans · 20 per page</div>
             </div>
         </div>
         <div class="hr-panel-body">
@@ -724,6 +724,7 @@
                     </tbody>
                 </table>
             </div>
+            {% include "results/hr_includes/pager.html" with page=biometric_page param="scan_page" anchor="biometric" label="scans" %}
         </div>
     </section>
 

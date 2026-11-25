@@ -1,0 +1,18 @@
+{% if page.paginator.num_pages > 1 %}
+<div class="hr-pager">
+    <span class="hr-pager-count">Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }} {{ label }}</span>
+    <nav class="hr-pager-btns" aria-label="{{ label }} pagination">
+        {% if page.has_previous %}
+        <a class="hr-pager-btn" href="?{% if querystring %}{{ querystring }}&{% endif %}{{ param }}={{ page.previous_page_number }}#{{ anchor }}" rel="prev">← Previous</a>
+        {% else %}
+        <span class="hr-pager-btn disabled">← Previous</span>
+        {% endif %}
+        <span class="hr-pager-now">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+        <a class="hr-pager-btn" href="?{% if querystring %}{{ querystring }}&{% endif %}{{ param }}={{ page.next_page_number }}#{{ anchor }}" rel="next">Next →</a>
+        {% else %}
+        <span class="hr-pager-btn disabled">Next →</span>
+        {% endif %}
+    </nav>
+</div>
+{% endif %}

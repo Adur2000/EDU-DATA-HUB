@@ -21,6 +21,7 @@ import calendar
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -340,7 +341,42 @@ def biometric_dashboard(request):
         raise Http404("Attendance is only available inside a school.")
     filters = parse_filters(request.GET)
     context = dashboard_context(school, filters, request.GET)
+
+    # Both tables are independently paginated at 20 rows so the page stays
+    # short; filters still apply to the whole period before paging.
+    people_page = Paginator(context["rows"], 20).get_page(
+        request.GET.get("people_page")
+    )
+    events_page = Paginator(context["events"], 20).get_page(
+        request.GET.get("events_page")
+    )
+    context.update({
+        "rows": people_page.object_list,
+        "people_page": people_page,
+        "people_total": people_page.paginator.count,
+        "events": events_page.object_list,
+        "events_page": events_page,
+        "event_total": events_page.paginator.count,
+    })
     return render(request, "results/hr/biometric.html", context)
+
+
+@login_required
+@require_perm("can_manage_hr")
+def biometric_csv_template(request):
+    """The exact CSV shape the importer accepts, for device exports/relays."""
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = (
+        'attachment; filename="biometric-scans-template.csv"'
+    )
+    response.write("staff_email,direction,scanned_at,device_id\r\n")
+    response.write(
+        "teacher@example.com,in,2026-11-25T07:58:00+03:00,ZKGATE-01\r\n"
+    )
+    response.write(
+        "teacher@example.com,out,2026-11-25T17:04:00+03:00,ZKGATE-01\r\n"
+    )
+    return response
 
 
 @login_required

@@ -77,6 +77,16 @@
     .ct-conv { flex-wrap: wrap; }
     .ct-conv .c-meta { align-items: flex-start; }
   }
+  @media (max-width: 600px) {
+    .ct-main { padding: 14px 12px 28px; }
+    .ct-conv .c-info { flex: 1 1 220px; }
+    .ct-conv .c-members, .ct-conv .c-preview { white-space: normal; overflow: visible; text-overflow: clip; }
+    .ct-conv .c-meta { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
+    .ct-conv .c-actions { width: 100%; }
+    .ct-conv .c-actions .ct-btn { flex: 1; justify-content: center; }
+    .ct-conv .c-avatar { width: 38px; height: 38px; }
+    .sch-head { flex-wrap: wrap; }
+  }
 </style>
 </head>
 <body class="ct-body">

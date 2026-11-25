@@ -24,7 +24,9 @@
     .filters input,.filters select{border:1px solid #cbd7e6;border-radius:9px;padding:9px;background:#fff}
     .filters button{border:0;border-radius:9px;padding:9px 15px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
     .filters a.reset{font-size:13px;color:var(--muted)}
-    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+    .table-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
+    table{width:100%;min-width:720px;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+    @media(max-width:640px){.wrap{padding:0 12px 40px}.top{padding:16px 12px 42px}.filters input,.filters select{flex:1 1 100%;width:100%}.tabs a{font-size:12.5px}}
     .pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;background:#e8efff;color:#254f9d}
     .pill.draft{background:#fff3dc;color:var(--warn)}.pill.published{background:#e5f6ec;color:var(--ok)}.pill.archived{background:#e9edf3;color:#5b6779}
     .actions{display:flex;gap:6px;flex-wrap:wrap}
@@ -87,6 +89,7 @@
       <a class="reset" href="{% if fixed_status == 'draft' %}{% url 'module_documentation:manager_drafts' %}{% elif fixed_status == 'published' %}{% url 'module_documentation:manager_published' %}{% elif fixed_status == 'archived' %}{% url 'module_documentation:manager_archived' %}{% else %}{% url 'module_documentation:manager_home' %}{% endif %}">Reset</a>
     </form>
 
+    <div class="table-scroll">
     <table>
       <tr><th>Title</th><th>Module</th><th>Status</th><th>v</th><th>Last updated</th><th>Actions</th></tr>
       {% for article in articles %}
@@ -110,6 +113,7 @@
         <tr><td colspan="6"><div class="empty">No articles here yet — run <code>python manage.py seed_documentation</code> or create one.</div></td></tr>
       {% endfor %}
     </table>
+    </div>
 
     {% if page_obj.paginator.num_pages > 1 %}
     <div class="pager">

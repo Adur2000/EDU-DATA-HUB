@@ -309,7 +309,7 @@ def tuition_notifications_log(request):
             ])
         return resp
 
-    paginator = Paginator(qs, 25)
+    paginator = Paginator(qs, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
     return render(request, "results/tuition/notifications_log.html", {
         "section": "notifications",

@@ -747,11 +747,21 @@ def assignment_qr(request, pk):
         get_object_or_404(StudentBusAssignment, pk=pk, school=school)
         if school else get_object_or_404(StudentBusAssignment, pk=pk)
     )
-    if not assignment.qr_code:
+    def _qr_bytes():
+        try:
+            return assignment.qr_code.read() if assignment.qr_code else None
+        except (FileNotFoundError, OSError, ValueError):
+            return None
+
+    data = _qr_bytes()
+    if data is None:
+        # The field can point at a file that was never written (or was
+        # removed from the media volume); rebuild it before serving.
         _generate_qr(assignment)
         assignment.refresh_from_db()
-    if assignment.qr_code:
-        response = HttpResponse(assignment.qr_code.read(), content_type="image/png")
+        data = _qr_bytes()
+    if data:
+        response = HttpResponse(data, content_type="image/png")
         response["Content-Disposition"] = f'attachment; filename="qr_{assignment.student.id}.png"'
         return response
     messages.error(request, "QR code not available.")

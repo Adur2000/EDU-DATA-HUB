@@ -93,7 +93,9 @@
   .am-btn.ghost:hover{background:#f8fafc}
   .am-actions{display:flex;gap:5px;flex-wrap:wrap}
 
-  .am-table-wrap{overflow-x:auto}
+  .am-table-wrap{overflow:auto;max-height:62vh;scrollbar-gutter:stable}
+  .am-table-wrap thead th{position:sticky;top:0;z-index:2}
+  @media(max-width:767px){.am-table-wrap{max-height:none}}
   table.am-table{width:100%;border-collapse:collapse;min-width:760px}
   .am-table th,.am-table td{text-align:left;padding:10px 12px;border-bottom:1px solid #edf2f7;
     font-size:12.5px;vertical-align:middle}
@@ -212,10 +214,10 @@
           <p>Canonical roles come from the user account, not legacy profile rows. Teachers without a login still appear so you can see the full roster.</p>
         </div>
       </div>
-      <div class="am-toolbar">
-        <input type="search" class="am-search" id="userSearch" placeholder="Search username, email, role or school…" autocomplete="off">
-        <span class="am-count" id="userVisibleCount">{{ users|length }} account{{ users|length|pluralize }}</span>
-      </div>
+      <form method="get" class="am-toolbar" role="search">
+        <input type="search" class="am-search" id="userSearch" name="q" value="{{ q }}" placeholder="Search username, email, role or school…" autocomplete="off">
+        <span class="am-count" id="userVisibleCount">{{ total_users }} account{{ total_users|pluralize }}</span>
+      </form>
       <div class="am-table-wrap">
         <table class="am-table" id="usersTable">
           <thead>
@@ -248,6 +250,7 @@
           </tbody>
         </table>
       </div>
+      {% include "results/partials/pagination.html" with page_obj=page_obj item_name="accounts" %}
       <div class="am-note">🔒 CEO and global super-admin accounts are intentionally hidden from school Account Management.</div>
     </div>
   </div>
@@ -283,6 +286,7 @@
           </tbody>
         </table>
       </div>
+      {% include "results/partials/pagination.html" with page_obj=page_obj item_name="accounts" %}
     </div>
   </div>
 

@@ -92,7 +92,7 @@
         </div>
         <div class="hr-kpi-card violet">
             <div class="hr-kpi-top"><span class="hr-kpi-icon">▤</span><span class="hr-kpi-hint">In range</span></div>
-            <div class="hr-kpi-value">{{ events|length }}</div>
+            <div class="hr-kpi-value">{{ event_total }}</div>
             <div class="hr-kpi-label">Attendance events</div>
         </div>
         <div class="hr-kpi-card ink">
@@ -102,7 +102,55 @@
         </div>
     </div>
 
-    <section class="hr-panel" style="margin-bottom:12px;">
+    <section class="hr-panel hr-device-panel" id="devices" style="margin-bottom:12px;">
+        <div class="hr-panel-head">
+            <div>
+                <div class="hr-panel-title"><span class="dot" style="background:#0f766e;box-shadow:0 0 0 4px #ecfdf5;"></span> Biometric device integration</div>
+                <div class="hr-panel-sub">ZKTeco / ZK readers · pick the route that fits the school network</div>
+            </div>
+            <a class="hr-panel-link" href="{% url 'hr_dashboard' %}#biometric">Import scans →</a>
+        </div>
+        <div class="hr-panel-body">
+            <div class="hr-device-grid">
+                <article class="hr-device-card">
+                    <span class="hr-device-state is-ready">Available now</span>
+                    <h3>USB / CSV export</h3>
+                    <p>Export the attendance log from the reader, then import it here. No network changes and no extra software.</p>
+                    <ol>
+                        <li>On the device: Menu → USB Disk / Report → Attendance log.</li>
+                        <li>Keep the columns <code>staff_email</code>, <code>direction</code>, <code>scanned_at</code>, <code>device_id</code>.</li>
+                        <li>HR dashboard → Import scans → choose the CSV.</li>
+                    </ol>
+                    <a class="hr-device-link" href="{% url 'biometric_csv_template' %}">Download the CSV template</a>
+                </article>
+                <article class="hr-device-card">
+                    <span class="hr-device-state">Recommended for live</span>
+                    <h3>ZK Push / ADMS relay</h3>
+                    <p>Keep the reader on the school LAN and run a small relay on a Raspberry Pi or the office PC. The reader pushes punches to it, the relay maps each device PIN to a staff email.</p>
+                    <ol>
+                        <li>On the device, set the Cloud Server / ADMS host to the relay's LAN address.</li>
+                        <li>The relay listens for the reader's push traffic and writes the CSV rows above.</li>
+                        <li>Post the rows to the HR import, or save them for a scheduled import.</li>
+                    </ol>
+                    <span class="hr-device-hint">No inbound internet port is opened on the reader.</span>
+                </article>
+                <article class="hr-device-card">
+                    <span class="hr-device-state">Scheduled pull</span>
+                    <h3>ZKTeco TCP/IP (pyzk)</h3>
+                    <p>For readers without push firmware, a scheduled agent reads the log over TCP port 4370 and produces the same CSV.</p>
+                    <ol>
+                        <li>Run <code>pyzk</code> on a machine that can reach the reader.</li>
+                        <li>Call <code>get_attendance()</code> and map each PIN to the staff email.</li>
+                        <li>Write the CSV and import it, or call the import endpoint from the agent.</li>
+                    </ol>
+                    <span class="hr-device-hint">Keep device credentials in the agent, never in the browser.</span>
+                </article>
+            </div>
+            <p class="hr-device-note"><strong>Matching rule:</strong> set each staff member's device PIN to their payroll number, then have the relay translate PIN → staff email before posting. The CSV importer matches <code>staff_email</code>; unmatched rows are skipped, never attached to another school.</p>
+        </div>
+    </section>
+
+    <section class="hr-panel" id="history" style="margin-bottom:12px;">
         <div class="hr-panel-head">
             <div>
                 <div class="hr-panel-title"><span class="dot"></span> Attendance history</div>
@@ -127,13 +175,13 @@
         </div>
     </section>
 
-    <section class="hr-panel" style="margin-bottom:12px;">
+    <section class="hr-panel" id="people" style="margin-bottom:12px;">
         <div class="hr-panel-head">
             <div>
                 <div class="hr-panel-title"><span class="dot" style="background:#1d4ed8;box-shadow:0 0 0 4px #eaf1ff;"></span> Person summary</div>
-                <div class="hr-panel-sub">{{ rows|length }} people matched the filters</div>
+                <div class="hr-panel-sub">{{ people_total }} people matched the filters · 20 per page</div>
             </div>
-            <span class="hr-badge grey">{{ rows|length }} record{{ rows|length|pluralize }}</span>
+            <span class="hr-badge grey">{{ people_total }} record{{ people_total|pluralize }}</span>
         </div>
         {% if rows %}
         <div class="hr-table-wrap">
@@ -167,13 +215,14 @@
             Widen the dates or clear the payroll/department filters.
         </div>
         {% endif %}
+        {% include "results/hr_includes/pager.html" with page=people_page param="people_page" anchor="people" label="people" %}
     </section>
 
-    <section class="hr-panel">
+    <section class="hr-panel" id="events">
         <div class="hr-panel-head">
             <div>
                 <div class="hr-panel-title"><span class="dot" style="background:#be123c;box-shadow:0 0 0 4px #fff1f2;"></span> Daily attendance log</div>
-                <div class="hr-panel-sub">Newest first · showing up to {{ event_limit }} of {{ events|length }} events</div>
+                <div class="hr-panel-sub">Newest first · {{ event_total }} event{{ event_total|pluralize }} · 20 per page</div>
             </div>
         </div>
         {% if events %}
@@ -184,7 +233,7 @@
                     <th>Department</th><th>Source</th><th>Action</th><th>Device / note</th>
                 </tr></thead>
                 <tbody>
-                {% for row in events|slice:":400" %}
+                {% for row in events %}
                     <tr>
                         <td>{{ row.date|date:"d M Y" }}</td>
                         <td>{{ row.time|date:"H:i" }}</td>
@@ -210,6 +259,7 @@
             Import a biometric CSV or ask staff to use the portal login to start the record.
         </div>
         {% endif %}
+        {% include "results/hr_includes/pager.html" with page=events_page param="events_page" anchor="events" label="events" %}
     </section>
 </div>
 </main>

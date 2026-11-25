@@ -660,7 +660,7 @@ def tuition_students(request):
     if fn:  qs = qs.filter(name__icontains=fn)
     if fse: qs = qs.filter(sessions__pk=fse)
 
-    page = Paginator(qs.order_by('name'), 25).get_page(request.GET.get('page'))
+    page = Paginator(qs.order_by('name'), 20).get_page(request.GET.get('page'))
     ids = [st.pk for st in page.object_list]
 
     # Three grouped SQL aggregates for the visible page only — never one
@@ -1282,7 +1282,7 @@ def tuition_finance(request):
     if fstu: all_payments = all_payments.filter(student__pk=fstu)
     if fdt:  all_payments = all_payments.filter(date_paid=fdt)
     # Paginated: the payment ledger is unbounded, the page is not.
-    all_payments = _Paginator(all_payments, 25).get_page(
+    all_payments = _Paginator(all_payments, 20).get_page(
         request.GET.get('pay_page'))
 
     payment_summary = (

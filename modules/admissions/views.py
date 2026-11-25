@@ -353,7 +353,7 @@ def queue(request, stage):
         qs = qs.filter(academic_year_id=int(year_id))
 
     qs = qs.order_by("-created_at", "-id")
-    paginator = Paginator(qs, 25)
+    paginator = Paginator(qs, 20)
     page = paginator.get_page(request.GET.get("page"))
 
     return render(request, "admissions/queue.html", {

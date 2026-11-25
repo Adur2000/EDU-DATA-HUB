@@ -1135,7 +1135,7 @@ def build_context(request):
             evaluations = evaluations.order_by("school__name")
 
         from django.core.paginator import Paginator
-        eval_page = Paginator(evaluations, 25).get_page(request.GET.get("page"))
+        eval_page = Paginator(evaluations, 20).get_page(request.GET.get("page"))
 
     plans = list(SubscriptionPlan.objects.filter(is_active=True).order_by(
         "audience", "price"))

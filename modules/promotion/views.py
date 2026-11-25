@@ -446,7 +446,7 @@ def placements(request):
     if request.GET.get("current") == "1":
         qs = qs.filter(is_current=True)
     qs = qs.order_by("-started_on", "-id")
-    page = Paginator(qs, 50).get_page(request.GET.get("page"))
+    page = Paginator(qs, 20).get_page(request.GET.get("page"))
     return render(request, "promotion/placements.html", {
         "school": school,
         "page": page,

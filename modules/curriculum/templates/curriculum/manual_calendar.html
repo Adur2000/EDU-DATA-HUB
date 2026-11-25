@@ -27,7 +27,8 @@
   .yearbox{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
   .yearbox input{width:110px;text-align:center;font-weight:800;font-size:16px}
   .yearbox .ttl{width:230px}
-  table.tt{width:100%;border-collapse:collapse;background:#fff}
+  .tt-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.tt{width:100%;min-width:720px;border-collapse:collapse;background:#fff}
   table.tt th,table.tt td{border:2px solid #22303f;padding:8px;vertical-align:middle}
   table.tt th{background:#1f2937;color:#fff;font-size:12.5px;letter-spacing:.5px;text-align:center}
   table.tt th.blank{background:#31405a}
@@ -89,6 +90,7 @@
         </div>
         <p class="help">Rows match the official table: first column = the row heading, then the opening date, closing date; duration is computed automatically. Term rows create term calendars; half-term / holiday / exam rows mark those weeks. Click <b>Save &amp; build</b> when the table is ready — academic weeks are generated and published so schemes can be built immediately.</p>
 
+        <div class="tt-scroll">
         <table class="tt">
           <thead><tr>
             <th class="blank" style="width:38%">TERMS / BREAKS</th>
@@ -113,6 +115,7 @@
           {% endfor %}
           </tbody>
         </table>
+        </div>
 
         <div class="toolbar">
           <button type="button" class="btn ghost" onclick="addRow()">＋ Add row</button>
