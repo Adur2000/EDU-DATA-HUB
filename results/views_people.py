@@ -90,6 +90,17 @@ def teacher_detail(request, teacher_id):
         )
 
     permission = getattr(teacher, "teacherpermission", None)
+
+    # Payroll number, national ID and the document files live on the staff
+    # record that every teacher is synced into. HR & Payroll is the only
+    # place that writes the payroll number; this page only reads it back.
+    staff = getattr(teacher, "staff_record", None)
+    login_username = ""
+    if teacher.user_id and teacher.user:
+        login_username = teacher.user.username
+    elif staff is not None and staff.user_id and staff.user:
+        login_username = staff.user.username
+
     context = {
         "teacher": teacher,
         "school": teacher.school,
@@ -100,5 +111,13 @@ def teacher_detail(request, teacher_id):
         "subjects": teacher.subjects.all(),
         "module_access": module_access_summary(permission),
         "task_labels": matched_task_labels(permission),
+        "staff_record": staff,
+        "payroll_number": staff.payroll_number if staff else "",
+        "national_id": staff.national_id if staff else "",
+        "phone": staff.phone if staff else "",
+        "login_username": login_username,
+        "police_clearance": staff.police_clearance if staff else None,
+        "national_id_file": staff.national_id_file if staff else None,
+        "classes_led": teacher.classes.all(),
     }
     return render(request, "results/teacher_detail.html", context)

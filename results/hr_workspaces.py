@@ -93,8 +93,10 @@ def _staff_rows(school, contracts, limit=30):
     for member in staff:
         contract = contracts.get(member.user_id)
         rows.append({
+            "staff_id": member.pk,
             "name": member.name,
             "payroll_number": member.payroll_number or "—",
+            "payroll_number_raw": member.payroll_number or "",
             "role": member.get_role_display() if hasattr(member, "get_role_display") else member.role,
             "department": (getattr(contract, "department", "") or "Unassigned"),
             "job_title": (getattr(contract, "job_title", "") or ""),
@@ -112,12 +114,23 @@ def _payroll_rows(school, year, month, contracts, limit=30):
         .select_related("user", "payroll_run")
         .order_by("-net_salary")[:limit]
     )
+    # The payroll number is owned by the staff record (one per employee), so
+    # reading it there keeps the HR tables and the teacher profile in step.
+    staff_by_user = {
+        member.user_id: member
+        for member in StaffRecord.objects.filter(
+            school=school, user__isnull=False,
+        ).only("id", "user_id", "payroll_number", "name")
+    }
     for record in records:
         contract = contracts.get(record.user_id)
+        member = staff_by_user.get(record.user_id)
         rows.append({
             "id": record.pk,
+            "staff_id": member.pk if member else None,
             "employee": record.user.get_full_name() or record.user.username,
-            "payroll_number": getattr(contract, "payroll_number", "") or "—",
+            "payroll_number": (member.payroll_number if member else "") or "—",
+            "payroll_number_raw": (member.payroll_number if member else "") or "",
             "department": getattr(contract, "department", "") or "Unassigned",
             "basic": record.basic_salary,
             "gross": record.gross_salary,
@@ -170,6 +183,12 @@ def _payroll_centre(school):
         "run": run,
         "rule": StatutoryRule.for_period(school, timezone.localdate()),
         "rows": _payroll_rows(school, now.year, now.month, contracts),
+        # Payroll numbers are issued here; the same figures feed the
+        # Teachers & Staff directory and every teacher profile.
+        "staff_numbers": _staff_rows(school, contracts, limit=200),
+        "missing_payroll": StaffRecord.objects.filter(
+            school=school,
+        ).filter(Q(payroll_number="") | Q(payroll_number__isnull=True)).count(),
         "readiness": {
             "ready": ready, "unready": unready,
             "advance_employees": advances.count(),
@@ -376,8 +395,10 @@ def _employees(school, request):
     for member in page.object_list:
         contract = contracts.get(member.user_id)
         rows.append({
+            "staff_id": member.pk,
             "name": member.name,
             "payroll_number": member.payroll_number or "—",
+            "payroll_number_raw": member.payroll_number or "",
             "department": getattr(contract, "department", "") or "Unassigned",
             "job_title": getattr(contract, "job_title", "") or "—",
             "status": "Active" if contract else "No active contract",

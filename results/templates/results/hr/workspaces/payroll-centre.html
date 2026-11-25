@@ -64,6 +64,40 @@
 </section>
 
 <section class="hrw-card">
+  <h2>Payroll numbers <span class="hrw-muted">{{ staff_numbers|length }} employee{{ staff_numbers|length|pluralize }} · {{ missing_payroll }} missing</span></h2>
+  <p class="hrw-note" style="margin:0 0 9px">
+    This is the one place a payroll number is issued. Saving it here updates the
+    employee's record in Teachers &amp; Staff and their teacher profile immediately
+    (payslips and contracts read the same number).
+  </p>
+  <div style="overflow:auto;max-height:330px">
+    <table class="hrw-table">
+      <thead><tr><th>Employee</th><th>Role</th><th>Payroll number</th></tr></thead>
+      <tbody>
+        {% for member in staff_numbers %}
+        <tr>
+          <td>{{ member.name }}</td>
+          <td>{{ member.role }}</td>
+          <td>
+            <form method="post" action="{% url 'hr_set_payroll_number' member.staff_id %}" class="hrw-payroll-form">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <input type="text" name="payroll_number" value="{{ member.payroll_number_raw }}"
+                     maxlength="30" placeholder="e.g. PAY-001"
+                     aria-label="Payroll number for {{ member.name }}">
+              <button type="submit" class="hrw-btn small">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3"><div class="hrw-empty">No staff records yet.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="hrw-card">
   <h2>Payslips this period <span class="hrw-muted">{{ rows|length }} shown</span></h2>
   {% if rows %}
   <div style="overflow:auto">
@@ -77,7 +111,18 @@
         {% for row in rows %}
         <tr>
           <td>{{ row.employee }}</td>
-          <td>{{ row.payroll_number }}</td>
+          <td>
+            {% if row.staff_id %}
+            <form method="post" action="{% url 'hr_set_payroll_number' row.staff_id %}" class="hrw-payroll-form">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <input type="text" name="payroll_number" value="{{ row.payroll_number_raw }}"
+                     maxlength="30" placeholder="Set number"
+                     aria-label="Payroll number for {{ row.employee }}">
+              <button type="submit" class="hrw-btn small">Save</button>
+            </form>
+            {% else %}{{ row.payroll_number }}{% endif %}
+          </td>
           <td>{{ row.department }}</td>
           <td class="num">{{ row.basic|floatformat:0 }}</td>
           <td class="num">{{ row.gross|floatformat:0 }}</td>

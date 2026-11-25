@@ -16032,6 +16032,65 @@ def complete_maintenance(request, pk):
 
 @login_required
 @require_perm("can_manage_hr")
+def hr_set_payroll_number(request, staff_id):
+    """Assign or clear an employee's payroll number from HR & Payroll.
+
+    The payroll number is the single reference used by contracts, payslips,
+    advances and the teacher/staff profile. It is stored on the staff record,
+    so writing it here reflects immediately on Teachers & Staff and on the
+    teacher detail page.
+    """
+    from django.http import HttpResponseNotAllowed
+
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    school = get_school(request.user)
+    if school is None:
+        messages.error(request, "No school is linked to your account.")
+        return redirect("hr_dashboard")
+
+    staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
+    number = (request.POST.get("payroll_number") or "").strip()
+
+    if len(number) > 30:
+        messages.error(request, "A payroll number can be at most 30 characters.")
+    elif number and StaffRecord.objects.filter(
+        school=school, payroll_number__iexact=number,
+    ).exclude(pk=staff.pk).exists():
+        messages.error(
+            request,
+            f"Payroll number '{number}' is already assigned to another employee.",
+        )
+    else:
+        staff.payroll_number = number or None
+        staff.save(update_fields=["payroll_number"])
+        AuditLog.objects.create(
+            user=request.user,
+            school=school,
+            action="Updated payroll number",
+            action_type="edit",
+            action_details=(
+                f"Payroll number for {staff.name}: {number or '(cleared)'}"
+            ),
+            model_name="StaffRecord",
+            object_id=str(staff.pk),
+        )
+        messages.success(
+            request,
+            f"Payroll number {'saved for ' + staff.name if number else 'cleared for ' + staff.name}.",
+        )
+
+    target = request.POST.get("next") or ""
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+    ):
+        return redirect(target)
+    return redirect(reverse("hr_workspace_slug", args=["payroll-centre"]))
+
+
+@login_required
+@require_perm("can_manage_hr")
 def hr_dashboard(request):
     import calendar as cal
     school = get_school(request.user)

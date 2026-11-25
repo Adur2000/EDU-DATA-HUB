@@ -22,6 +22,15 @@
   --a-danger:var(--sa-danger,#B91C1C); --a-info:var(--sa-info,#1D6FA5);
   max-width:1500px;margin:auto;padding:18px 24px 30px;color:var(--a-text);
 }
+/* The dialogs are portalled outside .adm-wrap, so the same tokens are also
+   published at the root. Without this every var(--a-*) inside a popup was
+   unresolved and the dialog rendered transparent ("glass"). */
+:root{
+  --a-brand:#0F766E; --a-brand-dark:#0B5F58; --a-brand-light:#14B8A6;
+  --a-deep:#0B3A4A; --a-card:#fff; --a-border:#DCE7EA; --a-text:#12303A;
+  --a-muted:#5B7480; --a-tint:#E1F4F1; --a-page:#F2F7F8;
+  --a-success:#15803D; --a-warning:#B45309; --a-danger:#B91C1C; --a-info:#1D6FA5;
+}
 
 /* ── Page header ─────────────────────────────────────────────────────── */
 .adm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
@@ -220,25 +229,41 @@ body.dark-mode .adm-alert{background:rgba(251,191,36,.12);border-color:rgba(251,
 body.dark-mode .adm-alert.info{background:rgba(124,196,240,.12);border-color:rgba(124,196,240,.28);}
 body.dark-mode .adm-act.view{color:#052E2B;}
 
-/* ── Shared modals (profile / edit / delete) ─────────────────────────── */
-.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(7,26,33,.55);
-  z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 14px;}
+/* ── Shared modals (profile / edit / delete) ───────────────────────────
+   These dialogs sit outside .adm-wrap, so every colour carries its own
+   literal fallback: an unresolved custom property here used to paint the
+   card transparent and the popup looked like frosted glass. Opaque
+   backgrounds, a sticky header/footer and a high stacking order keep the
+   dialog readable and always dismissable. */
+body.modal-open{overflow:hidden;}
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(7,26,33,.68);
+  z-index:4000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 14px;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
 .modal-backdrop.open{display:flex;}
-.modal{background:var(--a-card);border-radius:14px;box-shadow:0 24px 60px rgba(7,26,33,.35);
+.modal{background:#fff;background:var(--a-card,#fff);border:1px solid #DCE7EA;
+  border-color:var(--a-border,#DCE7EA);border-radius:14px;
+  box-shadow:0 30px 70px rgba(7,26,33,.45);
   width:100%;max-width:760px;animation:pop .18s ease;max-height:calc(100vh - 64px);
-  display:flex;flex-direction:column;color:var(--a-text);}
-.modal > .modal-body{overflow-y:auto;}
+  display:flex;flex-direction:column;color:#12303A;color:var(--a-text,#12303A);}
+.modal > .modal-body{overflow-y:auto;background:#fff;}
 @keyframes pop{from{transform:translateY(14px);opacity:0;}to{transform:none;opacity:1;}}
 .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
-  padding:16px 20px;border-bottom:1px solid var(--a-border);}
-.modal-head h3{margin:0;font-size:1rem;font-weight:800;color:var(--a-text);
-  display:flex;align-items:center;gap:9px;}
-.modal-close{background:var(--a-page);border:none;border-radius:8px;width:32px;height:32px;
-  font-size:1rem;cursor:pointer;color:var(--a-muted);}
-.modal-close:hover{background:var(--a-tint);color:var(--a-text);}
+  padding:15px 20px;border-bottom:1px solid #DCE7EA;
+  border-bottom-color:var(--a-border,#DCE7EA);background:#fff;
+  border-radius:14px 14px 0 0;flex:0 0 auto;}
+.modal-head h3{margin:0;font-size:1rem;font-weight:800;color:#12303A;
+  color:var(--a-text,#12303A);display:flex;align-items:center;gap:9px;}
+.modal-close{background:#F2F7F8;background:var(--a-page,#F2F7F8);border:1px solid #DCE7EA;
+  border-radius:8px;width:34px;height:34px;font-size:1rem;line-height:1;cursor:pointer;
+  color:#5B7480;color:var(--a-muted,#5B7480);flex:0 0 auto;}
+.modal-close:hover{background:#E1F4F1;color:#12303A;}
 .modal-body{padding:20px;}
-.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:14px 20px;
-  border-top:1px solid var(--a-border);background:var(--a-page);border-radius:0 0 14px 14px;}
+.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:13px 20px;
+  border-top:1px solid #DCE7EA;border-top-color:var(--a-border,#DCE7EA);
+  background:#F2F7F8;background:var(--a-page,#F2F7F8);border-radius:0 0 14px 14px;
+  flex:0 0 auto;position:sticky;bottom:0;z-index:2;flex-wrap:wrap;}
+.modal-body::-webkit-scrollbar{width:10px;}
+.modal-body::-webkit-scrollbar-thumb{background:#CBD9DD;border-radius:8px;}
 .ef-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;}
 @media(max-width:640px){.ef-grid{grid-template-columns:1fr;}}
 .ef-field{display:flex;flex-direction:column;gap:5px;}
@@ -825,8 +850,12 @@ body.dark-mode .adm-act.view{color:#052E2B;}
 (function(){
     "use strict";
 
-    function openModal(id){ var el = document.getElementById(id); if(el) el.classList.add("open"); }
-    function closeModal(id){ var el = document.getElementById(id); if(el) el.classList.remove("open"); }
+    function syncScrollLock(){
+        var anyOpen = document.querySelector(".modal-backdrop.open");
+        document.body.classList.toggle("modal-open", !!anyOpen);
+    }
+    function openModal(id){ var el = document.getElementById(id); if(el){ el.classList.add("open"); syncScrollLock(); } }
+    function closeModal(id){ var el = document.getElementById(id); if(el){ el.classList.remove("open"); syncScrollLock(); } }
 
     /* Close on backdrop click + Escape */
     document.querySelectorAll(".modal-backdrop").forEach(function(b){

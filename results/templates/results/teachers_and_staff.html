@@ -16,6 +16,14 @@
   --e-info:var(--sa-info,#1D6FA5);
   max-width:1500px;margin:auto;padding:18px 24px 30px;color:var(--e-text);
 }
+/* Dialogs live outside .emp-wrap, so their tokens are republished at the
+   root; an unresolved var() would leave the card transparent. */
+:root{
+  --e-brand:#0F766E; --e-brand-dark:#0B5F58; --e-deep:#0B3A4A; --e-card:#fff;
+  --e-border:#DCE7EA; --e-text:#12303A; --e-muted:#5B7480; --e-tint:#E1F4F1;
+  --e-page:#F2F7F8; --e-success:#15803D; --e-warning:#B45309;
+  --e-danger:#B91C1C; --e-info:#1D6FA5;
+}
 .emp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
   flex-wrap:wrap;margin-bottom:14px;}
 .emp-head h1{margin:0;font-size:1.6rem;line-height:1.2;font-weight:800;letter-spacing:-.01em;}
@@ -166,16 +174,65 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
 .alert{padding:11px 16px;border-radius:9px;margin-bottom:12px;font-weight:700;font-size:.86rem;}
 .alert-success{background:rgba(21,128,61,.1);color:var(--e-success);border:1px solid rgba(21,128,61,.25);}
 .alert-error{background:rgba(185,28,28,.09);color:var(--e-danger);border:1px solid rgba(185,28,28,.25);}
-.modal-bd{display:none;position:fixed;inset:0;background:rgba(7,26,33,.55);z-index:1000;
-  align-items:center;justify-content:center;padding:16px;}
+body.modal-open{overflow:hidden;}
+.modal-bd{display:none;position:fixed;inset:0;background:rgba(7,26,33,.68);z-index:4000;
+  align-items:center;justify-content:center;padding:18px;overflow-y:auto;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
 .modal-bd.open{display:flex;}
-.modal-box{background:var(--e-card);border-radius:14px;padding:22px;width:100%;max-width:620px;
-  box-shadow:0 20px 60px rgba(7,26,33,.35);max-height:92vh;overflow-y:auto;
-  border-top:4px solid var(--e-brand);animation:pop .22s ease;color:var(--e-text);}
-.modal-box.small{max-width:440px;}
+.modal-box{position:relative;background:#fff;background:var(--e-card,#fff);border-radius:14px;
+  padding:0;width:100%;max-width:700px;box-shadow:0 30px 70px rgba(7,26,33,.45);
+  max-height:92vh;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;
+  border:1px solid var(--e-border,#DCE7EA);animation:pop .22s ease;color:var(--e-text,#12303A);}
+.modal-box.small{max-width:460px;}
+.modal-x{position:absolute;top:12px;right:12px;z-index:3;width:34px;height:34px;
+  border-radius:9px;border:1px solid var(--e-border,#DCE7EA);
+  background:rgba(255,255,255,.92);color:var(--e-muted,#5B7480);
+  font-size:1rem;line-height:1;cursor:pointer;}
+.modal-x:hover{background:var(--e-tint,#E1F4F1);color:var(--e-text,#12303A);}
+/* Profile dialog */
+.m-head{display:flex;align-items:center;gap:13px;padding:18px 20px;
+  border-bottom:1px solid var(--e-border,#DCE7EA);
+  background:linear-gradient(135deg,rgba(15,118,110,.10),rgba(255,255,255,0) 70%);
+  flex:0 0 auto;}
+.m-ava{width:48px;height:48px;border-radius:13px;object-fit:cover;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.05rem;
+  background:var(--e-tint,#E1F4F1);color:var(--e-brand,#0F766E);
+  border:1px solid var(--e-border,#DCE7EA);}
+.m-head h4{margin:0;font-size:1.05rem;font-weight:800;color:var(--e-text,#12303A);}
+.m-head .sub{margin:2px 0 0;font-size:.78rem;color:var(--e-muted,#5B7480);}
+.m-scroll{padding:16px 20px 6px;overflow-y:auto;flex:1 1 auto;}
+.m-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:13px;}
+.m-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-size:.68rem;font-weight:800;background:var(--e-page,#F2F7F8);
+  border:1px solid var(--e-border,#DCE7EA);color:var(--e-muted,#5B7480);}
+.m-badge.ok{background:rgba(21,128,61,.10);border-color:rgba(21,128,61,.22);color:var(--e-success,#15803D);}
+.m-badge.warn{background:rgba(180,83,9,.10);border-color:rgba(180,83,9,.22);color:var(--e-warning,#B45309);}
+.m-section{margin-bottom:14px;}
+.m-section h5{margin:0 0 7px;font-size:.63rem;font-weight:800;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--e-muted,#5B7480);}
+.m-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.m-item{background:var(--e-page,#F2F7F8);border:1px solid var(--e-border,#DCE7EA);
+  border-radius:9px;padding:8px 11px;min-width:0;}
+.m-item.full{grid-column:1/-1;}
+.m-item .k{display:block;font-size:.62rem;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--e-muted,#5B7480);margin-bottom:2px;}
+.m-item .v{display:block;font-size:.84rem;font-weight:700;color:var(--e-text,#12303A);
+  overflow-wrap:anywhere;}
+.m-item .v.muted{color:var(--e-muted,#5B7480);font-weight:600;}
+.m-item .v a{color:var(--e-brand,#0F766E);text-decoration:none;}
+.m-item .v a:hover{text-decoration:underline;}
+.m-foot{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;
+  padding:12px 20px;border-top:1px solid var(--e-border,#DCE7EA);
+  background:var(--e-page,#F2F7F8);flex:0 0 auto;position:sticky;bottom:0;}
+.m-foot .spacer{margin-right:auto;}
+@media(max-width:560px){.m-grid{grid-template-columns:1fr;}.m-foot .emp-btn{flex:1 1 auto;justify-content:center;}}
 @keyframes pop{from{transform:scale(.94);opacity:0;}to{transform:scale(1);opacity:1;}}
 .modal-box h4{margin:0 0 4px;color:var(--e-text);font-size:1.05rem;font-weight:800;}
 .modal-box .sub{color:var(--e-muted);font-size:.8rem;margin-bottom:16px;}
+.modal-box > h4,.modal-box > .sub{padding-left:20px;padding-right:20px;}
+.modal-box > h4{margin:20px 0 4px;}
+.modal-box > .sub{margin-bottom:14px;}
+.modal-box > form{padding:0 20px;}
 .form-row{margin-bottom:13px;}
 .form-row label{display:block;font-size:.72rem;color:var(--e-muted);font-weight:800;
   text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
@@ -186,7 +243,8 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
   box-shadow:0 0 0 3px rgba(15,118,110,.14);}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
 .file-hint{font-size:.7rem;color:var(--e-muted);margin-top:4px;}
-.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;
+  padding-bottom:20px;flex-wrap:wrap;}
 .summary-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;
   border-bottom:1px dashed var(--e-border);font-size:.84rem;}
 .summary-line span:first-child{color:var(--e-muted);font-weight:700;}
@@ -400,7 +458,7 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
                             <a href="{% url 'teacher_detail' teacher.pk %}" class="emp-act view">View</a>
                             <a href="{% url 'edit_teacher' teacher.pk %}" class="emp-act ghost" title="Edit teacher">✏</a>
                             <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="emp-act ghost" title="Manage permissions">🔑</a>
-                            <a href="{% url 'delete_teacher' teacher.pk %}" class="emp-act danger" title="Delete teacher" onclick="return confirm('Delete this teacher?');">🗑</a>
+                            <a href="{% url 'delete_teacher' teacher.pk %}" class="emp-act danger" title="Delete teacher">🗑</a>
                         </div>
                     </td>
                 </tr>
@@ -450,6 +508,11 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
                                         data-payroll="{{ s.payroll_number|default:'—' }}"
                                         data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
                                         data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                        data-photo="{% if s.photo %}{{ s.photo.url }}{% endif %}"
+                                        data-created="{{ s.created_at|date:'d M Y' }}"
+                                        data-docs="{{ s.profile_docs }} of 3"
+                                        data-police="{% if s.police_clearance %}{{ s.police_clearance.url }}{% endif %}"
+                                        data-idfile="{% if s.national_id_file %}{{ s.national_id_file.url }}{% endif %}"
                                         onclick="openManage(this)">{{ s.name }}</button>
                                 <span class="emp-meta">
                                     {% if s.email %}📧 {{ s.email }}{% elif s.phone %}📞 {{ s.phone }}{% else %}No contact on file{% endif %}
@@ -474,6 +537,11 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
                                     data-payroll="{{ s.payroll_number|default:'—' }}"
                                     data-login=""
                                     data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    data-photo="{% if s.photo %}{{ s.photo.url }}{% endif %}"
+                                    data-created="{{ s.created_at|date:'d M Y' }}"
+                                    data-docs="{{ s.profile_docs }} of 3"
+                                    data-police="{% if s.police_clearance %}{{ s.police_clearance.url }}{% endif %}"
+                                    data-idfile="{% if s.national_id_file %}{{ s.national_id_file.url }}{% endif %}"
                                     onclick="openManageAndEdit(this)">Create</button>
                         {% endif %}
                     </td>
@@ -509,6 +577,11 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
                                     data-payroll="{{ s.payroll_number|default:'—' }}"
                                     data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
                                     data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    data-photo="{% if s.photo %}{{ s.photo.url }}{% endif %}"
+                                    data-created="{{ s.created_at|date:'d M Y' }}"
+                                    data-docs="{{ s.profile_docs }} of 3"
+                                    data-police="{% if s.police_clearance %}{{ s.police_clearance.url }}{% endif %}"
+                                    data-idfile="{% if s.national_id_file %}{{ s.national_id_file.url }}{% endif %}"
                                     onclick="openManage(this)">View</button>
                             <button type="button" class="emp-act ghost" title="Edit staff"
                                     data-staff-id="{{ s.id }}" data-name="{{ s.name }}"
@@ -520,6 +593,11 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
                                     data-payroll="{{ s.payroll_number|default:'—' }}"
                                     data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
                                     data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    data-photo="{% if s.photo %}{{ s.photo.url }}{% endif %}"
+                                    data-created="{{ s.created_at|date:'d M Y' }}"
+                                    data-docs="{{ s.profile_docs }} of 3"
+                                    data-police="{% if s.police_clearance %}{{ s.police_clearance.url }}{% endif %}"
+                                    data-idfile="{% if s.national_id_file %}{{ s.national_id_file.url }}{% endif %}"
                                     onclick="openManageAndEdit(this)">✏</button>
                             <button type="button" class="emp-act danger" title="Delete staff"
                                     data-staff-id="{{ s.id }}" data-name="{{ s.name }}"
@@ -531,6 +609,11 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
                                     data-payroll="{{ s.payroll_number|default:'—' }}"
                                     data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
                                     data-modules="{{ s.module_access|default:'No additional module access' }}"
+                                    data-photo="{% if s.photo %}{{ s.photo.url }}{% endif %}"
+                                    data-created="{{ s.created_at|date:'d M Y' }}"
+                                    data-docs="{{ s.profile_docs }} of 3"
+                                    data-police="{% if s.police_clearance %}{{ s.police_clearance.url }}{% endif %}"
+                                    data-idfile="{% if s.national_id_file %}{{ s.national_id_file.url }}{% endif %}"
                                     onclick="openManageAndDelete(this)">🗑</button>
                         </div>
                     </td>
@@ -554,8 +637,9 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
 </div>
 
 <!-- ================= ADD STAFF MODAL (existing form, same POST target fields) ================= -->
-<div id="addStaffModal" class="modal-bd">
+<div id="addStaffModal" class="modal-bd" role="dialog" aria-modal="true">
     <div class="modal-box">
+        <button type="button" class="modal-x" onclick="closeModal('addStaffModal')" aria-label="Close">✕</button>
         <h4>➕ Add Staff</h4>
         <div class="sub">Fill in the staff member's details and attach their documents.</div>
         <form method="POST" action="{% url 'teachers_and_staff' %}" enctype="multipart/form-data">
@@ -639,29 +723,73 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
     </div>
 </div>
 
-<!-- ================= MANAGE STAFF MODAL ================= -->
-<div id="manageModal" class="modal-bd">
-    <div class="modal-box small">
-        <h4 id="mName">—</h4>
-        <div class="sub">Manage this staff member's record.</div>
-        <div class="summary-line"><span>Role</span><span id="mRole">—</span></div>
-        <div class="summary-line"><span>Email</span><span id="mEmail">—</span></div>
-        <div class="summary-line"><span>Phone</span><span id="mPhone">—</span></div>
-        <div class="summary-line"><span>National ID</span><span id="mNational">—</span></div>
-        <div class="summary-line"><span>TSC No.</span><span id="mTsc">—</span></div>
-        <div class="summary-line"><span>Payroll No.</span><span id="mPayroll">—</span></div>
-        <div class="summary-line"><span>Login Username</span><span id="mLogin">—</span></div>
-        <div class="summary-line"><span>🎯 Module access</span><span id="mModules">—</span></div>
-        <div class="manage-btns">
-            <button type="button" class="emp-btn ghost" onclick="openEdit()">✏️ Edit</button>
+<!-- ================= STAFF PROFILE (view / edit / delete hub) ================= -->
+<div id="manageModal" class="modal-bd" role="dialog" aria-modal="true" aria-labelledby="mName">
+    <div class="modal-box">
+        <button type="button" class="modal-x" onclick="closeModal('manageModal')" aria-label="Close">✕</button>
+        <div class="m-head">
+            <div class="m-ava" id="mAvatar">?</div>
+            <div>
+                <h4 id="mName">—</h4>
+                <div class="sub" id="mRoleSub">—</div>
+            </div>
+        </div>
+        <div class="m-scroll">
+            <div class="m-badges" id="mBadges"></div>
+
+            <div class="m-section">
+                <h5>Contact</h5>
+                <div class="m-grid">
+                    <div class="m-item"><span class="k">Email</span><span class="v" id="mEmail">—</span></div>
+                    <div class="m-item"><span class="k">Phone</span><span class="v" id="mPhone">—</span></div>
+                </div>
+            </div>
+
+            <div class="m-section">
+                <h5>Employment &amp; statutory</h5>
+                <div class="m-grid">
+                    <div class="m-item"><span class="k">Role</span><span class="v" id="mRole">—</span></div>
+                    <div class="m-item"><span class="k">Date added</span><span class="v" id="mCreated">—</span></div>
+                    <div class="m-item"><span class="k">TSC number</span><span class="v" id="mTsc">—</span></div>
+                    <div class="m-item"><span class="k">Payroll number</span><span class="v" id="mPayroll">—</span></div>
+                    <div class="m-item"><span class="k">National ID</span><span class="v" id="mNational">—</span></div>
+                    <div class="m-item"><span class="k">Profile documents</span><span class="v" id="mDocsCount">—</span></div>
+                </div>
+            </div>
+
+            <div class="m-section">
+                <h5>Portal access</h5>
+                <div class="m-grid">
+                    <div class="m-item"><span class="k">Login username</span><span class="v" id="mLogin">—</span></div>
+                    <div class="m-item full"><span class="k">Additional task / module access</span><span class="v" id="mModules">—</span></div>
+                </div>
+            </div>
+
+            <div class="m-section">
+                <h5>Documents on file</h5>
+                <div class="m-grid">
+                    <div class="m-item"><span class="k">Police clearance</span><span class="v" id="mPolice">—</span></div>
+                    <div class="m-item"><span class="k">National ID copy</span><span class="v" id="mIdFile">—</span></div>
+                </div>
+            </div>
+
+            <p class="file-hint" style="margin:0 0 12px;">
+                Payroll numbers are issued from <strong>HR &amp; Payroll</strong>. A number saved there
+                appears here and on the teacher's profile immediately.
+            </p>
+        </div>
+        <div class="m-foot">
+            <button type="button" class="emp-btn ghost spacer" onclick="closeModal('manageModal')">Close</button>
+            <button type="button" class="emp-btn primary" onclick="openEdit()">✏️ Edit</button>
             <button type="button" class="emp-btn danger" onclick="openDelete()">🗑️ Delete</button>
         </div>
     </div>
 </div>
 
 <!-- ================= EDIT STAFF MODAL ================= -->
-<div id="editModal" class="modal-bd">
+<div id="editModal" class="modal-bd" role="dialog" aria-modal="true">
     <div class="modal-box">
+        <button type="button" class="modal-x" onclick="closeModal('editModal');openModal('manageModal')" aria-label="Close">✕</button>
         <h4>✏️ Edit Staff</h4>
         <div class="sub">Update details or replace documents (leave file fields empty to keep current files).</div>
         <form method="POST" action="" id="editForm" enctype="multipart/form-data">
@@ -747,8 +875,9 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
 </div>
 
 <!-- ================= DELETE STAFF MODAL ================= -->
-<div id="deleteModal" class="modal-bd">
+<div id="deleteModal" class="modal-bd" role="dialog" aria-modal="true">
     <div class="modal-box small">
+        <button type="button" class="modal-x" onclick="closeModal('deleteModal');openModal('manageModal')" aria-label="Close">✕</button>
         <h4>🗑️ Delete Staff</h4>
         <div class="sub">This permanently removes <strong id="dName">—</strong> and their documents from the system. This cannot be undone.</div>
         <form method="POST" action="" id="deleteForm">
@@ -762,11 +891,48 @@ table.emp tbody tr.is-selected{background:rgba(15,118,110,.06);}
 </div>
 
 <script>
-function openModal(id){document.getElementById(id).classList.add('open');}
-function closeModal(id){document.getElementById(id).classList.remove('open');}
+function syncScrollLock(){
+    var anyOpen = document.querySelector('.modal-bd.open');
+    document.body.classList.toggle('modal-open', !!anyOpen);
+}
+function openModal(id){var el=document.getElementById(id); if(el){el.classList.add('open'); syncScrollLock();}}
+function closeModal(id){var el=document.getElementById(id); if(el){el.classList.remove('open'); syncScrollLock();}}
+
+/* Close a dialog from its backdrop or the Escape key — every popup can be
+   dismissed even if a button is off screen. */
+document.querySelectorAll('.modal-bd').forEach(function(bd){
+    bd.addEventListener('click', function(e){ if(e.target === bd){ closeModal(bd.id); } });
+});
+document.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape') return;
+    var open = document.querySelector('.modal-bd.open');
+    if(open) closeModal(open.id);
+});
+
+function setText(id, text){
+    var el = document.getElementById(id);
+    if(el) el.textContent = (text === null || text === undefined || text === '') ? '—' : text;
+}
+
+function docCell(id, url, label){
+    var el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML = '';
+    el.classList.remove('muted');
+    if(url){
+        var a = document.createElement('a');
+        a.href = url; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = '📄 View ' + label;
+        el.appendChild(a);
+    } else {
+        el.textContent = 'Not uploaded';
+        el.classList.add('muted');
+    }
+}
 
 function openManage(btn){
-    var id = btn.dataset.staffId;
+    var d = btn.dataset;
+    var id = d.staffId;
 
     // This one edit form serves every staff member: clear it first so a photo
     // or document chosen for the previous person is not re-uploaded onto the
@@ -779,25 +945,64 @@ function openManage(btn){
     document.getElementById('deleteForm').action = '/staff/' + id + '/delete/';
 
     // prefill the edit form
-    document.getElementById('eName').value = btn.dataset.name;
-    document.getElementById('eRole').value = btn.dataset.role; // role values == labels
-    document.getElementById('eEmail').value = btn.dataset.email === '—' ? '' : btn.dataset.email;
-    document.getElementById('ePhone').value = btn.dataset.phone === '—' ? '' : btn.dataset.phone;
-    document.getElementById('eNational').value = btn.dataset.national === '—' ? '' : btn.dataset.national;
-    document.getElementById('ePayroll').value = btn.dataset.payroll === '—' ? '' : btn.dataset.payroll;
+    document.getElementById('eName').value = d.name;
+    document.getElementById('eRole').value = d.role; // role values == labels
+    document.getElementById('eEmail').value = d.email === '—' ? '' : d.email;
+    document.getElementById('ePhone').value = d.phone === '—' ? '' : d.phone;
+    document.getElementById('eNational').value = d.national === '—' ? '' : d.national;
+    document.getElementById('ePayroll').value = d.payroll === '—' ? '' : d.payroll;
 
-    // summary + delete name
-    document.getElementById('mName').textContent = '👤 ' + btn.dataset.name;
-    document.getElementById('mRole').textContent = btn.dataset.role;
-    document.getElementById('mEmail').textContent = btn.dataset.email;
-    document.getElementById('mPhone').textContent = btn.dataset.phone;
-    document.getElementById('mNational').textContent = btn.dataset.national;
-    document.getElementById('mTsc').textContent = btn.dataset.tsc;
-    document.getElementById('mPayroll').textContent = btn.dataset.payroll;
-    document.getElementById('mLogin').textContent = btn.dataset.login || 'No login yet';
-    document.getElementById('mModules').textContent = btn.dataset.modules || 'No additional module access';
-    document.getElementById('eUsername').value = btn.dataset.login || '';
-    document.getElementById('dName').textContent = btn.dataset.name;
+    // Header + avatar
+    setText('mName', d.name);
+    setText('mRoleSub', d.role + (d.login ? ' · ' + d.login : ' · No portal login'));
+    var av = document.getElementById('mAvatar');
+    if(av){
+        var node;
+        if(d.photo){
+            node = document.createElement('img');
+            node.className = 'm-ava'; node.src = d.photo; node.alt = d.name || '';
+        } else {
+            node = document.createElement('div');
+            node.className = 'm-ava';
+            node.textContent = (d.name || '?').trim().charAt(0).toUpperCase();
+        }
+        node.id = 'mAvatar';
+        av.replaceWith(node);
+    }
+
+    // Badges
+    var badges = document.getElementById('mBadges');
+    if(badges){
+        badges.innerHTML = '';
+        var role = document.createElement('span');
+        role.className = 'm-badge'; role.textContent = '👤 ' + d.role;
+        badges.appendChild(role);
+        var login = document.createElement('span');
+        login.className = 'm-badge ' + (d.login ? 'ok' : 'warn');
+        login.textContent = d.login ? '🔑 Portal login active' : '⚠ No portal login';
+        badges.appendChild(login);
+        var docs = document.createElement('span');
+        docs.className = 'm-badge ' + (d.docs && d.docs.charAt(0) === '3' ? 'ok' : 'warn');
+        docs.textContent = '📄 ' + (d.docs || '0 of 3') + ' documents';
+        badges.appendChild(docs);
+    }
+
+    // Detail fields
+    setText('mRole', d.role);
+    setText('mEmail', d.email);
+    setText('mPhone', d.phone);
+    setText('mNational', d.national);
+    setText('mTsc', d.tsc);
+    setText('mPayroll', d.payroll);
+    setText('mCreated', d.created);
+    setText('mDocsCount', d.docs);
+    setText('mLogin', d.login || 'No login yet');
+    setText('mModules', d.modules || 'No additional module access');
+    docCell('mPolice', d.police, 'police clearance');
+    docCell('mIdFile', d.idfile, 'national ID');
+
+    document.getElementById('eUsername').value = d.login || '';
+    document.getElementById('dName').textContent = d.name;
 
     openModal('manageModal');
 }

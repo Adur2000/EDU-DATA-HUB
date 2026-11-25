@@ -20,7 +20,16 @@
               {{ row.name }}
             </span>
           </td>
-          <td>{{ row.payroll_number }}</td>
+          <td>
+            <form method="post" action="{% url 'hr_set_payroll_number' row.staff_id %}" class="hrw-payroll-form">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <input type="text" name="payroll_number" value="{{ row.payroll_number_raw }}"
+                     maxlength="30" placeholder="Set number"
+                     aria-label="Payroll number for {{ row.name }}">
+              <button type="submit" class="hrw-btn small">Save</button>
+            </form>
+          </td>
           <td>{{ row.department }}</td>
           <td>{{ row.job_title }}</td>
           <td>{% if row.active %}<span class="hrw-pill ok">Active</span>{% else %}<span class="hrw-pill wait">No contract</span>{% endif %}</td>

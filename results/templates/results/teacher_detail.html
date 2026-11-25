@@ -1,202 +1,276 @@
 {% extends "base.html" %}{% block body_class %} school-theme{% endblock %}
 
 {% block content %}
-
 <style>
-
-.container {
-    width: 95%;
-    margin: 20px auto;
+/* ══════════════════════════════════════════════════════════════════════
+   Teacher profile — read-only record with every field in one place.
+   Uses the same tokens and card language as Teachers & Staff.
+   ══════════════════════════════════════════════════════════════════════ */
+.td-wrap{
+  --t-brand:var(--sa-brand,#0F766E); --t-brand-dark:var(--sa-brand-hover,#0B5F58);
+  --t-deep:var(--sa-deep,#0B3A4A); --t-card:var(--sa-card,#fff);
+  --t-border:var(--sa-border,#DCE7EA); --t-text:var(--sa-text,#12303A);
+  --t-muted:var(--sa-muted,#5B7480); --t-tint:var(--sa-tint,#E1F4F1);
+  --t-page:var(--sa-page,#F2F7F8); --t-success:var(--sa-success,#15803D);
+  --t-warning:var(--sa-warning,#B45309); --t-danger:var(--sa-danger,#B91C1C);
+  max-width:1320px;margin:auto;padding:18px 24px 34px;color:var(--t-text);
 }
+.td-top{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  flex-wrap:wrap;margin-bottom:12px;}
+.td-back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+  font-size:.8rem;font-weight:800;color:var(--t-muted);}
+.td-back:hover{color:var(--t-brand);}
+.td-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.td-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:9px;
+  font:inherit;font-size:.8rem;font-weight:800;text-decoration:none;cursor:pointer;
+  border:1px solid transparent;line-height:1.25;white-space:nowrap;}
+.td-btn.primary{background:var(--t-brand);color:#fff;}
+.td-btn.primary:hover{background:var(--t-brand-dark);}
+.td-btn.ghost{background:var(--t-card);color:var(--t-text);border-color:var(--t-border);}
+.td-btn.ghost:hover{border-color:var(--t-brand);color:var(--t-brand);}
+.td-btn.danger{background:var(--t-card);color:var(--t-danger);border-color:rgba(185,28,28,.3);}
+.td-btn.danger:hover{background:rgba(185,28,28,.08);}
 
-.header {
-    background: linear-gradient(135deg, #1e3c72, #2a5298);
-    color: white;
-    padding: 20px;
-    border-radius: 12px;
-    margin-bottom: 20px;
-}
+/* Header */
+.td-hero{position:relative;overflow:hidden;border-radius:16px;padding:22px 24px;
+  background:linear-gradient(135deg,var(--t-deep),#12566A 55%,var(--t-brand));
+  color:#fff;box-shadow:0 24px 48px -34px rgba(11,58,74,.85);margin-bottom:14px;}
+.td-hero::after{content:"";position:absolute;right:-60px;top:-70px;width:260px;height:260px;
+  border-radius:50%;background:rgba(255,255,255,.08);}
+.td-hero-in{position:relative;display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+.td-av{width:78px;height:78px;border-radius:20px;object-fit:cover;flex:0 0 auto;
+  border:3px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);
+  display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:800;}
+.td-hero h1{margin:0;font-size:1.55rem;font-weight:800;letter-spacing:-.02em;line-height:1.2;}
+.td-hero .sub{margin:4px 0 0;font-size:.84rem;color:rgba(255,255,255,.85);}
+.td-hero-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;}
+.td-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;
+  font-size:.68rem;font-weight:800;background:rgba(255,255,255,.16);color:#fff;}
+.td-pill.ok{background:rgba(21,128,61,.35);}
+.td-pill.warn{background:rgba(180,83,9,.42);}
+.td-hero-side{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.td-hero .td-btn.ghost{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.28);}
+.td-hero .td-btn.ghost:hover{background:rgba(255,255,255,.2);color:#fff;}
 
-.kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 15px;
-    margin-bottom: 20px;
-}
+/* Stats */
+.td-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;}
+.td-stat{background:var(--t-card);border:1px solid var(--t-border);border-radius:12px;
+  padding:12px 15px;position:relative;overflow:hidden;}
+.td-stat::before{content:"";position:absolute;left:14px;right:14px;top:0;height:3px;
+  border-radius:0 0 3px 3px;background:var(--tone,var(--t-brand));}
+.td-stat b{display:block;font-size:1.4rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;}
+.td-stat span{display:block;margin-top:3px;font-size:.63rem;font-weight:800;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--t-muted);}
+.td-stat.blue{--tone:#1D6FA5;}.td-stat.green{--tone:#15803D;}.td-stat.brand{--tone:#0F766E;}
 
-.kpi-card {
-    background: white;
-    padding: 18px;
-    border-radius: 12px;
-    text-align: center;
-    box-shadow: 0 6px 15px rgba(0,0,0,0.08);
-}
-
-.kpi-card h3 {
-    color: #1e3c72;
-    margin: 0;
-}
-
-.section {
-    background: white;
-    padding: 15px;
-    border-radius: 12px;
-    margin-bottom: 20px;
-    box-shadow: 0 6px 15px rgba(0,0,0,0.08);
-}
-
-.table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.table thead {
-    background: #1e3c72;
-    color: white;
-}
-
-.table th, .table td {
-    padding: 10px;
-    border-bottom: 1px solid #eee;
-}
-
-.back-btn {
-    display: inline-block;
-    padding: 8px 12px;
-    background: #6c757d;
-    color: white;
-    text-decoration: none;
-    border-radius: 6px;
-    margin-bottom: 15px;
-}
-
-.back-btn:hover {
-    opacity: 0.85;
-}
-
-.back-btn.edit-btn {
-    background: #f59e0b;
-    color: #111;
-    margin-left: 8px;
-}
-
-.back-btn.edit-btn:hover {
-    opacity: .9;
-}
-
+/* Content grid */
+.td-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start;}
+@media(max-width:980px){.td-grid{grid-template-columns:1fr;}}
+.td-card{background:var(--t-card);border:1px solid var(--t-border);border-radius:14px;
+  box-shadow:0 8px 22px -20px rgba(11,58,74,.6);overflow:hidden;margin-bottom:14px;}
+.td-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 16px;border-bottom:1px solid var(--t-border);flex-wrap:wrap;}
+.td-card-head h2{margin:0;font-size:.9rem;font-weight:800;display:flex;align-items:center;gap:7px;}
+.td-card-body{padding:14px 16px;}
+.td-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media(max-width:560px){.td-kv{grid-template-columns:1fr;}.td-stats{grid-template-columns:1fr;}}
+.td-kv .item{background:var(--t-page);border:1px solid var(--t-border);border-radius:9px;
+  padding:8px 11px;min-width:0;}
+.td-kv .item.full{grid-column:1/-1;}
+.td-kv .k{display:block;font-size:.62rem;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--t-muted);margin-bottom:2px;}
+.td-kv .v{display:block;font-size:.85rem;font-weight:700;overflow-wrap:anywhere;}
+.td-kv .v.muted{color:var(--t-muted);font-weight:600;}
+.td-kv .v a{color:var(--t-brand);text-decoration:none;font-weight:800;}
+.td-kv .v a:hover{text-decoration:underline;}
+.td-note{margin:10px 0 0;font-size:.76rem;color:var(--t-muted);line-height:1.5;}
+.td-note a{color:var(--t-brand);font-weight:800;text-decoration:none;}
+.td-note a:hover{text-decoration:underline;}
+.td-chips{display:flex;gap:5px;flex-wrap:wrap;}
+.td-chip{display:inline-block;padding:2px 9px;border-radius:6px;font-size:.7rem;font-weight:700;
+  background:var(--t-tint);color:var(--t-brand);border:1px solid rgba(15,118,110,.18);}
+.td-chip.neutral{background:var(--t-page);color:var(--t-text);border-color:var(--t-border);}
+.td-table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.td-table th{background:var(--t-page);color:var(--t-muted);font-size:.62rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:7px 10px;
+  border-bottom:1px solid var(--t-border);}
+.td-table td{padding:8px 10px;border-bottom:1px solid var(--t-border);vertical-align:middle;}
+.td-table tr:last-child td{border-bottom:none;}
+.td-empty{padding:22px;text-align:center;color:var(--t-muted);font-size:.82rem;}
+@media print{.td-top,.td-actions,.td-hero-side{display:none;}}
 </style>
 
-<div class="container">
-
-    <!-- BACK -->
-    <a href="/teachers-and-staff/?tab=teachers" class="back-btn">⬅ Back to Teachers &amp; Staff</a>
-    <a href="{% url 'edit_teacher' teacher.pk %}" class="back-btn edit-btn">✏ Edit</a>
-
-    <!-- HEADER -->
-    <div class="header">
-        <h2>👨‍🏫 {{ teacher.full_name }}</h2>
-        <p>{{ school.name }} • {{ teacher.email|default:"Teacher profile" }}</p>
+<div class="td-wrap">
+  <div class="td-top">
+    <a href="/teachers-and-staff/?tab=teachers" class="td-back">← Back to Teachers &amp; Staff</a>
+    <div class="td-actions">
+      <a href="{% url 'edit_teacher' teacher.pk %}" class="td-btn primary">✏️ Edit teacher</a>
+      <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="td-btn ghost">🔑 Permissions</a>
+      {% if teacher.teacher_type == "school" %}
+      <a href="{% url 'id_cards' 'teacher' %}" class="td-btn ghost">🪪 ID card</a>
+      {% endif %}
+      <a href="{% url 'delete_teacher' teacher.pk %}" class="td-btn danger">🗑️ Delete</a>
     </div>
+  </div>
 
-    <!-- KPI -->
-    <div class="kpi-grid">
-
-        <div class="kpi-card">
-            <h3>{{ total_results }}</h3>
-            <p>Results Uploaded</p>
+  <section class="td-hero">
+    <div class="td-hero-in">
+      {% if teacher.photo %}
+        <img class="td-av" src="{{ teacher.photo.url }}" alt="{{ teacher.full_name }}">
+      {% else %}
+        <div class="td-av">{{ teacher.full_name|default:"T"|slice:":1"|upper }}</div>
+      {% endif %}
+      <div>
+        <h1>{{ teacher.full_name|default:"Unnamed teacher" }}</h1>
+        <p class="sub">
+          {% if teacher.email %}📧 {{ teacher.email }}{% endif %}
+          {% if phone %} · 📞 {{ phone }}{% endif %}
+          {% if not teacher.email and not phone %}Teacher profile · {{ school.name }}{% endif %}
+        </p>
+        <div class="td-hero-badges">
+          <span class="td-pill">{{ teacher.get_teacher_type_display|default:"School Teacher" }}</span>
+          {% if login_username %}<span class="td-pill ok">🔑 {{ login_username }}</span>
+          {% else %}<span class="td-pill warn">No portal login</span>{% endif %}
+          {% if payroll_number %}<span class="td-pill ok">🧾 Payroll {{ payroll_number }}</span>
+          {% else %}<span class="td-pill warn">No payroll number</span>{% endif %}
         </div>
-
-        <div class="kpi-card">
-            <h3>{{ total_materials }}</h3>
-            <p>Materials Uploaded</p>
-        </div>
-
-        <div class="kpi-card">
-            <h3>{{ subjects|length }}</h3>
-            <p>Subjects</p>
-        </div>
-
+      </div>
+      <div class="td-hero-side">
+        <a href="{% url 'teachers_and_staff' %}?tab=teachers" class="td-btn ghost">Directory</a>
+      </div>
     </div>
+  </section>
 
-    <!-- MODULE ACCESS -->
-    <div class="section">
-        <h3>🎯 Additional task / module access</h3>
-        <p style="margin:0 0 8px;color:#475569;">{{ module_access }}</p>
-        {% if task_labels %}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            {% for label in task_labels %}
-            <span style="background:#e0edff;color:#1d4ed8;border-radius:20px;padding:3px 10px;font-size:9pt;font-weight:700;">{{ label }}</span>
-            {% endfor %}
+  <div class="td-stats">
+    <div class="td-stat brand"><b>{{ total_results }}</b><span>Results uploaded</span></div>
+    <div class="td-stat blue"><b>{{ total_materials }}</b><span>Materials uploaded</span></div>
+    <div class="td-stat green"><b>{{ subjects|length }}</b><span>Subjects assigned</span></div>
+  </div>
+
+  <div class="td-grid">
+    <div>
+      <section class="td-card">
+        <div class="td-card-head"><h2>🪪 Identity &amp; contact</h2></div>
+        <div class="td-card-body">
+          <div class="td-kv">
+            <div class="item"><span class="k">Full name</span><span class="v">{{ teacher.full_name|default:"—" }}</span></div>
+            <div class="item"><span class="k">Email</span><span class="v">{{ teacher.email|default:"—" }}</span></div>
+            <div class="item"><span class="k">Phone</span><span class="v">{{ phone|default:"—" }}</span></div>
+            <div class="item"><span class="k">National ID</span><span class="v">{{ national_id|default:"—" }}</span></div>
+            <div class="item"><span class="k">TSC number</span><span class="v">{{ teacher.tsc_number|default:"—" }}</span></div>
+            <div class="item"><span class="k">Date joined</span><span class="v">{{ teacher.created_at|date:"d M Y"|default:"—" }}</span></div>
+          </div>
         </div>
-        {% endif %}
-    </div>
+      </section>
 
-    <!-- SUBJECTS -->
-    <div class="section">
-        <h3>📚 Subjects</h3>
-        <ul>
-            {% for s in subjects %}
-                <li>{{ s.name }}</li>
-            {% empty %}
-                <li>No subjects assigned</li>
-            {% endfor %}
-        </ul>
-    </div>
+      <section class="td-card">
+        <div class="td-card-head"><h2>🧾 Employment &amp; payroll</h2></div>
+        <div class="td-card-body">
+          <div class="td-kv">
+            <div class="item"><span class="k">Payroll number</span>
+              <span class="v">{% if payroll_number %}{{ payroll_number }}{% else %}<span class="muted">Not assigned</span>{% endif %}</span>
+            </div>
+            <div class="item"><span class="k">Employment type</span><span class="v">{{ teacher.get_teacher_type_display|default:"School Teacher" }}</span></div>
+            <div class="item"><span class="k">Class teacher of</span>
+              <span class="v">
+                {% for c in classes_led %}{{ c.name }}{% if c.stream %} - {{ c.stream.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+              </span>
+            </div>
+            <div class="item"><span class="k">Date left</span><span class="v">{{ teacher.date_left|date:"d M Y"|default:"Still employed" }}</span></div>
+          </div>
+          <p class="td-note">
+            Payroll numbers are issued in <a href="{% url 'hr_workspace_slug' 'payroll-centre' %}">HR &amp; Payroll → Payroll Centre</a>.
+            Saving one there updates this profile and the staff directory immediately.
+          </p>
+        </div>
+      </section>
 
-    <!-- RESULTS -->
-    <div class="section">
-        <h3>📊 Results Entered</h3>
+      <section class="td-card">
+        <div class="td-card-head"><h2>📚 Subjects</h2></div>
+        <div class="td-card-body">
+          <div class="td-chips">
+            {% for s in subjects %}<span class="td-chip">{{ s.name }}</span>
+            {% empty %}<span class="td-chip neutral">No subjects assigned</span>{% endfor %}
+          </div>
+        </div>
+      </section>
 
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Student</th>
-                    <th>Subject</th>
-                    <th>Marks</th>
-                    <th>Exam</th>
-                </tr>
-            </thead>
-
+      <section class="td-card">
+        <div class="td-card-head">
+          <h2>📊 Results entered</h2>
+          <span class="td-chip neutral">{{ total_results }} record{{ total_results|pluralize }}</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="td-table">
+            <thead><tr><th>Student</th><th>Subject</th><th>Marks</th><th>Exam</th></tr></thead>
             <tbody>
-                {% for r in results %}
-                <tr>
-                    <td>{{ r.student.name }}</td>
-                    <td>{{ r.subject.name }}</td>
-                    <td>{{ r.marks }}</td>
-                    <td>{{ r.exam.name }}</td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="4">No results</td></tr>
-                {% endfor %}
+              {% for r in results|slice:":12" %}
+              <tr><td>{{ r.student.name }}</td><td>{{ r.subject.name }}</td><td>{{ r.marks }}</td><td>{{ r.exam.name }}</td></tr>
+              {% empty %}
+              <tr><td colspan="4"><div class="td-empty">No results have been entered by this teacher yet.</div></td></tr>
+              {% endfor %}
             </tbody>
-        </table>
-    </div>
+          </table>
+        </div>
+      </section>
 
-    <!-- MATERIALS -->
-    <div class="section">
-        <h3>📚 Materials Uploaded</h3>
-
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Title</th>
-                    <th>Type</th>
-                </tr>
-            </thead>
-
+      <section class="td-card">
+        <div class="td-card-head">
+          <h2>📚 Materials uploaded</h2>
+          <span class="td-chip neutral">{{ total_materials }} file{{ total_materials|pluralize }}</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="td-table">
+            <thead><tr><th>Title</th><th>Type</th></tr></thead>
             <tbody>
-                {% for m in materials %}
-                <tr>
-                    <td>{{ m.title }}</td>
-                    <td>{{ m.material_type }}</td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="2">No materials</td></tr>
-                {% endfor %}
+              {% for m in materials|slice:":12" %}
+              <tr><td>{{ m.title }}</td><td>{{ m.material_type }}</td></tr>
+              {% empty %}
+              <tr><td colspan="2"><div class="td-empty">No learning materials uploaded yet.</div></td></tr>
+              {% endfor %}
             </tbody>
-        </table>
+          </table>
+        </div>
+      </section>
     </div>
 
+    <aside>
+      <section class="td-card">
+        <div class="td-card-head"><h2>🔐 Portal access</h2></div>
+        <div class="td-card-body">
+          <div class="td-kv">
+            <div class="item full"><span class="k">Login username</span>
+              <span class="v">{{ login_username|default:"No portal login yet" }}</span></div>
+            <div class="item full"><span class="k">Additional task / module access</span>
+              <span class="v">{{ module_access|default:"No additional module access" }}</span></div>
+          </div>
+          {% if task_labels %}
+          <div class="td-chips" style="margin-top:10px;">
+            {% for label in task_labels %}<span class="td-chip">{{ label }}</span>{% endfor %}
+          </div>
+          {% endif %}
+          <p class="td-note"><a href="{% url 'update_teacher_permissions' teacher.pk %}">Manage portal permissions →</a></p>
+        </div>
+      </section>
+
+      <section class="td-card">
+        <div class="td-card-head"><h2>📄 Documents</h2></div>
+        <div class="td-card-body">
+          <div class="td-kv">
+            <div class="item"><span class="k">Police clearance</span>
+              <span class="v">{% if police_clearance %}<a href="{{ police_clearance.url }}" target="_blank" rel="noopener">View document</a>{% else %}<span class="muted">Not uploaded</span>{% endif %}</span>
+            </div>
+            <div class="item"><span class="k">National ID copy</span>
+              <span class="v">{% if national_id_file %}<a href="{{ national_id_file.url }}" target="_blank" rel="noopener">View document</a>{% else %}<span class="muted">Not uploaded</span>{% endif %}</span>
+            </div>
+            <div class="item full"><span class="k">Profile photo</span>
+              <span class="v">{% if teacher.photo %}<a href="{{ teacher.photo.url }}" target="_blank" rel="noopener">View photo</a>{% else %}<span class="muted">Not uploaded</span>{% endif %}</span>
+            </div>
+          </div>
+          <p class="td-note">Documents are uploaded from the staff directory (staff tab → Edit).</p>
+        </div>
+      </section>
+    </aside>
+  </div>
 </div>
-
 {% endblock %}
