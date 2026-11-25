@@ -1230,15 +1230,27 @@ def communication_report_export(request, fmt):
     filters = _report_filters(request)
     rows = _communication_report_rows(filters)
 
-    headers = ["#", "School", "SMS Sent", "SMS Failed", "Emails Sent",
+    # School is the label column so the shared chart reads it as the x axis;
+    # the row counter is dropped because it is page chrome, not report data.
+    headers = ["School", "SMS Sent", "SMS Failed", "Emails Sent",
                "Emails Failed", "In-App Messages", "Last Activity"]
     data = []
-    for i, r in enumerate(rows, 1):
+    for r in rows:
         data.append([
-            i, r["school_name"], r["sms_sent"], r["sms_failed"],
+            r["school_name"], r["sms_sent"], r["sms_failed"],
             r["emails_sent"], r["emails_failed"], r["in_app"],
             timezone.localtime(r["last_activity"]).strftime("%Y-%m-%d %H:%M") if r["last_activity"] else "—",
         ])
+
+    channel_label = {
+        "all": "All channels", "sms": "SMS", "email": "Email",
+        "in_app": "In-App",
+    }.get(filters["channel"], filters["channel"])
+    scope = "%s to %s · %s · %s" % (
+        filters["start"], filters["end"],
+        filters["school"].name if filters["school"] else "All schools",
+        channel_label,
+    )
 
     stamp = timezone.now().strftime("%Y%m%d_%H%M")
     if fmt == "csv":
@@ -1251,18 +1263,18 @@ def communication_report_export(request, fmt):
         writer.writerows(data)
         return resp
 
-    # PDF via xhtml2pdf (same pipeline as the rest of the platform)
-    from django.template.loader import render_to_string
-    from django.http import HttpResponse
-    from xhtml2pdf import pisa
-    html = render_to_string("communication/communication_report_pdf.html", {
-        "headers": headers,
-        "rows": data,
-        "filters": filters,
-        "generated": timezone.now(),
-    })
-    resp = HttpResponse(content_type="application/pdf")
-    resp["Content-Disposition"] = f'attachment; filename="communication_report_{stamp}.pdf"'
-    pisa.CreatePDF(html, dest=resp)
-    return resp
+    # PDF / Excel go through the shared client-branded export pipeline:
+    # masthead, report title, scope, chart and table — no KPI cards.
+    from results.report_exports import _excel_response, _pdf_response
+    school = filters["school"]
+    title = "Communication Report"
+    if fmt == "xlsx":
+        return _excel_response(
+            title, headers, data, f"communication_report_{stamp}",
+            school=school, subtitle=scope, org_name="EduData Hub",
+        )
+    return _pdf_response(
+        request, title, headers, data, f"communication_report_{stamp}",
+        school=school, subtitle=scope,
+    )
 

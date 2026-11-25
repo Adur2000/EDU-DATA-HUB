@@ -306,32 +306,76 @@ def certificate_register(request):
 
 @login_required
 def certificate_export(request):
+    """Certificate register export (?fmt=csv|xlsx|pdf).
+
+    CSV stays a raw data file; Excel and PDF use the platform's client-branded
+    report layout: school logo and name, report title, generation date, a
+    status chart and the register table — no dashboard KPI cards.
+    """
     school = _school_or_404(request.user)
     qs = _filtered(request, _certificates_for(school)).order_by("serial")
-    response = HttpResponse(content_type="text/csv")
     stamp = timezone.localdate().isoformat()
-    response["Content-Disposition"] = (
-        f'attachment; filename="tuition-certificates-{stamp}.csv"')
-    writer = csv.writer(response)
-    writer.writerow(["Serial", "Student", "Certificate type", "Subject / programme",
-                     "Award date", "Status", "Issued by", "Issued at", "Revoked at",
-                     "Revocation reason"])
+    fmt = (request.GET.get("fmt") or "csv").lower()
+
+    headers = ["Serial", "Student", "Certificate type", "Subject / programme",
+               "Award date", "Status", "Issued by", "Issued at", "Revoked at",
+               "Revocation reason"]
+    rows, compact_rows, status_counts = [], [], {}
     for cert in qs:
-        writer.writerow([
+        status = cert.get_status_display()
+        status_counts[status] = status_counts.get(status, 0) + 1
+        rows.append([
             cert.serial,
             cert.student_name,
             cert.certificate_type_name,
             cert.subject_name,
             cert.award_date.isoformat(),
-            cert.get_status_display(),
+            status,
             getattr(cert.issued_by, "username", "") if cert.issued_by else "",
             cert.issued_at.isoformat() if cert.issued_at else "",
             cert.revoked_at.isoformat() if cert.revoked_at else "",
             cert.revocation_reason,
         ])
+        # Compact set for the printed report: the full audit columns do not
+        # fit an A4 landscape page without unreadable wrapping.
+        compact_rows.append([
+            cert.serial, cert.student_name, cert.certificate_type_name,
+            cert.subject_name, cert.award_date.isoformat(), status,
+        ])
+
     log_event(request.user, school, "Exported certificate register",
               action_type=EVENT_TYPE_DOWNLOAD, module="tuition",
               model_name="Certificate", request=request)
+
+    if fmt in ("pdf", "xlsx"):
+        from results.report_exports import _excel_response, _pdf_response
+
+        title = "Tuition Certificate Register"
+        subtitle = f"{len(rows)} certificate{'' if len(rows) == 1 else 's'}"
+        chart = {
+            "title": "Certificates by status",
+            "headers": ["Status", "Certificates"],
+            "rows": [[name, count] for name, count in sorted(status_counts.items())],
+        }
+        if fmt == "xlsx":
+            # The workbook carries the audit columns and its own status chart.
+            return _excel_response(
+                title, headers, rows, f"tuition-certificates-{stamp}",
+                school=school, subtitle=subtitle,
+            )
+        return _pdf_response(
+            request, title, ["Serial", "Student", "Certificate type",
+                            "Subject / programme", "Award date", "Status"],
+            compact_rows, f"tuition-certificates-{stamp}",
+            school=school, subtitle=subtitle, chart=chart,
+        )
+
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = (
+        f'attachment; filename="tuition-certificates-{stamp}.csv"')
+    writer = csv.writer(response)
+    writer.writerow(headers)
+    writer.writerows(rows)
     return response
 
 

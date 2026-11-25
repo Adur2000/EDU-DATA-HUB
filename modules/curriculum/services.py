@@ -1613,6 +1613,38 @@ def populate_lesson_plan(lesson, user=None):
     return lesson
 
 
+def docx_masthead(document, school, subtitle=""):
+    """Client-branded masthead for Word exports: logo (when the school has
+    one), client name and document type, centred above the document title.
+
+    Used by every curriculum download so a scheme, lesson plan and calendar
+    open with the same header a printed school document would carry.
+    """
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt, RGBColor
+
+    logo = getattr(school, "logo", None) if school is not None else None
+    if logo:
+        try:
+            document.add_picture(logo.path, height=Cm(1.5))
+            document.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        except Exception:  # pragma: no cover - branding is best effort
+            pass
+
+    name = document.add_paragraph()
+    name.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = name.add_run(school.name if school is not None else "EduData Hub")
+    run.bold = True
+    run.font.size = Pt(14)
+
+    if subtitle:
+        line = document.add_paragraph()
+        line.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        label = line.add_run(subtitle)
+        label.font.size = Pt(9)
+        label.font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
+
+
 def scheme_docx(scheme, tsc_number=""):
     """Official KICD scheme-of-work layout (landscape).
 
@@ -1633,6 +1665,8 @@ def scheme_docx(scheme, tsc_number=""):
     section.orientation = WD_ORIENT.LANDSCAPE
     section.page_width, section.page_height = section.page_height, section.page_width
     section.left_margin = section.right_margin = Cm(1.27)
+
+    docx_masthead(document, scheme.school, "Scheme of Work")
 
     title = document.add_paragraph(style="Title")
     run = title.add_run(
@@ -1783,6 +1817,7 @@ def lesson_docx(lesson, tsc_number=""):
     from docx.enum.table import WD_TABLE_ALIGNMENT
 
     document = Document()
+    docx_masthead(document, lesson.school, "Lesson Plan")
     document.add_paragraph(
         f"{lesson.subject.name.upper()} LESSON PLAN · {lesson.school_class.name.upper()}",
         style="Title",
@@ -2309,6 +2344,7 @@ def calendar_docx(draft):
     from docx.shared import Pt as DocxPt
 
     document = Document()
+    docx_masthead(document, draft.school, "Academic Calendar")
     title = document.add_paragraph(draft.display_title)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     for run in title.runs:

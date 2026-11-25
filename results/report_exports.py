@@ -550,7 +550,10 @@ _COLLECTORS = {
 # ---------------------------------------------------------------------------
 # Excel / PDF exporters
 # ---------------------------------------------------------------------------
-def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
+def _excel_response(title, headers, rows, filename, school=None, subtitle="",
+                    org_name=""):
+    """Branded workbook: client/EduData Hub masthead, report title, data and
+    the report's chart. Never KPI cards or dashboard chrome."""
     wb = Workbook()
     ws = wb.active
     # Sheet titles may be built from school/exam names — Excel forbids
@@ -561,7 +564,7 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
 
     start_row = 1
     last_col = chr(64 + min(max(len(headers), 1), 26))
-    if school is not None:
+    if school is not None or org_name:
         try:
             n_cols = max(len(headers), 4)
             mid_col = max(2, (n_cols // 2) - 1)
@@ -574,7 +577,7 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
             ws.row_dimensions[1].height = 56
             # Row 2: school name
             ws.merge_cells(f"A2:{last_col}2")
-            ws["A2"] = school.name or ""
+            ws["A2"] = (school.name if school is not None else org_name) or ""
             ws["A2"].font = Font(size=16, bold=True)
             ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
             ws.row_dimensions[2].height = 24
@@ -586,7 +589,8 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
             start_row = 4
             # School name as a print footer watermark
             try:
-                ws.oddFooter.center.text = f'&"Arial,Italic"&8{school.name} — EduData Hub'
+                owner = school.name if school is not None else org_name
+                ws.oddFooter.center.text = f'&"Arial,Italic"&8{owner} — EduData Hub'
             except Exception:
                 pass
         except Exception:
@@ -688,8 +692,16 @@ def _column_widths(headers, rows, total_pt=774.0):
     return int_widths
 
 
-def _pdf_response(request, title, headers, rows, filename, school=None, subtitle=""):
-    school_name = school.name if school is not None else ""
+def _pdf_response(request, title, headers, rows, filename, school=None, subtitle="",
+                  chart=None):
+    """Client-branded PDF report: logo, client name, report title, generated
+    date, the report's chart and the data table — no KPI cards or page chrome.
+
+    ``chart`` optionally overrides the chart source with its own
+    ``{"title", "headers", "rows"}`` spec (used when the table has no numeric
+    column of its own, e.g. a status register).
+    """
+    school_name = school.name if school is not None else "EduData Hub"
     logo_url = ""
     if school is not None and getattr(school, "logo", None):
         logo_url = school.logo.url
@@ -707,15 +719,20 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
     widths = _column_widths(headers, rows)
     cols = [{"label": str(h), "width": w} for h, w in zip(headers, widths)]
 
-    # A chart of the report's numeric columns, embedded above the table.
+    # A chart of the report's own numeric columns (or the supplied chart
+    # spec), embedded above the table.
     chart_png = ""
     try:
         import base64
         from .analytics import _chart_png
-        png = _chart_png({
-            "title": heading or title,
+        spec = chart or {
             "headers": headers,
             "rows": [list(r) for r in rows[:40]],
+        }
+        png = _chart_png({
+            "title": heading or title,
+            "headers": spec.get("headers") or headers,
+            "rows": spec.get("rows") or [],
         })
         if png:
             chart_png = ("data:image/png;base64,"

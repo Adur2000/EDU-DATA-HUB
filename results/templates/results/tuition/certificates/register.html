@@ -13,6 +13,8 @@
   </div>
   <div class="crt-actions">
     <a class="crt-btn primary" href="{% url 'tuition_certificate_create' %}"><i class="bi bi-plus-lg"></i> New certificate</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_export' %}?{{ qs_map }}&fmt=xlsx"><i class="bi bi-file-earmark-excel"></i> Export Excel</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_export' %}?{{ qs_map }}&fmt=pdf"><i class="bi bi-file-earmark-pdf"></i> Export PDF</a>
     <a class="crt-btn" href="{% url 'tuition_certificate_export' %}?{{ qs_map }}"><i class="bi bi-filetype-csv"></i> Export CSV</a>
     <a class="crt-btn" href="{% url 'tuition_certificate_dashboard' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
   </div>

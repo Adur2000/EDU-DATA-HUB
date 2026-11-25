@@ -1,0 +1,14 @@
+<!-- Client masthead: logo, client details and document title. Inline styles
+     only — xhtml2pdf ignores much of a <style> block inside an include. -->
+<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;border-bottom:1px solid #d7e0ea">
+  <tr>
+    {% if brand.logo %}<td width="56" valign="middle"><img src="{{ brand.logo }}" style="height:42px"></td>{% endif %}
+    <td valign="middle">
+      <div style="font-size:13pt;font-weight:bold;color:#16324f">{{ brand.name }}</div>
+      <div style="font-size:9pt;font-weight:bold;color:#1F4E79">{{ brand.title }}{% if brand.subtitle %} · {{ brand.subtitle }}{% endif %}</div>
+    </td>
+    <td width="120" align="right" valign="middle" style="font-size:7.5pt;color:#64748b">
+      Generated {{ brand.generated }}<br>EduData Hub
+    </td>
+  </tr>
+</table>

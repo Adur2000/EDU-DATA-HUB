@@ -91,6 +91,25 @@ def _tsc_number(user):
     return getattr(teacher, "tsc_number", "") or ""
 
 
+def _export_brand(school, title, subtitle=""):
+    """Masthead data for printable curriculum exports: client logo and name,
+    document title and the generation date. Platform-wide records (no school)
+    fall back to the EduData Hub brand."""
+    logo = ""
+    if school is not None:
+        try:
+            logo = school.logo.path if getattr(school, "logo", None) else ""
+        except Exception:  # pragma: no cover - branding is best effort
+            logo = ""
+    return {
+        "name": school.name if school is not None else "EduData Hub",
+        "logo": logo,
+        "title": title,
+        "subtitle": subtitle,
+        "generated": timezone.localtime().strftime("%d %b %Y"),
+    }
+
+
 def _can_write(request, school_id):
     """Platform-wide records (school=NULL) are read-only for school users.
 
@@ -1124,7 +1143,15 @@ def export_scheme_pdf(request, pk):
     return FileResponse(
         render_pdf(
             "curriculum/scheme_pdf.html",
-            {"scheme": scheme, "tsc_number": tsc_number, "rows": scheme_rows(scheme)},
+            {
+                "scheme": scheme,
+                "tsc_number": tsc_number,
+                "rows": scheme_rows(scheme),
+                "brand": _export_brand(
+                    scheme.school, "Scheme of Work",
+                    f"{scheme.subject.name} · {scheme.grade.name}",
+                ),
+            },
         ),
         as_attachment=True, filename=f"scheme-{scheme.pk}.pdf",
     )
@@ -1178,7 +1205,14 @@ def export_lesson_pdf(request, pk):
     return FileResponse(
         render_pdf(
             "curriculum/lesson_pdf.html",
-            {"lesson": lesson, "tsc_number": _tsc_number(lesson.teacher)},
+            {
+                "lesson": lesson,
+                "tsc_number": _tsc_number(lesson.teacher),
+                "brand": _export_brand(
+                    lesson.school, "Lesson Plan",
+                    f"{lesson.subject.name} · {lesson.school_class.name}",
+                ),
+            },
         ),
         as_attachment=True, filename=f"lesson-{lesson.pk}.pdf",
     )
@@ -2195,6 +2229,10 @@ def manual_calendar_pdf(request, draft_pk):
             "curriculum/calendar_manual_pdf.html",
             {
                 "draft": draft,
+                "brand": _export_brand(
+                    draft.school or _school(request), "Academic Calendar",
+                    str(draft.year),
+                ),
                 "table_rows": [
                     {
                         "row": row,

@@ -65,6 +65,7 @@
             {% include "partials/back_button.html" with theme="light" fallback="/modules/communication/report/" %}
             <div class="cr-actions">
                 <a class="cr-btn cr-btn-green" href="{% url 'module_communication:communication_report_export' 'csv' %}?{{ export_qs }}">⬇ CSV</a>
+                <a class="cr-btn" href="{% url 'module_communication:communication_report_export' 'xlsx' %}?{{ export_qs }}">⬇ Excel</a>
                 <a class="cr-btn cr-btn-red" href="{% url 'module_communication:communication_report_export' 'pdf' %}?{{ export_qs }}">⬇ PDF</a>
                 <a class="cr-btn cr-btn-outline" href="{% url 'module_communication:ceo_dashboard' %}">💬 Communication Center</a>
             </div>
