@@ -112,6 +112,8 @@ def teacher_detail(request, teacher_id):
         "module_access": module_access_summary(permission),
         "task_labels": matched_task_labels(permission),
         "staff_record": staff,
+        "department": staff.department if staff else None,
+        "additional_roles": staff.additional_role_labels if staff else [],
         "payroll_number": staff.payroll_number if staff else "",
         "national_id": staff.national_id if staff else "",
         "phone": staff.phone if staff else "",

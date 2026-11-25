@@ -2320,10 +2320,63 @@ def teacher_list(request):
     })
 
 @login_required
+def _staff_org_from_post(request, school):
+    """Resolve the tenant-safe department and additive roles posted by the
+    staff/teacher forms. Unknown or cross-school values are discarded."""
+    department = None
+    department_id = (request.POST.get("department_id") or "").strip()
+    if department_id:
+        department = StaffDepartment.objects.filter(
+            pk=department_id, school=school, is_active=True
+        ).first()
+    allowed = {value for value, _label in StaffRecord.ROLE_CHOICES}
+    roles = []
+    for value in request.POST.getlist("additional_roles"):
+        if value in allowed and value not in roles:
+            roles.append(value)
+    return department, roles
+
+
+def _apply_teacher_org(teacher, department, roles):
+    """Keep the teacher's linked StaffRecord as the single source of truth
+    for department and additional roles."""
+    if not teacher.school_id:
+        return
+    staff, _created = StaffRecord.objects.get_or_create(
+        school_id=teacher.school_id,
+        teacher=teacher,
+        defaults={
+            "name": teacher.full_name or f"Teacher {teacher.pk}",
+            "role": "Teacher",
+            "email": teacher.email,
+            "user": teacher.user,
+        },
+    )
+    staff.department = department
+    staff.additional_roles = roles
+    staff.save(update_fields=["department", "additional_roles", "updated_at"])
+
+
 def add_teacher(request, school_id=None):
 
+    # Resolve the tenant before binding the form so department choices are
+    # scoped to this school (and never leak another tenant's departments).
+    initial_school = getattr(request.user, "school", None)
+    if initial_school is None:
+        sa = SchoolAdmin.objects.filter(user=request.user).first()
+        if sa:
+            initial_school = sa.school
+    if initial_school is None and (
+            str(getattr(request.user, "role", "")).lower() == "ceo"
+            or request.user.is_superuser):
+        initial_school = School.objects.filter(
+            id=(request.POST.get("school") or school_id or 0)
+        ).first()
+
     form = TeacherForm(
-        request.POST or None, request.FILES or None, include_task=True)
+        request.POST or None, request.FILES or None, include_task=True,
+        school=initial_school,
+    )
 
     if request.method == "POST" and form.is_valid():
         from django.db import transaction
@@ -2394,6 +2447,12 @@ def add_teacher(request, school_id=None):
                 teacher.save()
                 form.save_m2m()
 
+                _apply_teacher_org(
+                    teacher,
+                    form.cleaned_data.get("department"),
+                    form.cleaned_data.get("additional_roles") or [],
+                )
+
                 if user:
                     from .portal import provision_teacher_account
                     provision_teacher_account(teacher, username, raw_password)
@@ -2459,7 +2518,7 @@ def edit_teacher(request, id):
         school = teacher.school
         form = TeacherForm(
             request.POST or None, request.FILES or None, instance=teacher,
-            include_task=True,
+            include_task=True, school=school,
         )
         classes = SchoolClass.objects.filter(school=school)
         subjects = Subject.objects.filter(school=school)
@@ -2479,7 +2538,7 @@ def edit_teacher(request, id):
 
     form = TeacherForm(
         request.POST or None, request.FILES or None, instance=teacher,
-        include_task=True,
+        include_task=True, school=school,
     )
 
     classes = SchoolClass.objects.filter(school=school)
@@ -2507,6 +2566,12 @@ def _save_teacher_edits(request, teacher, school, form, classes, subjects):
             teacher.school_id = school.pk
             teacher.save()
             form.save_m2m()
+
+            _apply_teacher_org(
+                teacher,
+                form.cleaned_data.get("department"),
+                form.cleaned_data.get("additional_roles") or [],
+            )
 
             # Apply the Additional task preset to both the teacher and staff
             # permission rows. Existing grants are preserved.
@@ -7631,15 +7696,28 @@ def teacher_detail(request, teacher_id):
     materials = LearningMaterial.objects.filter(
         uploaded_by__email=teacher.email, school=teacher.school)
 
+    staff_record = getattr(teacher, "staff_record", None)
     context = {
         "teacher": teacher,
         "school": teacher.school,
         "results": results,
         "materials": materials,
+        "staff_record": staff_record,
+        "department": staff_record.department if staff_record else None,
+        "additional_roles": (
+            staff_record.additional_role_labels if staff_record else []
+        ),
 
         "total_results": results.count(),
         "total_materials": materials.count(),
         "subjects": teacher.subjects.all(),
+        "phone": (
+            (staff_record.phone if staff_record else None)
+            or (getattr(teacher.user, "phone", None) if teacher.user_id else None)
+        ),
+        "payroll_number": staff_record.payroll_number if staff_record else None,
+        "national_id": staff_record.national_id if staff_record else None,
+        "login_username": teacher.user.username if teacher.user_id else None,
     }
 
     return render(request, "results/teacher_detail.html", context)
@@ -16217,7 +16295,9 @@ def hr_dashboard(request):
 
     departments = list(
         StaffDepartment.objects.filter(school=school)
-        .select_related("head").order_by("name")
+        .select_related("head")
+        .annotate(staff_count=Count("staff_members", distinct=True))
+        .order_by("name")
     )
     role_labels = dict(staff_records.model.ROLE_CHOICES)
     role_breakdown = [
@@ -17576,6 +17656,7 @@ def teachers_and_staff(request):
     # plus optional login credentials (username + password) for the new
     # staff member's portal account.
     if request.method == "POST" and school:
+        department, additional_roles = _staff_org_from_post(request, school)
         name = request.POST.get("name", "").strip()
         role = request.POST.get("role", "").strip()
         email = request.POST.get("email", "").strip()
@@ -17600,6 +17681,8 @@ def teachers_and_staff(request):
                 school=school,
                 name=name,
                 role=role,
+                department=department,
+                additional_roles=additional_roles,
                 email=email or None,
                 phone=phone or None,
                 national_id=national_id or None,
@@ -17645,6 +17728,7 @@ def teachers_and_staff(request):
 
     q = (request.GET.get("q") or "").strip()
     role_f = request.GET.get("role") or ""
+    department_f = (request.GET.get("department") or "").strip()
     login_f = request.GET.get("login") or ""       # yes | no
     docs_f = request.GET.get("docs") or ""         # yes | no
     missing_f = request.GET.get("missing") or ""   # payroll
@@ -17670,7 +17754,8 @@ def teachers_and_staff(request):
     if school:
         sync_teachers_to_staff(school)
         staff_list = StaffRecord.objects.filter(school=school).select_related(
-            "teacher", "teacher__teacherpermission", "user", "staffpermission"
+            "teacher", "teacher__teacherpermission", "user", "staffpermission",
+            "department",
         )
         if tab == "teachers":
             staff_list = staff_list.filter(role="Teacher")
@@ -17686,6 +17771,11 @@ def teachers_and_staff(request):
             )
         if role_f:
             staff_list = staff_list.filter(role=role_f)
+        if department_f:
+            if department_f == "unassigned":
+                staff_list = staff_list.filter(department__isnull=True)
+            elif department_f.isdigit():
+                staff_list = staff_list.filter(department_id=department_f)
         if login_f == "yes":
             staff_list = staff_list.exclude(user__isnull=True)
         elif login_f == "no":
@@ -17713,6 +17803,10 @@ def teachers_and_staff(request):
                 t.user.username if t.user_id else
                 (sr.user.username if sr and sr.user_id else None)
             )
+            t.department = sr.department if sr else None
+            t.additional_roles = (
+                sr.additional_role_labels if sr else []
+            )
             t.module_access = module_access_summary(
                 getattr(t, "teacherpermission", None)
             )
@@ -17732,9 +17826,16 @@ def teachers_and_staff(request):
                            member.national_id_file) if flag)
 
     # The teachers tab is a Python list; apply the same search/login filters.
-    if teachers and (q or login_f):
+    if teachers and (q or login_f or department_f):
         needle = q.lower()
         def _matches(t):
+            if department_f:
+                if department_f == "unassigned" and t.department:
+                    return False
+                if department_f.isdigit() and (
+                    not t.department or str(t.department.pk) != department_f
+                ):
+                    return False
             if login_f == "yes" and not t.login_username:
                 return False
             if login_f == "no" and t.login_username:
@@ -17760,6 +17861,11 @@ def teachers_and_staff(request):
         "staff_list": staff_list,
         "page_obj": page_obj,
         "directory_total": page_obj.paginator.count,
+        "departments": (
+            StaffDepartment.objects.filter(school=school, is_active=True)
+            .order_by("name") if school else StaffDepartment.objects.none()
+        ),
+        "department_f": department_f,
         "roles": StaffRecord.ROLE_CHOICES,
         "docs_on_file": docs_on_file,
         "total_staff": total_staff,
@@ -17901,6 +18007,7 @@ def staff_management(request):
         staff_qs = staff_qs.filter(role=role_filter)
 
     if request.method == "POST":
+        department, additional_roles = _staff_org_from_post(request, school)
         name = request.POST.get("name", "").strip()
         role = request.POST.get("role", "").strip()
         email = request.POST.get("email", "").strip()
@@ -17924,6 +18031,8 @@ def staff_management(request):
                 school=school,
                 name=name,
                 role=role,
+                department=department,
+                additional_roles=additional_roles,
                 email=email or None,
                 phone=phone or None,
                 national_id=national_id or None,
@@ -17991,6 +18100,9 @@ def edit_staff(request, pk):
 
     staff.name = request.POST.get("name", "").strip() or staff.name
     staff.role = request.POST.get("role", staff.role)
+    staff.department, staff.additional_roles = _staff_org_from_post(
+        request, school
+    )
     staff.email = request.POST.get("email", "").strip() or None
     staff.phone = request.POST.get("phone", "").strip() or None
     staff.national_id = request.POST.get("national_id", "").strip() or None

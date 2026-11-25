@@ -7,6 +7,7 @@ from .models import (
     Election, Candidate, UserProfile, School,
     Fee, Message, LearningMaterial, Term,
     SubscriptionPlan, TuitionEntitlement, StaffRecord, StaffPermission,
+    StaffDepartment,
 )
 from .task_presets import TASK_CHOICES
 
@@ -358,6 +359,17 @@ class ExamForm(forms.ModelForm):
 # TEACHER FORM
 # =====================================================
 class TeacherForm(forms.ModelForm):
+    department = forms.ModelChoiceField(
+        queryset=StaffDepartment.objects.none(), required=False,
+        label="Department",
+        help_text="Shared with HR & Payroll; appears on the staff directory and teacher profile.",
+    )
+    additional_roles = forms.MultipleChoiceField(
+        choices=StaffRecord.ROLE_CHOICES, required=False,
+        label="Additional roles",
+        widget=forms.CheckboxSelectMultiple,
+        help_text="Optional — select every extra responsibility this teacher also holds.",
+    )
     password = forms.CharField(
         widget=forms.PasswordInput, required=False,
         help_text="Login password for the teacher's portal account (optional).",
@@ -380,8 +392,18 @@ class TeacherForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         include_task = kwargs.pop("include_task", False)
+        school = kwargs.pop("school", None)
         super().__init__(*args, **kwargs)
         self.include_task = include_task
+        if school is not None:
+            self.fields["department"].queryset = StaffDepartment.objects.filter(
+                school=school, is_active=True
+            ).order_by("name")
+        if self.instance and self.instance.pk:
+            staff_record = getattr(self.instance, "staff_record", None)
+            if staff_record:
+                self.fields["department"].initial = staff_record.department_id
+                self.fields["additional_roles"].initial = staff_record.additional_roles or []
         if include_task:
             self.fields["task"] = forms.ChoiceField(
                 choices=TASK_CHOICES, required=False,

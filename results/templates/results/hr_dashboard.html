@@ -664,7 +664,7 @@
                 </form>
                 <div class="hr-table-wrap">
                     <table class="hr-table">
-                        <thead><tr><th>Department</th><th>Head</th><th>Status</th><th>Actions</th></tr></thead>
+                        <thead><tr><th>Department</th><th>Head</th><th>Staff</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody>
                             {% for dep in departments %}
                             <tr>
@@ -673,15 +673,17 @@
                                     {% if dep.description %}<div style="color:#8a98a5;font-size:9.5px;margin-top:2px;">{{ dep.description|truncatechars:42 }}</div>{% endif %}
                                 </td>
                                 <td>{% if dep.head %}{{ dep.head.get_full_name|default:dep.head.username }}{% else %}—{% endif %}</td>
+                                <td><span class="hr-badge grey">{{ dep.staff_count }}</span></td>
                                 <td>{% if dep.is_active %}<span class="hr-badge green">Active</span>{% else %}<span class="hr-badge grey">Off</span>{% endif %}</td>
-                                <td>
+                                <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <a class="hr-btn small primary" href="{% url 'teachers_and_staff' %}?tab=staff&department={{ dep.id }}">Assign staff</a>
                                     <form method="post" action="{% url 'department_delete' dep.id %}" onsubmit="return confirm('Delete department &quot;{{ dep.name|escapejs }}&quot;?');">
                                         {% csrf_token %}<button class="hr-btn small danger">Delete</button>
                                     </form>
                                 </td>
                             </tr>
                             {% empty %}
-                            <tr><td colspan="4"><div class="hr-empty"><strong>No departments</strong>Create your first department above.</div></td></tr>
+                            <tr><td colspan="5"><div class="hr-empty"><strong>No departments</strong>Create your first department above.</div></td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

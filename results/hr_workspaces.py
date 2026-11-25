@@ -452,19 +452,31 @@ def _departments(school):
         bucket = stats.setdefault(name, {"headcount": 0, "salary": ZERO})
         bucket["headcount"] += 1
         bucket["salary"] += contract.basic_salary or ZERO
-    rows = list(StaffDepartment.objects.filter(school=school).select_related("head").order_by("name"))
+    rows = list(
+        StaffDepartment.objects.filter(school=school)
+        .select_related("head").order_by("name")
+    )
+    # Headcount comes from the staff record (the same field the directory
+    # edits), not only from payroll contracts, so an assignment is visible
+    # here immediately even before payroll is set up.
+    staff_counts = dict(
+        StaffRecord.objects.filter(school=school, department__isnull=False)
+        .values_list("department_id")
+        .annotate(count=Count("id"))
+    )
     for row in rows:
         bucket = stats.pop(row.name, {"headcount": 0, "salary": ZERO})
-        row.headcount = bucket["headcount"]
+        row.headcount = staff_counts.get(row.pk, 0)
         row.monthly_cost = bucket["salary"]
     extra = [{"name": name, "head": None, "headcount": data["headcount"], "monthly_cost": data["salary"]} for name, data in stats.items()]
     total = sum((row.get("monthly_cost") if isinstance(row, dict) else row.monthly_cost for row in rows), ZERO) + sum((row["monthly_cost"] for row in extra), ZERO)
+    assigned_staff = sum(row.headcount for row in rows)
     return {
         "title": "Departments",
         "subtitle": "Structure, heads and payroll cost",
         "cards": [
             _kpi("Departments", len(rows) + len(extra), "Configured"),
-            _kpi("Staff assigned", len(contracts), "With a department"),
+            _kpi("Staff assigned", assigned_staff, "With a department"),
             _kpi("Monthly basic cost", f"KES {total:,.0f}", "Active contracts", "brand"),
             _kpi("Unassigned", stats.get("Unassigned", {}).get("headcount", 0), "Need a department", "warn" if stats.get("Unassigned") else ""),
         ],

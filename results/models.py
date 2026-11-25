@@ -4707,6 +4707,22 @@ class StaffRecord(models.Model):
         choices=ROLE_CHOICES
     )
 
+    # A person can hold more than one responsibility (e.g. Teacher + Mentor).
+    # The primary `role` still drives the main dashboard/permission preset;
+    # these are additive roles shown across the directory, profile and edits.
+    additional_roles = models.JSONField(default=list, blank=True)
+
+    # Named department shared with HR & Payroll. Kept on the staff record so
+    # teachers (who have a linked StaffRecord) and non-teaching staff use the
+    # same source of truth.
+    department = models.ForeignKey(
+        "StaffDepartment",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="staff_members",
+    )
+
     email = models.EmailField(null=True, blank=True)
 
     phone = models.CharField(
@@ -4761,6 +4777,17 @@ class StaffRecord(models.Model):
 
     class Meta:
         ordering = ["name"]
+
+    @property
+    def additional_role_labels(self):
+        labels = dict(self.ROLE_CHOICES)
+        return [labels.get(value, value) for value in (self.additional_roles or [])]
+
+    @property
+    def all_role_labels(self):
+        labels = [self.get_role_display()]
+        labels.extend(r for r in self.additional_role_labels if r not in labels)
+        return labels
 
     def __str__(self):
         return f"{self.name} ({self.get_role_display()})"

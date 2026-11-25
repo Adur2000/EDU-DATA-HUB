@@ -3,7 +3,7 @@
   {% if rows or extra %}
   <div style="overflow:auto">
     <table class="hrw-table">
-      <thead><tr><th>Department</th><th>Head</th><th class="num">Headcount</th><th class="num">Monthly basic</th></tr></thead>
+      <thead><tr><th>Department</th><th>Head</th><th class="num">Headcount</th><th class="num">Monthly basic</th><th>Actions</th></tr></thead>
       <tbody>
       {% for row in rows %}
         <tr>
@@ -11,6 +11,7 @@
           <td>{% if row.head %}{{ row.head.get_full_name|default:row.head.username }}{% else %}<span class="hrw-pill muted">Unassigned</span>{% endif %}</td>
           <td class="num">{{ row.headcount }}</td>
           <td class="num">KES {{ row.monthly_cost|floatformat:0 }}</td>
+          <td>{% if row.id %}<a class="hrw-btn ghost" href="{% url 'teachers_and_staff' %}?tab=staff&department={{ row.id }}">Assign staff</a>{% endif %}</td>
         </tr>
       {% endfor %}
       {% for row in extra %}
@@ -19,6 +20,7 @@
           <td><span class="hrw-pill muted">Not configured</span></td>
           <td class="num">{{ row.headcount }}</td>
           <td class="num">KES {{ row.monthly_cost|floatformat:0 }}</td>
+          <td><span class="hrw-pill muted">Payroll only</span></td>
         </tr>
       {% endfor %}
       </tbody>
@@ -27,6 +29,6 @@
   {% else %}<p class="hrw-empty">No departments configured yet.</p>{% endif %}
   <div class="hrw-toolbar" style="margin-top:12px">
     <a class="hrw-btn ghost" href="{% url 'department_add' %}">Add department</a>
-    <a class="hrw-btn ghost" href="{% url 'teachers_and_staff' %}">Assign staff</a>
+    <a class="hrw-btn ghost" href="{% url 'teachers_and_staff' %}?tab=staff&department=unassigned">Assign unassigned staff</a>
   </div>
 </section>

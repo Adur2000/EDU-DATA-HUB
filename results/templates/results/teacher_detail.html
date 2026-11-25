@@ -129,6 +129,8 @@
         </p>
         <div class="td-hero-badges">
           <span class="td-pill">{{ teacher.get_teacher_type_display|default:"School Teacher" }}</span>
+          <span class="td-pill{% if department %} ok{% else %} warn{% endif %}">🏢 {{ department.name|default:"No department" }}</span>
+          {% for role in additional_roles %}<span class="td-pill">{{ role }}</span>{% endfor %}
           {% if login_username %}<span class="td-pill ok">🔑 {{ login_username }}</span>
           {% else %}<span class="td-pill warn">No portal login</span>{% endif %}
           {% if payroll_number %}<span class="td-pill ok">🧾 Payroll {{ payroll_number }}</span>
@@ -171,6 +173,8 @@
               <span class="v">{% if payroll_number %}{{ payroll_number }}{% else %}<span class="muted">Not assigned</span>{% endif %}</span>
             </div>
             <div class="item"><span class="k">Employment type</span><span class="v">{{ teacher.get_teacher_type_display|default:"School Teacher" }}</span></div>
+            <div class="item"><span class="k">Department</span><span class="v">{% if department %}{{ department.name }}{% else %}<span class="muted">Unassigned</span>{% endif %}</span></div>
+            <div class="item"><span class="k">Additional roles</span><span class="v">{% if additional_roles %}{{ additional_roles|join:", " }}{% else %}<span class="muted">None</span>{% endif %}</span></div>
             <div class="item"><span class="k">Class teacher of</span>
               <span class="v">
                 {% for c in classes_led %}{{ c.name }}{% if c.stream %} - {{ c.stream.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}

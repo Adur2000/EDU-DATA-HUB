@@ -221,7 +221,27 @@
         </div>
 
         <div class="at-section">
-          <div class="at-section-title"><span>4</span> Module access</div>
+          <div class="at-section-title"><span>4</span> Department &amp; additional roles</div>
+          <div class="at-grid">
+            <div class="at-field">
+              <label for="{{ form.department.id_for_label }}">Department</label>
+              {{ form.department }}
+              {% if form.department.help_text %}<div class="at-hint">{{ form.department.help_text }}</div>{% endif %}
+            </div>
+            <div class="at-field full">
+              <label>Additional roles</label>
+              <div class="at-role-checks" style="display:flex;flex-wrap:wrap;gap:7px;margin-top:5px;">
+                {% for choice in form.additional_roles %}
+                <label style="display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid #d6e0ea;border-radius:8px;font-size:12px;font-weight:700;">{{ choice }} {{ choice.choice_label }}</label>
+                {% endfor %}
+              </div>
+              <div class="at-hint">Select every extra responsibility this teacher also holds.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="at-section">
+          <div class="at-section-title"><span>5</span> Module access</div>
           {% if form.task %}
           <div class="at-task">
             <label for="{{ form.task.id_for_label }}">🎯 {{ form.task.label }}</label>

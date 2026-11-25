@@ -234,6 +234,9 @@ body.modal-open{overflow:hidden;}
 .modal-box > .sub{margin-bottom:14px;}
 .modal-box > form{padding:0 20px;}
 .form-row{margin-bottom:13px;}
+.role-checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;}
+.role-check{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid var(--e-border);border-radius:8px;background:var(--e-page,#f8fafc);font-size:.73rem;font-weight:700;cursor:pointer;}
+.role-check input{width:auto;margin:0;}
 .form-row label{display:block;font-size:.72rem;color:var(--e-muted);font-weight:800;
   text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
 .form-row input,.form-row select{width:100%;padding:9px 11px;border:1px solid var(--e-border);
@@ -350,6 +353,13 @@ body.modal-open{overflow:hidden;}
             <option value="{{ value }}" {% if role_f == value %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
         </select>
+        <select name="department" aria-label="Department">
+            <option value="">All departments</option>
+            {% for dep in departments %}
+            <option value="{{ dep.id }}" {% if department_f == dep.id|stringformat:"s" %}selected{% endif %}>{{ dep.name }}</option>
+            {% endfor %}
+            <option value="unassigned" {% if department_f == 'unassigned' %}selected{% endif %}>Unassigned</option>
+        </select>
         <select name="login" aria-label="Login">
             <option value="">Login: any</option>
             <option value="yes" {% if login_f == 'yes' %}selected{% endif %}>Has a login</option>
@@ -390,6 +400,7 @@ body.modal-open{overflow:hidden;}
                     <th>#</th>
                     <th>Teacher</th>
                     <th>Role</th>
+                    <th>Department</th>
                     <th>Login</th>
                     <th>TSC / Payroll</th>
                     <th>Class &amp; Stream</th>
@@ -418,7 +429,11 @@ body.modal-open{overflow:hidden;}
                             </div>
                         </div>
                     </td>
-                    <td><span class="pill-role">Teacher</span></td>
+                    <td>
+                        <span class="pill-role">Teacher</span>
+                        {% for role in teacher.additional_roles %}<span class="pill-role staff">{{ role }}</span>{% endfor %}
+                    </td>
+                    <td>{% if teacher.department %}<span class="chip">{{ teacher.department.name }}</span>{% else %}<span class="login-no">Unassigned</span>{% endif %}</td>
                     <td>
                         {% if teacher.login_username %}
                             <span class="login-yes">🔑 {{ teacher.login_username }}</span>
@@ -459,7 +474,7 @@ body.modal-open{overflow:hidden;}
                     </td>
                 </tr>
                 {% empty %}
-                <tr class="emp-empty"><td colspan="10">No teachers found — click <strong>＋ Add teacher</strong> to register the first one.</td></tr>
+                <tr class="emp-empty"><td colspan="11">No teachers found — click <strong>＋ Add teacher</strong> to register the first one.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -471,6 +486,7 @@ body.modal-open{overflow:hidden;}
                     <th>#</th>
                     <th>Staff</th>
                     <th>Role</th>
+                    <th>Department</th>
                     <th>Login</th>
                     <th>TSC / Payroll</th>
                     <th>National ID</th>
@@ -509,6 +525,9 @@ body.modal-open{overflow:hidden;}
                                         data-docs="{{ s.profile_docs }} of 3"
                                         data-police="{% if s.police_clearance %}{{ s.police_clearance.url }}{% endif %}"
                                         data-idfile="{% if s.national_id_file %}{{ s.national_id_file.url }}{% endif %}"
+                                        data-dept="{{ s.department.name|default:'' }}"
+                                        data-dept-id="{{ s.department_id|default:'' }}"
+                                        data-roles="{{ s.additional_role_labels|join:', ' }}"
                                         onclick="openManage(this)">{{ s.name }}</button>
                                 <span class="emp-meta">
                                     {% if s.email %}📧 {{ s.email }}{% elif s.phone %}📞 {{ s.phone }}{% else %}No contact on file{% endif %}
@@ -516,7 +535,11 @@ body.modal-open{overflow:hidden;}
                             </div>
                         </div>
                     </td>
-                    <td><span class="pill-role {% if s.role != 'Teacher' %}staff{% endif %}">{{ s.get_role_display }}</span></td>
+                    <td>
+                        <span class="pill-role {% if s.role != 'Teacher' %}staff{% endif %}">{{ s.get_role_display }}</span>
+                        {% for role in s.additional_role_labels %}<span class="pill-role staff">{{ role }}</span>{% endfor %}
+                    </td>
+                    <td>{% if s.department %}<span class="chip">{{ s.department.name }}</span>{% else %}<span class="login-no">Unassigned</span>{% endif %}</td>
                     <td>
                         {% if s.user %}
                             <span class="login-yes">🔑 {{ s.user.username }}</span>
@@ -615,7 +638,7 @@ body.modal-open{overflow:hidden;}
                     </td>
                 </tr>
                 {% empty %}
-                <tr class="emp-empty"><td colspan="11">No staff members yet — click <strong>＋ Add staff</strong> to register the first one.</td></tr>
+                <tr class="emp-empty"><td colspan="12">No staff members yet — click <strong>＋ Add staff</strong> to register the first one.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -654,6 +677,23 @@ body.modal-open{overflow:hidden;}
                         <option value="{{ value }}">{{ label }}</option>
                     {% endfor %}
                 </select>
+            </div>
+            <div class="form-row">
+                <label>Department</label>
+                <select name="department_id">
+                    <option value="">— Unassigned —</option>
+                    {% for dep in departments %}<option value="{{ dep.id }}">{{ dep.name }}</option>{% endfor %}
+                </select>
+                <div class="file-hint">Shared with HR &amp; Payroll; shown on the directory and profile.</div>
+            </div>
+            <div class="form-row">
+                <label>Additional roles <span style="text-transform:none;font-weight:600;">(select all that apply)</span></label>
+                <div class="role-checks">
+                    {% for value, label in roles %}
+                    <label class="role-check"><input type="checkbox" name="additional_roles" value="{{ value }}"> {{ label }}</label>
+                    {% endfor %}
+                </div>
+                <div class="file-hint">The primary role above drives the main dashboard; additional roles are shown on the staff record, profile and directory.</div>
             </div>
             <div class="form-row">
                 <label>🎯 Additional task / module access</label>
@@ -747,6 +787,8 @@ body.modal-open{overflow:hidden;}
                 <h5>Employment &amp; statutory</h5>
                 <div class="m-grid">
                     <div class="m-item"><span class="k">Role</span><span class="v" id="mRole">—</span></div>
+                    <div class="m-item"><span class="k">Department</span><span class="v" id="mDepartment">—</span></div>
+                    <div class="m-item full"><span class="k">Additional roles</span><span class="v" id="mAdditionalRoles">—</span></div>
                     <div class="m-item"><span class="k">Date added</span><span class="v" id="mCreated">—</span></div>
                     <div class="m-item"><span class="k">TSC number</span><span class="v" id="mTsc">—</span></div>
                     <div class="m-item"><span class="k">Payroll number</span><span class="v" id="mPayroll">—</span></div>
@@ -803,6 +845,23 @@ body.modal-open{overflow:hidden;}
                         <option value="{{ value }}">{{ label }}</option>
                     {% endfor %}
                 </select>
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Department</label>
+                    <select name="department_id" id="eDepartment">
+                        <option value="">— Unassigned —</option>
+                        {% for dep in departments %}<option value="{{ dep.id }}">{{ dep.name }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <label>Additional roles <span style="text-transform:none;font-weight:600;">(select all that apply)</span></label>
+                <div class="role-checks" id="eRoles">
+                    {% for value, label in roles %}
+                    <label class="role-check"><input type="checkbox" name="additional_roles" value="{{ value }}"> {{ label }}</label>
+                    {% endfor %}
+                </div>
             </div>
             <div class="form-row">
                 <label>🎯 Additional task / module access</label>
@@ -931,6 +990,12 @@ function docCell(id, url, label){
 function openManage(btn){
     var d = btn.dataset;
     var id = d.staffId;
+    // Edit/delete buttons are separate triggers; borrow the richer dataset
+    // from the name button so department and roles always reach the modal.
+    if (id && !d.dept) {
+        var src = document.querySelector('[data-staff-id="' + id + '"][data-dept]');
+        if (src) d = Object.assign({}, src.dataset, d);
+    }
 
     // This one edit form serves every staff member: clear it first so a photo
     // or document chosen for the previous person is not re-uploaded onto the
@@ -987,6 +1052,8 @@ function openManage(btn){
 
     // Detail fields
     setText('mRole', d.role);
+    setText('mDepartment', d.dept || 'Unassigned');
+    setText('mAdditionalRoles', d.roles || 'None');
     setText('mEmail', d.email);
     setText('mPhone', d.phone);
     setText('mNational', d.national);
@@ -1000,6 +1067,15 @@ function openManage(btn){
     docCell('mIdFile', d.idfile, 'national ID');
 
     document.getElementById('eUsername').value = d.login || '';
+    var deptSelect = document.getElementById('eDepartment');
+    if (deptSelect) deptSelect.value = d.deptId || '';
+    var roleBox = document.getElementById('eRoles');
+    if (roleBox) {
+        var wanted = (d.roles || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+        roleBox.querySelectorAll('input[type=checkbox]').forEach(function(cb){
+            cb.checked = wanted.indexOf(cb.parentNode.textContent.trim()) !== -1;
+        });
+    }
     document.getElementById('dName').textContent = d.name;
 
     openModal('manageModal');
