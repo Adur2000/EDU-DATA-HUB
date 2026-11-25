@@ -221,7 +221,10 @@ TEMPLATES = [
 # DJANGO_CACHE_TEMPLATES=1 asks for the cached loaders anyway (the preview
 # server does: it restarts after template edits, and re-parsing dozens of
 # includes on every page load is what made the preview feel slow).
-if env_bool('DJANGO_CACHE_TEMPLATES', not DEBUG):
+# Never cache compiled templates while debugging, even if the hosting wrapper
+# exports DJANGO_CACHE_TEMPLATES=1: a cached loader made template edits look
+# unimplemented until the whole ASGI process was restarted.
+if (not DEBUG) and env_bool('DJANGO_CACHE_TEMPLATES', True):
     # APP_DIRS and an explicit 'loaders' list are mutually exclusive; the
     # app-directories loader below takes over what APP_DIRS used to do.
     TEMPLATES[0].pop('APP_DIRS', None)

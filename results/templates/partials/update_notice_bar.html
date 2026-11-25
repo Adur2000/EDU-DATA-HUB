@@ -14,18 +14,18 @@ prefers-reduced-motion shows it static.
     .sys-update-bar.su-thin-bar {
         display: flex;
         align-items: center;
-        gap: 8px;
-        height: 26px;
-        min-height: 26px;
-        max-height: 26px;
-        padding: 0 12px;
+        gap: 7px;
+        height: 22px !important;
+        min-height: 22px !important;
+        max-height: 22px !important;
+        padding: 0 10px !important;
         box-sizing: border-box;
         margin-left: var(--sidebar-offset, 0px);
         width: calc(100% - var(--sidebar-offset, 0px));
         background: linear-gradient(90deg, #0b2545 0%, #164a7a 55%, #0b2545 100%);
         color: #f8fafc;
         font-family: inherit;
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 600;
         line-height: 1;
         letter-spacing: .01em;
@@ -76,7 +76,7 @@ prefers-reduced-motion shows it static.
         display: inline-flex;
         align-items: center;
         width: max-content;
-        animation: su-scroll 34s linear infinite;
+        animation: su-scroll 34s linear infinite !important;
         will-change: transform;
     }
     .sys-update-bar.su-thin-bar .su-move > span {
@@ -99,20 +99,20 @@ prefers-reduced-motion shows it static.
         .sys-update-bar.su-thin-bar {
             margin-left: 0;
             width: 100%;
-            height: 24px;
-            min-height: 24px;
-            max-height: 24px;
-            font-size: 11px;
-            padding: 0 10px;
+            height: 22px !important;
+            min-height: 22px !important;
+            max-height: 22px !important;
+            font-size: 10.5px;
+            padding: 0 8px !important;
         }
-        .sys-update-bar.su-thin-bar .su-tag { font-size: 8.5px; }
+        .sys-update-bar.su-thin-bar .su-tag { font-size: 8px; }
     }
+    /* Reduced-motion users still get the notice moving, just slowly: a frozen
+       marquee hides most of a long update message. The pulsing dot stops. */
     @media (prefers-reduced-motion: reduce) {
         .sys-update-bar.su-thin-bar .su-move {
-            animation: none;
-            transform: none;
+            animation-duration: 90s !important;
         }
-        .sys-update-bar.su-thin-bar .su-move > span[aria-hidden="true"] { display: none; }
         .sys-update-bar.su-thin-bar .su-tag .dot { animation: none; }
     }
 </style>
