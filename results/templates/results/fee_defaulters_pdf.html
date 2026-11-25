@@ -36,9 +36,25 @@
             color: red;
             font-weight: bold;
         }
+        .brand { border-bottom: 1px solid #d7e0ea; padding-bottom: 8px; margin-bottom: 12px; }
+        .brand-name { font-size: 15px; font-weight: bold; color: #163a5f; }
+        .brand-title { font-size: 10.5px; font-weight: bold; color: #2563eb; margin-top: 2px; }
+        .muted { color: #6b7280; font-size: 9px; }
     </style>
 </head>
 <body>
+    <table class="brand" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+            {% if school.logo %}<td width="56" valign="middle"><img src="{{ school.logo.path }}" style="height:42px"></td>{% endif %}
+            <td valign="middle">
+                <div class="brand-name">{{ school.name|default:"EduData Hub" }}</div>
+                <div class="brand-title">Fee Defaulters Report</div>
+            </td>
+            <td width="120" align="right" valign="middle" class="muted">
+                Generated {{ today|date:"d M Y" }}<br>EduData Hub
+            </td>
+        </tr>
+    </table>
     <h2>Fee Defaulters</h2>
     <table>
         <thead>

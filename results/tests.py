@@ -2039,6 +2039,125 @@ class AccountantMergedHubTests(TestCase):
         self.assertEqual(resp.status_code, 302)
 
 
+class AccountantDefaultersTabTests(TestCase):
+    """The Defaulters tab must list every student with an unpaid invoice and
+    read its balances from the billing records, not from the ledger journal."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import SchoolClass, Student, Fee, Invoice, Term
+        self.school = School.objects.create(name="Defaulter Academy", code="DA")
+        self.admin = User.objects.create_user(username="da_admin",
+                                              email="da@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.cls = SchoolClass.objects.create(name="Form 2", school=self.school)
+        self.student = Student.objects.create(school=self.school,
+                                              student_id="DA/001",
+                                              name="Unpaid Learner",
+                                              student_class=self.cls)
+        Term.objects.get_or_create(school=self.school, name="Term 1")
+        Term.objects.get_or_create(school=self.school, name="Term 2")
+        self.invoice = Invoice.objects.create(
+            school=self.school, student=self.student, term="Term 1",
+            invoice_number="INV-DA-1", academic_year=None,
+            tuition=Decimal("50000.00"))
+        Fee.objects.create(school=self.school, student=self.student,
+                           amount=Decimal("20000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash",
+                           received_by=self.admin)
+
+    def test_defaulters_tab_lists_student_with_balance(self):
+        resp = self.client.get(reverse("accountant_dashboard"))
+        body = resp.content.decode()
+        self.assertIn('id="tab-defaulters"', body)
+        self.assertIn("Unpaid Learner", body)
+        self.assertIn("KES 30000", body)      # 50,000 billed - 20,000 paid
+        self.assertNotIn("🎉 No defaulters.", body)
+
+    def test_another_terms_payment_does_not_hide_this_terms_defaulter(self):
+        # A Term 2 invoice with the money paid in Term 1: the Term 2 balance
+        # is still owed, so the term filter must not hide the defaulter.
+        from decimal import Decimal
+        from results.models import Fee, Invoice, Student
+        other = Student.objects.create(school=self.school,
+                                       student_id="DA/002",
+                                       name="Cross Term Learner",
+                                       student_class=self.cls)
+        Invoice.objects.create(
+            school=self.school, student=other, term="Term 2",
+            invoice_number="INV-DA-2", academic_year=None,
+            tuition=Decimal("50000.00"))
+        Fee.objects.create(school=self.school, student=other,
+                           amount=Decimal("50000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash",
+                           received_by=self.admin)
+        resp = self.client.get(reverse("accountant_dashboard"),
+                               {"term": "Term 2"})
+        body = resp.content.decode()
+        self.assertIn("Cross Term Learner", body)
+        self.assertIn("KES 50000", body)
+
+
+class AccountantEntryFormTests(TestCase):
+    """The inline Add Expense / Cashbook / Budget modals accept the dates and
+    numbers a user actually types — a blank optional date must not 500."""
+
+    def setUp(self):
+        from results.models import School
+        self.school = School.objects.create(name="Entry Academy", code="EN")
+        self.admin = User.objects.create_user(username="en_admin",
+                                              email="en@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    def test_expense_saves_with_a_blank_date(self):
+        from results.models import Expense
+        resp = self.client.post(reverse("accountant_dashboard"), {
+            "action": "expense", "category": "utilities", "amount": "1500",
+            "description": "Power bill", "date": "",
+        })
+        self.assertEqual(resp.status_code, 302)
+        from django.utils import timezone as dj_timezone
+        expense = Expense.objects.get(school=self.school)
+        self.assertEqual(float(expense.amount), 1500.0)
+        self.assertEqual(expense.date, dj_timezone.localdate())
+
+    def test_expense_without_an_amount_is_rejected(self):
+        from results.models import Expense
+        resp = self.client.post(reverse("accountant_dashboard"), {
+            "action": "expense", "category": "utilities", "amount": "",
+            "description": "No amount", "date": "",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Expense.objects.filter(school=self.school).exists())
+
+    def test_cashbook_saves_with_a_blank_date(self):
+        from results.models import CashbookEntry
+        resp = self.client.post(reverse("accountant_dashboard"), {
+            "action": "cashbook", "entry_type": "income", "category": "fees",
+            "amount": "2000", "description": "Cash", "date": "",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(CashbookEntry.objects.filter(school=self.school).exists())
+
+    def test_budget_survives_a_blank_fiscal_year(self):
+        from results.models import Budget
+        resp = self.client.post(reverse("accountant_dashboard"), {
+            "action": "budget", "title": "Year plan", "fiscal_year": "",
+            "total_income_budget": "100000", "total_expense_budget": "80000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        from django.utils import timezone as dj_timezone
+        budget = Budget.objects.get(school=self.school)
+        self.assertEqual(budget.fiscal_year, dj_timezone.now().year)
+        self.assertEqual(float(budget.total_income_budget), 100000.0)
+
+
 class ControlTowerGovernanceTests(TestCase):
     """The CEO Control Tower renders group-level KPIs and the CEO governs
     what every school sees (module matrix) and does (suspension) — the

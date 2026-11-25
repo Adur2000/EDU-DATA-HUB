@@ -6224,9 +6224,10 @@ def fee_defaulters_pdf(request):
     for s in defaulters:
         s.pending = s.fee_due - s.fee_paid
 
-    # Load template
+    # Load template — the client masthead travels with the report
     template = get_template("results/fee_defaulters_pdf.html")
-    html = template.render({"defaulters": defaulters})
+    html = template.render({"defaulters": defaulters, "school": school,
+                            "today": timezone.localdate()})
 
     # Generate PDF with xhtml2pdf
     response = HttpResponse(content_type="application/pdf")
@@ -12048,12 +12049,15 @@ def defaulters_pdf(request):
         total_paid = float(total_paid)
 
         # ============================
-        # TOTAL DUE
+        # TOTAL DUE (same term scope as the payments above — an
+        # all-term due against one term's payments invented defaulters)
         # ============================
         invoice_qs = Invoice.objects.filter(
             student=s,
             school=school
         )
+        if term_filter:
+            invoice_qs = invoice_qs.filter(term=term_filter)
 
         fee_due = invoice_qs.aggregate(
             total=Sum("grand_total")
@@ -12095,8 +12099,10 @@ def defaulters_pdf(request):
     styles = getSampleStyleSheet()
     elements = []
 
-    elements.append(Paragraph("FEE DEFAULTERS REPORT", styles['Title']))
-    elements.append(Spacer(1, 12))
+    elements.extend(_client_pdf_header(
+        school, "Fee Defaulters Report",
+        term_filter or "All terms"))
+    elements.append(Spacer(1, 6))
 
     # =========================================================
     # TABLE DATA (TERM ADDED)
@@ -13536,7 +13542,9 @@ def save_permissions(request):
 
     messages.success(request, f"Permissions updated for {target_user.username}")
 
-    return redirect("defaulters")
+    # Back to the Permissions tab that owns this form — not the retired Fees
+    # Dashboard at /defaulters/.
+    return redirect(f"{reverse('accountant_dashboard')}?tab=permissions")
 
 
 
@@ -18388,6 +18396,22 @@ def accountant_dashboard(request):
     }
 
     # ---------------- POST HANDLERS (all inline, stay on this page) ----------------
+    def _money(raw):
+        """Posted amount as float; 0.0 for blank/garbage so the handler can
+        reject it with a message instead of raising a 500."""
+        try:
+            return float(str(raw or "").strip() or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _posted_date(raw):
+        """Posted ISO date, defaulting to today. The modal date inputs are
+        optional but both models require a date (empty string raised)."""
+        try:
+            return date.fromisoformat(str(raw).strip()) if raw else timezone.localdate()
+        except (TypeError, ValueError):
+            return timezone.localdate()
+
     if request.method == "POST":
         action = request.POST.get("action")
 
@@ -18410,30 +18434,38 @@ def accountant_dashboard(request):
                     bank_account = BankAccount.objects.get(pk=ba_id, school=school)
                 except BankAccount.DoesNotExist:
                     pass
+            amount = _money(request.POST.get("amount"))
+            if amount <= 0:
+                messages.error(request, "Expense not saved: enter an amount above zero.")
+                return redirect(f"{reverse('accountant_dashboard')}?tab=expenses")
             Expense.objects.create(
                 school=school,
                 category=request.POST.get("category", "other"),
-                amount=float(request.POST.get("amount", 0) or 0),
-                description=request.POST.get("description", "").strip(),
+                amount=amount,
+                description=request.POST.get("description", "").strip() or "Expense",
                 vendor=request.POST.get("vendor", "").strip() or None,
                 reference=request.POST.get("reference", "").strip() or None,
                 receipt_number=request.POST.get("receipt_number", "").strip() or None,
                 payment_method=request.POST.get("payment_method", "cash"),
                 bank_account=bank_account,
-                date=request.POST.get("date"),
+                date=_posted_date(request.POST.get("date")),
                 created_by=request.user,
             )
             messages.success(request, "Expense recorded successfully.")
             return redirect(f"{reverse('accountant_dashboard')}?tab=expenses")
 
         elif action == "bank" and tab_flags["cashbook"]:
+            name = request.POST.get("name", "").strip()
+            if not name:
+                messages.error(request, "Bank account not saved: give it a name.")
+                return redirect(f"{reverse('accountant_dashboard')}?tab=cashbook")
             BankAccount.objects.create(
                 school=school,
-                name=request.POST.get("name", "").strip(),
+                name=name,
                 bank_name=request.POST.get("bank_name", "").strip(),
                 account_number=request.POST.get("account_number", "").strip() or None,
                 branch=request.POST.get("branch", "").strip() or None,
-                balance=float(request.POST.get("balance", 0) or 0),
+                balance=_money(request.POST.get("balance")),
                 is_petty_cash=bool(request.POST.get("is_petty_cash")),
             )
             messages.success(request, "Bank account added.")
@@ -18447,29 +18479,41 @@ def accountant_dashboard(request):
                     bank_account = BankAccount.objects.get(pk=ba_id, school=school)
                 except BankAccount.DoesNotExist:
                     pass
+            amount = _money(request.POST.get("amount"))
+            if amount <= 0:
+                messages.error(request, "Cashbook entry not saved: enter an amount above zero.")
+                return redirect(f"{reverse('accountant_dashboard')}?tab=cashbook")
             CashbookEntry.objects.create(
                 school=school,
                 entry_type=request.POST.get("entry_type", "income"),
                 category=request.POST.get("category", "").strip(),
-                amount=float(request.POST.get("amount", 0) or 0),
-                description=request.POST.get("description", "").strip(),
+                amount=amount,
+                description=request.POST.get("description", "").strip() or "Entry",
                 bank_account=bank_account,
                 payment_method=request.POST.get("payment_method", "cash") or None,
                 receipt_number=request.POST.get("receipt_number", "").strip() or None,
                 reference=request.POST.get("reference", "").strip() or None,
-                date=request.POST.get("date"),
+                date=_posted_date(request.POST.get("date")),
                 created_by=request.user,
             )
             messages.success(request, "Cashbook entry added.")
             return redirect(f"{reverse('accountant_dashboard')}?tab=cashbook")
 
         elif action == "budget" and tab_flags["budgets"]:
+            title = request.POST.get("title", "").strip()
+            if not title:
+                messages.error(request, "Budget not saved: give it a title.")
+                return redirect(f"{reverse('accountant_dashboard')}?tab=budgets")
+            try:
+                fiscal_year = int(request.POST.get("fiscal_year") or "")
+            except (TypeError, ValueError):
+                fiscal_year = timezone.now().year
             Budget.objects.create(
                 school=school,
-                title=request.POST.get("title", "").strip(),
-                fiscal_year=int(request.POST.get("fiscal_year", timezone.now().year)),
-                total_income_budget=float(request.POST.get("total_income_budget", 0) or 0),
-                total_expense_budget=float(request.POST.get("total_expense_budget", 0) or 0),
+                title=title,
+                fiscal_year=fiscal_year,
+                total_income_budget=_money(request.POST.get("total_income_budget")),
+                total_expense_budget=_money(request.POST.get("total_expense_budget")),
                 notes=request.POST.get("notes", "").strip() or None,
                 created_by=request.user,
             )
@@ -18530,23 +18574,46 @@ def accountant_dashboard(request):
         return response
 
     # ---------------- DEFAULTERS (per student, bulk) ----------------
-    paid_by_student = dict(
-        Ledger.objects.filter(school=school, transaction_type="PAYMENT")
-        .exclude(student_id__isnull=True)
-        .values("student_id").annotate(t=Sum("amount"))
-        .values_list("student_id", "t")
-    )
-    invoiced_by_student = dict(
+    # Position comes from the invoice the student was billed (its own paid
+    # amount already includes every linked Fee payment), plus receipts not
+    # tied to any invoice. The Ledger is a journal, not the billing record:
+    # older payments and direct receipts exist only as Fees, which is why a
+    # ledger-only balance hid real defaulters (and never matched the invoice
+    # Outstanding figure on the same page).
+    positions = (
         inv_qs.exclude(student_id__isnull=True)
-        .values("student_id").annotate(t=Sum("grand_total"))
-        .values_list("student_id", "t")
+        .values("student_id")
+        .annotate(due=Sum("grand_total"), paid=Sum("paid_amount"))
     )
+    invoiced_by_student = {
+        row["student_id"]: float(row["due"] or 0) for row in positions}
+    paid_by_student = {
+        row["student_id"]: float(row["paid"] or 0) for row in positions}
+
+    # Direct receipts (Fee rows with no invoice) belong to the student too.
+    # They respect the same term filter as the invoices, so a single term's
+    # balance is not distorted by payments made in another term.
+    direct_fees = Fee.objects.filter(student__school=school, invoice__isnull=True)
+    if term_filter:
+        direct_fees = direct_fees.filter(term=term_filter)
+    for sid, amount in (direct_fees.exclude(student_id__isnull=True)
+                        .values("student_id").annotate(t=Sum("amount"))
+                        .values_list("student_id", "t")):
+        paid_by_student[sid] = paid_by_student.get(sid, 0.0) + float(amount or 0)
+
+    # Latest billed term per student, for the Students / Statements tabs.
+    latest_term = {}
+    for sid, term in (Invoice.objects.filter(school=school)
+                      .order_by("id").values_list("student_id", "term")):
+        latest_term[sid] = term
+
     students_qs = Student.objects.filter(school=school).select_related("student_class")
     defaulters = []
     for s in students_qs:
         due = float(invoiced_by_student.get(s.id, 0) or 0)
         paid = float(paid_by_student.get(s.id, 0) or 0)
         bal = due - paid
+        s.term_calc = latest_term.get(s.id, "")
         if bal > 0:
             s.due_total = due
             s.paid_total = paid
@@ -18561,12 +18628,16 @@ def accountant_dashboard(request):
         .values("student__student_class__name").annotate(t=Sum("grand_total"))
         .values_list("student__student_class__name", "t")
     )
-    paid_by_class = dict(
-        Ledger.objects.filter(school=school, transaction_type="PAYMENT")
-        .exclude(student__isnull=True)
-        .values("student__student_class__name").annotate(t=Sum("amount"))
-        .values_list("student__student_class__name", "t")
-    )
+    paid_by_class = {}
+    for row in (inv_qs.exclude(student__isnull=True)
+                .values("student__student_class__name")
+                .annotate(t=Sum("paid_amount"))):
+        paid_by_class[row["student__student_class__name"]] = float(row["t"] or 0)
+    for row in (direct_fees.exclude(student__isnull=True)
+                .values("student__student_class__name")
+                .annotate(t=Sum("amount"))):
+        name = row["student__student_class__name"]
+        paid_by_class[name] = paid_by_class.get(name, 0.0) + float(row["t"] or 0)
     class_fee_stats = []
     for cls_name in Student.objects.filter(school=school).values_list(
             "student_class__name", flat=True).distinct():
@@ -18709,6 +18780,7 @@ def accountant_dashboard(request):
 
         # overview
         "activity": activity,
+        "defaulters": defaulters,
         "top_defaulters": top_defaulters,
         "class_fee_stats": class_fee_stats,
 
@@ -18722,6 +18794,8 @@ def accountant_dashboard(request):
         "ledger": ledger,
         "cashbook_entries": cashbook_entries,
         "cashbook_balance": cashbook_balance,
+        "cashbook_income": cb_inc,
+        "cashbook_expense": cb_exp,
         "bank_accounts": bank_accounts,
         "expenses": expenses,
         "budgets": budgets,
@@ -18743,6 +18817,7 @@ def accountant_dashboard(request):
         s.fee_due_calc = due
         s.fee_paid_calc = paid
         s.balance_value = balance
+        s.term_calc = latest_term.get(s.id, "")
         if due == 0:
             s.status_calc = "No Invoice"
         elif balance <= 0:
@@ -18758,12 +18833,13 @@ def accountant_dashboard(request):
     pending_students = sum(1 for s in all_students if s.status_calc == "Pending")
     partial_students = sum(1 for s in all_students if s.status_calc == "Partial")
     total_balance = sum(float(s.balance_value or 0) for s in all_students)
-    total_paid_amount = float(
-        Ledger.objects.filter(school=school, transaction_type="PAYMENT")
-        .aggregate(t=Sum("amount"))["t"] or 0)
+    # Keep every money total on the same source as the tables above: receipts
+    # (Fee rows, term-filtered) and invoice balances. Ledger-only totals
+    # disagreed with the Invoices and Defaulters tabs on the same page.
+    total_paid_amount = collected
     today_total = float(
-        Ledger.objects.filter(school=school, transaction_type="PAYMENT",
-                              date__date=timezone.now().date())
+        Fee.objects.filter(student__school=school,
+                           date_paid__date=timezone.now().date())
         .aggregate(t=Sum("amount"))["t"] or 0)
 
     # Per-class summary table (same shape as the old Fees Dashboard summary)
@@ -18862,6 +18938,15 @@ def accountant_dashboard(request):
     # ---------------- PERMISSIONS (admin only) ----------------
     all_users = _gum().objects.filter(school=school)
     module_list = ModulePermission.MODULES
+    # Saved module permissions per user, so the Permissions tab opens showing
+    # what is actually granted. The form used to render every box unchecked,
+    # and saving then wiped the selected user's access.
+    module_perms = {}
+    for mp in ModulePermission.objects.filter(user__school=school):
+        module_perms.setdefault(str(mp.user_id), {})[mp.module] = {
+            "view": mp.can_view, "edit": mp.can_edit,
+        }
+    module_perms_json = json.dumps(module_perms)
     classes = (Student.objects.filter(school=school)
                .values("student_class__id", "student_class__name").distinct())
 
@@ -18875,6 +18960,10 @@ def accountant_dashboard(request):
     context.update({
         "all_students": all_students,
         "today": timezone.now().date(),
+        "today_receipts": (Fee.objects.filter(
+            student__school=school, date_paid__date=_today)
+            .select_related("student", "student__student_class")
+            .order_by("-date_paid", "-id")[:40]),
         "week_labels": week_labels,
         "week_totals": week_totals,
         "method_week_labels": method_week_labels,
@@ -18915,6 +19004,7 @@ def accountant_dashboard(request):
         "m_all": m_all,
         "all_users": all_users,
         "module_list": module_list,
+        "module_perms_json": module_perms_json,
         "is_admin_user": _is_admin,
     })
 

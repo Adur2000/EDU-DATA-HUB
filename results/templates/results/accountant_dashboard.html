@@ -576,7 +576,7 @@ td.left{text-align:left;}
       <td class="left">{{ s.name }}</td>
       <td>{{ s.gender|default:"—" }}</td>
       <td>{{ s.student_class.name|default:"—" }}</td>
-      <td>{{ s.term|default:"Term 1" }}</td>
+      <td>{{ s.term_calc|default:"—" }}</td>
       <td>KES {{ s.fee_due_calc|floatformat:2 }}</td>
       <td>KES {{ s.fee_paid_calc|floatformat:2 }}</td>
       <td><strong>KES {{ s.balance_value|floatformat:2 }}</strong></td>
@@ -618,7 +618,7 @@ td.left{text-align:left;}
       <td class="left">{{ student.name }}</td>
       <td>{{ student.gender|default:"—" }}</td>
       <td>{{ student.student_class.name|default:"—" }}</td>
-      <td>{{ student.term|default:"Term 1" }}</td>
+      <td>{{ student.term_calc|default:"—" }}</td>
       <td>KES {{ student.fee_due_calc|floatformat:2 }}</td>
       <td>KES {{ student.fee_paid_calc|floatformat:2 }}</td>
       <td>KES {{ student.balance_value|floatformat:2 }}</td>
@@ -757,8 +757,7 @@ td.left{text-align:left;}
   <table>
     <thead><tr><th>Student</th><th>Amount</th><th>Method</th><th>Category</th><th>Time</th></tr></thead>
     <tbody>
-    {% for c in receipts %}
-    {% if c.date_paid|date:"Y-m-d" == today|date:"Y-m-d" %}
+    {% for c in today_receipts %}
     <tr>
       <td class="left">{{ c.student.name }}</td>
       <td><strong>KES {{ c.amount|floatformat:2 }}</strong></td>
@@ -766,7 +765,6 @@ td.left{text-align:left;}
       <td>{{ c.category }}</td>
       <td>{{ c.date_paid|date:"H:i" }}</td>
     </tr>
-    {% endif %}
     {% empty %}
     <tr><td colspan="5" style="padding:24px;color:#94a3b8;">No transactions today.</td></tr>
     {% endfor %}
@@ -832,7 +830,7 @@ td.left{text-align:left;}
   <form method="POST" action="{% url 'save_permissions' %}">
     {% csrf_token %}
     <div class="pf-row"><label>Select User</label>
-      <select name="user_id" style="width:100%;padding:9px 11px;border:1px solid #d1d5db;border-radius:8px;">
+      <select name="user_id" onchange="syncPerms(this.value)" style="width:100%;padding:9px 11px;border:1px solid #d1d5db;border-radius:8px;">
         {% for u in all_users %}
         <option value="{{ u.id }}">{{ u.username }} ({{ u.role }})</option>
         {% endfor %}
@@ -842,8 +840,8 @@ td.left{text-align:left;}
       {% for code, label in module_list %}
       <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;">
         <strong style="font-size:9.5pt;color:#0f2a5f;">{{ label }}</strong><br>
-        <label style="font-size:9pt;"><input type="checkbox" name="{{ code }}_view"> View</label> &nbsp;
-        <label style="font-size:9pt;"><input type="checkbox" name="{{ code }}_edit"> Edit</label>
+        <label style="font-size:9pt;"><input type="checkbox" name="{{ code }}_view" data-module="{{ code }}" data-kind="view"> View</label> &nbsp;
+        <label style="font-size:9pt;"><input type="checkbox" name="{{ code }}_edit" data-module="{{ code }}" data-kind="edit"> Edit</label>
       </div>
       {% endfor %}
     </div>
@@ -851,6 +849,20 @@ td.left{text-align:left;}
     <button type="submit" class="btn btn-primary">💾 Save Permissions</button>
   </form>
 </div>
+<script>
+  var MODULE_PERMS = {{ module_perms_json|safe }};
+  function syncPerms(userId) {
+    var saved = MODULE_PERMS[String(userId)] || {};
+    document.querySelectorAll('#tab-permissions input[data-module]').forEach(function (box) {
+      var row = saved[box.dataset.module] || {};
+      box.checked = !!row[box.dataset.kind];
+    });
+  }
+  (function () {
+    var sel = document.querySelector('#tab-permissions select[name="user_id"]');
+    if (sel) syncPerms(sel.value);
+  })();
+</script>
 </div>
 {% endif %}
 
@@ -898,7 +910,9 @@ td.left{text-align:left;}
       <button class="btn btn-success" onclick="openModal('addCashbookModal')">+ Add Entry</button>
     </div>
     <div style="display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
-      <div style="background:#d1fae5;border-radius:8px;padding:9px 14px;font-weight:700;color:#065f46;">Income: KES {{ cashbook_balance|floatformat:0 }} <small>balance</small></div>
+      <div style="background:#d1fae5;border-radius:8px;padding:9px 14px;font-weight:700;color:#065f46;">Income: KES {{ cashbook_income|floatformat:0 }}</div>
+      <div style="background:#fee2e2;border-radius:8px;padding:9px 14px;font-weight:700;color:#991b1b;">Expenses: KES {{ cashbook_expense|floatformat:0 }}</div>
+      <div style="background:#e0e7ff;border-radius:8px;padding:9px 14px;font-weight:700;color:#3730a3;">Balance: KES {{ cashbook_balance|floatformat:0 }}</div>
     </div>
     <div class="tbl-wrap">
     <table>
