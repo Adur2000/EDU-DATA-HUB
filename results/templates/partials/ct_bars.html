@@ -11,12 +11,4 @@
     </div>
 </nav>
 {% endif %}
-{% if update_notice %}
-<div class="ct-update-bar">
-    <span class="su-ic">🛠️</span>
-    <span class="su-text">{{ update_notice.title }}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}</span>
-    {% if update_notice.scheduled_at %}
-    <span class="su-when">📅 {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% if update_notice.show_until %} · visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %}</span>
-    {% endif %}
-</div>
-{% endif %}
+{% include "partials/update_notice_bar.html" %}

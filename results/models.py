@@ -2791,6 +2791,17 @@ class SystemSetting(models.Model):
     def __str__(self):
         return self.system_name
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # The banner context is cached for 20 s on every page. Drop it on save
+        # so a ticker / update-notice edit from Control Tower appears on the
+        # next page load instead of up to 20 s later.
+        try:
+            from django.core.cache import cache as _cache
+            _cache.delete("system_banner_context")
+        except Exception:  # pragma: no cover - cache is best effort
+            pass
+
     @classmethod
     def banner_context(cls):
         """Cheap dict for templates: ticker config + live update notice."""

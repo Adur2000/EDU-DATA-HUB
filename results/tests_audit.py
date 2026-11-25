@@ -331,7 +331,11 @@ class BannerSettingsTests(TestCase):
         self.client.force_login(self.admin)
         resp = self.client.get("/dashboard/")
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "STUDENT RESULT MANAGEMENT SYSTEM")
+        # Assert on the rendered ticker, not the page <title> (which also
+        # contains the system name and would pass even with the ticker off).
+        body = resp.content.decode()
+        self.assertIn('<nav class="site-ticker">', body)
+        self.assertIn("EMAIL: EDUDATA@GMAIL.COM", body)
 
     def test_ticker_hidden_when_disabled(self):
         cfg = self._config()
@@ -339,10 +343,11 @@ class BannerSettingsTests(TestCase):
         cfg.save()
         self.client.force_login(self.admin)
         resp = self.client.get("/dashboard/")
-        # The scrolling <nav> (and its text) must be gone — the CSS class
-        # names stay in the stylesheet, so assert on rendered content only.
-        self.assertNotContains(resp, "STUDENT RESULT MANAGEMENT SYSTEM")
-        self.assertNotContains(resp, '<div class="marquee">')
+        # The scrolling <nav> must be gone — the CSS class names stay in the
+        # stylesheet, so assert on the rendered nav and its default text.
+        body = resp.content.decode()
+        self.assertNotIn('<nav class="site-ticker">', body)
+        self.assertNotIn("EMAIL: EDUDATA@GMAIL.COM", body)
 
     def test_custom_ticker_text_speed_direction(self):
         cfg = self._config()
@@ -368,7 +373,8 @@ class BannerSettingsTests(TestCase):
         cfg.save()
         self.client.force_login(self.admin)
         body = self.client.get("/dashboard/").content.decode()
-        self.assertIn("<div class=\"sys-update-bar\">", body)
+        self.assertIn('<div class="sys-update-bar su-thin-bar"', body)
+        self.assertIn("su-move", body)          # right-to-left marquee track
         self.assertIn("Scheduled Maintenance", body)
         self.assertIn("The system will be briefly unavailable.", body)
 
@@ -383,9 +389,9 @@ class BannerSettingsTests(TestCase):
         cfg.save()
         self.client.force_login(self.admin)
         body = self.client.get("/dashboard/").content.decode()
-        # sys-update-bar appears in CSS regardless; the notice CONTENT must go
+        # The notice CONTENT and its bar must be gone once expired.
         self.assertNotIn("Old update", body)
-        self.assertNotIn("<div class=\"sys-update-bar\">", body)
+        self.assertNotIn('<div class="sys-update-bar su-thin-bar"', body)
 
     def test_save_ticker_and_notice_are_independent(self):
         from results.models import SystemSetting, AuditLog

@@ -1,0 +1,134 @@
+{% comment %}
+Thin, self-contained scheduled-update marquee for every portal.
+
+One include for base.html (school admin / dashboards), Control Tower pages
+(partials/ct_bars.html), the tuition shell and the student/teacher/parent
+portals, so an update scheduled in Control Tower looks the same everywhere:
+a 26px bar with a fixed "Update" tag and the notice scrolling right→left.
+The message is rendered twice inside one track; the track translates by
+-50% (exactly one copy) so the loop is seamless. Hover pauses it and
+prefers-reduced-motion shows it static.
+{% endcomment %}
+{% if update_notice %}
+<style>
+    .sys-update-bar.su-thin-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 26px;
+        min-height: 26px;
+        max-height: 26px;
+        padding: 0 12px;
+        box-sizing: border-box;
+        margin-left: var(--sidebar-offset, 0px);
+        width: calc(100% - var(--sidebar-offset, 0px));
+        background: linear-gradient(90deg, #0b2545 0%, #164a7a 55%, #0b2545 100%);
+        color: #f8fafc;
+        font-family: inherit;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1;
+        letter-spacing: .01em;
+        border-bottom: 1px solid rgba(255, 255, 255, .10);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .18);
+        overflow: hidden;
+        white-space: nowrap;
+        z-index: 46;
+    }
+    .sys-update-bar.su-thin-bar .su-tag {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+        color: #fcd34d;
+    }
+    .sys-update-bar.su-thin-bar .su-tag .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #f59e0b;
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, .25);
+        animation: su-pulse 2s ease-in-out infinite;
+    }
+    @keyframes su-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: .35; }
+    }
+    .sys-update-bar.su-thin-bar .su-sep {
+        flex: 0 0 auto;
+        width: 1px;
+        height: 12px;
+        background: rgba(255, 255, 255, .22);
+    }
+    .sys-update-bar.su-thin-bar .su-track {
+        flex: 1 1 auto;
+        position: relative;
+        overflow: hidden;
+        min-width: 0;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+        mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+    }
+    .sys-update-bar.su-thin-bar .su-move {
+        display: inline-flex;
+        align-items: center;
+        width: max-content;
+        animation: su-scroll 34s linear infinite;
+        will-change: transform;
+    }
+    .sys-update-bar.su-thin-bar .su-move > span {
+        display: inline-block;
+        padding-right: 56px;
+    }
+    .sys-update-bar.su-thin-bar .su-msg b {
+        color: #fde68a;
+        font-weight: 800;
+    }
+    @keyframes su-scroll {
+        from { transform: translateX(0); }
+        to { transform: translateX(-50%); }
+    }
+    .sys-update-bar.su-thin-bar:hover .su-move,
+    .sys-update-bar.su-thin-bar:focus-within .su-move {
+        animation-play-state: paused;
+    }
+    @media (max-width: 768px) {
+        .sys-update-bar.su-thin-bar {
+            margin-left: 0;
+            width: 100%;
+            height: 24px;
+            min-height: 24px;
+            max-height: 24px;
+            font-size: 11px;
+            padding: 0 10px;
+        }
+        .sys-update-bar.su-thin-bar .su-tag { font-size: 8.5px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .sys-update-bar.su-thin-bar .su-move {
+            animation: none;
+            transform: none;
+        }
+        .sys-update-bar.su-thin-bar .su-move > span[aria-hidden="true"] { display: none; }
+        .sys-update-bar.su-thin-bar .su-tag .dot { animation: none; }
+    }
+</style>
+<div class="sys-update-bar su-thin-bar" role="status" aria-live="polite"
+     aria-label="Scheduled system update">
+    <span class="su-tag"><span class="dot" aria-hidden="true"></span>Update</span>
+    <span class="su-sep" aria-hidden="true"></span>
+    <div class="su-track">
+        <div class="su-move">
+            <span class="su-msg">
+                {% if update_notice.title %}<b>{{ update_notice.title }}</b>{% endif %}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}{% if update_notice.scheduled_at %} &middot; Scheduled {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% endif %}{% if update_notice.show_until %} &middot; Visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %} &middot;
+            </span>
+            <span class="su-msg" aria-hidden="true">
+                {% if update_notice.title %}<b>{{ update_notice.title }}</b>{% endif %}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}{% if update_notice.scheduled_at %} &middot; Scheduled {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% endif %}{% if update_notice.show_until %} &middot; Visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %} &middot;
+            </span>
+        </div>
+    </div>
+</div>
+{% endif %}

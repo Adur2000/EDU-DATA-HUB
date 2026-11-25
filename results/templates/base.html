@@ -89,33 +89,12 @@
             100% { transform: translateX(0%); }
         }
 
-        /* ── Scheduled system update notice (all dashboards) ── */
-        .sys-update-bar {
-            background: linear-gradient(90deg, #b45309, #d97706, #b45309);
-            color: #fff;
-            padding: 6px 14px;
-            font-size: 13px;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            box-shadow: 0 2px 6px rgba(0,0,0,.15);
-            /* sit beside the fixed sidebar on desktop; follows --sidebar-offset */
-            margin-left: var(--sidebar-offset, 0px);
-            width: calc(100% - var(--sidebar-offset, 0px));
-            box-sizing: border-box;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .sys-update-bar { line-height: 1.4; max-height: 34px; }
-        .sys-update-bar .su-ic { font-size: 14px; flex: 0 0 auto; }
-        .sys-update-bar .su-when { opacity: .92; font-weight: 700; white-space: nowrap; flex: 0 0 auto; }
-        .sys-update-bar .su-text { overflow: hidden; text-overflow: ellipsis; }
+        /* Scheduled system update notice: the thin marquee markup and its
+           styles live in partials/update_notice_bar.html so every portal
+           (dashboards, Control Tower, tuition, student/teacher/parent)
+           renders the same bar. */
         @media (max-width: 768px) {
-            .sys-update-bar,
             .user-bar { margin-left: 0; width: 100%; }
-            .sys-update-bar { flex-wrap: nowrap; }
         }
 
         /* ================= USER BAR ================= */
@@ -551,15 +530,7 @@
 </nav>
 {% endif %}
 
-{% if update_notice %}
-<div class="sys-update-bar">
-    <span class="su-ic">🛠️</span>
-    <span class="su-text">{{ update_notice.title }}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}</span>
-    {% if update_notice.scheduled_at %}
-    <span class="su-when">📅 {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% if update_notice.show_until %} · visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %}</span>
-    {% endif %}
-</div>
-{% endif %}
+{% include "partials/update_notice_bar.html" %}
 
 {% if user.is_authenticated %}
 
