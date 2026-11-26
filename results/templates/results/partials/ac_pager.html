@@ -1,0 +1,29 @@
+{% load pagination_tags %}
+{% if page_obj.paginator.num_pages > 1 %}
+<div class="ac-pager">
+  <span class="ac-pg-count">
+    Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
+  </span>
+  <nav class="ac-pg-btns" aria-label="Pagination">
+    {% if page_obj.has_previous %}
+      <a class="ac-pg-btn" href="{% pager_url key page_obj.previous_page_number tab %}" aria-label="Previous page">‹</a>
+    {% else %}
+      <span class="ac-pg-btn disabled" aria-hidden="true">‹</span>
+    {% endif %}
+
+    {% for number in page_obj.paginator.page_range %}
+      {% if number == page_obj.number %}
+        <span class="ac-pg-btn active" aria-current="page">{{ number }}</span>
+      {% elif number >= page_obj.number|add:"-2" and number <= page_obj.number|add:"2" %}
+        <a class="ac-pg-btn" href="{% pager_url key number tab %}">{{ number }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+      <a class="ac-pg-btn" href="{% pager_url key page_obj.next_page_number tab %}" aria-label="Next page">›</a>
+    {% else %}
+      <span class="ac-pg-btn disabled" aria-hidden="true">›</span>
+    {% endif %}
+  </nav>
+</div>
+{% endif %}

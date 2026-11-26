@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block body_class %} school-theme{% endblock %}
 {% block content %}
-{% load static %}
+{% load static pagination_tags %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <style>
 body{background:#f0f2f5;}
@@ -76,6 +76,18 @@ body{background:#f0f2f5;}
 .toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:9px;}
 .toolbar .btn{padding:5px 10px;font-size:8.6pt;}
 .toolbar .btn-xls{margin-left:5px;}
+
+/* TABLE PAGER: 10 rows per page keeps every card a predictable height */
+.ac-pager{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  margin-top:8px;padding-top:7px;border-top:1px solid #eef2f7;flex-wrap:wrap;}
+.ac-pg-count{font-size:7.8pt;color:#64748b;font-weight:600;white-space:nowrap;}
+.ac-pg-btns{display:flex;gap:3px;flex-wrap:wrap;}
+.ac-pg-btn{min-width:22px;height:22px;padding:0 6px;border-radius:6px;border:1px solid #dbe3ee;
+  background:#fff;color:#334155;display:inline-flex;align-items:center;justify-content:center;
+  font-weight:700;text-decoration:none;font-size:8pt;line-height:1;transition:all .12s ease;}
+.ac-pg-btn:hover{background:#eef4ff;border-color:#1e3c72;color:#1e3c72;}
+.ac-pg-btn.active{background:#1e3c72;border-color:#1e3c72;color:#fff;}
+.ac-pg-btn.disabled{opacity:.4;pointer-events:none;background:#f8fafc;}
 
 /* REPORT DOWNLOAD BUTTONS */
 .btn-pdf{background:#b91c1c;color:#fff;}.btn-pdf:hover{background:#991b1b;}
@@ -338,7 +350,8 @@ td.left{text-align:left;}
 
     <div class="card">
       <h4>🕒 Recent Activity</h4>
-      {% for a in activity %}
+      {% paginate activity 'activity' as activity_page %}
+      {% for a in activity_page %}
       <div class="act">
         <div class="ai {{ a.type }}">{{ a.icon }}</div>
         <div class="at">
@@ -353,6 +366,7 @@ td.left{text-align:left;}
       {% empty %}
       <p style="color:#94a3b8;padding:14px 0;">No recent activity yet.</p>
       {% endfor %}
+      {% include 'results/partials/ac_pager.html' with page_obj=activity_page key='activity' tab='overview' %}
     </div>
   </div>
 
@@ -370,7 +384,8 @@ td.left{text-align:left;}
     <table>
       <thead><tr><th>Class</th><th>Total Due</th><th>Total Paid</th><th>Balance</th><th>Status</th></tr></thead>
       <tbody>
-      {% for c in summary_class_stats %}
+{% paginate summary_class_stats 'overview_classes' as overview_classes_page %}
+      {% for c in overview_classes_page %}
       <tr>
         <td class="left">{{ c.student_class__name }}</td>
         <td>KES {{ c.total_due|floatformat:0 }}</td>
@@ -387,6 +402,7 @@ td.left{text-align:left;}
       </tbody>
     </table>
     </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=overview_classes_page key='overview_classes' tab='overview' %}
   </div>
 
   <div class="card">
@@ -395,7 +411,8 @@ td.left{text-align:left;}
     <table>
       <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead>
       <tbody>
-      {% for s in top_defaulters %}
+{% paginate top_defaulters 'overview_defaulters' as overview_defaulters_page %}
+      {% for s in overview_defaulters_page %}
       <tr>
         <td>{{ forloop.counter }}</td>
         <td class="left">{{ s.name }} <small style="color:#94a3b8;">({{ s.student_id }})</small></td>
@@ -410,6 +427,7 @@ td.left{text-align:left;}
       </tbody>
     </table>
     </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=overview_defaulters_page key='overview_defaulters' tab='overview' %}
   </div>
   </div><!-- /.grid-2 -->
 </div><!-- /tab-overview -->
@@ -433,7 +451,8 @@ td.left{text-align:left;}
       <th>Weekly</th><th>Other Fees</th><th>Other Charges</th><th>Status</th>
     </tr></thead>
     <tbody>
-    {% for fs in fee_structures %}
+{% paginate fee_structures 'fee_structure' as fee_structure_page %}
+    {% for fs in fee_structure_page %}
     <tr>
       <td class="left">{{ fs.student_class.name }}</td>
       <td>{{ fs.term }}</td>
@@ -451,6 +470,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=fee_structure_page key='fee_structure' tab='fee_structure' %}
 </div>
 </div>
 {% endif %}
@@ -474,7 +494,8 @@ td.left{text-align:left;}
       <th>Grand Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>PDF</th>
     </tr></thead>
     <tbody>
-    {% for row in invoices %}
+{% paginate invoices 'invoices' as invoices_page %}
+    {% for row in invoices_page %}
     <tr>
       <td>{{ forloop.counter }}</td>
       <td>{{ row.inv.invoice_number }}</td>
@@ -497,6 +518,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=invoices_page key='invoices' tab='invoices' %}
 </div>
 </div>
 {% endif %}
@@ -556,7 +578,8 @@ td.left{text-align:left;}
         <th>Student</th><th>Class</th><th>Term</th><th>Amount</th><th>Date</th><th>Method</th><th>Action</th>
       </tr></thead>
       <tbody>
-      {% for r in receipts %}
+{% paginate receipts 'pay_receipts' as pay_receipts_page %}
+      {% for r in pay_receipts_page %}
       <tr>
         <td class="left">{{ r.student.name }}</td>
         <td>{{ r.student.student_class.name|default:"—" }}</td>
@@ -578,6 +601,7 @@ td.left{text-align:left;}
       </tbody>
     </table>
     </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=pay_receipts_page key='pay_receipts' tab='payments' %}
   </div>
 </div>
 </div>
@@ -599,7 +623,8 @@ td.left{text-align:left;}
     <table>
       <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead>
       <tbody>
-      {% for s in defaulters %}
+{% paginate defaulters 'defaulters' as defaulters_page %}
+      {% for s in defaulters_page %}
       <tr>
         <td>{{ forloop.counter }}</td>
         <td class="left">{{ s.name }}</td>
@@ -614,6 +639,7 @@ td.left{text-align:left;}
       </tbody>
     </table>
     </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=defaulters_page key='defaulters' tab='defaulters' %}
   </div>
   <div class="card">
     <div class="toolbar">
@@ -627,7 +653,8 @@ td.left{text-align:left;}
     <table>
       <thead><tr><th>Class</th><th>Due</th><th>Paid</th><th>Pending</th></tr></thead>
       <tbody>
-      {% for c in class_fee_stats %}
+{% paginate class_fee_stats 'class_fees' as class_fees_page %}
+      {% for c in class_fees_page %}
       <tr>
         <td class="left">{{ c.name|default:"Unassigned" }}</td>
         <td>KES {{ c.due|floatformat:0 }}</td>
@@ -640,6 +667,7 @@ td.left{text-align:left;}
       </tbody>
     </table>
     </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=class_fees_page key='class_fees' tab='defaulters' %}
   </div>
 </div>
 </div>
@@ -664,7 +692,8 @@ td.left{text-align:left;}
       <th>Total Due</th><th>Total Paid</th><th>Balance</th><th>Status</th><th>Statement</th>
     </tr></thead>
     <tbody>
-    {% for s in all_students %}
+{% paginate all_students 'students' as students_page %}
+    {% for s in students_page %}
     <tr>
       <td class="left">{{ s.name }}</td>
       <td>{{ s.gender|default:"—" }}</td>
@@ -687,6 +716,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=students_page key='students' tab='students' %}
 </div>
 </div>
 {% endif %}
@@ -709,7 +739,8 @@ td.left{text-align:left;}
       <th>Term</th><th>Total Due</th><th>Total Paid</th><th>Balance</th><th>Status</th><th>Statement</th>
     </tr></thead>
     <tbody>
-    {% for student in all_students %}
+{% paginate all_students 'statements' as statements_page %}
+    {% for student in statements_page %}
     <tr>
       <td>{{ student.student_id }}</td>
       <td class="left">{{ student.name }}</td>
@@ -732,6 +763,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=statements_page key='statements' tab='statements' %}
 </div>
 </div>
 {% endif %}
@@ -792,7 +824,8 @@ td.left{text-align:left;}
       <th>Amount</th><th>Date</th><th>Method</th><th>Action</th>
     </tr></thead>
     <tbody>
-    {% for r in receipts %}
+{% paginate receipts 'receipt_history' as receipt_history_page %}
+    {% for r in receipt_history_page %}
     <tr>
       <td class="left">{{ r.student.name }}</td>
       <td>{{ r.student.student_class.name|default:"—" }}</td>
@@ -815,6 +848,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=receipt_history_page key='receipt_history' tab='receipt_history' %}
 </div>
 </div>
 {% endif %}
@@ -875,7 +909,8 @@ td.left{text-align:left;}
   <table>
     <thead><tr><th>Student</th><th>Amount</th><th>Method</th><th>Category</th><th>Time</th></tr></thead>
     <tbody>
-    {% for c in today_receipts %}
+{% paginate today_receipts 'daily' as daily_page %}
+    {% for c in daily_page %}
     <tr>
       <td class="left">{{ c.student.name }}</td>
       <td><strong>KES {{ c.amount|floatformat:2 }}</strong></td>
@@ -889,6 +924,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=daily_page key='daily' tab='daily' %}
 </div>
 </div>
 {% endif %}
@@ -918,7 +954,8 @@ td.left{text-align:left;}
   <table>
     <thead><tr><th>Method</th><th>Total Amount</th><th>Transactions</th></tr></thead>
     <tbody>
-    {% for m in methods_data %}
+{% paginate methods_data 'methods' as methods_page %}
+    {% for m in methods_page %}
     <tr>
       <td class="left">{{ m.payment_method|default:"Unknown" }}</td>
       <td><strong>KES {{ m.total_amount|floatformat:2 }}</strong></td>
@@ -930,6 +967,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=methods_page key='methods' tab='methods' %}
 </div>
 </div>
 {% endif %}
@@ -1008,7 +1046,8 @@ td.left{text-align:left;}
       <th>Date</th><th>Student</th><th>Term</th><th>Type</th><th>Method</th><th>Description</th><th>Amount</th>
     </tr></thead>
     <tbody>
-    {% for l in ledger %}
+{% paginate ledger 'ledger' as ledger_page %}
+    {% for l in ledger_page %}
     <tr>
       <td>{{ l.date|date:"d M Y" }}</td>
       <td class="left">{{ l.student }}</td>
@@ -1024,6 +1063,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=ledger_page key='ledger' tab='ledger' %}
 </div>
 </div>
 {% endif %}
@@ -1050,7 +1090,8 @@ td.left{text-align:left;}
     <table>
       <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Method</th><th>Amount</th></tr></thead>
       <tbody>
-      {% for c in cashbook_entries %}
+{% paginate cashbook_entries 'cashbook' as cashbook_page %}
+      {% for c in cashbook_page %}
       <tr>
         <td>{{ c.date|date:"d M Y" }}</td>
         <td>{% if c.entry_type == "income" %}<span class="badge b-income">INCOME</span>{% else %}<span class="badge b-expense">EXPENSE</span>{% endif %}</td>
@@ -1065,6 +1106,7 @@ td.left{text-align:left;}
       </tbody>
     </table>
     </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=cashbook_page key='cashbook' tab='cashbook' %}
   </div>
 
   <div class="card">
@@ -1080,7 +1122,8 @@ td.left{text-align:left;}
     <table>
       <thead><tr><th>Name</th><th>Bank</th><th>Account No.</th><th>Balance</th></tr></thead>
       <tbody>
-      {% for b in bank_accounts %}
+{% paginate bank_accounts 'banks' as banks_page %}
+      {% for b in banks_page %}
       <tr>
         <td class="left">{{ b.name }}</td>
         <td>{{ b.bank_name|default:"—" }}</td>
@@ -1093,6 +1136,7 @@ td.left{text-align:left;}
       </tbody>
     </table>
     </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=banks_page key='banks' tab='cashbook' %}
   </div>
 </div>
 </div>
@@ -1116,7 +1160,8 @@ td.left{text-align:left;}
       <th>#</th><th>Date</th><th>Category</th><th>Description</th><th>Vendor</th><th>Payment</th><th>Amount</th>
     </tr></thead>
     <tbody>
-    {% for e in expenses %}
+{% paginate expenses 'expenses' as expenses_page %}
+    {% for e in expenses_page %}
     <tr>
       <td>{{ forloop.counter }}</td>
       <td>{{ e.date }}</td>
@@ -1132,6 +1177,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=expenses_page key='expenses' tab='expenses' %}
 </div>
 </div>
 {% endif %}
@@ -1154,7 +1200,8 @@ td.left{text-align:left;}
       <th>Title</th><th>Year</th><th>Income Budget</th><th>Expense Budget</th><th>Net</th><th>Status</th><th>Approve</th>
     </tr></thead>
     <tbody>
-    {% for b in budgets %}
+{% paginate budgets 'budgets' as budgets_page %}
+    {% for b in budgets_page %}
     <tr>
       <td class="left">{{ b.title }}</td>
       <td>{{ b.fiscal_year }}</td>
@@ -1182,6 +1229,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=budgets_page key='budgets' tab='budgets' %}
 </div>
 </div>
 {% endif %}
@@ -1204,7 +1252,8 @@ td.left{text-align:left;}
       <th>#</th><th>Staff</th><th>Period</th><th>Gross</th><th>Deductions</th><th>Net Pay</th><th>Status</th><th>Payslip</th>
     </tr></thead>
     <tbody>
-    {% for pr in payroll_records %}
+{% paginate payroll_records 'payroll' as payroll_page %}
+    {% for pr in payroll_page %}
     <tr>
       <td>{{ forloop.counter }}</td>
       <td class="left">{{ pr.user.get_full_name|default:pr.user.username }}</td>
@@ -1221,6 +1270,7 @@ td.left{text-align:left;}
     </tbody>
   </table>
   </div>
+    {% include 'results/partials/ac_pager.html' with page_obj=payroll_page key='payroll' tab='payroll' %}
 </div>
 </div>
 {% endif %}

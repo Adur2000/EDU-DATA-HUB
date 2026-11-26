@@ -18522,14 +18522,16 @@ def accountant_dashboard(request):
 
     # ---------------- RECENT ACTIVITY FEED ----------------
     activity = []
-    for f in Fee.objects.filter(student__school=school).select_related("student")[:8]:
+    for f in (Fee.objects.filter(student__school=school)
+              .select_related("student").order_by("-date_paid", "-id")[:60]):
         activity.append({
             "icon": "💳", "title": f"Payment — {f.student.name}",
             "meta": f"{f.term} · {f.category} · {f.payment_method}",
             "amount": float(f.amount or 0), "date": f.date_paid,
             "type": "in", "fee_id": f.id,
         })
-    for e in Expense.objects.filter(school=school)[:8]:
+    for e in (Expense.objects.filter(school=school)
+              .order_by("-date", "-id")[:60]):
         activity.append({
             "icon": "💸", "title": f"Expense — {e.get_category_display()}",
             "meta": (e.description or "")[:60],
@@ -18549,7 +18551,9 @@ def accountant_dashboard(request):
             value, timezone.datetime.min.time()).timestamp()
 
     activity.sort(key=_activity_stamp, reverse=True)
-    activity = activity[:10]
+    # Recent Activity is paged 10 at a time in the template; keep the source
+    # bounded so a busy school never loads an unbounded feed.
+    activity = activity[:200]
 
     # ---------------- TAB DATA (only when granted) ----------------
     fee_structures = []
@@ -18768,7 +18772,8 @@ def accountant_dashboard(request):
     methods_data = (Fee.objects.filter(student__school=school)
                     .values("payment_method")
                     .annotate(total_amount=Sum("amount"),
-                              total_transactions=_Count("id")))
+                              total_transactions=_Count("id"))
+                    .order_by("-total_amount"))
     today_methods = (day_qs.values("payment_method")
                      .annotate(total=Sum("amount")))
     method_week_data = []
