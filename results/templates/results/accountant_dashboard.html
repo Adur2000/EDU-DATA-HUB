@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block body_class %} school-theme{% endblock %}
 {% block content %}
 {% load static pagination_tags %}
-<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script defer src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <style>
 body{background:#f0f2f5;}
 .wrap{max-width:1720px;margin:0 auto;padding:14px 14px 36px;}
@@ -1638,6 +1638,9 @@ function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 })();
 
 // Charts
+// Charts — Chart.js is deferred so its 200 KB never blocks the first paint.
+// The cards render immediately; these charts draw once the library has run.
+function initAccountantCharts(){
 var feeMonths = {{ fee_months_json|safe }};
 var feeTotals = {{ fee_totals_json|safe }};
 var expTotals = {{ exp_totals_json|safe }};
@@ -1741,6 +1744,11 @@ if (document.getElementById('defChart')) {
       scales: { x: { beginAtZero: true } } }
   });
 }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initAccountantCharts);
+} else { initAccountantCharts(); }
+
 </script>
 
 {# ============ Real-time payments feed (payments module) ============ #}
