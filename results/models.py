@@ -1601,6 +1601,22 @@ class Candidate(models.Model):
             return f"Class only · {self.eligible_class}"
         return "Whole school"
 
+    @property
+    def photo_url(self):
+        """Portrait stored for this candidate's linked person, or "".
+
+        The ballot shows the picture already uploaded for the student,
+        teacher or staff member, so a photo updated in the school records
+        appears on the ballot without being entered a second time.
+        """
+        from .avatars import person_photo_url
+
+        for person in (self.student, self.teacher, self.staff):
+            url = person_photo_url(person)
+            if url:
+                return url
+        return ""
+
 # =========================================================
 # VOTES
 # =========================================================

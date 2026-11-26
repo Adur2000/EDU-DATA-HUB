@@ -64,6 +64,11 @@
               <input type="radio" name="candidate_id" value="{{ candidate.id }}"
                      id="cand{{ candidate.id }}" required
                      {% if candidate.selected %}checked{% endif %}>
+              {% if candidate.photo_url %}
+              <img class="c-photo" src="{{ candidate.photo_url }}" alt="{{ candidate.name }}" loading="lazy">
+              {% else %}
+              <span class="c-photo c-photo-ph" aria-hidden="true">{{ candidate.name|slice:":1"|upper }}</span>
+              {% endif %}
               <div>
                 <div class="c-name">{{ candidate.name }}</div>
                 {% if candidate.manifesto %}<div class="c-mani">{{ candidate.manifesto }}</div>{% endif %}

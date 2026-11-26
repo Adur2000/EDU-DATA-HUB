@@ -141,18 +141,26 @@
       <div class="table-responsive">
         <table class="table el-table mb-0">
           <thead>
-            <tr><th>Candidate</th><th>Position</th><th>Voted by</th><th>Manifesto</th></tr>
+            <tr><th>Photo</th><th>Candidate</th><th>Position</th><th>Voted by</th><th>Manifesto</th></tr>
           </thead>
           <tbody>
             {% for c in election.candidates.all %}
             <tr>
+              <td>
+                {% if c.photo_url %}
+                <img src="{{ c.photo_url }}" alt="{{ c.name }}" loading="lazy"
+                     style="width:38px;height:38px;border-radius:9px;object-fit:cover;border:1px solid #e2e8f0;background:#f1f5f9;">
+                {% else %}
+                <span style="width:38px;height:38px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:#eef2ff;color:#6366f1;font-weight:800;font-size:.9rem;">{{ c.name|slice:":1"|upper }}</span>
+                {% endif %}
+              </td>
               <td><strong style="font-size:.82rem;">{{ c.name }}</strong></td>
               <td>{% if c.position %}<span class="el-badge b-count">{{ c.position }}</span>{% else %}—{% endif %}</td>
               <td><span class="el-badge {% if c.scope == 'class' %}b-upcoming{% else %}b-type-student{% endif %}" style="font-size:.66rem;">{{ c.audience_label }}</span></td>
               <td style="font-size:.76rem;color:#64748b;">{{ c.manifesto|default:"—"|truncatechars:80 }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="4" class="text-center py-4 text-muted" style="font-size:.82rem;">No candidates yet — nominate the first one above.</td></tr>
+            <tr><td colspan="5" class="text-center py-4 text-muted" style="font-size:.82rem;">No candidates yet — nominate the first one above.</td></tr>
             {% endfor %}
           </tbody>
         </table>

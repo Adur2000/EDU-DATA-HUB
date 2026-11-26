@@ -71,6 +71,46 @@ def avatar_version(user):
         return hashlib.md5(str(field.name).encode("utf-8")).hexdigest()[:16]
 
 
+def _existing_image(field):
+    """The ImageField itself when its file really exists, else ``None``."""
+    if not field:
+        return None
+    try:
+        if not field.storage.exists(field.name):
+            return None
+    except (ValueError, OSError, AttributeError):
+        return None
+    return field
+
+
+def person_photo_field(person):
+    """Portrait stored on a Student, Teacher, StaffRecord or staff account.
+
+    Elections nominate people who already exist in the school records, so the
+    ballot reuses the picture uploaded for that record instead of asking for a
+    second photo.
+    """
+    if person is None:
+        return None
+    field = _existing_image(getattr(person, "photo", None))
+    if field is not None:
+        return field
+    if hasattr(person, "username"):
+        return avatar_field(person)
+    return None
+
+
+def person_photo_url(person):
+    """URL for a person's stored portrait, or "" when there is none."""
+    field = person_photo_field(person)
+    if field is None:
+        return ""
+    try:
+        return field.url
+    except (ValueError, OSError, AttributeError):
+        return ""
+
+
 # Header avatars render at 32-56 px; a full 12-megapixel phone photo is a
 # pointless download on every visit. Thumbnails are made once and cached next
 # to the original, keyed by the source file's version.
