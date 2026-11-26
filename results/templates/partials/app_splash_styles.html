@@ -1,14 +1,14 @@
 {% comment %}
 Branded first-paint experience. Inline critical CSS: no extra request and no
-flash of unstyled loading screen. The splash stays invisible for 150 ms, so a
-fast page never shows it.
+flash of unstyled loading screen. The splash stays invisible for 400 ms, so a
+page that is ready in the usual time never flashes a loading screen at all.
 {% endcomment %}
 <style>
   #app-splash{
     position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;
     justify-content:center;background:var(--surface-page,#F7F9F8);
     opacity:0;visibility:hidden;
-    animation:app-splash-reveal 0s linear .15s forwards;
+    animation:app-splash-reveal 0s linear .4s forwards;
   }
   @keyframes app-splash-reveal{to{opacity:1;visibility:visible}}
   #app-splash.is-done{

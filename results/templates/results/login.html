@@ -304,10 +304,10 @@
             .form-inner .brand-logo { width: 160px; }
         }
     </style>
-    {% include "partials/app_splash_styles.html" %}
+    {# No loading splash on the credential page: it must be readable the
+       instant it paints, before anyone has chosen account or demo mode. #}
 </head>
 <body>
-{% include "partials/app_splash.html" %}
 
 <div class="login-split">
 
@@ -479,7 +479,9 @@
         });
     })();
 </script>
-{% include "partials/app_speed.html" %}
+{#- No app_speed here: its submit hook armed the splash when Login was
+    intercepted for the account/demo dialog, so a loading screen covered the
+    choice before it was made. -#}
 
 </body>
 </html>

@@ -67,6 +67,27 @@ def _mark(i, j, offset):
 # Main entry
 # ---------------------------------------------------------------------------
 
+def _demo_seed_complete(school, user):
+    """True when a previous run already seeded every module.
+
+    The ``Welcome to Demo Mode`` notification is written by the last section of
+    the seed, so its presence (next to the demo user and some students) proves
+    the full pass finished. Without this check every visit to Demo mode re-ran
+    the whole ~80-lookup ``get_or_create`` walk before redirecting, which is a
+    noticeable pause once the demo school already exists on a hosted database.
+    A partial or older seed simply runs the idempotent pass again.
+    """
+    if user is None:
+        return False
+    from modules.communication.models import Notification
+
+    return (
+        Notification.objects.filter(
+            school=school, user=user, title="Welcome to Demo Mode").exists()
+        and Student.objects.filter(school=school).exists()
+    )
+
+
 @transaction.atomic
 def ensure_demo_data():
     """Create (or return) the demo school, demo user and full demo dataset."""
@@ -77,6 +98,11 @@ def ensure_demo_data():
     user = User.objects.filter(username=DEMO_USERNAME, school=school).first()
     if user is None:
         user = _create_demo_user(school)
+
+    # Fast path: the demo dataset is already complete, so skip the idempotent
+    # rebuild (see _demo_seed_complete).
+    if _demo_seed_complete(school, user):
+        return user, school
 
     if not SchoolSubscription.objects.filter(school=school).exists():
         SchoolSubscription.objects.create(

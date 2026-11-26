@@ -1250,14 +1250,16 @@ def login_view(request):
             # page that renders the messages loop (stale-error pile-up).
             pass
 
-    # Failed POSTs re-render with a bound form so the template's
-    # {% if form.errors %} block shows the inline error, as before.
+    # Failed POSTs re-render with the inline error. The form is deliberately
+    # left unbound: validating an AuthenticationForm here would run
+    # authenticate() a second time, and every backend re-hashes the password
+    # (three full PBKDF2 hashes per wrong password on legacy accounts) just to
+    # reproduce a message we already know. That second pass made a mistyped
+    # sign-in take several extra seconds.
     if request.method == "POST":
-        bound = AuthenticationForm(request, data=request.POST)
-        bound.is_valid()
         # "No password at all" is a different dead end from a wrong password;
         # say which one so the account owner knows to ask for a reset.
-        login_error = ""
+        login_error = "Invalid username or password. Please try again."
         ident = (request.POST.get("username") or "").strip()
         if ident:
             candidates = list(User.objects.filter(username__iexact=ident)[:5])
@@ -1275,7 +1277,7 @@ def login_view(request):
                     "signed into. Ask your school administrator to reset it."
                 )
         return render(request, "results/login.html",
-                      {"form": bound, "login_error": login_error})
+                      {"form": AuthenticationForm(), "login_error": login_error})
     return render(request, "results/login.html", {"form": AuthenticationForm()})
 
 def logout_view(request):

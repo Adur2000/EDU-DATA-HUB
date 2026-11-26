@@ -208,7 +208,14 @@ class PortalBackend(ModelBackend):
     def authenticate(self, request, username=None, password=None, **kwargs):
         code, ident = split_school_code(username or "")
         if not code:
-            return super().authenticate(request, username=username, password=password, **kwargs)
+            # Plain usernames belong to ModelBackend, which is listed first in
+            # AUTHENTICATION_BACKENDS and has already tried this identifier by
+            # the time this backend runs. Falling through to the inherited
+            # implementation repeated the exact same password hash on every
+            # sign-in (and again for each retry), roughly doubling the time a
+            # login spent hashing. A school-code identifier uses the paths
+            # below; anything else is simply not this backend's account.
+            return None
 
         ident = ident.lstrip("+").strip()
         # ---- student ----
