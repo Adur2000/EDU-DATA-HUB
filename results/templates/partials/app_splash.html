@@ -25,6 +25,9 @@
     el.style.visibility='hidden';
     if(safety){ clearTimeout(safety); safety=null; }
   }
+  // Only user-initiated navigation/submits call show(); a plain page load
+  // never reveals the splash, so slow responses no longer paint a blank
+  // branded screen before the requested page.
   function show(){
     if(!el) return;
     hidden=false;
@@ -44,6 +47,5 @@
   if(document.readyState==='loading'){
     document.addEventListener('DOMContentLoaded', afterPaint, {once:true});
   } else { afterPaint(); }
-  setTimeout(hide,6000);
 })();
 </script>

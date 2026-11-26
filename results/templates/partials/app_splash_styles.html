@@ -1,16 +1,16 @@
 {% comment %}
-Branded first-paint experience. Inline critical CSS: no extra request and no
-flash of unstyled loading screen. The splash stays invisible for 400 ms, so a
-page that is ready in the usual time never flashes a loading screen at all.
+Branded loading screen. It is hidden by default and only AppSplash.show()
+reveals it, which app_speed calls 350 ms into a real navigation or form
+submit. A page load itself never reveals it: a slow response used to paint
+this dark screen before the page the visitor asked for, which read as a
+blank page rather than a loading state.
 {% endcomment %}
 <style>
   #app-splash{
     position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;
-    justify-content:center;background:var(--surface-page,#F7F9F8);
+    justify-content:center;background:#fff;
     opacity:0;visibility:hidden;
-    animation:app-splash-reveal 0s linear .4s forwards;
   }
-  @keyframes app-splash-reveal{to{opacity:1;visibility:visible}}
   #app-splash.is-done{
     opacity:0;visibility:hidden;animation:none;
     transition:opacity .22s ease,visibility 0s linear .22s;
@@ -29,12 +29,9 @@ page that is ready in the usual time never flashes a loading screen at all.
     border-radius:999px;background:linear-gradient(90deg,#087f5b,#f59e0b);
     animation:app-splash-bar 1.15s ease-in-out infinite}
   @keyframes app-splash-bar{0%{transform:translateX(-115%)}100%{transform:translateX(340%)}}
-  body.dark-mode #app-splash{background:var(--surface-page,#0b1520)}
-  @media (prefers-color-scheme:dark){
-    #app-splash{background:var(--surface-page,#0b1520)}
-    .app-splash__name{color:#E6EEF2}
-    .app-splash__tag{color:#9FB3BC}
-  }
+  body.dark-mode #app-splash{background:#0b1520}
+  body.dark-mode .app-splash__name{color:#E6EEF2}
+  body.dark-mode .app-splash__tag{color:#9FB3BC}
   @media (prefers-reduced-motion:reduce){
     .app-splash__bar::after{animation:none;width:100%;opacity:.55}
     #app-splash.is-done{transition:none}

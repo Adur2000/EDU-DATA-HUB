@@ -304,10 +304,13 @@
             .form-inner .brand-logo { width: 160px; }
         }
     </style>
-    {# No loading splash on the credential page: it must be readable the
-       instant it paints, before anyone has chosen account or demo mode. #}
+    {# The splash is part of this page but starts hidden: the credential page
+       must be readable the instant it paints, before anyone has chosen account
+       or demo mode. It is armed only after that choice. #}
+    {% include "partials/app_splash_styles.html" %}
 </head>
 <body>
+{% include "partials/app_splash.html" %}
 
 <div class="login-split">
 
@@ -430,13 +433,24 @@
         choiceModal.classList.remove('open');
     }
 
+    // A loading screen is only honest once the visitor has chosen account or
+    // demo mode and a real request is on its way. The 350 ms delay means a
+    // fast sign-in still goes straight to the dashboard with no flash.
+    function armSplash() {
+        setTimeout(function () {
+            if (window.AppSplash) window.AppSplash.show();
+        }, 350);
+    }
+
     function proceedToAccount() {
         choiceModal.classList.remove('open');
+        armSplash();
         // Submits the form for real (bypasses this listener, keeps CSRF token)
         loginForm.submit();
     }
 
     function goDemoMode() {
+        armSplash();
         window.location.href = "{% url 'demo_login' %}";
     }
 
