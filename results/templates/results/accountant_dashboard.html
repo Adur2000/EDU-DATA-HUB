@@ -193,7 +193,29 @@ td.left{text-align:left;}
 .act .am{font-weight:800;font-size:9pt;}
 .act .am.in{color:#16a34a;}.act .am.out{color:#dc2626;}
 
-/* PAYMENT FORM */
+/* A short table sharing a row with a long one: the card stretches to its
+   neighbour, so its rows spread to fill the card instead of leaving a bare
+   white block under the pager. */
+.card--fill{display:flex;flex-direction:column;}
+.card--fill .tbl-wrap{flex:1;min-height:0;display:flex;}
+.card--fill table{height:100%;}
+.card--fill tr{height:auto;}
+
+/* PAYMENT FORM: one compact strip. As a half-width column stretched to the
+   receipt table's height it left ~350 px of dead white space under the form. */
+.pay-strip{display:grid;align-items:end;gap:8px;
+  grid-template-columns:minmax(210px,1.7fr) repeat(5,minmax(0,1fr)) auto;}
+.pay-strip .pf-row{margin-bottom:0;min-width:0;}
+.pay-strip .pf-row input,.pay-strip .pf-row select{padding:7px 9px;font-size:9.2pt;}
+.pay-strip .pay-save{padding:8px 14px;justify-content:center;white-space:nowrap;}
+@media(max-width:1300px){
+  .pay-strip{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .pay-strip .pf-wide{grid-column:span 2;}
+}
+@media(max-width:768px){
+  .pay-strip{grid-template-columns:1fr 1fr;}
+  .pay-strip .pf-wide,.pay-strip .pay-save{grid-column:span 2;}
+}
 .pay-form .pf-row{margin-bottom:12px;}
 .pay-form .pf-row label{display:block;font-size:9pt;color:#555;font-weight:600;margin-bottom:4px;}
 .pay-form .pf-row input,.pay-form .pf-row select{width:100%;padding:9px 11px;border:1px solid #d1d5db;
@@ -535,21 +557,24 @@ td.left{text-align:left;}
 <!-- ─── TAB: PAYMENTS & RECEIPTS ──────────────────────────── -->
 {% if tab_flags.payments %}
 <div id="tab-payments" class="tp">
-<div class="chart-grid">
   <div class="card pay-form">
-    <h3>➕ Record Payment</h3>
-    <p class="sub">Save a payment — a receipt is generated automatically.</p>
+    <div class="toolbar">
+      <div>
+        <h3 style="margin:0;">➕ Record Payment</h3>
+        <p class="sub" style="margin:2px 0 0;">Save a payment — a receipt is generated automatically.</p>
+      </div>
+    </div>
     <form method="POST">
       {% csrf_token %}
       <input type="hidden" name="action" value="payment">
-      <div class="pf-row"><label>👨‍🎓 Student</label>
-        <select name="student" required>
-          <option value="">— Select Student —</option>
-          {% for s in students %}
-          <option value="{{ s.id }}">{{ s.name }} — {{ s.student_class.name|default:"-" }}</option>
-          {% endfor %}
-        </select></div>
-      <div class="form-grid">
+      <div class="pay-strip">
+        <div class="pf-row pf-wide"><label>👨‍🎓 Student</label>
+          <select name="student" required>
+            <option value="">— Select Student —</option>
+            {% for s in students %}
+            <option value="{{ s.id }}">{{ s.name }} — {{ s.student_class.name|default:"-" }}</option>
+            {% endfor %}
+          </select></div>
         <div class="pf-row"><label>💰 Amount (KES)</label><input type="number" name="amount" step="0.01" min="0" required></div>
         <div class="pf-row"><label>📅 Term</label>
           <select name="term">
@@ -564,9 +589,9 @@ td.left{text-align:left;}
             <option>Fee</option><option>Transport</option><option>Lunch</option>
             <option>Books</option><option>Exam</option><option>Other</option>
           </select></div>
+        <div class="pf-row"><label>📅 Payment Date</label><input type="date" name="date_paid"></div>
+        <button type="submit" class="btn btn-success pay-save">✅ Save Payment</button>
       </div>
-      <div class="pf-row"><label>📅 Payment Date</label><input type="date" name="date_paid"></div>
-      <button type="submit" class="btn btn-success" style="width:100%;justify-content:center;">✅ Save Payment</button>
     </form>
   </div>
 
@@ -613,7 +638,6 @@ td.left{text-align:left;}
     {% include 'results/partials/ac_pager.html' with page_obj=pay_receipts_page key='pay_receipts' tab='payments' %}
   </div>
 </div>
-</div>
 {% endif %}
 
 <!-- ─── TAB: DEFAULTERS ───────────────────────────────────── -->
@@ -650,7 +674,7 @@ td.left{text-align:left;}
     </div>
     {% include 'results/partials/ac_pager.html' with page_obj=defaulters_page key='defaulters' tab='defaulters' %}
   </div>
-  <div class="card">
+  <div class="card card--fill">
     <div class="toolbar">
       <h4 style="margin:0;">📊 Class Summary</h4>
       <div>

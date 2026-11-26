@@ -17,9 +17,9 @@
     <style>:root{ {{ school_brand_css }} }</style>
     {% endif %}
 
-    {# The shell CSS lives in a fingerprinted static file: it changes rarely and
+    {% comment %} The shell CSS lives in a fingerprinted static file: it changes rarely and
    is cached for a year, so a returning visitor downloads no CSS at all
-   instead of re-sending ~14 KB of inline styles inside every response. #}
+   instead of re-sending ~14 KB of inline styles inside every response. {% endcomment %}
     <link rel="stylesheet" href="{% static 'css/app_shell.css' %}">
 
     <script>

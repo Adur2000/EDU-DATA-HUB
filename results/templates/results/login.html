@@ -304,9 +304,9 @@
             .form-inner .brand-logo { width: 160px; }
         }
     </style>
-    {# The splash is part of this page but starts hidden: the credential page
+    {% comment %} The splash is part of this page but starts hidden: the credential page
        must be readable the instant it paints, before anyone has chosen account
-       or demo mode. It is armed only after that choice. #}
+       or demo mode. It is armed only after that choice. {% endcomment %}
     {% include "partials/app_splash_styles.html" %}
 </head>
 <body>
@@ -493,9 +493,9 @@
         });
     })();
 </script>
-{#- No app_speed here: its submit hook armed the splash when Login was
+{% comment %}- No app_speed here: its submit hook armed the splash when Login was
     intercepted for the account/demo dialog, so a loading screen covered the
-    choice before it was made. -#}
+    choice before it was made. -{% endcomment %}
 
 </body>
 </html>
