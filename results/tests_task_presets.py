@@ -45,6 +45,50 @@ class TaskPresetTests(TestCase):
             StaffPermission.objects.get(staff=teacher.staff_record).can_manage_hr
         )
 
+    def test_staff_can_be_given_several_modules_at_once(self):
+        """One person, several workspaces — the presets are additive."""
+        from .task_presets import module_access_summary
+
+        resp = self.client.post(reverse("teachers_and_staff"), {
+            "name": "Multi Role", "role": "Support Staff",
+            "email": "multi@task.test", "phone": "",
+            "national_id": "", "payroll_number": "",
+            "task": ["library", "transport"],
+        })
+        self.assertEqual(resp.status_code, 302)
+        record = StaffRecord.objects.get(email="multi@task.test")
+        perm = StaffPermission.objects.get(staff=record)
+        self.assertTrue(perm.can_access_library)
+        self.assertTrue(perm.can_access_transport)
+        summary = module_access_summary(perm)
+        self.assertIn("Library", summary)
+        self.assertIn("Transport & Fleet", summary)
+
+    def test_teacher_can_be_given_several_modules_in_one_submission(self):
+        from .models import Teacher
+
+        resp = self.client.post(reverse("add_teacher"), {
+            "full_name": "Multi Teacher", "email": "multi.teacher@task.test",
+            "password": "Teach123!", "school": "", "subjects": [],
+            "task": ["sports", "discipline"],
+        })
+        self.assertEqual(resp.status_code, 302)
+        teacher = Teacher.objects.get(email="multi.teacher@task.test")
+        perm = TeacherPermission.objects.get(teacher=teacher)
+        self.assertTrue(perm.can_access_sports)
+        self.assertTrue(perm.can_access_discipline)
+        # The linked staff record stays in step with the teacher row.
+        staff_perm = StaffPermission.objects.get(staff=teacher.staff_record)
+        self.assertTrue(staff_perm.can_access_sports)
+        self.assertTrue(staff_perm.can_access_discipline)
+
+    def test_add_staff_form_offers_every_module_as_a_checkbox(self):
+        response = self.client.get(reverse("teachers_and_staff"))
+        html = response.content.decode()
+        self.assertIn('type="checkbox" name="task" value="library"', html)
+        self.assertIn('type="checkbox" name="task" value="transport"', html)
+        self.assertIn("choose one or more", html)
+
     def test_staff_edit_applies_task_and_view_shows_module_access(self):
         record = StaffRecord.objects.create(
             school=self.school, name="Transport Staff", role="Support Staff",

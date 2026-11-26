@@ -696,11 +696,9 @@ body.modal-open{overflow:hidden;}
                 <div class="file-hint">The primary role above drives the main dashboard; additional roles are shown on the staff record, profile and directory.</div>
             </div>
             <div class="form-row">
-                <label>🎯 Additional task / module access</label>
-                <select name="task">
-                    {% for value, label in task_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-                </select>
-                <div class="file-hint">Automatically grants the matching module on their dashboard. Leave blank to configure permissions manually.</div>
+                <label>🎯 Additional module access <span style="text-transform:none;font-weight:600;">(choose one or more)</span></label>
+                {% include "results/partials/module_access_picker.html" %}
+                <div class="file-hint">Every ticked option grants its module on their dashboard, so one person can hold several (e.g. Librarian and Transport). Leave all unticked to configure permissions manually.</div>
             </div>
             <div class="form-grid">
                 <div class="form-row">
@@ -864,14 +862,9 @@ body.modal-open{overflow:hidden;}
                 </div>
             </div>
             <div class="form-row">
-                <label>🎯 Additional task / module access</label>
-                <select name="task">
-                    <option value="">Keep current access</option>
-                    {% for value, label in task_choices %}
-                        {% if value %}<option value="{{ value }}">{{ label }}</option>{% endif %}
-                    {% endfor %}
-                </select>
-                <div class="file-hint">Choosing a task adds its modules to this person's dashboard. It never removes access they already have.</div>
+                <label>🎯 Add module access <span style="text-transform:none;font-weight:600;">(choose one or more)</span></label>
+                {% include "results/partials/module_access_picker.html" %}
+                <div class="file-hint">Tick every module to add to this person's dashboard. Only additions are saved — leaving a box unticked never removes access they already have.</div>
             </div>
             <div class="form-grid">
                 <div class="form-row">

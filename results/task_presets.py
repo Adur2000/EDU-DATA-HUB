@@ -108,6 +108,51 @@ TASK_CHOICES = [
 ]
 
 
+def normalize_tasks(value):
+    """Normalise a task selection to an ordered list of known preset keys.
+
+    Accepts a single key (older callers and API clients), a list of keys, or a
+    ``request.POST.getlist("task")`` result, so one person can be given several
+    modules at once. Unknown and blank values are dropped.
+    """
+    if value is None:
+        return []
+    if isinstance(value, str):
+        values = [value]
+    else:
+        values = list(value)
+    keys = []
+    for raw in values:
+        key = str(raw or "").strip()
+        if key and key in TASK_PRESETS and key not in keys:
+            keys.append(key)
+    return keys
+
+
+def task_labels(tasks):
+    """Preset labels for a selection, for messages and summaries."""
+    return [TASK_PRESETS[key]["label"] for key in normalize_tasks(tasks)]
+
+
+def task_options(selected=None):
+    """Template-ready rows for the multi-module picker.
+
+    ``selected`` may be any selection this module accepts; it is used to tick
+    the presets a person already has when an edit form opens.
+    """
+    chosen = set(normalize_tasks(selected))
+    return [
+        {
+            "key": key,
+            "label": preset["label"],
+            "short": preset["short"],
+            "description": preset["description"],
+            "checked": key in chosen,
+        }
+        for key, preset in TASK_PRESETS.items()
+    ]
+
+
 def task_fields(task):
     """Permission field names granted by ``task`` (empty for unknown/custom)."""
     preset = TASK_PRESETS.get((task or "").strip())
@@ -115,51 +160,68 @@ def task_fields(task):
 
 
 def apply_task_permissions(permission, task):
-    """Grant a preset's module permissions on a Teacher/StaffPermission.
+    """Grant one preset's module permissions on a Teacher/StaffPermission."""
+    return apply_tasks(permission, [task])
 
-    Existing grants are preserved. Returns the list of fields that changed.
+
+def apply_tasks(permission, tasks):
+    """Grant several presets at once on one permission row.
+
+    The union of every selected preset's fields is written in a single save, so
+    granting three modules costs one UPDATE instead of three. Existing grants
+    are preserved and nothing is ever turned off. Returns the changed fields.
     """
     if permission is None:
         return []
-    changed = []
-    for field in task_fields(task):
-        if not getattr(permission, field, False):
-            setattr(permission, field, True)
-            changed.append(field)
+    wanted = []
+    for key in normalize_tasks(tasks):
+        for field in TASK_PRESETS[key]["fields"]:
+            if field not in wanted:
+                wanted.append(field)
+    changed = [f for f in wanted if not getattr(permission, f, False)]
     if changed:
+        for field in changed:
+            setattr(permission, field, True)
         permission.save(update_fields=changed)
     return changed
 
 
-def apply_task_to_teacher(teacher, task):
-    """Apply a task to both a teacher's and their staff-record permissions.
+def apply_task_to_teacher(teacher, tasks):
+    """Apply task presets to a teacher's and their staff-record permissions.
 
     A teacher is also a staff member, and the two portals resolve different
     permission rows. Granting only one of them left the task missing from
-    the other workspace, so both are kept in step.
+    the other workspace, so both are kept in step. ``tasks`` may be one key or
+    several.
     """
     from results.models import StaffPermission, TeacherPermission
 
+    keys = normalize_tasks(tasks)
+    if not keys:
+        return []
     changed = []
     perm, _ = TeacherPermission.objects.get_or_create(teacher=teacher)
-    changed += apply_task_permissions(perm, task)
+    changed += apply_tasks(perm, keys)
     staff = getattr(teacher, "staff_record", None)
     if staff is not None:
         staff_perm, _ = StaffPermission.objects.get_or_create(staff=staff)
-        changed += apply_task_permissions(staff_perm, task)
+        changed += apply_tasks(staff_perm, keys)
     return changed
 
 
-def apply_task_to_staff(staff, task):
-    """Apply a task to a staff record and, when linked, their teacher row."""
+def apply_task_to_staff(staff, tasks):
+    """Apply task presets to a staff record and, when linked, their teacher row."""
     from results.models import StaffPermission, TeacherPermission
 
+    keys = normalize_tasks(tasks)
+    if not keys:
+        return []
     changed = []
     staff_perm, _ = StaffPermission.objects.get_or_create(staff=staff)
-    changed += apply_task_permissions(staff_perm, task)
+    changed += apply_tasks(staff_perm, keys)
     if staff.teacher_id:
         teacher_perm, _ = TeacherPermission.objects.get_or_create(teacher=staff.teacher)
-        changed += apply_task_permissions(teacher_perm, task)
+        changed += apply_tasks(teacher_perm, keys)
     return changed
 
 
@@ -183,17 +245,24 @@ MODULE_FIELD_LABELS = {
 }
 
 
+def matched_task_keys(permission):
+    """Keys of the task presets fully enabled on a permission row."""
+    if permission is None:
+        return []
+    keys = []
+    for key, preset in TASK_PRESETS.items():
+        if preset["fields"] and all(
+            getattr(permission, field, False) for field in preset["fields"]
+        ):
+            keys.append(key)
+    return keys
+
+
 def matched_task_labels(permission):
     """Task presets fully enabled on a permission row."""
     if permission is None:
         return []
-    labels = []
-    for preset in TASK_PRESETS.values():
-        if preset["fields"] and all(
-            getattr(permission, field, False) for field in preset["fields"]
-        ):
-            labels.append(preset["label"])
-    return labels
+    return [TASK_PRESETS[key]["label"] for key in matched_task_keys(permission)]
 
 
 def module_access_summary(permission):

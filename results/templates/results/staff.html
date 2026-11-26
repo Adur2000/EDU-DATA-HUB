@@ -180,11 +180,9 @@ tr:hover td{background:#f4f7fc;}
                 </select>
             </div>
             <div class="form-row">
-                <label>🎯 Additional task / module access</label>
-                <select name="task">
-                    {% for value, label in task_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-                </select>
-                <div class="file-hint">Automatically grants the matching module on their dashboard.</div>
+                <label>🎯 Additional module access <span style="text-transform:none;font-weight:600;">(choose one or more)</span></label>
+                {% include "results/partials/module_access_picker.html" %}
+                <div class="file-hint">Every ticked option grants its module on their dashboard. Tick as many as the person needs — leave all unticked to configure permissions manually later.</div>
             </div>
             <div class="form-grid">
                 <div class="form-row">
@@ -276,14 +274,9 @@ tr:hover td{background:#f4f7fc;}
                 </select>
             </div>
             <div class="form-row">
-                <label>🎯 Additional task / module access</label>
-                <select name="task">
-                    <option value="">Keep current access</option>
-                    {% for value, label in task_choices %}
-                        {% if value %}<option value="{{ value }}">{{ label }}</option>{% endif %}
-                    {% endfor %}
-                </select>
-                <div class="file-hint">Choosing a task adds its modules. Existing access is never removed.</div>
+                <label>🎯 Add module access <span style="text-transform:none;font-weight:600;">(choose one or more)</span></label>
+                {% include "results/partials/module_access_picker.html" %}
+                <div class="file-hint">Tick every module to add. Only additions are saved — leaving a box unticked never removes access the person already has.</div>
             </div>
             <div class="form-grid">
                 <div class="form-row">

@@ -127,7 +127,7 @@ from .models import SchoolSubscription
 
 import functools
 from .models import StaffRecord, StaffPermission, TeacherPermission
-from .task_presets import TASK_CHOICES, module_access_summary
+from .task_presets import TASK_CHOICES, module_access_summary, task_options
 
 
 _PERM_FIELDS = [
@@ -2554,7 +2554,7 @@ def edit_teacher(request, id):
         "teacher": teacher,
         "classes": classes,
         "subjects": subjects,
-        "task_choices": TASK_CHOICES,
+        "module_task_options": task_options(),
     })
 
 
@@ -2619,7 +2619,7 @@ def _save_teacher_edits(request, teacher, school, form, classes, subjects):
         "teacher": teacher,
         "classes": classes,
         "subjects": subjects,
-        "task_choices": TASK_CHOICES,
+        "module_task_options": task_options(),
     })
 
 
@@ -9227,7 +9227,8 @@ def add_user(request):
         staff_role = request.POST.get("staff_role", "").strip()
         email = request.POST.get("email", "").strip()
         phone = request.POST.get("phone", "").strip()
-        task = request.POST.get("task", "").strip()
+        # Repeated `task` boxes: one person may be granted several modules.
+        tasks = request.POST.getlist("task")
         school = School.objects.filter(
             pk=request.POST.get("school") or 0).first()
         if not name:
@@ -9241,7 +9242,7 @@ def add_user(request):
                 school=school, name=name, role=staff_role,
                 email=email or None, phone=phone or None,
             )
-            apply_task_to_staff(record, task)
+            apply_task_to_staff(record, tasks)
             messages.success(
                 request, f"Support staff '{name}' added at {school.name}.")
         return redirect("add_user")
@@ -9365,7 +9366,7 @@ def add_user(request):
         "schools": School.objects.all().order_by("name"),
         "role_stats": role_stats,
         "staff_roles": StaffRecord.ROLE_CHOICES,
-        "task_choices": TASK_CHOICES,
+        "module_task_options": task_options(),
     })
 
 @login_required
@@ -17639,7 +17640,8 @@ def teachers_and_staff(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
-        task = request.POST.get("task", "").strip()
+        # Repeated `task` boxes: one person may be granted several modules.
+        tasks = request.POST.getlist("task")
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
 
@@ -17670,7 +17672,7 @@ def teachers_and_staff(request):
             from .models import apply_role_permissions
             from .task_presets import apply_task_to_staff
             apply_role_permissions(rec)
-            apply_task_to_staff(rec, task)
+            apply_task_to_staff(rec, tasks)
             if username and password:
                 first = name.split()[0][:150] if name.split() else ""
                 last = " ".join(name.split()[1:])[:150]
@@ -17853,7 +17855,7 @@ def teachers_and_staff(request):
         "teacher_count": teacher_count,
         "non_teaching_count": non_teaching_count,
         "school_name": school.name if school else "",
-        "task_choices": TASK_CHOICES,
+        "module_task_options": task_options(),
         "q": q,
         "role_f": role_f,
         "login_f": login_f,
@@ -17990,7 +17992,8 @@ def staff_management(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
-        task = request.POST.get("task", "").strip()
+        # Repeated `task` boxes: one person may be granted several modules.
+        tasks = request.POST.getlist("task")
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
 
@@ -18020,7 +18023,7 @@ def staff_management(request):
             from .models import apply_role_permissions
             from .task_presets import apply_task_to_staff
             apply_role_permissions(rec)
-            apply_task_to_staff(rec, task)
+            apply_task_to_staff(rec, tasks)
             if username and password:
                 first = name.split()[0][:150] if name.split() else ""
                 last = " ".join(name.split()[1:])[:150]
@@ -18058,7 +18061,7 @@ def staff_management(request):
         "role_filter": role_filter,
         "total_staff": staff_list.count(),
         "docs_on_file": docs_on_file,
-        "task_choices": TASK_CHOICES,
+        "module_task_options": task_options(),
     }
     return render(request, "results/staff.html", context)
 
@@ -18144,11 +18147,11 @@ def edit_staff(request, pk):
     from .models import apply_role_permissions
     apply_role_permissions(staff)
 
-    # Apply the Additional task preset to the staff row and, when this person
+    # Apply every ticked module preset to the staff row and, when this person
     # is also a teacher, to their teacher permission row. Existing grants are
-    # preserved; an empty task does not remove access.
+    # preserved; an empty selection does not remove access.
     from .task_presets import apply_task_to_staff
-    apply_task_to_staff(staff, (request.POST.get("task") or "").strip())
+    apply_task_to_staff(staff, request.POST.getlist("task"))
 
     messages.success(request, f"Staff member '{staff.name}' updated successfully.")
     return redirect("staff_management")

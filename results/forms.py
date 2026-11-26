@@ -36,10 +36,18 @@ class CustomUserCreationForm(UserCreationForm):
     )
     phone = forms.CharField(
         max_length=30, required=False, label="Phone number")
-    task = forms.ChoiceField(
-        choices=TASK_CHOICES, required=False,
-        label="Additional task / module access",
-        help_text="The selected task grants its module automatically.",
+    # Multiplexe: a person can hold several extra modules (a librarian who
+    # also runs transport). Each preset stays additive, so ticking more never
+    # removes an existing grant.
+    task = forms.MultipleChoiceField(
+        choices=[(value, label) for value, label in TASK_CHOICES if value],
+        required=False,
+        label="Additional module access",
+        widget=forms.CheckboxSelectMultiple,
+        help_text=(
+            "Each option grants its module on their dashboard. Choose one or "
+            "more; leave all unticked to configure permissions manually."
+        ),
     )
     staff_role = forms.ChoiceField(
         choices=StaffRecord.ROLE_CHOICES, required=False,
@@ -405,15 +413,25 @@ class TeacherForm(forms.ModelForm):
                 self.fields["department"].initial = staff_record.department_id
                 self.fields["additional_roles"].initial = staff_record.additional_roles or []
         if include_task:
-            self.fields["task"] = forms.ChoiceField(
-                choices=TASK_CHOICES, required=False,
-                label="Additional task / module access",
+            self.fields["task"] = forms.MultipleChoiceField(
+                choices=[(value, label) for value, label in TASK_CHOICES if value],
+                required=False,
+                label="Additional module access",
+                widget=forms.SelectMultiple(attrs={"size": 8}),
                 help_text=(
-                    "Choose the teacher's responsibility. The matching module "
-                    "opens automatically on their dashboard; leave blank to "
-                    "grant access manually later."
+                    "Choose every responsibility this teacher holds — hold Ctrl "
+                    "(Cmd on Mac) to select more than one. Each preset opens its "
+                    "module on their dashboard and nothing already granted is "
+                    "ever removed."
                 ),
             )
+            # Edit form: pre-tick the presets the teacher already holds so the
+            # admin sees their current access instead of an empty list.
+            if self.instance and self.instance.pk:
+                from .task_presets import matched_task_keys
+                self.fields["task"].initial = matched_task_keys(
+                    getattr(self.instance, "teacherpermission", None)
+                )
         self.fields["tsc_number"].help_text = (
             "Optional — printed in the header of your exported schemes of work."
         )

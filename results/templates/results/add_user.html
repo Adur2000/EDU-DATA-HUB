@@ -140,8 +140,8 @@
                     <label>Phone number</label>{{ form.phone }}
                 </div>
                 <div class="f-row">
-                    <label>🎯 Additional task / module access</label>{{ form.task }}
-                    <div class="help">Automatically grants the matching module on their dashboard.</div>
+                    <label>🎯 Additional module access <span style="text-transform:none;font-weight:600;">(choose one or more)</span></label>{{ form.task }}
+                    <div class="help">Each option grants its module on their dashboard — tick every one the person needs.</div>
                 </div>
                 <div class="f-row">
                     <label>Staff role (Support Staff only)</label>{{ form.staff_role }}
@@ -232,11 +232,9 @@
                 <div class="f-row"><label>Email</label><input class="ct-input" type="email" name="email" placeholder="jane@school.ac.ke"></div>
                 <div class="f-row"><label>Phone</label><input class="ct-input" type="text" name="phone" placeholder="+254 7XX XXX XXX"></div>
                 <div class="f-row">
-                    <label>🎯 Additional task / module access</label>
-                    <select name="task" class="ct-select">
-                        {% for value, label in task_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-                    </select>
-                    <div class="help">Grants the matching module on their dashboard. Leave blank to configure permissions manually.</div>
+                    <label>🎯 Additional module access <span style="text-transform:none;font-weight:600;">(choose one or more)</span></label>
+                    {% include "results/partials/module_access_picker.html" %}
+                    <div class="help">Every ticked option grants its module on their dashboard. Leave all unticked to configure permissions manually.</div>
                 </div>
                 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">
                     <button type="button" class="ct-btn ghost" onclick="document.getElementById('tabUser').click()">Cancel</button>
