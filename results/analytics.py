@@ -3660,20 +3660,24 @@ def analytics_pdf(request):
 
     all_sections, groups = [], []
     if feature_on:
-        # Charts travel with the PDF: each chartable card carries a rendered
-        # PNG (with the same filters as the page) above its table.
-        all_sections = [dict(spec, chart_png=_chart_data_uri(spec))
-                        for spec in _build_sections(ctx, [k for k, _ in _TABS])]
+        # Build the cards first. Rendering the chart PNG of every card before
+        # filtering to one made a single-card export do the whole board's work
+        # (dozens of images), which is what users felt as a stalled download.
+        built = _build_sections(ctx, [k for k, _ in _TABS])
         if section_key:
-            match = next((s for s in all_sections if s["key"] == section_key), None)
+            match = next((s for s in built if s["key"] == section_key), None)
             if match is None:
                 raise Http404("Unknown analytics section")
+            match = dict(match, chart_png=_chart_data_uri(match))
             tab_label = dict(_TABS).get(match["tab"], "Analytics")
             groups = [{"tab_label": f"{tab_label} · {match['title']}",
                        "sections": [match]}]
             report_heading = match["title"]
             insights = match["insights"][:]
         else:
+            # The board pack carries every card, each with its own chart.
+            all_sections = [dict(spec, chart_png=_chart_data_uri(spec))
+                            for spec in built]
             per_tab = {k: [] for k, _ in _TABS}
             for s in all_sections:
                 per_tab[s["tab"]].append(s)
@@ -3843,12 +3847,91 @@ def _chart_font(size, bold=False):
         return ImageFont.load_default()
 
 
-def _chart_png(section, width=880, height=320):
-    """A clean bar chart for one card, as PNG bytes (None if not chartable)."""
+def _rgb(color, index=0):
+    """``#rrggbb``/``#rgb`` as an (r, g, b) tuple, with the palette fallback."""
+    text = str(color or "").strip().lstrip("#")
+    if len(text) == 3:
+        text = "".join(ch * 2 for ch in text)
+    try:
+        return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
+    except (ValueError, TypeError):
+        return _CHART_COLORS[index % len(_CHART_COLORS)]
+
+
+def _tint(rgb, amount=0.78):
+    """A pale version of a colour, used for area fills."""
+    return tuple(int(value + (255 - value) * amount) for value in rgb)
+
+
+def _num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _spec_series(section):
+    """The card's own chart as (labels, datasets), or None.
+
+    Datasets keep their own ``type`` so a mixed card (bars plus a trend line)
+    exports exactly as drawn, and ``colorBySign`` keeps green/red moves.
+    """
+    spec = section.get("chart") or {}
+    labels = [str(label) for label in (spec.get("labels") or [])]
+    datasets = spec.get("datasets") or []
+    if not labels or not datasets:
+        return None
+    series = []
+    for index, dataset in enumerate(datasets):
+        values = dataset.get("data") or []
+        if values and isinstance(values[0], dict):
+            return None            # scatter points are rendered separately
+        series.append({
+            "label": str(dataset.get("label") or ""),
+            "values": [_num(value) for value in values],
+            "color": _rgb(dataset.get("color"), index),
+            "kind": str(dataset.get("type") or spec.get("type") or "bar").lower(),
+            "color_by_sign": bool(dataset.get("colorBySign")),
+        })
+    return labels, series
+
+
+#: Tables whose first column is a period read as a trend, not a comparison.
+_TREND_HEADERS = ("date", "month", "week", "term", "year", "day", "period",
+                  "exam", "time")
+
+
+def _table_series(section):
+    """Fallback for chart-less tables (finance reports): chart the numbers.
+
+    The shape follows the report: a register ordered by date is a trend line,
+    a breakdown of categories is a bar comparison, so an export no longer
+    turns every report into a bar chart by default.
+    """
     data = _chart_data(section)
     if data is None:
         return None
-    labels, series = data
+    labels, rows = data
+    kind = str(section.get("type") or "").lower()
+    if kind not in ("bar", "line", "area"):
+        headers = section.get("headers") or []
+        first = str(_cell_text(headers[0])).strip().lower() if headers else ""
+        kind = "line" if any(word in first for word in _TREND_HEADERS) else "bar"
+    series = [
+        {
+            "label": str(name or ""),
+            "values": [_num(value) for value in values],
+            "color": _CHART_COLORS[index % len(_CHART_COLORS)],
+            "kind": kind,
+            "color_by_sign": False,
+        }
+        for index, (name, values) in enumerate(rows)
+    ]
+    return labels, series
+
+
+def _axis_chart(section, labels, series, width, height):
+    """Bar / line / area charts, including mixed bar+line series."""
     import io
 
     from PIL import Image, ImageDraw
@@ -3861,54 +3944,247 @@ def _chart_png(section, width=880, height=320):
 
     left, right, top, bottom = 58, 20, 46, 46
     x0, y0, x1, y1 = left, top, width - right, height - bottom
-    top_value = max(max(vals) for _, vals in series) or 1
-    top_value = max(top_value, 0.0)
-    axis_max = top_value * 1.12 or 1
+
+    values = [value for s in series for value in s["values"]] or [0.0]
+    high, low = max(max(values), 0.0), min(min(values), 0.0)
+    span = (high - low) or 1.0
+    high += span * 0.12
+    if low < 0:
+        low -= span * 0.08
+    axis_span = (high - low) or 1.0
+
+    def ypos(value):
+        return y1 - (y1 - y0) * (value - low) / axis_span
 
     draw.text((left, 14), str(section.get("title") or "")[:64],
               fill=(18, 48, 90), font=title_font)
-    # Legend, top-right.
     legend_x = x1
-    for index in range(len(series) - 1, -1, -1):
-        name = series[index][0][:18]
+    for item in reversed(series):
+        name = item["label"][:18]
         name_w = draw.textlength(name, font=small_font)
         legend_x -= name_w
         draw.text((legend_x, 16), name, fill=(71, 85, 105), font=small_font)
         legend_x -= 14
-        draw.rectangle([legend_x, 19, legend_x + 9, 28],
-                       fill=_CHART_COLORS[index % len(_CHART_COLORS)])
+        draw.rectangle([legend_x, 19, legend_x + 9, 28], fill=item["color"])
         legend_x -= 14
 
-    # Grid + value axis.
     for step in range(5):
-        value = axis_max * step / 4
-        y = y1 - (y1 - y0) * step / 4
+        value = low + (high - low) * step / 4
+        y = ypos(value)
         draw.line([x0, y, x1, y], fill=(226, 232, 240), width=1)
-        text = _fmt_num(value) if axis_max >= 4 else f"{value:.1f}"
+        text = _fmt_num(value) if abs(high) >= 4 else f"{value:.1f}"
         text_w = draw.textlength(text, font=small_font)
         draw.text((x0 - 7 - text_w, y - 6), text, fill=(100, 116, 139),
                   font=small_font)
 
+    bars = [s for s in series if s["kind"] not in ("line", "area")]
     group_w = (x1 - x0) / max(len(labels), 1)
-    bar_w = max(4.0, group_w * 0.62 / max(len(series), 1))
+    bar_w = max(4.0, group_w * 0.62 / max(len(bars), 1)) if bars else 0.0
+    zero_y = ypos(0)
+
     for group, label in enumerate(labels):
         centre = x0 + group_w * (group + 0.5)
-        start = centre - (bar_w * len(series)) / 2
-        for s_index, (_, values) in enumerate(series):
-            value = values[group] if group < len(values) else 0
-            bar_h = 0 if axis_max <= 0 else (y1 - y0) * max(value, 0) / axis_max
-            bx = start + s_index * bar_w
-            draw.rectangle([bx, y1 - bar_h, bx + bar_w * 0.86, y1],
-                           fill=_CHART_COLORS[s_index % len(_CHART_COLORS)])
+        start = centre - (bar_w * len(bars)) / 2
+        for index, item in enumerate(bars):
+            value = item["values"][group] if group < len(item["values"]) else 0.0
+            bx = start + index * bar_w
+            top_y, bottom_y = ypos(value), zero_y
+            if bottom_y < top_y:
+                top_y, bottom_y = bottom_y, top_y
+            if item["color_by_sign"]:
+                colour = (21, 128, 61) if value >= 0 else (185, 28, 28)
+            else:
+                colour = item["color"]
+            draw.rectangle([bx, top_y, bx + bar_w * 0.86, bottom_y], fill=colour)
         if group % 2 == 0 or len(labels) <= 7:
             label_w = draw.textlength(label, font=label_font)
             draw.text((centre - label_w / 2, y1 + 9), label,
                       fill=(71, 85, 105), font=label_font)
 
+    for item in series:
+        if item["kind"] not in ("line", "area"):
+            continue
+        points = [(x0 + group_w * (i + 0.5), ypos(value))
+                  for i, value in enumerate(item["values"])]
+        if item["kind"] == "area" and len(points) > 1:
+            baseline = min(max(zero_y, y0), y1)
+            draw.polygon(points + [(points[-1][0], baseline),
+                                   (points[0][0], baseline)],
+                         fill=_tint(item["color"]))
+        if len(points) > 1:
+            draw.line(points, fill=item["color"], width=3, joint="curve")
+        for px, py in points:
+            draw.ellipse([px - 3, py - 3, px + 3, py + 3],
+                         fill=(255, 255, 255), outline=item["color"], width=2)
+
     draw.line([x0, y1, x1, y1], fill=(148, 163, 184), width=1)
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()
+
+
+def _pie_chart(section, width, height, doughnut=True):
+    """Doughnut / pie chart of a card whose own chart is a ring."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    spec = section.get("chart") or {}
+    labels = [str(label or "—") for label in (spec.get("labels") or [])]
+    dataset = (spec.get("datasets") or [{}])[0]
+    values = [_num(value) for value in (dataset.get("data") or [])]
+    colours = dataset.get("colors") or []
+    if not labels or not values:
+        return None
+
+    image = Image.new("RGB", (width, height), (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    title_font = _chart_font(15, bold=True)
+    small_font = _chart_font(11)
+
+    draw.text((58, 14), str(section.get("title") or "")[:64],
+              fill=(18, 48, 90), font=title_font)
+
+    total = sum(max(value, 0.0) for value in values) or 1.0
+    size = min(height - 84, width * 0.44)
+    cx, cy = 58 + size / 2, 50 + size / 2
+    box = [cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2]
+    angle = -90.0
+    for index, value in enumerate(values):
+        sweep = 360.0 * max(value, 0.0) / total
+        colour = _rgb(colours[index] if index < len(colours) else None, index)
+        draw.pieslice(box, angle, angle + sweep, fill=colour, outline=(255, 255, 255))
+        angle += sweep
+    if doughnut:
+        hole = size * 0.44
+        draw.ellipse([cx - hole, cy - hole, cx + hole, cy + hole], fill=(255, 255, 255))
+        centre = _fmt_num(total)
+        centre_w = draw.textlength(centre, font=small_font)
+        draw.text((cx - centre_w / 2, cy - 7), centre,
+                  fill=(71, 85, 105), font=small_font)
+
+    legend_x, legend_y = 58 + size + 40, 58
+    for index, label in enumerate(labels):
+        colour = _rgb(colours[index] if index < len(colours) else None, index)
+        draw.rectangle([legend_x, legend_y + 3, legend_x + 11, legend_y + 14],
+                       fill=colour)
+        share = _pct(max(values[index], 0.0), total)
+        draw.text((legend_x + 17, legend_y),
+                  f"{label[:26]}  {_fmt_num(values[index])}  ({share:.0f}%)",
+                  fill=(51, 65, 85), font=small_font)
+        legend_y += 22
+        if legend_y > height - 26:
+            break
+
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def _scatter_chart(section, width, height):
+    """Scatter of a correlation card, keeping its x/y units."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    spec = section.get("chart") or {}
+    datasets = []
+    for index, dataset in enumerate(spec.get("datasets") or []):
+        points = [(_num(point.get("x")), _num(point.get("y")))
+                  for point in (dataset.get("data") or [])
+                  if isinstance(point, dict)]
+        if points:
+            datasets.append({
+                "label": str(dataset.get("label") or ""),
+                "points": points,
+                "color": _rgb(dataset.get("color"), index),
+            })
+    if not datasets:
+        return None
+
+    image = Image.new("RGB", (width, height), (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    title_font = _chart_font(15, bold=True)
+    label_font = _chart_font(11)
+    small_font = _chart_font(10)
+
+    left, right, top, bottom = 58, 24, 46, 44
+    x0, y0, x1, y1 = left, top, width - right, height - bottom
+
+    xs = [x for item in datasets for x, _ in item["points"]] or [0.0, 1.0]
+    ys = [y for item in datasets for _, y in item["points"]] or [0.0, 1.0]
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+    if xmax == xmin:
+        xmax = xmin + 1
+    if ymax == ymin:
+        ymax = ymin + 1
+
+    def px(value):
+        return x0 + (x1 - x0) * (value - xmin) / (xmax - xmin)
+
+    def py(value):
+        return y1 - (y1 - y0) * (value - ymin) / (ymax - ymin)
+
+    draw.text((left, 14), str(section.get("title") or "")[:64],
+              fill=(18, 48, 90), font=title_font)
+    for step in range(5):
+        y = y1 - (y1 - y0) * step / 4
+        draw.line([x0, y, x1, y], fill=(226, 232, 240), width=1)
+        text = _fmt_num(ymin + (ymax - ymin) * step / 4)
+        text_w = draw.textlength(text, font=small_font)
+        draw.text((x0 - 7 - text_w, y - 6), text,
+                  fill=(100, 116, 139), font=small_font)
+
+    legend_x = x1
+    for item in reversed(datasets):
+        name = item["label"][:18]
+        name_w = draw.textlength(name, font=small_font)
+        legend_x -= name_w
+        draw.text((legend_x, 16), name, fill=(71, 85, 105), font=small_font)
+        legend_x -= 14
+        draw.rectangle([legend_x, 19, legend_x + 9, 28], fill=item["color"])
+        legend_x -= 14
+
+    for item in datasets:
+        for x, y in item["points"]:
+            cx, cy = px(x), py(y)
+            draw.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=item["color"])
+
+    draw.line([x0, y1, x1, y1], fill=(148, 163, 184), width=1)
+    draw.text((x0, y1 + 10), "0 → 100%", fill=(100, 116, 139), font=label_font)
+
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def _chart_png(section, width=880, height=320):
+    """One card's chart as PNG bytes (None when it has nothing to draw).
+
+    The image keeps the card's own chart type — bar, line, area, doughnut or
+    scatter, including mixed bar+line series — so an export always shows the
+    chart the dashboard shows instead of defaulting every card to bars. Only
+    chart-less tables (finance report exports) fall back to their numeric
+    columns, drawn in the type the report asks for.
+    """
+    spec = section.get("chart") or {}
+    kind = str(spec.get("type") or section.get("type") or "bar").lower()
+
+    if kind in ("doughnut", "pie"):
+        png = _pie_chart(section, width, height, doughnut=(kind == "doughnut"))
+        if png:
+            return png
+    elif kind == "scatter":
+        png = _scatter_chart(section, width, height)
+        if png:
+            return png
+
+    series = _spec_series(section) or _table_series(section)
+    if not series:
+        return None
+    labels, datasets = series
+    return _axis_chart(section, labels, datasets, width, height)
 
 
 def _chart_data_uri(section):
@@ -4056,8 +4332,8 @@ def analytics_export_csv(request):
             f"View: {pack['view_name']}",
             f"Filters: {pack['scope_label']}",
             f"Exported: {timezone.localtime().strftime('%d %b %Y %H:%M')}",
-            "Charts: the matching PNG bar chart is in charts/ for every card "
-            "with numeric columns.",
+            "Charts: each card's own chart (bar, line, doughnut or scatter) "
+            "is in charts/ whenever the card has data to draw.",
         ]) + "\n")
 
     response = HttpResponse(buffer.getvalue(), content_type="application/zip")
@@ -4070,7 +4346,7 @@ def analytics_export_csv(request):
 @require_perm("can_view_results")
 @require_perm("can_view_analytics")
 def analytics_export_png(request):
-    """One card's bar chart as a PNG, honouring the active filters."""
+    """One card's chart as a PNG, in the type the dashboard draws it."""
     pack = _export_pack(request)
     if pack is None:
         return HttpResponse("No school linked to your account.", status=403)

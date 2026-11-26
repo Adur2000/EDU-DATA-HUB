@@ -556,7 +556,7 @@ _COLLECTORS = {
 # Excel / PDF exporters
 # ---------------------------------------------------------------------------
 def _excel_response(title, headers, rows, filename, school=None, subtitle="",
-                    org_name=""):
+                    org_name="", chart_type=""):
     """Branded workbook: client/EduData Hub masthead, report title, data and
     the report's chart. Never KPI cards or dashboard chrome."""
     wb = Workbook()
@@ -632,6 +632,7 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle="",
                 "title": subtitle or title,
                 "headers": headers,
                 "rows": [list(r) for r in rows[:40]],
+                "type": chart_type,
             })
             if png:
                 chart = XLImage(io.BytesIO(png))
@@ -703,7 +704,7 @@ def _column_widths(headers, rows, total_pt=774.0):
 
 
 def _pdf_response(request, title, headers, rows, filename, school=None, subtitle="",
-                  chart=None):
+                  chart=None, chart_type=""):
     """Client-branded PDF report: logo, client name, report title, generated
     date, the report's chart and the data table — no KPI cards or page chrome.
 
@@ -743,6 +744,7 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
             "title": heading or title,
             "headers": spec.get("headers") or headers,
             "rows": spec.get("rows") or [],
+            "type": spec.get("type") or chart_type,
         })
         if png:
             chart_png = ("data:image/png;base64,"

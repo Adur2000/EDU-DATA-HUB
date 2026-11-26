@@ -269,6 +269,17 @@ class AnalyticsPdfTests(AnalyticsV2Base):
                                {"section": "does_not_exist"})
         self.assertEqual(resp.status_code, 404)
 
+    def test_single_card_pdf_renders_only_that_cards_chart(self):
+        """A one-card export must not draw the whole board's images first."""
+        from unittest.mock import patch
+
+        with patch("results.analytics._chart_data_uri", return_value="") as chart:
+            resp = self.client.get(reverse("analytics_pdf"),
+                                   {"section": "exam_trend"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(chart.call_count, 1,
+                         "only the exported card's chart may be rendered")
+
     def test_pdf_denied_for_other_school_admins_missing_feature_is_graceful(self):
         f = SchoolFeatureAccess.objects.get(school=self.school)
         f.analytics = False
@@ -278,6 +289,63 @@ class AnalyticsPdfTests(AnalyticsV2Base):
         # Renders the disabled note as a PDF rather than crashing.
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b"%PDF"))
+
+
+class AnalyticsChartTypeTests(AnalyticsV2Base):
+    """Exports keep the card's own chart type instead of defaulting to bars."""
+
+    def test_each_chart_type_uses_its_own_renderer(self):
+        from unittest.mock import patch
+
+        from results import analytics
+
+        cases = {
+            "bar": "_axis_chart",
+            "line": "_axis_chart",
+            "doughnut": "_pie_chart",
+            "pie": "_pie_chart",
+            "scatter": "_scatter_chart",
+        }
+        for kind, expected in cases.items():
+            data = ([{"x": 1, "y": 2}] if kind == "scatter" else [1, 2])
+            section = {"chart": {"type": kind, "labels": ["A", "B"],
+                                 "datasets": [{"label": "n", "data": data}]}}
+            with patch.object(analytics, "_axis_chart", return_value=b"axis") as axis, \
+                 patch.object(analytics, "_pie_chart", return_value=b"pie") as pie, \
+                 patch.object(analytics, "_scatter_chart", return_value=b"scatter") as scatter:
+                rendered = analytics._chart_png(section)
+            self.assertIsNotNone(rendered, kind)
+            renderers = {"_axis_chart": axis, "_pie_chart": pie,
+                         "_scatter_chart": scatter}
+            self.assertEqual(renderers[expected].called, True, kind)
+
+    def test_a_doughnut_card_is_not_drawn_as_bars(self):
+        import io
+
+        from PIL import Image
+
+        from results.analytics import _chart_png
+
+        png = _chart_png({"title": "Fee Collection", "chart": {
+            "type": "doughnut", "labels": ["Collected", "Outstanding"],
+            "datasets": [{"label": "Fees", "data": [75, 25],
+                          "colors": ["#10b981", "#ef4444"]}]}})
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        image = Image.open(io.BytesIO(png)).convert("RGB")
+        # The ring's centre is the white hole; a bar chart never has one.
+        self.assertEqual(image.getpixel((58 + 105, 50 + 105)), (255, 255, 255))
+
+    def test_table_reports_follow_their_shape_not_a_default_bar(self):
+        from results.analytics import _table_series
+
+        dated = _table_series({"headers": ["Date", "Amount"],
+                               "rows": [["2026-01-01", "10"],
+                                        ["2026-01-02", "20"]]})
+        self.assertEqual(dated[1][0]["kind"], "line")
+
+        categorical = _table_series({"headers": ["Class", "Amount"],
+                                     "rows": [["F1", "10"], ["F2", "20"]]})
+        self.assertEqual(categorical[1][0]["kind"], "bar")
 
 
 class AnalyticsPermissionTests(AnalyticsV2Base):

@@ -17,6 +17,21 @@ Perceived-speed helpers shared by every full page load.
   function splashCancel() {
     if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
   }
+  // File downloads never navigate the page. Showing the navigation progress
+  // bar or the splash for them left the screen saying "loading" long after the
+  // PDF/Excel file had already arrived, and prefetching them on hover made the
+  // server build the same report twice (once for the hover, once for the
+  // click). Both are skipped for download URLs.
+  var FILE_PATH = /(?:^|\/)(pdf|excel|xlsx?|csv|zip|docx?|png|jpe?g|gif)(?:\/|$)|\/export\/|\/download\b/i;
+  var FILE_EXT = /\.(pdf|xlsx?|csv|zip|docx?|png|jpe?g|gif)$/i;
+  function isDownload(a, url) {
+    if (!a || !url) return false;
+    if (a.hasAttribute("download")) return true;
+    if (a.dataset && a.dataset.noProgress !== undefined) return true;
+    if (FILE_EXT.test(url.pathname)) return true;
+    if (FILE_PATH.test(url.pathname)) return true;
+    return /[?&](download|export|fmt|format)=/i.test(url.search || "");
+  }
   function barStart() {
     if (!bar) return;
     bar.classList.add("is-on");
@@ -43,6 +58,17 @@ Perceived-speed helpers shared by every full page load.
     var url;
     try { url = new URL(a.href, location.href); } catch (err) { return; }
     if (url.origin !== location.origin) return;
+    if (isDownload(a, url)) {
+      // Clear any loader still on screen from an earlier attempt; the browser's
+      // own download UI is the only progress the page needs.
+      splashCancel();
+      if (window.AppSplash) window.AppSplash.hide();
+      if (bar) {
+        bar.classList.remove("is-on");
+        bar.style.width = "0";
+      }
+      return;
+    }
     barStart();
   }, true);
 
@@ -102,6 +128,7 @@ Perceived-speed helpers shared by every full page load.
     try { url = new URL(a.href, location.href); } catch (err) { return; }
     if (url.origin !== location.origin) return;
     if (url.pathname === location.pathname) return;
+    if (isDownload(a, url)) return;   // never build a report on hover
     if (/\/(logout|delete|remove|payment|pay|checkout)(\/|$)/i.test(url.pathname)) return;
     if (/\.(pdf|zip|xlsx?|csv|docx?|png|jpe?g|gif)$/i.test(url.pathname)) return;
     if (prefetched[url.href]) return;
