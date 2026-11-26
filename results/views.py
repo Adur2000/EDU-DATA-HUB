@@ -11966,7 +11966,10 @@ def defaulters_view(request):
         "classes": classes,
 
         "receipts": receipts,            # ✅ NEW: all payments in Receipt History
-        "students": Student.objects.filter(school=school).order_by("name"),
+        # select_related: the students table prints each student's class, and
+        # without it every row costs its own lookup against the class table.
+        "students": (Student.objects.filter(school=school)
+                     .select_related("student_class").order_by("name")),
         "active_tab": active_tab,        # ✅ NEW: open the Receipt History tab
 
         "income": total_paid_amount,
@@ -18655,7 +18658,10 @@ def accountant_dashboard(request):
 
         # forms + lists
         "form": form,
-        "students": Student.objects.filter(school=school).order_by("name"),
+        # select_related: the students table prints each student's class, and
+        # without it every row costs its own lookup against the class table.
+        "students": (Student.objects.filter(school=school)
+                     .select_related("student_class").order_by("name")),
         "receipts": receipts,
         "saved_fee": None,
         "fee_structures": fee_structures,
