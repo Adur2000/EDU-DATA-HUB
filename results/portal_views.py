@@ -25,6 +25,7 @@ from .models import (
 )
 from .portal import (
     _current_term,
+    is_accountant,
     parent_children,
     parent_dashboard_data,
     portal_nav,
@@ -63,14 +64,12 @@ def _home_for_role_live(user):
                 return "edusport:workspace"
         except Exception:
             pass
+    # An accountant owns the finance workspace, not a teaching or generic
+    # staff hub — checked before the role ladder so it is the same answer for
+    # a "staff" login and for an accountant created from a teacher profile.
+    if is_accountant(user):
+        return "accountant_dashboard"
     if role == "staff":
-        # A staff member added as an Accountant lands directly on the
-        # Accountant (finance) dashboard; other roles get the generic hub.
-        try:
-            if user.staff_record.role == "Accountant":
-                return "accountant_dashboard"
-        except Exception:
-            pass
         return "staff_dashboard"
 
     return {
@@ -119,7 +118,8 @@ def _portal_ctx(user, data, request=None):
         # Grouped sidebar (collapsible <details> in portal_base). Roles whose
         # items carry no `group` keep the flat list.
         "nav_grouped": _grouped_nav(
-            nav, getattr(request, "path", None), open_all=(role == "teacher")),
+            nav, getattr(request, "path", None),
+            open_all=(role == "teacher" or is_accountant(user))),
         "portal_role": role,
         "unread": data.get("unread", 0) if isinstance(data, dict) else 0,
         "home_url": home_url,
@@ -283,6 +283,8 @@ def teacher_dashboard(request):
     user = request.user
     if getattr(user, "role", None) not in ("teacher", "staff"):
         return redirect(_home_for_role(user))
+    if is_accountant(user):
+        return redirect("accountant_dashboard")
     data = teacher_dashboard_data(user)
     ctx = _portal_ctx(user, data, request)
     ctx.update({
@@ -375,6 +377,8 @@ def staff_dashboard(request):
     user = request.user
     if getattr(user, "role", None) != "staff":
         return redirect(_home_for_role(user))
+    if is_accountant(user):
+        return redirect("accountant_dashboard")
     data = teacher_dashboard_data(user)
     ctx = _portal_ctx(user, data, request)
     ctx.update({

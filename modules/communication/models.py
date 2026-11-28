@@ -398,6 +398,10 @@ class NewsArticleQuerySet(models.QuerySet):
             qs = qs.filter(audience_role__in=("all", "admins"))
         elif role == "teacher":
             qs = qs.filter(audience_role__in=("all", "teachers"))
+        elif role == "staff":
+            # Non-teaching staff read school-wide stories, never the
+            # admins-only or teachers-only ones.
+            qs = qs.filter(audience_role="all")
         else:
             return qs.none()
         school = getattr(user, "school", None)

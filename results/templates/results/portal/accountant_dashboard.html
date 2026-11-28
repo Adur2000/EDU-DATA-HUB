@@ -1,0 +1,16 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<style>
+    /* Inside the portal shell the finance page is a section of the portal,
+       not a standalone screen. The portal header already owns the top of the
+       viewport, so the dashboard's own sticky tab bar is turned off here —
+       otherwise it sticks under the header and covers the KPI strip. */
+    .portal-content .tab-nav { position: static; top: auto; }
+    /* The portal's global button rules make every button an inline-flex box
+       with a 44 px touch target; without this the dashboard tabs shrink and
+       their labels paint over each other. */
+    .portal-content .tab-nav .tb { flex: 0 0 auto; min-width: 0; }
+    .portal-content .wrap { padding-top: 4px; }
+</style>
+{% include "results/accountant/accountant_dashboard_body.html" %}
+{% endblock %}

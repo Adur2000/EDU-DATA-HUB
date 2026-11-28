@@ -19063,4 +19063,18 @@ def accountant_dashboard(request):
         context["saved_fee"] = Fee.objects.filter(
             id=saved_fee_id, student__school=school).first()
 
+    # The Accountant works inside their own portal shell, so the finance
+    # workspace keeps the portal sidebar (dashboard, calendar, private inbox,
+    # news) instead of dropping them into the admin chrome. Admins keep the
+    # standalone finance page they already know.
+    from .portal import is_accountant as _is_accountant
+    if _is_accountant(request.user):
+        from .portal_views import _portal_ctx
+        context.update(_portal_ctx(request.user, {}, request))
+        # The shell prints this in the header badge and the profile card.
+        context["portal_role"] = "accountant"
+        context.setdefault("page_title", "Accountant Dashboard")
+        context.setdefault("page_subtitle", "Fees • Payments • Books")
+        return render(request, "results/portal/accountant_dashboard.html", context)
+
     return render(request, "results/accountant_dashboard.html", context)

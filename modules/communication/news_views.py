@@ -49,7 +49,9 @@ from .news_sanitizer import (
 )
 
 #: Roles that may read central education news (besides Control Tower staff).
-READER_ROLES = ("admin", "teacher")
+# Non-teaching staff (accountants, bursars, librarians) are readers too: the
+# school's News Centre is part of their portal, they just never publish.
+READER_ROLES = ("admin", "teacher", "staff")
 
 #: Per-page size for every reader-facing listing.
 NEWS_PAGE_SIZE = 12
@@ -107,7 +109,11 @@ def news_reader_required(view_func):
             return redirect("login")
         user = request.user
         if not (is_control_tower(user) or getattr(user, "role", "") in READER_ROLES):
-            messages.error(request, "The News Centre is available to school administrators and teachers.")
+            messages.error(
+                request,
+                "The News Centre is available to school administrators, "
+                "teachers and staff.",
+            )
             return _home_redirect(user)
         return view_func(request, *args, **kwargs)
     return wrapper
@@ -125,10 +131,10 @@ def reader_articles(user):
 def _audience_users(article):
     """Active school users this story targets, honouring in-app preferences."""
     roles = {
-        "all": ["admin", "teacher"],
+        "all": ["admin", "teacher", "staff"],
         "admins": ["admin"],
         "teachers": ["teacher"],
-    }.get(article.audience_role, ["admin", "teacher"])
+    }.get(article.audience_role, ["admin", "teacher", "staff"])
 
     schools = (
         article.schools.all()

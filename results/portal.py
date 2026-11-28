@@ -590,6 +590,45 @@ def _elections_nav_item(user, group=None):
     return item
 
 
+def is_accountant(user):
+    """True when this login is the school's Accountant (StaffRecord role).
+
+    Finance *permissions* alone do not make someone an accountant: a bursar,
+    a store keeper or a teacher who was given a fee grant keeps their own
+    portal. Only the explicit Accountant staff role switches the account to
+    the finance workspace, so an accountant never lands on a teaching hub.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return False
+    if getattr(user, "role", "") in ("ceo", "super_admin", "admin"):
+        return False
+    record = getattr(user, "staff_record", None)
+    if record is None:
+        return False
+    return (record.role or "").strip().lower() == "accountant"
+
+
+def _accountant_nav():
+    """The accountant's own portal: money plus their private school life.
+
+    Deliberately short. An accountant does not teach, so no classes, lessons,
+    marks, timetable or attendance appear here — only the finance dashboard,
+    the school calendar, their private inbox and the news centre.
+    """
+    return _grp([
+        {"label": "Accountant Dashboard", "icon": "wallet",
+         "url": _r("accountant_dashboard")},
+        {"label": "School Calendar", "icon": "calendar",
+         "url": _r("school_calendar")},
+        {"label": "Communication", "icon": "mail",
+         "url": _r("teacher_communication")},
+        {"label": "News Centre", "icon": "news",
+         "url": _r("module_communication:news_home")},
+    ], "Overview")
+
+
 def portal_nav(role, user=None):
     """Role-specific sidebar: list of {label, icon, url, badge?} dicts.
 
@@ -598,6 +637,11 @@ def portal_nav(role, user=None):
     one per item.
     """
     nav = []
+    # The Accountant role owns one explicit portal, whatever login role the
+    # account carries ("staff" today, "teacher" where a staff record was made
+    # from a teacher profile). Checked first so no teaching module can leak in.
+    if user is not None and is_accountant(user):
+        return _accountant_nav()
     _perms = None
     if user is not None:
         try:
