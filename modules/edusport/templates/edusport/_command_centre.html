@@ -164,72 +164,100 @@
 <div class="es-cc-grid">
   <section class="es-card">
     <div class="es-card-head">
-      <h2>Today in sport</h2>
-      <span class="es-badge">{% if command.today %}{{ command.today|length }} today{% else %}Clear day{% endif %}</span>
+      <h2>Upcoming games</h2>
+      <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=fixtures">View all</a>
     </div>
-    {% if not command.school_linked %}
+    {% if not command.has_engine_data %}
     <div class="es-empty">
       <span class="ic">🏟️</span>
       <strong>No school link yet</strong>
-      <p>The Sports &amp; Clubs engine needs a linked school before it can store rosters, fixtures or results.</p>
+      <p>Link a school from Control Tower to load rosters, fixtures and results.</p>
     </div>
     {% else %}
-      {% for match in command.today %}
-      <div class="es-fixture">
-        <span class="who">
-          <b>{{ match.team.name }} vs {{ match.opponent }}</b>
-          <span class="es-muted">{% if match.venue %}{{ match.venue }} · {% endif %}{{ match.get_match_type_display }}</span>
-        </span>
-        <span class="when">
-          {% if match.time %}{{ match.time|time:"H:i" }}{% else %}All day{% endif %}<br>
-          <span class="es-badge {% if match.status == 'live' %}danger{% elif match.status == 'completed' %}green{% endif %}">{{ match.get_status_display }}</span>
-        </span>
+      {% for match in command.today %}{% include "edusport/_fixture_row.html" with match=match today=True %}{% endfor %}
+      {% for match in command.upcoming %}{% include "edusport/_fixture_row.html" with match=match %}{% endfor %}
+      {% if not command.today and not command.upcoming %}
+      <div class="es-empty">
+        <span class="ic">☀️</span>
+        <strong>No fixtures scheduled</strong>
+        <p>Add a fixture from the Fixtures panel and it appears here.</p>
       </div>
-      {% empty %}
-        {% for event in command.events %}
-        <div class="es-fixture">
-          <span class="who"><b>{{ event.title }}</b>
-            <span class="es-muted">{{ event.get_category_display }}{% if event.venue %} · {{ event.venue }}{% endif %}</span>
-          </span>
-          <span class="when">Today</span>
-        </div>
-        {% empty %}
-        <div class="es-empty">
-          <span class="ic">☀️</span>
-          <strong>Nothing scheduled today</strong>
-          <p>{% if command.upcoming %}Next up: {{ command.upcoming.0.team.name }} vs {{ command.upcoming.0.opponent }} on {{ command.upcoming.0.date|date:"d M" }}.{% else %}Add a fixture or an event and it appears here.{% endif %}</p>
-        </div>
-        {% endfor %}
-      {% endfor %}
-
-      {% if command.upcoming %}
-      <p class="es-note" style="margin-top:12px">Next up</p>
-      {% for match in command.upcoming|slice:":3" %}
-      <div class="es-fixture">
-        <span class="who"><b>{{ match.team.name }} vs {{ match.opponent }}</b>
-          <span class="es-muted">{{ match.get_match_type_display }}</span>
-        </span>
-        <span class="when">{{ match.date|date:"d M" }}{% if match.time %}<br>{{ match.time|time:"H:i" }}{% endif %}</span>
-      </div>
-      {% endfor %}
       {% endif %}
     {% endif %}
   </section>
 
   <section class="es-card">
     <div class="es-card-head">
-      <h2>Competition activity</h2>
-      <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=tournaments">All competitions</a>
+      <h2>Standings</h2>
+      <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=tournaments">Full table</a>
+    </div>
+    {% if command.standings %}
+    <p class="es-note" style="margin-top:0">{{ command.standing_competition.name }}</p>
+    <div class="es-standings">
+      <table>
+        <thead><tr><th>#</th><th>Team</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">PTS</th></tr></thead>
+        <tbody>
+          {% for row in command.standings %}
+          <tr>
+            <td class="num">{{ row.position }}</td>
+            <td><strong>{{ row.name }}</strong></td>
+            <td class="num">{{ row.played }}</td>
+            <td class="num">{{ row.won }}</td>
+            <td class="num">{{ row.drawn }}</td>
+            <td class="num">{{ row.lost }}</td>
+            <td class="num"><strong>{{ row.points }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="es-empty">
+      <span class="ic">🏆</span>
+      <strong>No table yet</strong>
+      <p>Create a league or group stage; approved results build the table automatically.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="es-card">
+    <div class="es-card-head">
+      <h2>Recent results</h2>
+      <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=fixtures">View all</a>
+    </div>
+    {% for match in command.results %}
+    <div class="es-fixture">
+      <span class="who"><b>{{ match.team.name }}</b>
+        <span class="es-muted">{{ match.date|date:"d M Y" }}{% if match.venue %} · {{ match.venue }}{% endif %}</span>
+      </span>
+      <span class="when es-score">{{ match.home_score }} – {{ match.away_score }}
+        <br><span class="es-badge {% if match.result == 'Win' %}green{% elif match.result == 'Loss' %}danger{% endif %}">{{ match.opponent }}</span>
+      </span>
+    </div>
+    {% empty %}
+    <div class="es-empty">
+      <span class="ic">📊</span>
+      <strong>No results yet</strong>
+      <p>Completed fixtures with a score appear here.</p>
+    </div>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="es-split" style="margin-bottom:16px">
+  <section class="es-card">
+    <div class="es-card-head">
+      <h2>Competitions</h2>
+      <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=tournaments">Competition centre</a>
     </div>
     {% for tournament in command.tournaments %}
-    <div class="es-fixture">
-      <span class="who">
-        <b><a href="{% url 'edusport:workspace' %}?panel=tournaments" style="color:inherit">{{ tournament.name }}</a></b>
+    <a class="es-fixture" href="{% url 'edusport:workspace' %}?panel=competition&competition={{ tournament.pk }}" style="text-decoration:none;color:inherit">
+      <span class="who"><b>{{ tournament.name }}</b>
         <span class="es-muted">{{ tournament.get_sport_display }} · {{ tournament.get_format_display }}
           {% if tournament.start_date %} · from {{ tournament.start_date|date:"d M" }}{% endif %}</span>
       </span>
       <span class="when">{{ tournament.played }}/{{ tournament.total }}<br>played</span>
-    </div>
+    </a>
     {% empty %}
     <div class="es-empty">
       <span class="ic">🏆</span>
@@ -237,20 +265,6 @@
       <p>Create a league or knockout to publish fixtures, results and standings.</p>
     </div>
     {% endfor %}
-
-    {% if command.results %}
-    <p class="es-note" style="margin-top:12px">Latest results</p>
-    {% for match in command.results|slice:":3" %}
-    <div class="es-fixture">
-      <span class="who"><b>{{ match.team.name }} vs {{ match.opponent }}</b>
-        <span class="es-muted">{{ match.date|date:"d M Y" }}</span>
-      </span>
-      <span class="when es-score">{{ match.home_score }}–{{ match.away_score }}
-        <br><span class="es-badge {% if match.result == 'Win' %}green{% elif match.result == 'Loss' %}danger{% endif %}">{{ match.result }}</span>
-      </span>
-    </div>
-    {% endfor %}
-    {% endif %}
   </section>
 
   <section class="es-card">
@@ -270,15 +284,6 @@
       <p>Fixture confirmations, facility approvals and overdue kit land here.</p>
     </div>
     {% endfor %}
-
-    {% if can_manage %}
-    <p class="es-note" style="margin-top:14px">Organisation</p>
-    <ul class="es-list">
-      <li><span>Members</span><span class="es-mono">{{ member_count }}</span></li>
-      <li><span>Audit trail</span><a class="es-btn-link" href="{% url 'edusport:audit' %}">Open</a></li>
-      <li><span>Settings</span><a class="es-btn-link" href="{% url 'edusport:settings' %}">Manage</a></li>
-    </ul>
-    {% endif %}
   </section>
 </div>
 {% endif %}
@@ -293,7 +298,7 @@
     <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=matchday">Matchday Centre ↗</a>
     {% endif %}
   </div>
-  {% if organisation.is_school_linked %}
+  {% if organisation.is_school_linked or command.has_engine_data %}
   <div class="es-service-grid">
     {% for service in sports_services %}
     {% if service.locked %}

@@ -1,0 +1,87 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Competitions</p>
+    <h1>{{ panel.title|default:"Competition centre" }}</h1>
+    <p>{{ panel.subtitle|default:"Leagues, groups and knockout brackets — drawn, scheduled and approved here." }}</p>
+  </div>
+  {% if can_write %}<div class="es-actions"><a class="es-btn primary sm" href="#es-add">+ New competition</a></div>{% endif %}
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+{% if panel.cards %}
+<div class="es-comp-grid">
+  {% for card in panel.cards %}
+  <a class="es-comp-card" href="{{ card.url }}">
+    <div class="es-comp-top">
+      <span class="es-comp-icon" aria-hidden="true">{{ card.tournament.sport|sport_icon }}</span>
+      <span class="es-badge {% if card.tournament.status == 'active' %}green{% elif card.tournament.status == 'completed' %}blue{% endif %}">{{ card.tournament.get_status_display }}</span>
+    </div>
+    <b>{{ card.tournament.name }}</b>
+    <small>{{ card.tournament.get_sport_display }} · {{ card.tournament.get_format_display }}{% if card.tournament.season %} · {{ card.tournament.season }}{% endif %}</small>
+    <div class="es-comp-meta">
+      <span><b>{{ card.entries }}</b> entries</span>
+      <span><b>{{ card.played }}</b>/{{ card.fixtures }} played</span>
+      {% if card.pending %}<span class="es-badge warn">{{ card.pending }} to approve</span>{% endif %}
+    </div>
+    <div class="es-meter {% if card.progress == 100 %}green{% endif %}"><i style="width:{{ card.progress }}%"></i></div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="es-card">
+  <div class="es-empty">
+    <span class="ic">🏆</span>
+    <strong>No competitions yet</strong>
+    <p>Create a league, a group stage or a knockout and the draw, fixtures and table are generated for you.</p>
+  </div>
+</div>
+{% endif %}
+
+{% if can_write and panel.sports %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Create a competition</h2><span class="es-badge">Draw generated after entries</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="tournaments">
+    <input type="hidden" name="action" value="create_competition">
+    <div class="es-formrow">
+      <div class="full"><label for="comp-name">Competition name</label>
+        <input id="comp-name" name="name" required maxlength="160" placeholder="County League 2026" autocomplete="off"></div>
+      <div><label for="comp-sport">Sport</label>
+        <select id="comp-sport" name="sport">
+          {% for sport in panel.sports %}<option value="{{ sport.code }}">{{ sport.name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="comp-format">Format</label>
+        <select id="comp-format" name="format">
+          {% for value, label in panel.formats %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select></div>
+      <div><label for="comp-season">Season</label>
+        <input id="comp-season" name="season" maxlength="20" placeholder="2026"></div>
+      <div><label for="comp-age">Age category</label>
+        <select id="comp-age" name="age_group">
+          <option value="open">Open</option><option value="U14">U14</option>
+          <option value="U16">U16</option><option value="U19">U19</option>
+        </select></div>
+      <div><label for="comp-gender">Gender</label>
+        <select id="comp-gender" name="gender">
+          <option value="mixed">Mixed</option><option value="boys">Boys</option><option value="girls">Girls</option>
+        </select></div>
+      <div><label for="comp-groups">Groups</label>
+        <input id="comp-groups" name="group_count" type="number" min="1" max="16" value="2"></div>
+      <div><label for="comp-qualify">Qualify per group</label>
+        <input id="comp-qualify" name="qualify_per_group" type="number" min="1" max="8" value="2"></div>
+      <div><label for="comp-start">Starts</label>
+        <input id="comp-start" name="start_date" type="date"></div>
+      <div><label for="comp-venue">Main venue</label>
+        <input id="comp-venue" name="venue" maxlength="120" placeholder="Main ground"></div>
+      <div class="full"><button class="es-btn primary sm" type="submit">Create competition</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}

@@ -431,36 +431,121 @@ def matchday_panel(request, organisation, entitlements):
     ) | {"teams": list(scoped(SportTeam, organisation).order_by("name"))}
 
 
-@register("tournaments", "Tournaments", "🏆", "Competitions")
+@register("tournaments", "Competitions", "🏆", "Competitions")
 def tournaments_panel(request, organisation, entitlements):
-    tournaments = (
+    from modules.sports.competition import summary
+    from modules.sports.registry import FORMATS, catalogue
+
+    tournaments = list(
         scoped(Tournament, organisation)
         .annotate(entry_count=Count("entries", distinct=True),
-                  match_count=Count("matches", distinct=True))
+                  tie_count=Count("tournament_matches", distinct=True))
         .order_by("-created_at")
     )
-    rows = [
-        _row(item.name,
-             f"{item.get_sport_display()} · {item.get_format_display()} · "
-             f"{item.entry_count} entries · {item.match_count} fixtures",
-             value=item.start_date.strftime("%d %b") if item.start_date else "",
-             badge=item.get_status_display(),
-             tone={"active": "green", "completed": "blue"}.get(item.status, ""),
-             avatar=_initials(item.name))
-        for item in tournaments
-    ]
-    return base(
+    cards = []
+    for item in tournaments:
+        info = summary(item)
+        cards.append({
+            "tournament": item,
+            "played": info["played"],
+            "fixtures": info["fixtures"] + info["knockout_ties"],
+            "pending": info["pending"],
+            "entries": info["entries"],
+            "progress": int(info["played"] / (info["fixtures"] + info["knockout_ties"]) * 100)
+            if (info["fixtures"] + info["knockout_ties"]) else 0,
+            "url": panel_url("competition", competition=item.pk),
+        })
+    total_ties = sum(card["fixtures"] for card in cards)
+    played = sum(card["played"] for card in cards)
+    panel = base(
         request, organisation, entitlements,
-        key="tournaments", label="Tournaments", icon="🏆", kicker="Competitions",
-        title="Competitions & standings",
-        subtitle="Leagues, knockout brackets and inter-organisation competitions.",
-        kpis=(_kpi("Competitions", len(rows)),
-              _kpi("Active", sum(1 for t in tournaments if t.status == "active"), "green")),
-        sections=({"title": "Competitions", "rows": rows,
-                   "empty": "No competitions yet. Create a league or knockout below."},),
+        key="tournaments", label="Competitions", icon="🏆", kicker="Competitions",
+        title="Competition centre",
+        subtitle="Leagues, groups and knockout brackets — drawn, scheduled and approved here.",
+        kpis=(_kpi("Competitions", len(cards)),
+              _kpi("Fixtures", total_ties),
+              _kpi("Results approved", played, "green"),
+              _kpi("Awaiting approval", sum(card["pending"] for card in cards),
+                   "warn" if any(card["pending"] for card in cards) else "")),
+        sections=({"title": "All competitions", "rows": [],
+                   "empty": "No competitions yet — create one below."},),
         actions=add_action(request, "+ Create competition"),
-        template="edusport/panels/tournaments.html",
+        template="edusport/panels/competitions.html",
     )
+    panel.update({
+        "cards": cards,
+        "sports": catalogue(),
+        "formats": FORMATS,
+        "first_school_linked": organisation.is_school_linked,
+    })
+    return panel
+
+
+@register("competition", "Competition", "🏆", "Competitions")
+def competition_panel(request, organisation, entitlements):
+    """One competition: standings, groups, bracket, fixtures and approval."""
+    from modules.sports.competition import (
+        bracket_rounds, fixtures, group_tables, standings, summary,
+    )
+    from modules.sports.registry import GROUP_FORMATS, rules_for
+    from modules.sports.services import tournament_entries
+
+    raw_id = request.GET.get("competition") or ""
+    tournament = (scoped(Tournament, organisation).filter(pk=int(raw_id)).first()
+                  if raw_id.isdigit() else None)
+    if tournament is None:
+        return _missing_competition(request, organisation, entitlements)
+
+    from modules.sports.access import is_platform_staff
+
+    from .permissions import may_write
+
+    entries = list(tournament_entries(tournament))
+    can_write = may_write(
+        getattr(request, "edusport_membership", None),
+        is_platform_staff(request.user)
+        or getattr(request, "_edusport_school_member", False),
+    )
+    tables = group_tables(tournament) if tournament.format in GROUP_FORMATS else []
+    league_table = []
+    if tournament.format not in GROUP_FORMATS and tournament.format != "knockout":
+        league_table = standings(tournament)
+    panel = base(
+        request, organisation, entitlements,
+        key="competition", label=tournament.name, icon="🏆", kicker="Competition",
+        title=tournament.name,
+        subtitle=f"{tournament.get_sport_display()} · {tournament.get_format_display()}"
+                 f"{f' · {tournament.season}' if tournament.season else ''}",
+        actions=(), template="edusport/panels/competition.html",
+    )
+    panel.update({
+        "competition": tournament,
+        "summary": summary(tournament),
+        "entries": entries,
+        "tables": tables,
+        "league_table": league_table,
+        "bracket": bracket_rounds(tournament),
+        "fixtures": list(fixtures(tournament)),
+        "rules": rules_for(tournament.sport),
+        "can_manage": can_write,
+        "teams": list(scoped(SportTeam, organisation).order_by("name")),
+        "qualify_per_group": tournament.qualify_per_group,
+        "group_formats": GROUP_FORMATS,
+        "all_competitions_url": panel_url("tournaments"),
+    })
+    return panel
+
+
+def _missing_competition(request, organisation, entitlements):
+    panel = base(
+        request, organisation, entitlements,
+        key="tournaments", label="Competitions", icon="🏆", kicker="Competitions",
+        title="Competition not found",
+        subtitle="That competition does not belong to this workspace.",
+        template="edusport/panels/competitions.html",
+    )
+    panel.update({"cards": [], "sports": [], "formats": []})
+    return panel
 
 
 @register("fixtures", "Fixtures & results", "📅", "Competitions")
@@ -951,6 +1036,7 @@ PANEL_FEATURES = {
     "matchday": "matches",
     "fixtures": "matches",
     "tournaments": "competitions",
+    "competition": "competitions",
     "reports": "reports",
     "certificates": "certificates",
     "members": "members",

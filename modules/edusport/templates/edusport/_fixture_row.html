@@ -1,0 +1,18 @@
+<div class="es-fixture">
+  <span class="who">
+    <b>{{ match.team.name }} <span class="es-muted">vs</span> {{ match.opponent }}</b>
+    <span class="es-muted">
+      {{ match.date|date:"D d M" }}{% if match.time %} · {{ match.time|time:"H:i" }}{% endif %}
+      {% if match.venue %} · {{ match.venue }}{% endif %}
+    </span>
+  </span>
+  <span class="when">
+    {% if match.status == 'live' %}
+    <span class="es-badge danger">Live</span>
+    {% else %}
+    <span class="es-badge">{{ match.get_match_type_display }}</span>
+    {% endif %}
+    <br>
+    <a class="es-btn-link" href="{% url 'edusport:matchday' match.pk %}">Matchday →</a>
+  </span>
+</div>

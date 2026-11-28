@@ -1,0 +1,263 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker"><a href="{{ all_competitions_url }}" style="color:var(--es-blue);text-decoration:none">← Competitions</a></p>
+    <h1>{{ panel.competition.name }}</h1>
+    <p>
+      {{ panel.competition.get_sport_display }} · {{ panel.competition.get_format_display }}
+      {% if panel.competition.season %} · {{ panel.competition.season }}{% endif %}
+      · {{ panel.competition.get_age_group_display }} · {{ panel.competition.get_gender_display }}
+      {% if panel.competition.venue %} · {{ panel.competition.venue }}{% endif %}
+    </p>
+    <div class="es-panel-badges">
+      <span class="es-badge {% if panel.competition.status == 'active' %}green{% elif panel.competition.status == 'completed' %}blue{% endif %}">{{ panel.competition.get_status_display }}</span>
+      <span class="es-badge {% if panel.competition.published %}blue{% endif %}">{% if panel.competition.published %}Published{% else %}Not published{% endif %}</span>
+      <span class="es-badge">{{ panel.summary.entries }} entries</span>
+      <span class="es-badge">Points {{ panel.competition.points_win }}/{{ panel.competition.points_draw }}/{{ panel.competition.points_loss }}</span>
+      <span class="es-badge">{{ panel.rules.name }} rules · v{{ panel.competition.ruleset_version }}</span>
+    </div>
+  </div>
+  {% if panel.can_manage %}
+  <div class="es-actions">
+    <form method="post" action="{% url 'edusport:workspace' %}">
+      {% csrf_token %}
+      <input type="hidden" name="panel" value="competition">
+      <input type="hidden" name="competition" value="{{ panel.competition.pk }}">
+      <input type="hidden" name="action" value="publish_competition">
+      <button class="es-btn ghost sm" type="submit">{% if panel.competition.published %}Unpublish{% else %}Publish{% endif %}</button>
+    </form>
+    {% if not panel.fixtures and not panel.bracket %}
+    <form method="post" action="{% url 'edusport:workspace' %}">
+      {% csrf_token %}
+      <input type="hidden" name="panel" value="competition">
+      <input type="hidden" name="competition" value="{{ panel.competition.pk }}">
+      <input type="hidden" name="action" value="generate_competition_draw">
+      <button class="es-btn primary sm" type="submit">Generate draw</button>
+    </form>
+    {% endif %}
+    {% if panel.competition.format == 'groups_knockout' and not panel.bracket and panel.fixtures %}
+    <form method="post" action="{% url 'edusport:workspace' %}">
+      {% csrf_token %}
+      <input type="hidden" name="panel" value="competition">
+      <input type="hidden" name="competition" value="{{ panel.competition.pk }}">
+      <input type="hidden" name="action" value="advance_competition_groups">
+      <button class="es-btn primary sm" type="submit">Start knockout</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="es-kpis">
+  <div class="es-kpi"><b>{{ panel.summary.entries }}</b><span>Participants</span></div>
+  <div class="es-kpi"><b>{{ panel.summary.fixtures|add:panel.summary.knockout_ties }}</b><span>Fixtures &amp; ties</span></div>
+  <div class="es-kpi accent"><b>{{ panel.summary.played }}</b><span>Approved results</span></div>
+  <div class="es-kpi {% if panel.summary.pending %}warn{% endif %}"><b>{{ panel.summary.pending }}</b><span>Awaiting approval</span></div>
+  <div class="es-kpi"><b>{{ panel.summary.champion|default:"—" }}</b><span>Champion</span></div>
+</div>
+
+{% if panel.can_manage %}
+<div class="es-card">
+  <div class="es-card-head">
+    <div><h2>Participants</h2><p class="es-sub">Local teams and visiting sides play in the same draw.</p></div>
+    <span class="es-badge">{{ panel.entries|length }}</span>
+  </div>
+  {% if panel.entries %}
+  <div class="es-table-wrap">
+    <table class="es-table">
+      <thead><tr><th>Seed</th><th>Participant</th><th>Representing</th><th>Type</th></tr></thead>
+      <tbody>
+        {% for entry in panel.entries %}
+        <tr>
+          <td class="num">{{ entry.seed|default:"—" }}</td>
+          <td><strong>{{ entry.name }}</strong></td>
+          <td>{{ entry.school_label|default:"—" }}</td>
+          <td>{% if entry.is_external %}<span class="es-badge">Visiting side</span>{% else %}<span class="es-badge green">Local team</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="es-note">No participants yet. Add teams below, then generate the draw.</p>
+  {% endif %}
+  <form method="post" action="{% url 'edusport:workspace' %}" style="margin-top:12px">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="competition">
+    <input type="hidden" name="competition" value="{{ panel.competition.pk }}">
+    <input type="hidden" name="action" value="add_competition_entry">
+    <div class="es-formrow">
+      <div><label for="entry-team">Local team</label>
+        <select id="entry-team" name="team">
+          <option value="">— none —</option>
+          {% for team in panel.teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="entry-name">Or visiting side name</label>
+        <input id="entry-name" name="name" maxlength="120" placeholder="Mombasa School"></div>
+      <div><label for="entry-school">Representing</label>
+        <input id="entry-school" name="school_name" maxlength="160" placeholder="Mombasa School"></div>
+      <div><label for="entry-seed">Seed</label>
+        <input id="entry-seed" name="seed" type="number" min="1" max="64"></div>
+      <div class="full"><button class="es-btn primary sm" type="submit">Add participant</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% if panel.tables %}
+<div class="es-card">
+  <div class="es-card-head">
+    <div><h2>Group standings</h2><p class="es-sub">Official tables use approved results only.</p></div>
+    <span class="es-badge">Top {{ panel.qualify_per_group }} qualify</span>
+  </div>
+  <div class="es-group-grid">
+    {% for table in panel.tables %}
+    <div>
+      <h3 style="font-size:.8rem;margin:0 0 6px;color:var(--es-ink)">{{ table.name }}</h3>
+      <div class="es-standings">
+        <table>
+          <thead><tr><th>#</th><th>Team</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GD</th><th class="num">PTS</th><th>Form</th></tr></thead>
+          <tbody>
+            {% for row in table.rows %}
+            <tr class="{% if row.qualifies %}qualify{% endif %}">
+              <td class="num">{{ row.position }}</td>
+              <td><strong>{{ row.name }}</strong></td>
+              <td class="num">{{ row.played }}</td>
+              <td class="num">{{ row.won }}</td>
+              <td class="num">{{ row.drawn }}</td>
+              <td class="num">{{ row.lost }}</td>
+              <td class="num">{{ row.gd }}</td>
+              <td class="num"><strong>{{ row.points }}</strong></td>
+              <td><span class="es-form-dots">{% for f in row.form %}<i class="{% if f == 'W' %}w{% elif f == 'D' %}d{% else %}l{% endif %}">{{ f }}</i>{% endfor %}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% elif panel.league_table %}
+<div class="es-card">
+  <div class="es-card-head">
+    <div><h2>League table</h2><p class="es-sub">Updates only when a result is approved.</p></div>
+    <span class="es-badge">{{ panel.competition.points_win }} pts for a win</span>
+  </div>
+  <div class="es-standings">
+    <table>
+      <thead><tr><th>#</th><th>Team</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">PTS</th><th>Form</th></tr></thead>
+      <tbody>
+        {% for row in panel.league_table %}
+        <tr>
+          <td class="num">{{ row.position }}</td>
+          <td><strong>{{ row.name }}</strong></td>
+          <td class="num">{{ row.played }}</td>
+          <td class="num">{{ row.won }}</td>
+          <td class="num">{{ row.drawn }}</td>
+          <td class="num">{{ row.lost }}</td>
+          <td class="num">{{ row.gf }}</td>
+          <td class="num">{{ row.ga }}</td>
+          <td class="num">{{ row.gd }}</td>
+          <td class="num"><strong>{{ row.points }}</strong></td>
+          <td><span class="es-form-dots">{% for f in row.form %}<i class="{% if f == 'W' %}w{% elif f == 'D' %}d{% else %}l{% endif %}">{{ f }}</i>{% endfor %}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if panel.bracket %}
+<div class="es-card">
+  <div class="es-card-head">
+    <div><h2>Knockout bracket</h2><p class="es-sub">Approving a tie advances the winner automatically.</p></div>
+    <span class="es-badge blue">{{ panel.competition.get_format_display }}</span>
+  </div>
+  <div class="es-bracket">
+    {% for round in panel.bracket %}
+    <div class="es-bracket-round">
+      <h4>{{ round.label }}</h4>
+      {% for tie in round.matches %}
+      <div class="es-tie">
+        <div class="side {% if tie.winner_label and tie.winner_label == tie.home_label %}win{% endif %}">
+          <span>{% if tie.home_label %}{{ tie.home_label }}{% else %}TBC{% endif %}</span>
+          <b>{% if tie.display_home_score is not None %}{{ tie.display_home_score }}{% else %}–{% endif %}</b>
+        </div>
+        <div class="side {% if tie.winner_label and tie.winner_label == tie.away_label %}win{% endif %}">
+          <span>{% if tie.away_label %}{{ tie.away_label }}{% else %}TBC{% endif %}</span>
+          <b>{% if tie.display_away_score is not None %}{{ tie.display_away_score }}{% else %}–{% endif %}</b>
+        </div>
+        <div class="meta">
+          <span>{% if tie.kickoff %}{{ tie.kickoff|date:"d M H:i" }}{% else %}{{ tie.get_stage_display }}{% endif %}</span>
+          <span class="es-badge {{ tie.status|result_tone }}">{{ tie.get_status_display }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="es-card">
+  <div class="es-card-head">
+    <div><h2>Fixtures &amp; results</h2><p class="es-sub">Scorekeepers submit; the administrator approves before the table moves.</p></div>
+    {% if panel.can_manage and panel.fixtures %}<span class="es-badge">Stage {{ panel.competition.get_format_display }}</span>{% endif %}
+  </div>
+  {% if panel.fixtures %}
+  <div class="es-table-wrap">
+    <table class="es-table">
+      <thead>
+        <tr><th>Round</th><th>Group</th><th>Fixture</th><th>Kick-off</th><th>Status</th>{% if panel.can_manage %}<th class="num">Result</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for tie in panel.fixtures %}
+        <tr>
+          <td class="mono">R{{ tie.round }}</td>
+          <td>{{ tie.group_name|default:"—" }}</td>
+          <td><strong>{{ tie.home_label }}</strong> <span class="es-muted">vs</span> <strong>{{ tie.away_label }}</strong></td>
+          <td>{% if tie.kickoff %}{{ tie.kickoff|date:"d M H:i" }}{% else %}—{% endif %}</td>
+          <td><span class="es-badge {{ tie.status|result_tone }}">{{ tie.get_status_display }}</span>
+            {% if tie.home_score is not None %}<span class="es-mono" style="margin-left:6px">{{ tie.home_score }}–{{ tie.away_score }}</span>{% endif %}</td>
+          {% if panel.can_manage %}
+          <td class="num">
+            {% if tie.status == 'approved' %}
+            <span class="es-badge green">Approved</span>
+            {% elif tie.status == 'submitted' %}
+            <form method="post" action="{% url 'edusport:workspace' %}" class="es-comp-actions">
+              {% csrf_token %}
+              <input type="hidden" name="panel" value="competition">
+              <input type="hidden" name="competition" value="{{ panel.competition.pk }}">
+              <input type="hidden" name="action" value="approve_competition_result">
+              <input type="hidden" name="tie" value="{{ tie.pk }}">
+              <button class="es-btn primary sm" type="submit">Approve</button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'edusport:workspace' %}" class="es-result-form">
+              {% csrf_token %}
+              <input type="hidden" name="panel" value="competition">
+              <input type="hidden" name="competition" value="{{ panel.competition.pk }}">
+              <input type="hidden" name="action" value="record_competition_result">
+              <input type="hidden" name="tie" value="{{ tie.pk }}">
+              <input name="home_score" type="number" min="0" max="999" required aria-label="Home score" value="{{ tie.home_score|default_if_none:'' }}">
+              <input name="away_score" type="number" min="0" max="999" required aria-label="Away score" value="{{ tie.away_score|default_if_none:'' }}">
+              <button class="es-mini blue" type="submit">Save</button>
+            </form>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="es-empty">
+    <span class="ic">📅</span>
+    <strong>No fixtures yet</strong>
+    <p>Add at least two participants, then generate the draw — every fixture is created and scheduled for you.</p>
+  </div>
+  {% endif %}
+</div>

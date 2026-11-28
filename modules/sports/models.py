@@ -10,6 +10,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+#: Kept in step with ``modules.sports.registry.SPORTS`` — the registry owns
+#: rules, this list is what the database stores and forms display.
 SPORT_CHOICES = [
     ("football", "Football"),
     ("basketball", "Basketball"),
@@ -17,6 +19,21 @@ SPORT_CHOICES = [
     ("athletics", "Athletics"),
     ("volleyball", "Volleyball"),
     ("swimming", "Swimming"),
+    ("handball", "Handball"),
+    ("netball", "Netball"),
+    ("hockey", "Hockey"),
+    ("cricket", "Cricket"),
+    ("tennis", "Tennis"),
+    ("badminton", "Badminton"),
+    ("table_tennis", "Table tennis"),
+    ("chess", "Chess"),
+    ("baseball", "Baseball"),
+    ("softball", "Softball"),
+    ("cycling", "Cycling"),
+    ("gymnastics", "Gymnastics"),
+    ("martial_arts", "Martial arts"),
+    ("boxing", "Boxing"),
+    ("wrestling", "Wrestling"),
     ("other", "Other"),
 ]
 AGE_GROUP_CHOICES = [("U14", "U14"), ("U16", "U16"), ("U19", "U19"), ("open", "Open")]
@@ -532,14 +549,20 @@ class EventPhoto(models.Model):
 # TOURNAMENTS & COMPETITIONS
 # =========================================================
 class Tournament(OrganisationScoped):
-    FORMAT_CHOICES = [("knockout", "Knockout"), ("league", "League")]
+    FORMAT_CHOICES = [
+        ("knockout", "Knockout"),
+        ("league", "Single round robin"),
+        ("league_double", "Double round robin"),
+        ("groups_knockout", "Groups then knockout"),
+        ("groups", "Groups only"),
+    ]
     STATUS_CHOICES = [("draft", "Draft"), ("active", "Active"), ("completed", "Completed")]
 
     school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
                                blank=True, related_name="sports_tournaments")
     name = models.CharField(max_length=160)
     sport = models.CharField(max_length=20, choices=SPORT_CHOICES)
-    format = models.CharField(max_length=12, choices=FORMAT_CHOICES, default="knockout")
+    format = models.CharField(max_length=20, choices=FORMAT_CHOICES, default="knockout")
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="draft")
@@ -553,6 +576,21 @@ class Tournament(OrganisationScoped):
         null=True, blank=True, help_text="Substitutions permitted during the match (default 5).")
     approval_required = models.BooleanField(
         default=False, help_text="Squads must be reviewed and approved before matchday.")
+
+    # -- competition configuration -------------------------------------
+    season = models.CharField(max_length=20, blank=True, db_index=True)
+    age_group = models.CharField(max_length=10, choices=AGE_GROUP_CHOICES, default="open")
+    gender = models.CharField(max_length=10, choices=GENDER_CHOICES, default="mixed")
+    points_win = models.PositiveSmallIntegerField(default=3)
+    points_draw = models.PositiveSmallIntegerField(default=1)
+    points_loss = models.PositiveSmallIntegerField(default=0)
+    group_count = models.PositiveSmallIntegerField(default=2)
+    qualify_per_group = models.PositiveSmallIntegerField(default=2)
+    venue = models.CharField(max_length=120, blank=True)
+    description = models.TextField(blank=True)
+    #: Registry version captured at creation — historical rules stay readable.
+    ruleset_version = models.CharField(max_length=12, default="1.0")
+    published = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -656,6 +694,32 @@ class TournamentMatch(models.Model):
     home_score = models.PositiveSmallIntegerField(null=True, blank=True)
     away_score = models.PositiveSmallIntegerField(null=True, blank=True)
     winner_label = models.CharField(max_length=120, blank=True)
+
+    # -- draw, scheduling and result approval ---------------------------
+    STAGE_CHOICES = [("group", "Group stage"), ("league", "League"),
+                     ("knockout", "Knockout")]
+    RESULT_STATES = [("scheduled", "Scheduled"), ("submitted", "Awaiting approval"),
+                     ("approved", "Approved"), ("disputed", "Disputed")]
+
+    home_entry = models.ForeignKey(
+        TournamentEntry, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="home_ties")
+    away_entry = models.ForeignKey(
+        TournamentEntry, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="away_ties")
+    stage = models.CharField(max_length=10, choices=STAGE_CHOICES, default="knockout")
+    group_name = models.CharField(max_length=40, blank=True)
+    kickoff = models.DateTimeField(null=True, blank=True)
+    venue = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=12, choices=RESULT_STATES, default="scheduled",
+                              db_index=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name="+")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name="+")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    notes = models.CharField(max_length=200, blank=True)
 
     class Meta:
         ordering = ["round", "position"]

@@ -1,7 +1,8 @@
 {% extends "edusport/base_edusport.html" %}
+{% load static %}
 
 {% block es_content %}
-<section class="es-hero">
+<section class="es-hero es-hero-photo" style="background-image:linear-gradient(100deg,rgba(10,35,64,.94) 0%,rgba(17,54,91,.82) 52%,rgba(29,95,214,.42) 100%),url('{% static 'images/edusport-stadium.jpg' %}');background-size:cover;background-position:center">
   <p class="es-kicker">Manage · Compete · Develop · Win</p>
   <h1>EduSport</h1>
   <p>

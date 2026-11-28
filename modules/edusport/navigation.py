@@ -40,7 +40,7 @@ GROUPS = (
     ("competitions", "Competitions", (
         NavItem("matchday", "Matchday Centre", "📋", "matchday", "matches",
                 requires_school=True),
-        NavItem("tournaments", "Tournaments & standings", "🏆", "tournaments",
+        NavItem("tournaments", "Competitions", "🏆", "tournaments",
                 "competitions"),
         NavItem("fixtures", "Fixtures & results", "📅", "fixtures", "matches"),
         NavItem("calendar", "Calendar", "🗓️", "calendar"),

@@ -9,39 +9,40 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from modules.sports.models import (
-    CoCurricularEvent, EquipmentCheckout, FacilityBooking, Match, Tournament,
+    CoCurricularEvent, EquipmentCheckout, Facility, FacilityBooking, Match, Tournament,
 )
 
 #: KPI sets per organisation type — real counters, never placeholders.
 _KPI_LABELS = {
     "federation": (("Member clubs", "clubs"), ("Registered athletes", "athletes"),
-                   ("Competitions", "competitions"), ("Certificates", "certificates")),
+                   ("Competitions", "competitions"), ("Venues", "venues")),
     "association": (("Member clubs", "clubs"), ("Registered athletes", "athletes"),
-                    ("Competitions", "competitions"), ("Certificates", "certificates")),
+                    ("Competitions", "competitions"), ("Venues", "venues")),
     "league": (("Competitions", "competitions"), ("Teams", "teams"),
-               ("Fixtures", "matches"), ("Certificates", "certificates")),
-    "school": (("Active teams", "teams"), ("Student athletes", "athletes"),
-               ("Fixtures", "matches"), ("Certificates", "certificates")),
-    "club": (("Squads", "teams"), ("Registered athletes", "athletes"),
-             ("Fixtures", "matches"), ("Certificates", "certificates")),
-    "academy": (("Squads", "teams"), ("Registered athletes", "athletes"),
-                ("Fixtures", "matches"), ("Certificates", "certificates")),
+               ("Fixtures", "matches"), ("Venues", "venues")),
+    "school": (("Teams", "teams"), ("Players", "athletes"),
+               ("Games", "matches"), ("Venues", "venues")),
+    "club": (("Squads", "teams"), ("Players", "athletes"),
+             ("Games", "matches"), ("Venues", "venues")),
+    "academy": (("Squads", "teams"), ("Players", "athletes"),
+                ("Games", "matches"), ("Venues", "venues")),
     "tournament_organiser": (("Competitions", "competitions"), ("Teams", "teams"),
-                             ("Fixtures", "matches"), ("Certificates", "certificates")),
+                             ("Games", "matches"), ("Venues", "venues")),
 }
-_DEFAULT_KPIS = (("Teams", "teams"), ("Athletes", "athletes"),
-                 ("Fixtures", "matches"), ("Certificates", "certificates"))
+_DEFAULT_KPIS = (("Teams", "teams"), ("Players", "athletes"),
+                 ("Games", "matches"), ("Venues", "venues"))
 
 
-def _kpis(organisation, usage, stats):
+def _kpis(organisation, usage, stats, venues=0):
     spec = _KPI_LABELS.get(organisation.org_type, _DEFAULT_KPIS)
     rows = []
     for index, (label, key) in enumerate(spec):
         rows.append({
             "label": label,
-            "value": usage.get(key, 0),
+            "value": venues if key == "venues" else usage.get(key, 0),
             "hint": f"{stats['upcoming']} scheduled" if key == "matches" else "",
             "accent": index == 1,
+            "column": index,
         })
     return rows
 
@@ -192,6 +193,8 @@ def command_centre(organisation, entitlements, user=None, membership=None):
         "tournaments": [],
         "alerts": [],
         "stats": stats,
+        "standings": [],
+        "standing_competition": None,
         "season": str(today.year),
         "role_lens": None,
         "is_new": usage.get("teams", 0) == 0
@@ -200,7 +203,10 @@ def command_centre(organisation, entitlements, user=None, membership=None):
     }
 
     pending_bookings = overdue_kit = 0
-    if school_linked:
+    if True:
+        # Standalone clubs and federations own engine rows directly through the
+        # ``organisation`` FK, so the dashboard reads them for every tenant —
+        # the school link only adds learner records, not fixtures or competitions.
         matches = Match.objects.filter(organisation=organisation)
         stats.update(matches.aggregate(
             upcoming=Count("pk", filter=Q(date__gte=today, status="scheduled")),
@@ -226,8 +232,10 @@ def command_centre(organisation, entitlements, user=None, membership=None):
             Tournament.objects.filter(organisation=organisation)
             .exclude(status="completed")
             .annotate(
-                total=Count("matches", distinct=True),
-                played=Count("matches", filter=Q(matches__status="completed"), distinct=True),
+                total=Count("tournament_matches", distinct=True),
+                played=Count("tournament_matches",
+                             filter=Q(tournament_matches__status="approved"),
+                             distinct=True),
             )
             .order_by("start_date", "name")[:4],
         )
@@ -237,9 +245,24 @@ def command_centre(organisation, entitlements, user=None, membership=None):
         overdue_kit = EquipmentCheckout.objects.filter(
             item__organisation=organisation, status="out", due_return__lt=today,
         ).count()
+        # A compact standings preview: the newest competition that has a table
+        # to show. Only approved results count (see competition.standings).
+        from modules.sports.competition import standings
 
+        table_competition = (
+            Tournament.objects.filter(organisation=organisation)
+            .exclude(format="knockout").order_by("-created_at").first()
+        )
+        if table_competition is not None:
+            data["standing_competition"] = table_competition
+            data["standings"] = standings(table_competition)[:6]
+
+    data["venues"] = Facility.objects.filter(organisation=organisation).count()
+    data["has_engine_data"] = bool(
+        usage.get("teams") or usage.get("matches") or usage.get("competitions")
+    )
     data["alerts"] = _alerts(organisation, stats, pending_bookings, overdue_kit, entitlements)
-    data["kpis"] = _kpis(organisation, usage, stats)
+    data["kpis"] = _kpis(organisation, usage, stats, venues=data["venues"])
     if user is not None:
         data["role_lens"] = role_lens(organisation, user, membership)
     return data

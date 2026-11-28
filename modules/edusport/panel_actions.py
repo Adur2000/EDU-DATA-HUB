@@ -195,21 +195,189 @@ def record_result(request, organisation):
 
 
 def create_competition(request, organisation):
+    from modules.sports.registry import FORMATS, RULESET_VERSION, SPORTS
+
     name = (request.POST.get("name") or "").strip()[:160]
     school = organisation.school
     if not name:
         messages.error(request, "Give the competition a name.")
         return _back("tournaments")
+    sport = request.POST.get("sport") or "football"
+    if sport not in SPORTS:
+        sport = "other"
+    competition_format = request.POST.get("format") or "league"
+    if competition_format not in dict(FORMATS):
+        competition_format = "league"
+    age_group = request.POST.get("age_group") or "open"
+    gender = request.POST.get("gender") or "mixed"
+    try:
+        group_count = max(1, min(16, int(request.POST.get("group_count") or 2)))
+        qualify = max(1, min(8, int(request.POST.get("qualify_per_group") or 2)))
+    except ValueError:
+        group_count, qualify = 2, 2
     tournament = Tournament.objects.create(
         school_id=school.pk if school else None, organisation=organisation, name=name,
-        sport=request.POST.get("sport") or "football",
-        format=request.POST.get("format") or "knockout",
+        sport=sport, format=competition_format,
         start_date=parse_date(request.POST.get("start_date") or ""),
+        season=(request.POST.get("season") or "").strip()[:20],
+        age_group=age_group if age_group in dict(Tournament._meta.get_field("age_group").choices) else "open",
+        gender=gender if gender in dict(Tournament._meta.get_field("gender").choices) else "mixed",
+        group_count=group_count, qualify_per_group=qualify,
+        venue=(request.POST.get("venue") or "").strip()[:120],
+        ruleset_version=RULESET_VERSION,
     )
     record_audit(organisation, request.user, "competition.created", target=tournament,
-                 request=request, detail={"name": name})
-    messages.success(request, f"{name} created.")
-    return _back("tournaments")
+                 request=request, detail={"name": name, "format": competition_format})
+    messages.success(request, f"{name} created. Add participants, then generate the draw.")
+    return _back("competition", competition=tournament.pk)
+
+
+# =========================================================
+# COMPETITION CENTRE ACTIONS
+# =========================================================
+def _competition(organisation, raw_id):
+    from .panels import scoped
+
+    if not (raw_id or "").isdigit():
+        return None
+    return scoped(Tournament, organisation).filter(pk=int(raw_id)).first()
+
+
+def add_competition_entry(request, organisation):
+    from modules.sports.models import TournamentEntry
+    from modules.sports.services import tournament_entries
+
+    tournament = _competition(organisation, request.POST.get("competition"))
+    if tournament is None:
+        messages.error(request, "Choose a competition in this workspace.")
+        return _back("tournaments")
+    team_id = request.POST.get("team") or ""
+    team = None
+    if team_id.isdigit():
+        team = _teams(organisation).filter(pk=int(team_id)).first()
+    name = (request.POST.get("name") or "").strip()[:120]
+    if team is None and not name:
+        messages.error(request, "Pick a team or type the visiting side's name.")
+        return _back("competition", competition=tournament.pk)
+    if team is not None:
+        name = team.name
+    existing = tournament_entries(tournament)
+    if any(entry.name.lower() == name.lower() for entry in existing):
+        messages.info(request, f"{name} is already in this competition.")
+        return _back("competition", competition=tournament.pk)
+    seed = request.POST.get("seed") or ""
+    entry = TournamentEntry.objects.create(
+        tournament=tournament, team=team, name=name,
+        school_name=(request.POST.get("school_name") or "").strip()[:160]
+        or (team.school.name if team and team.school_id else ""),
+        seed=int(seed) if seed.isdigit() else None,
+    )
+    record_audit(organisation, request.user, "competition.entry_added", target=entry,
+                 request=request, detail={"competition": tournament.name, "entry": entry.name})
+    messages.success(request, f"{entry.name} entered into {tournament.name}.")
+    return _back("competition", competition=tournament.pk)
+
+
+def generate_competition_draw(request, organisation):
+    from modules.sports.competition import CompetitionError, generate_draw
+
+    tournament = _competition(organisation, request.POST.get("competition"))
+    if tournament is None:
+        messages.error(request, "Choose a competition in this workspace.")
+        return _back("tournaments")
+    try:
+        created = generate_draw(tournament, request.user)
+    except CompetitionError as error:
+        messages.error(request, str(error))
+        return _back("competition", competition=tournament.pk)
+    record_audit(organisation, request.user, "competition.draw_generated",
+                 target=tournament, request=request,
+                 detail={"fixtures": created, "format": tournament.format})
+    messages.success(request, f"Draw generated: {created} fixture(s) scheduled.")
+    return _back("competition", competition=tournament.pk)
+
+
+def record_competition_result(request, organisation):
+    from modules.sports.competition import CompetitionError, record_result
+    from modules.sports.models import TournamentMatch
+
+    tournament = _competition(organisation, request.POST.get("competition"))
+    raw_tie = request.POST.get("tie") or ""
+    tie = (TournamentMatch.objects.filter(tournament=tournament, pk=int(raw_tie)).first()
+           if tournament and raw_tie.isdigit() else None)
+    if tie is None:
+        messages.error(request, "That fixture does not belong to this competition.")
+        return _back("tournaments")
+    try:
+        record_result(tie, request.POST.get("home_score"), request.POST.get("away_score"),
+                      request.user, request.POST.get("note") or "")
+    except CompetitionError as error:
+        messages.error(request, str(error))
+        return _back("competition", competition=tournament.pk)
+    record_audit(organisation, request.user, "competition.result_submitted", target=tie,
+                 request=request,
+                 detail={"score": f"{tie.home_score}-{tie.away_score}",
+                         "fixture": f"{tie.home_label} vs {tie.away_label}"})
+    messages.success(request, "Result submitted for approval.")
+    return _back("competition", competition=tournament.pk)
+
+
+def approve_competition_result(request, organisation):
+    from modules.sports.competition import CompetitionError, approve_result
+    from modules.sports.models import TournamentMatch
+
+    tournament = _competition(organisation, request.POST.get("competition"))
+    raw_tie = request.POST.get("tie") or ""
+    tie = (TournamentMatch.objects.filter(tournament=tournament, pk=int(raw_tie)).first()
+           if tournament and raw_tie.isdigit() else None)
+    if tie is None:
+        messages.error(request, "That fixture does not belong to this competition.")
+        return _back("tournaments")
+    try:
+        approve_result(tie, request.user)
+    except CompetitionError as error:
+        messages.error(request, str(error))
+        return _back("competition", competition=tournament.pk)
+    record_audit(organisation, request.user, "competition.result_approved", target=tie,
+                 request=request,
+                 detail={"score": f"{tie.home_score}-{tie.away_score}",
+                         "fixture": f"{tie.home_label} vs {tie.away_label}"})
+    messages.success(request, "Result approved — the standings have moved.")
+    return _back("competition", competition=tournament.pk)
+
+
+def advance_competition_groups(request, organisation):
+    from modules.sports.competition import CompetitionError, advance_group_stage
+
+    tournament = _competition(organisation, request.POST.get("competition"))
+    if tournament is None:
+        messages.error(request, "Choose a competition in this workspace.")
+        return _back("tournaments")
+    try:
+        count = advance_group_stage(tournament, request.user)
+    except CompetitionError as error:
+        messages.error(request, str(error))
+        return _back("competition", competition=tournament.pk)
+    record_audit(organisation, request.user, "competition.knockout_drawn",
+                 target=tournament, request=request, detail={"qualifiers": count})
+    messages.success(request, f"Knockout drawn with {count} qualifiers.")
+    return _back("competition", competition=tournament.pk)
+
+
+def publish_competition(request, organisation):
+    tournament = _competition(organisation, request.POST.get("competition"))
+    if tournament is None:
+        messages.error(request, "Choose a competition in this workspace.")
+        return _back("tournaments")
+    tournament.published = not tournament.published
+    tournament.save(update_fields=["published"])
+    record_audit(organisation, request.user, "competition.published", target=tournament,
+                 request=request, detail={"published": tournament.published})
+    messages.success(
+        request,
+        f"{tournament.name} is now {'published' if tournament.published else 'private'}.",
+    )
+    return _back("competition", competition=tournament.pk)
 
 
 def create_event(request, organisation):
@@ -450,6 +618,12 @@ ACTIONS = {
     "add_athlete": add_athlete,
     "create_fixture": create_fixture,
     "create_competition": create_competition,
+    "add_competition_entry": add_competition_entry,
+    "generate_competition_draw": generate_competition_draw,
+    "record_competition_result": record_competition_result,
+    "approve_competition_result": approve_competition_result,
+    "advance_competition_groups": advance_competition_groups,
+    "publish_competition": publish_competition,
     "create_club": create_club,
     "record_result": record_result,
     "create_event": create_event,

@@ -774,7 +774,7 @@ class CommandCentreTests(EduSportTestCase):
         self.assertIn("facility booking(s) awaiting approval", titles)
         self.assertIn("equipment loan(s) overdue", titles)
         self.assertContains(response, "Lakeside High")
-        self.assertContains(response, "Today in sport")
+        self.assertContains(response, "Upcoming games")
 
     def test_coach_sees_only_their_own_squads(self):
         from results.models import Teacher
@@ -814,7 +814,7 @@ class CommandCentreTests(EduSportTestCase):
         SportTeam.objects.create(school=self.school, name="First XI", sport="football")
         response = self.client.get(reverse("edusport:workspace"))
         labels = [row["label"] for row in response.context["command"]["kpis"]]
-        self.assertEqual(labels[0], "Active teams")
+        self.assertEqual(labels[0], "Teams")
 
         self.org.org_type = "federation"
         self.org.save(update_fields=["org_type"])
