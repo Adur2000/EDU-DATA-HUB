@@ -15010,56 +15010,97 @@ def store_dashboard(request):
     can_store = has_access(request.user, "store", "view")
 
     # ================= ITEMS =================
-    items = StoreItem.objects.filter(school=school)
+    items = StoreItem.objects.filter(school=school).order_by("name")
 
     # ================= PURCHASES =================
-    purchases = StorePurchase.objects.filter(school=school).order_by("-date")
+    purchases = list(
+        StorePurchase.objects.filter(school=school)
+        .select_related("item")
+        .order_by("-date")
+    )
 
     # ================= CONSUMPTIONS =================
-    consumptions = StoreConsumption.objects.filter(school=school).order_by("-date")
+    consumptions = list(
+        StoreConsumption.objects.filter(school=school)
+        .select_related("item")
+        .order_by("-date")
+    )
+
+    # Stock on hand = purchases - consumption, totalled per item in two grouped
+    # queries instead of two aggregate queries per item (the old loop issued
+    # 2N + 1 queries for a page that renders every item at once).
+    def _quantity_totals(model):
+        rows = (
+            model.objects.filter(school=school)
+            .values("item_id")
+            .annotate(total=Sum("quantity"))
+            .order_by()
+        )
+        return {row["item_id"]: row["total"] or Decimal("0.00") for row in rows}
+
+    purchased_totals = _quantity_totals(StorePurchase)
+    consumed_totals = _quantity_totals(StoreConsumption)
 
     store_data = []
     total_value = Decimal("0.00")
 
     for item in items:
 
-        purchased = StorePurchase.objects.filter(
-            school=school,
-            item=item
-        ).aggregate(total=Sum("quantity"))["total"] or 0
-
-        consumed = StoreConsumption.objects.filter(
-            school=school,
-            item=item
-        ).aggregate(total=Sum("quantity"))["total"] or 0
-
-        purchased = Decimal(purchased)
-        consumed = Decimal(consumed)
+        purchased = Decimal(purchased_totals.get(item.id, 0))
+        consumed = Decimal(consumed_totals.get(item.id, 0))
 
         available = purchased - consumed
 
         item_value = available * item.unit_value
         total_value += item_value
 
+        # Reorder level is the school's own threshold; fall back to "nothing
+        # left" when it has not been configured for the item.
+        if available <= 0:
+            status = "out"
+        elif item.reorder_level and available <= item.reorder_level:
+            status = "low"
+        else:
+            status = "ok"
+
         store_data.append({
             "id": item.id,
             "name": item.name,
-            "category": item.category,
+            "sku": item.sku,
+            "category": item.get_category_display(),
+            "purchased": purchased,
+            "consumed": consumed,
             "available": available,
             "unit_value": item.unit_value,
             "total_value": item_value,
             "condition": item.condition,
+            "condition_label": item.get_condition_display(),
+            "is_consumable": item.is_consumable,
+            "reorder_level": item.reorder_level,
+            "status": status,
         })
+
+    total_spend = sum(
+        (p.quantity * p.unit_cost for p in purchases), Decimal("0.00")
+    )
 
     return render(request, "results/store_dashboard.html", {
         "store_data": store_data,
         "items": items,              # ✅ IMPORTANT (for dropdowns)
         "purchases": purchases,      # ✅ IMPORTANT
         "consumptions": consumptions,# ✅ IMPORTANT
+        "categories": StoreItem.CATEGORY_CHOICES,
+        "used_for_choices": StoreConsumption._meta.get_field("used_for").choices,
         "total_items": len(store_data),
+        "asset_count": len([i for i in store_data if not i["is_consumable"]]),
         "good_items": len([i for i in store_data if i["condition"] == "GOOD"]),
-        "damaged_items": len([i for i in store_data if i["condition"] == "DAMAGED"]),
+        "damaged_items": len([
+            i for i in store_data if i["condition"] in ("DAMAGED", "LOST")
+        ]),
+        "out_of_stock": len([i for i in store_data if i["status"] == "out"]),
+        "low_stock": len([i for i in store_data if i["status"] == "low"]),
         "total_value": total_value,
+        "total_spend": total_spend,
         "can_store": can_store,
     })
 
@@ -15256,9 +15297,9 @@ def delete_store_item(request, item_id):
     if request.method == "POST":
         item.delete()
         messages.success(request, "Item deleted successfully.")
-        return redirect("store:store_list")  # change if your list view name differs
+        return redirect("store_dashboard")
 
-    return redirect("store:store_list")
+    return redirect("store_dashboard")
 
 
 @login_required
