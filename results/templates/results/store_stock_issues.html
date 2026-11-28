@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body_class %} school-theme{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/store_dashboard.css' %}?v=20261128-3">
+{% endblock %}
+
+{% block content %}
+<div class="sd">
+
+    {% if messages %}
+    <div class="sd-flashes" role="status" aria-live="polite">
+        {% for message in messages %}
+        <div class="sd-flash {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <header class="sd-head">
+        <div>
+            <h1>Stock issues report</h1>
+            <p>Records that need a deliberate correction — nothing here has been changed automatically.</p>
+        </div>
+        <div class="sd-head-actions">
+            <a class="sd-btn sd-btn-ghost" href="{% url 'store_dashboard' %}?tab=adjustments">Record an adjustment</a>
+            <a class="sd-btn sd-btn-ghost" href="{% url 'store_dashboard' %}">Back to store</a>
+        </div>
+    </header>
+
+    <section class="sd-kpis" aria-label="Stock issue totals">
+        <div class="sd-kpi {% if report.negative %}is-danger{% endif %}">
+            <span class="k-label">Negative stock</span>
+            <span class="k-value">{{ report.negative|length }}</span>
+            <span class="k-note">Items whose available stock is below zero</span>
+        </div>
+        <div class="sd-kpi {% if report.fixed_asset_usage %}is-warn{% endif %}">
+            <span class="k-label">Fixed assets consumed</span>
+            <span class="k-value">{{ report.fixed_asset_usage|length }}</span>
+            <span class="k-note">Assets that have consumption entries</span>
+        </div>
+        <div class="sd-kpi">
+            <span class="k-label">Records to correct</span>
+            <span class="k-value">{{ report.total }}</span>
+            <span class="k-note">Fix each one with a reasoned adjustment</span>
+        </div>
+    </section>
+
+    <section class="sd-panel is-active" aria-label="Negative stock">
+        <div class="sd-card">
+            <div class="sd-card-head">
+                <div>
+                    <h2>Negative available stock</h2>
+                    <p class="sd-sub">Purchases plus adjustments minus consumption is below zero.</p>
+                </div>
+            </div>
+            <div class="sd-table-wrap">
+                <table class="sd-table">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Category</th>
+                            <th class="num">Purchased</th>
+                            <th class="num">Consumed</th>
+                            <th class="num">Adjusted</th>
+                            <th class="num">Available</th>
+                            <th>Fix</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in report.negative %}
+                        <tr>
+                            <td class="strong">{{ row.item.name }}</td>
+                            <td>{{ row.item.get_category_display }}</td>
+                            <td class="num muted">{{ row.purchased|floatformat:"-2g" }} {{ row.item.unit }}</td>
+                            <td class="num muted">{{ row.consumed|floatformat:"-2g" }} {{ row.item.unit }}</td>
+                            <td class="num muted">{% if row.adjusted %}{{ row.adjusted|floatformat:"-2g" }} {{ row.item.unit }}{% else %}—{% endif %}</td>
+                            <td class="num"><span class="sd-badge is-out">{{ row.available|floatformat:"-2g" }} {{ row.item.unit }}</span></td>
+                            <td><a href="{% url 'store_dashboard' %}?tab=adjustments">Adjust</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="sd-empty">
+                                    <strong>No negative stock</strong>
+                                    Every item's available balance is zero or above.
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="sd-panel is-active" aria-label="Fixed assets with consumption">
+        <div class="sd-card">
+            <div class="sd-card-head">
+                <div>
+                    <h2>Fixed assets with consumption entries</h2>
+                    <p class="sd-sub">Only consumable items should be issued out of the store.</p>
+                </div>
+            </div>
+            <div class="sd-table-wrap">
+                <table class="sd-table">
+                    <thead>
+                        <tr>
+                            <th>Asset</th>
+                            <th>Category</th>
+                            <th class="num">Consumed</th>
+                            <th class="num">Available</th>
+                            <th>Fix</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in report.fixed_asset_usage %}
+                        <tr>
+                            <td class="strong">{{ row.item.name }}</td>
+                            <td>{{ row.item.get_category_display }}</td>
+                            <td class="num muted">{{ row.consumed|floatformat:"-2g" }} {{ row.item.unit }}</td>
+                            <td class="num">{{ row.available|floatformat:"-2g" }} {{ row.item.unit }}</td>
+                            <td><a href="{% url 'store_dashboard' %}?tab=adjustments">Correct</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="sd-empty">
+                                    <strong>No fixed assets consumed</strong>
+                                    Consumption is limited to consumable items.
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <p class="sd-hint">
+        This report is read-only. The same list is available from the command line:
+        <code>python manage.py store_stock_report</code>.
+    </p>
+
+</div>
+{% endblock %}

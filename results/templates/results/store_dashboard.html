@@ -3,11 +3,19 @@
 {% block body_class %} school-theme{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/store_dashboard.css' %}?v=20261128-2">
+<link rel="stylesheet" href="{% static 'css/store_dashboard.css' %}?v=20261128-3">
 {% endblock %}
 
 {% block content %}
 <div class="sd">
+
+    {% if messages %}
+    <div class="sd-flashes" role="status" aria-live="polite">
+        {% for message in messages %}
+        <div class="sd-flash {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <!-- ============================ HEADER ============================ -->
     <header class="sd-head">
@@ -16,6 +24,11 @@
             <p>Stock, purchases, consumption and fixed assets — one ledger per school.</p>
         </div>
         <div class="sd-head-actions">
+            {% if is_store_admin %}
+            <a class="sd-btn sd-btn-ghost" href="{% url 'store_stock_issues' %}">
+                Stock issues{% if negative_count %} <span class="sd-badge is-out">{{ negative_count }}</span>{% endif %}
+            </a>
+            {% endif %}
             <a class="sd-btn sd-btn-ghost" href="{% url 'export_store_pdf' %}">Download PDF</a>
         </div>
     </header>
@@ -35,7 +48,10 @@
         <div class="sd-kpi {% if out_of_stock %}is-danger{% elif low_stock %}is-warn{% endif %}">
             <span class="k-label">Needs restocking</span>
             <span class="k-value">{{ out_of_stock }} <span style="font-size:13px;font-weight:600;color:var(--sd-muted)">out</span></span>
-            <span class="k-note">{{ low_stock }} low · {{ damaged_items }} damaged or lost</span>
+            <span class="k-note">
+                {{ low_stock }} low · {{ damaged_items }} damaged or lost
+                {% if negative_count %} · {{ negative_count }} negative{% endif %}
+            </span>
         </div>
         <div class="sd-kpi">
             <span class="k-label">Purchases</span>
@@ -43,6 +59,22 @@
             <span class="k-note">{{ purchases|length }} record{{ purchases|length|pluralize }} · {{ consumptions|length }} usage entr{{ consumptions|length|pluralize:"y,ies" }}</span>
         </div>
     </section>
+
+    {% if negative_count %}
+    <section class="sd-warn" aria-label="Negative stock warning">
+        <div>
+            <strong>{{ negative_count }} item{{ negative_count|pluralize }} show{{ negative_count|pluralize:"s," }} negative stock.</strong>
+            This is a data problem, not a negative asset — stock value counts {{ negative_count|pluralize:"it,them" }} as zero.
+            Correct {{ negative_count|pluralize:"it,them" }} with a reasoned stock adjustment.
+            {% if is_store_admin %}<a href="{% url 'store_stock_issues' %}">Open the full report</a>.{% endif %}
+        </div>
+        <ul>
+            {% for row in negative_rows %}
+            <li>{{ row.name }}: {{ row.available_display }} (bought {{ row.purchased_display }}, used {{ row.consumed_display }}{% if row.adjusted %}, adjusted {{ row.adjusted_display }}{% endif %})</li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
 
     <!-- ============================= TABS ============================= -->
     <nav class="sd-tabs" aria-label="Store sections">
@@ -58,6 +90,9 @@
         <button type="button" class="sd-tab" data-sd-tab="assets" aria-selected="false">
             Assets <span class="count">{{ asset_count }}</span>
         </button>
+        <button type="button" class="sd-tab" data-sd-tab="adjustments" aria-selected="false">
+            Adjustments <span class="count">{{ adjustment_count }}</span>
+        </button>
     </nav>
 
     <!-- ============================ INVENTORY ============================ -->
@@ -66,7 +101,7 @@
             <div class="sd-card-head">
                 <div>
                     <h2>Inventory records</h2>
-                    <p class="sd-sub">Available stock is purchases minus consumption for each item.</p>
+                    <p class="sd-sub">Available stock is purchases plus adjustments minus consumption for each item.</p>
                 </div>
                 <div class="sd-tools">
                     <input type="search" class="sd-input" id="sdSearch" style="max-width:260px;"
@@ -99,6 +134,14 @@
                         <input type="number" step="0.01" min="0" id="inv-value" name="unit_value" class="sd-input" required>
                     </div>
                     <div class="sd-field">
+                        <label for="inv-unit">Unit of measure</label>
+                        <select id="inv-unit" name="unit" class="sd-select">
+                            {% for value, label in unit_choices %}
+                            <option value="{{ value }}"{% if value == "piece" %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="sd-field">
                         <label for="inv-condition">Condition</label>
                         <select id="inv-condition" name="condition" class="sd-select">
                             <option value="GOOD">Good</option>
@@ -129,6 +172,7 @@
                             <th>Category</th>
                             <th class="num">Purchased</th>
                             <th class="num">Consumed</th>
+                            <th class="num">Adjusted</th>
                             <th class="num">Available</th>
                             <th class="num">Unit value</th>
                             <th class="num">Stock value</th>
@@ -147,13 +191,16 @@
                                 </span>
                             </td>
                             <td>{{ i.category }}</td>
-                            <td class="num muted">{{ i.purchased|floatformat:"-2g" }}</td>
-                            <td class="num muted">{{ i.consumed|floatformat:"-2g" }}</td>
-                            <td class="num strong">{{ i.available|floatformat:"-2g" }}</td>
+                            <td class="num muted">{{ i.purchased_display }}</td>
+                            <td class="num muted">{{ i.consumed_display }}</td>
+                            <td class="num muted">{% if i.adjusted %}{{ i.adjusted_display }}{% else %}—{% endif %}</td>
+                            <td class="num strong">{{ i.available_display }}</td>
                             <td class="num">{{ i.unit_value|floatformat:"2g" }}</td>
                             <td class="num strong">{{ i.total_value|floatformat:"2g" }}</td>
                             <td>
-                                {% if i.status == "out" %}
+                                {% if i.status == "negative" %}
+                                    <span class="sd-badge is-out">Negative — needs adjustment</span>
+                                {% elif i.status == "out" %}
                                     <span class="sd-badge is-out">Out of stock</span>
                                 {% elif i.status == "low" %}
                                     <span class="sd-badge is-low">Low stock</span>
@@ -178,7 +225,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="9">
+                            <td colspan="10">
                                 <div class="sd-empty">
                                     <strong>No inventory items yet</strong>
                                     Add your first item to start tracking stock, value and usage.
@@ -188,7 +235,7 @@
                         </tr>
                         {% endfor %}
                         <tr id="sdNoResults" hidden>
-                            <td colspan="9">
+                            <td colspan="10">
                                 <div class="sd-empty">
                                     <strong>No matching items</strong>
                                     Try a different name, category or SKU.
@@ -262,7 +309,7 @@
                         {% for p in purchases %}
                         <tr>
                             <td class="strong">{{ p.item.name }}</td>
-                            <td class="num">{{ p.quantity|floatformat:"-2g" }}</td>
+                            <td class="num">{{ p.quantity|floatformat:"-2g" }} {{ p.item.unit }}</td>
                             <td class="num">{{ p.unit_cost|floatformat:"2g" }}</td>
                             <td class="num strong">{{ p.total_cost|floatformat:"2g" }}</td>
                             <td>{{ p.supplier|default:"—" }}</td>
@@ -313,11 +360,14 @@
                     <div class="sd-field">
                         <label for="con-item">Item</label>
                         <select id="con-item" name="item" class="sd-select" required>
-                            <option value="">Select item</option>
-                            {% for item in items %}
-                            <option value="{{ item.id }}">{{ item.name }}</option>
+                            <option value="">Select a consumable item</option>
+                            {% for item in consumable_items %}
+                            <option value="{{ item.id }}">{{ item.name }} ({{ item.unit }})</option>
                             {% endfor %}
                         </select>
+                        {% if not consumable_items %}
+                        <span class="sd-hint">Fixed assets cannot be consumed — add a consumable item first.</span>
+                        {% endif %}
                     </div>
                     <div class="sd-field">
                         <label for="con-quantity">Quantity</label>
@@ -350,6 +400,7 @@
                             <th class="num">Quantity</th>
                             <th>Used for</th>
                             <th>Notes</th>
+                            <th>Recorded by</th>
                             <th>Date</th>
                         </tr>
                     </thead>
@@ -357,14 +408,15 @@
                         {% for c in consumptions %}
                         <tr>
                             <td class="strong">{{ c.item.name }}</td>
-                            <td class="num">{{ c.quantity|floatformat:"-2g" }}</td>
+                            <td class="num">{{ c.quantity_label }}</td>
                             <td>{{ c.get_used_for_display }}</td>
                             <td class="muted">{{ c.notes|default:"—" }}</td>
+                            <td class="muted">{% if c.recorded_by %}{{ c.recorded_by.get_full_name|default:c.recorded_by.username }}{% else %}—{% endif %}</td>
                             <td class="muted">{{ c.date|date:"j M Y, H:i" }}</td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5">
+                            <td colspan="6">
                                 <div class="sd-empty">
                                     <strong>No usage recorded</strong>
                                     Log consumption so available stock stays accurate.
@@ -418,7 +470,7 @@
                                     <span class="sd-badge is-out">{{ i.condition_label }}</span>
                                 {% endif %}
                             </td>
-                            <td class="num">{{ i.available|floatformat:"-2g" }}</td>
+                            <td class="num">{{ i.available_display }}</td>
                             <td class="num strong">{{ i.total_value|floatformat:"2g" }}</td>
                         </tr>
                         {% endif %}
@@ -433,6 +485,95 @@
                             </td>
                         </tr>
                         {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================== ADJUSTMENTS =========================== -->
+    <section class="sd-panel" id="adjustments" aria-label="Stock adjustments">
+        <div class="sd-card">
+            <div class="sd-card-head">
+                <div>
+                    <h2>Stock adjustments</h2>
+                    <p class="sd-sub">
+                        A deliberate correction to an existing record — for example writing off a loss
+                        or clearing a negative balance. Every adjustment needs a reason and is audited.
+                    </p>
+                </div>
+                <div class="sd-tools">
+                    <button type="button" class="sd-btn sd-btn-primary" data-sd-form="adjustmentForm">Record adjustment</button>
+                </div>
+            </div>
+
+            <form method="POST" action="{% url 'store_adjustment' %}" class="sd-form" id="adjustmentForm" hidden>
+                {% csrf_token %}
+                <div class="sd-form-grid">
+                    <div class="sd-field">
+                        <label for="adj-item">Item</label>
+                        <select id="adj-item" name="item" class="sd-select" required>
+                            <option value="">Select item</option>
+                            {% for item in items %}
+                            <option value="{{ item.id }}">{{ item.name }} ({{ item.unit }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="sd-field">
+                        <label for="adj-quantity">Quantity (+ adds, − removes)</label>
+                        <input type="number" step="0.01" id="adj-quantity" name="quantity" class="sd-input"
+                               placeholder="e.g. 5 or -5" required>
+                    </div>
+                    <div class="sd-field">
+                        <label for="adj-reason">Reason</label>
+                        <input type="text" id="adj-reason" name="reason" class="sd-input"
+                               placeholder="e.g. Stock count correction" required maxlength="255">
+                    </div>
+                    <div class="sd-field">
+                        <label for="adj-notes">Notes</label>
+                        <input type="text" id="adj-notes" name="notes" class="sd-input" placeholder="Optional">
+                    </div>
+                </div>
+                <div class="sd-form-foot">
+                    <button type="submit" class="sd-btn sd-btn-primary">Save adjustment</button>
+                    <button type="button" class="sd-btn sd-btn-quiet" data-sd-form-close="adjustmentForm">Cancel</button>
+                    <span class="sd-hint">Existing stock records are never rewritten — adjustments are added on top.</span>
+                </div>
+            </form>
+
+            <div class="sd-table-wrap">
+                <table class="sd-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Item</th>
+                            <th class="num">Quantity</th>
+                            <th>Reason</th>
+                            <th>Notes</th>
+                            <th>Recorded by</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in adjustments %}
+                        <tr>
+                            <td class="muted">{{ a.created_at|date:"j M Y, H:i" }}</td>
+                            <td class="strong">{{ a.item.name }}</td>
+                            <td class="num">{{ a.quantity_label }}</td>
+                            <td>{{ a.reason }}</td>
+                            <td class="muted">{{ a.notes|default:"—" }}</td>
+                            <td class="muted">{% if a.created_by %}{{ a.created_by.get_full_name|default:a.created_by.username }}{% else %}—{% endif %}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                <div class="sd-empty">
+                                    <strong>No adjustments recorded</strong>
+                                    Stock is corrected only with a reasoned adjustment, never silently.
+                                    <button type="button" class="sd-btn sd-btn-primary" data-sd-form="adjustmentForm">Record adjustment</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
                     </tbody>
                 </table>
             </div>
@@ -465,6 +606,12 @@
             showTab(tab.getAttribute("data-sd-tab"));
         });
     });
+
+    /* open the tab a redirect (e.g. after saving) asked for */
+    var requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested && document.getElementById(requested)) {
+        showTab(requested);
+    }
 
     /* ---- add / cancel forms ---- */
     var openers = Array.prototype.slice.call(document.querySelectorAll("[data-sd-form]"));

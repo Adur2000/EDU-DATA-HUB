@@ -291,6 +291,8 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("store/", views.store_dashboard, name="store_dashboard"),
     path("store/export/pdf/", views.export_store_pdf, name="export_store_pdf"),
     path("store/add/", views.add_store_item, name="add_store_item"),
+    path("store/adjust/", views.store_adjustment, name="store_adjustment"),
+    path("store/stock-issues/", views.store_stock_issues, name="store_stock_issues"),
     path("tuition/", include("results.tuition_urls")),
     path(
         "delete/<int:item_id>/",

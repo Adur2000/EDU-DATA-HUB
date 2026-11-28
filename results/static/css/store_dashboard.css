@@ -472,3 +472,70 @@
 @media (max-width: 480px) {
     .sd-kpis { grid-template-columns: 1fr; }
 }
+
+/* --------------------------------------------------------------- flashes --- */
+
+.sd-flashes {
+    display: grid;
+    gap: 8px;
+}
+
+.sd-flash {
+    padding: 11px 14px;
+    border: 1px solid var(--sd-border);
+    border-radius: 10px;
+    background: var(--sd-card);
+    color: var(--sd-text);
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.sd-flash.success {
+    background: var(--status-success-bg, #DCFCE7);
+    border-color: var(--sa-success, #15803D);
+    color: var(--sa-success, #15803D);
+}
+
+.sd-flash.error {
+    background: var(--status-danger-bg, #FEE2E2);
+    border-color: var(--sa-danger, #B91C1C);
+    color: var(--sa-danger, #B91C1C);
+}
+
+.sd-flash.warning {
+    background: var(--status-warning-bg, #FEF3C7);
+    border-color: var(--sa-warning, #B45309);
+    color: var(--sa-warning, #B45309);
+}
+
+/* ----------------------------------------------- negative stock warning --- */
+
+.sd-warn {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px;
+    border: 1px solid var(--sa-danger, #B91C1C);
+    border-radius: var(--sd-radius);
+    background: var(--status-danger-bg, #FEE2E2);
+    color: var(--sd-text);
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.sd-warn strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--sa-danger, #B91C1C);
+}
+
+.sd-warn a {
+    color: var(--sa-danger, #B91C1C);
+    font-weight: 700;
+}
+
+.sd-warn ul {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 2px;
+}

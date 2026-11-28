@@ -112,7 +112,10 @@ from .forms import SchoolClassForm
 from django.views.decorators.csrf import csrf_exempt
 from .models import TimeSlot, Timetable, TimetableBreak, SchoolClass, Stream, Subject, Teacher
 from .utils.permissions import has_access
-from .models import StoreItem, StorePurchase, StoreConsumption
+from .models import StoreItem, StorePurchase, StoreConsumption, StoreAdjustment, format_quantity
+from .store_services import (
+    StockError, record_adjustment, record_consumption, stock_issues, stock_totals,
+)
 from .models import Asset, AssetAssignment, MaintenanceSchedule, Supplier
 from .models import Contract, LeaveRequest, PayrollRecord
 from .models import DisciplineRecord
@@ -2232,7 +2235,10 @@ from .forms import SchoolClassForm
 from django.views.decorators.csrf import csrf_exempt
 from .models import TimeSlot, Timetable, TimetableBreak, SchoolClass, Stream, Subject, Teacher
 from .utils.permissions import has_access
-from .models import StoreItem, StorePurchase, StoreConsumption
+from .models import StoreItem, StorePurchase, StoreConsumption, StoreAdjustment, format_quantity
+from .store_services import (
+    StockError, record_adjustment, record_consumption, stock_issues, stock_totals,
+)
 from .models import DisciplineRecord
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
@@ -15006,11 +15012,12 @@ def generate_invoice_number():
 @login_required
 def store_dashboard(request):
 
-    school = request.user.school
+    school = getattr(request.user, "school", None) or get_school(request.user)
     can_store = has_access(request.user, "store", "view")
+    is_store_admin = _can_manage_store(request.user)
 
     # ================= ITEMS =================
-    items = StoreItem.objects.filter(school=school).order_by("name")
+    items = list(StoreItem.objects.filter(school=school).order_by("name"))
 
     # ================= PURCHASES =================
     purchases = list(
@@ -15019,58 +15026,66 @@ def store_dashboard(request):
         .order_by("-date")
     )
 
-    # ================= CONSUMPTIONS =================
+    # ================= CONSUMPTION =================
     consumptions = list(
         StoreConsumption.objects.filter(school=school)
-        .select_related("item")
+        .select_related("item", "recorded_by")
         .order_by("-date")
     )
 
-    # Stock on hand = purchases - consumption, totalled per item in two grouped
-    # queries instead of two aggregate queries per item (the old loop issued
-    # 2N + 1 queries for a page that renders every item at once).
-    def _quantity_totals(model):
-        rows = (
-            model.objects.filter(school=school)
-            .values("item_id")
-            .annotate(total=Sum("quantity"))
-            .order_by()
-        )
-        return {row["item_id"]: row["total"] or Decimal("0.00") for row in rows}
+    # ================= ADJUSTMENTS =================
+    adjustments = list(
+        StoreAdjustment.objects.filter(school=school)
+        .select_related("item", "created_by")
+        .order_by("-created_at")
+    )
 
-    purchased_totals = _quantity_totals(StorePurchase)
-    consumed_totals = _quantity_totals(StoreConsumption)
+    # Stock on hand = purchases + adjustments - consumption, totalled per item
+    # in grouped queries instead of aggregate queries per item.
+    totals = stock_totals(school) if school else {}
 
     store_data = []
     total_value = Decimal("0.00")
+    negative_rows = []
 
     for item in items:
 
-        purchased = Decimal(purchased_totals.get(item.id, 0))
-        consumed = Decimal(consumed_totals.get(item.id, 0))
+        row = totals.get(item.id, {})
+        purchased = Decimal(row.get("purchased", 0))
+        consumed = Decimal(row.get("consumed", 0))
+        adjusted = Decimal(row.get("adjusted", 0))
+        available = Decimal(row.get("available", 0))
 
-        available = purchased - consumed
-
-        item_value = available * item.unit_value
+        # Stock value is never negative: a negative balance is a data problem
+        # to correct with an adjustment, not a negative asset.
+        item_value = max(available, Decimal("0.00")) * item.unit_value
         total_value += item_value
 
         # Reorder level is the school's own threshold; fall back to "nothing
         # left" when it has not been configured for the item.
-        if available <= 0:
+        if available < 0:
+            status = "negative"
+        elif available == 0:
             status = "out"
         elif item.reorder_level and available <= item.reorder_level:
             status = "low"
         else:
             status = "ok"
 
-        store_data.append({
+        display_row = {
             "id": item.id,
             "name": item.name,
             "sku": item.sku,
             "category": item.get_category_display(),
+            "unit": item.unit,
             "purchased": purchased,
             "consumed": consumed,
+            "adjusted": adjusted,
             "available": available,
+            "purchased_display": format_quantity(purchased, item.unit),
+            "consumed_display": format_quantity(consumed, item.unit),
+            "adjusted_display": format_quantity(adjusted, item.unit),
+            "available_display": format_quantity(available, item.unit),
             "unit_value": item.unit_value,
             "total_value": item_value,
             "condition": item.condition,
@@ -15078,7 +15093,10 @@ def store_dashboard(request):
             "is_consumable": item.is_consumable,
             "reorder_level": item.reorder_level,
             "status": status,
-        })
+        }
+        store_data.append(display_row)
+        if available < 0:
+            negative_rows.append(display_row)
 
     total_spend = sum(
         (p.quantity * p.unit_cost for p in purchases), Decimal("0.00")
@@ -15086,10 +15104,13 @@ def store_dashboard(request):
 
     return render(request, "results/store_dashboard.html", {
         "store_data": store_data,
-        "items": items,              # ✅ IMPORTANT (for dropdowns)
-        "purchases": purchases,      # ✅ IMPORTANT
-        "consumptions": consumptions,# ✅ IMPORTANT
+        "items": items,              # all items (purchase form)
+        "consumable_items": [i for i in items if i.is_consumable],
+        "purchases": purchases,
+        "consumptions": consumptions,
+        "adjustments": adjustments,
         "categories": StoreItem.CATEGORY_CHOICES,
+        "unit_choices": StoreItem._meta.get_field("unit").choices,
         "used_for_choices": StoreConsumption._meta.get_field("used_for").choices,
         "total_items": len(store_data),
         "asset_count": len([i for i in store_data if not i["is_consumable"]]),
@@ -15097,12 +15118,17 @@ def store_dashboard(request):
         "damaged_items": len([
             i for i in store_data if i["condition"] in ("DAMAGED", "LOST")
         ]),
-        "out_of_stock": len([i for i in store_data if i["status"] == "out"]),
+        "out_of_stock": len([i for i in store_data if i["status"] in ("out", "negative")]),
         "low_stock": len([i for i in store_data if i["status"] == "low"]),
+        "negative_rows": negative_rows,
+        "negative_count": len(negative_rows),
         "total_value": total_value,
         "total_spend": total_spend,
+        "adjustment_count": len(adjustments),
         "can_store": can_store,
+        "is_store_admin": is_store_admin,
     })
+
 
 @login_required
 def export_store_pdf(request):
@@ -15136,6 +15162,7 @@ def export_store_pdf(request):
         "#",
         "Item",
         "Category",
+        "Unit",
         "Purchased",
         "Consumed",
         "Available",
@@ -15160,7 +15187,9 @@ def export_store_pdf(request):
 
         available = purchased - consumed
 
-        total_value = available * item.unit_value
+        # Stock value is never negative — a negative balance is a data issue
+        # shown on the stock issues report, not a negative asset.
+        total_value = max(available, 0) * item.unit_value
 
         total_store_value += total_value
 
@@ -15168,11 +15197,12 @@ def export_store_pdf(request):
             index,
             item.name,
             item.category,
-            float(purchased),
-            float(consumed),
-            float(available),
+            item.unit,
+            f"{purchased:g} {item.unit}",
+            f"{consumed:g} {item.unit}",
+            f"{available:g} {item.unit}",
             f"KES {item.unit_value}",
-            f"KES {total_value}",
+            f"KES {max(total_value, 0)}",
             item.condition
         ])
 
@@ -15180,6 +15210,7 @@ def export_store_pdf(request):
     # TOTAL ROW
     # =========================
     data.append([
+        "",
         "",
         "",
         "",
@@ -15224,12 +15255,28 @@ def export_store_pdf(request):
 
     return response
 
+def _can_manage_store(user):
+    """School admins (and platform owners) manage store records and reports."""
+    return bool(
+        getattr(user, "is_superuser", False)
+        or getattr(user, "role", "") in ("admin", "ceo", "super_admin")
+    )
+
+
+def store_tab_url(tab):
+    """Back to the store page with the matching tab open."""
+    return f"{reverse('store_dashboard')}?tab={tab}"
+
+
 @login_required
 def add_store_item(request):
 
     if request.method == "POST":
 
-        school = request.user.school
+        school = getattr(request.user, "school", None) or get_school(request.user)
+
+        unit = request.POST.get("unit") or "piece"
+        valid_units = {choice[0] for choice in StoreItem._meta.get_field("unit").choices}
 
         StoreItem.objects.create(
             school=school,
@@ -15237,11 +15284,14 @@ def add_store_item(request):
             category=request.POST.get("category"),
             quantity=request.POST.get("quantity") or 0,
             unit_value=request.POST.get("unit_value") or 0,
+            unit=unit if unit in valid_units else "piece",
             condition=request.POST.get("condition"),
             is_consumable=request.POST.get("is_consumable") == "True"
         )
+        messages.success(request, "Item added to the store.")
 
-    return redirect("store_dashboard")
+    return redirect(store_tab_url("inventory"))
+
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
@@ -15252,7 +15302,7 @@ from .models import StoreItem
 @login_required
 def edit_store_item(request, item_id):
 
-    school = request.user.school
+    school = getattr(request.user, "school", None) or get_school(request.user)
 
     item = get_object_or_404(
         StoreItem,
@@ -15268,6 +15318,10 @@ def edit_store_item(request, item_id):
         item.quantity = request.POST.get("quantity")
         item.unit_value = request.POST.get("unit_value")
 
+        unit = request.POST.get("unit") or item.unit
+        valid_units = {choice[0] for choice in StoreItem._meta.get_field("unit").choices}
+        item.unit = unit if unit in valid_units else item.unit
+
         item.condition = request.POST.get("condition")
 
         item.is_consumable = (
@@ -15275,16 +15329,15 @@ def edit_store_item(request, item_id):
         )
 
         item.save()
+        messages.success(request, f"{item.name} updated.")
 
-        return redirect("store_dashboard")
+        return redirect(store_tab_url("inventory"))
 
     return render(request,
                   "results/edit_store_item.html",
-                  {"item": item})
+                  {"item": item,
+                   "unit_choices": StoreItem._meta.get_field("unit").choices})
 
-from django.shortcuts import get_object_or_404, redirect
-from django.contrib import messages
-from .models import StoreItem
 
 @login_required
 def delete_store_item(request, item_id):
@@ -15304,35 +15357,115 @@ def delete_store_item(request, item_id):
 
 @login_required
 def add_consumption(request):
+    """The one place consumption is recorded — server-validated, never negative."""
 
     if request.method == "POST":
+        school = getattr(request.user, "school", None) or get_school(request.user)
+        try:
+            entry = record_consumption(
+                school=school,
+                item_id=request.POST.get("item"),
+                quantity=request.POST.get("quantity"),
+                used_for=request.POST.get("used_for"),
+                notes=request.POST.get("notes", ""),
+                user=request.user,
+            )
+        except StockError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Recorded {format_quantity(entry.quantity, entry.item.unit)} "
+                f"of {entry.item.name}.",
+            )
 
-        StoreConsumption.objects.create(
-            school=request.user.school,
-            item_id=request.POST.get("item"),
-            quantity=request.POST.get("quantity"),
-            used_for=request.POST.get("used_for"),
-            notes=request.POST.get("notes"),
-        )
-
-    return redirect("store_dashboard")
-
+    return redirect(store_tab_url("consumption"))
 
 
 @login_required
 def add_purchase(request):
 
     if request.method == "POST":
+        school = getattr(request.user, "school", None) or get_school(request.user)
+        item_id = request.POST.get("item")
+        item = StoreItem.objects.filter(pk=item_id, school=school).first()
+        if item is None:
+            messages.error(request, "That item is not in this school's store.")
+            return redirect(store_tab_url("purchases"))
+        try:
+            quantity = Decimal(str(request.POST.get("quantity") or "").strip())
+            unit_cost = Decimal(str(request.POST.get("unit_cost") or "").strip())
+        except Exception:
+            messages.error(request, "Enter a valid quantity and unit cost.")
+            return redirect(store_tab_url("purchases"))
+        if quantity <= 0:
+            messages.error(request, "Enter a purchase quantity greater than zero.")
+            return redirect(store_tab_url("purchases"))
 
         StorePurchase.objects.create(
-            school=request.user.school,
-            item_id=request.POST.get("item"),
-            quantity=request.POST.get("quantity"),
-            unit_cost=request.POST.get("unit_cost"),
+            school=school,
+            item=item,
+            quantity=quantity,
+            unit_cost=unit_cost,
             supplier=request.POST.get("supplier"),
         )
+        messages.success(
+            request,
+            f"Recorded {format_quantity(quantity, item.unit)} of {item.name}.",
+        )
 
-    return redirect("store_dashboard")
+    return redirect(store_tab_url("purchases"))
+
+
+@login_required
+def store_adjustment(request):
+    """A reasoned correction to an existing stock record (audited)."""
+
+    if request.method == "POST":
+        school = getattr(request.user, "school", None) or get_school(request.user)
+        try:
+            adjustment = record_adjustment(
+                school=school,
+                item_id=request.POST.get("item"),
+                quantity=request.POST.get("quantity"),
+                reason=request.POST.get("reason", ""),
+                notes=request.POST.get("notes", ""),
+                user=request.user,
+            )
+        except StockError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Adjustment recorded: {adjustment.item.name} "
+                f"{adjustment.quantity_label()} ({adjustment.reason}).",
+            )
+
+        if request.POST.get("return_to") == "kitchen":
+            return redirect(
+                reverse("module_erp:dashboard") + "?section=kitchen&tab=adjustments")
+
+    return redirect(store_tab_url("adjustments"))
+
+
+@login_required
+def store_stock_issues(request):
+    """Admin-only report of stock records a school should correct deliberately."""
+
+    school = getattr(request.user, "school", None) or get_school(request.user)
+    if not _can_manage_store(request.user):
+        messages.error(request, "Only a school admin can open the stock issues report.")
+        return redirect("store_dashboard")
+
+    report = stock_issues(school) if school else {
+        "negative": [], "fixed_asset_usage": [], "total": 0}
+
+    return render(request, "results/store_stock_issues.html", {
+        "report": report,
+        "unit_choices": StoreItem._meta.get_field("unit").choices,
+        "can_store": has_access(request.user, "store", "view"),
+    })
+
 
 from django.template.loader import render_to_string
 from django.http import HttpResponse

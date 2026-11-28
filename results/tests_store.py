@@ -1,0 +1,304 @@
+"""School store tests: units, no negative stock, fixed assets, adjustments.
+
+These cover the rules the kitchen relies on:
+  * consumption never takes available stock below zero,
+  * a stale read cannot oversell (the balance is re-read under a row lock),
+  * fixed assets are never consumed,
+  * quantities always carry their unit,
+  * corrections are explicit, reasoned and audited,
+  * every query and write stays inside the caller's school.
+"""
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import (
+    AuditLog,
+    School,
+    StoreAdjustment,
+    StoreConsumption,
+    StoreItem,
+    StorePurchase,
+)
+from .store_services import record_consumption, stock_issues
+
+User = get_user_model()
+
+
+class StoreTestBase(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Kitchen Academy")
+        self.other_school = School.objects.create(name="Other Academy")
+
+        self.admin = User.objects.create_user(
+            username="store_admin", email="admin@x.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+
+        self.staff = User.objects.create_user(
+            username="store_staff", email="staff@x.test", password="x", role="staff")
+        self.staff.school = self.school
+        self.staff.save()
+
+        self.flour = StoreItem.objects.create(
+            school=self.school, name="Maize flour", category="kitchen",
+            unit="kg", unit_value=Decimal("60"), reorder_level=Decimal("20"),
+            is_consumable=True)
+        self.oil = StoreItem.objects.create(
+            school=self.school, name="Cooking oil", category="kitchen",
+            unit="litre", unit_value=Decimal("300"), reorder_level=Decimal("10"),
+            is_consumable=True)
+        self.projector = StoreItem.objects.create(
+            school=self.school, name="Projector", category="electronics",
+            unit="piece", unit_value=Decimal("50000"), is_consumable=False)
+        self.foreign_item = StoreItem.objects.create(
+            school=self.other_school, name="Foreign beans", category="kitchen",
+            unit="kg", unit_value=Decimal("90"), is_consumable=True)
+
+        self.client.force_login(self.admin)
+
+    def buy(self, item, quantity, unit_cost="50"):
+        return StorePurchase.objects.create(
+            school=item.school, item=item, quantity=Decimal(str(quantity)),
+            unit_cost=Decimal(unit_cost))
+
+    def consume(self, item, quantity, used_for="FOOD", notes=""):
+        return self.client.post(reverse("add_consumption"), {
+            "item": item.pk, "quantity": str(quantity),
+            "used_for": used_for, "notes": notes,
+        }, follow=True)
+
+
+class UnitOfMeasureTests(StoreTestBase):
+    def test_unit_defaults_to_piece_for_existing_rows(self):
+        item = StoreItem.objects.create(
+            school=self.school, name="Chalk boxes", category="bookstore")
+        self.assertEqual(item.unit, "piece")
+        self.assertEqual(item.qty_label(Decimal("12")), "12 piece")
+
+    def test_inventory_and_ledgers_show_the_unit(self):
+        self.buy(self.flour, 12, "60")
+        StoreConsumption.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("2"),
+            used_for="FOOD")
+
+        body = self.client.get(reverse("store_dashboard")).content.decode()
+        self.assertIn("12 kg", body)   # purchased
+        self.assertIn("10 kg", body)   # available
+
+    def test_add_and_edit_forms_offer_the_unit(self):
+        add_page = self.client.get(reverse("store_dashboard")).content.decode()
+        self.assertIn('name="unit"', add_page)
+        self.assertIn('<option value="kg"', add_page)
+
+        edit_page = self.client.get(
+            reverse("edit_store_item", args=[self.flour.pk])).content.decode()
+        self.assertIn('name="unit"', edit_page)
+        self.assertIn("Unit of measure", edit_page)
+
+    def test_adding_an_item_stores_its_unit(self):
+        self.client.post(reverse("add_store_item"), {
+            "name": "Beans", "category": "kitchen", "quantity": "40",
+            "unit_value": "90", "unit": "kg", "condition": "GOOD",
+            "is_consumable": "True",
+        })
+        self.assertEqual(
+            StoreItem.objects.get(school=self.school, name="Beans").unit, "kg")
+
+
+class NegativeStockTests(StoreTestBase):
+    def test_over_consumption_is_rejected_with_the_available_amount(self):
+        self.buy(self.flour, 59, "60")
+        response = self.consume(self.flour, 60)
+
+        self.assertContains(response, "Only 59 kg available")
+        self.assertEqual(StoreConsumption.objects.count(), 0)
+
+    def test_a_stale_read_cannot_oversell(self):
+        """Two entries from the same starting balance: the second must fail."""
+        self.buy(self.flour, 10, "60")
+        # Both clerks read 10 kg available at the same moment.
+        StoreConsumption.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("8"),
+            used_for="FOOD")
+
+        response = self.consume(self.flour, 5)
+
+        self.assertContains(response, "Only 2 kg available")
+        self.assertEqual(StoreConsumption.objects.count(), 1)
+
+    def test_the_service_rechecks_inside_the_transaction(self):
+        self.buy(self.flour, 3, "60")
+        from .store_services import StockError
+
+        StoreConsumption.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("3"),
+            used_for="FOOD")
+        with self.assertRaises(StockError):
+            record_consumption(
+                school=self.school, item_id=self.flour.pk, quantity="1",
+                used_for="FOOD", user=self.admin)
+
+    def test_stock_value_is_never_negative(self):
+        self.buy(self.flour, 1, "60")
+        StoreConsumption.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("5"),
+            used_for="FOOD")
+
+        response = self.client.get(reverse("store_dashboard"))
+        self.assertEqual(response.context["total_value"], Decimal("0"))
+        self.assertEqual(response.context["negative_count"], 1)
+        self.assertContains(response, "negative stock")
+        # A later sale/purchase is still possible; the warning stays visible.
+        self.assertContains(response, "Negative — needs adjustment")
+
+    def test_consumption_records_who_entered_it(self):
+        self.buy(self.flour, 5, "60")
+        self.consume(self.flour, 2)
+        entry = StoreConsumption.objects.get()
+        self.assertEqual(entry.recorded_by, self.admin)
+
+
+class FixedAssetTests(StoreTestBase):
+    def test_a_fixed_asset_cannot_be_consumed(self):
+        self.buy(self.projector, 1, "50000")
+        response = self.consume(self.projector, 1)
+
+        self.assertContains(response, "fixed asset")
+        self.assertEqual(StoreConsumption.objects.count(), 0)
+
+    def test_fixed_assets_are_hidden_from_the_consumption_form(self):
+        body = self.client.get(reverse("store_dashboard")).content.decode()
+        start = body.index('id="con-item"')
+        select_html = body[start:body.index("</select>", start)]
+        self.assertNotIn(f'<option value="{self.projector.pk}">', select_html)
+        self.assertIn(f'<option value="{self.flour.pk}">', select_html)
+
+
+class AdjustmentTests(StoreTestBase):
+    def test_adjustment_is_recorded_and_audited(self):
+        self.buy(self.flour, 10, "60")
+        response = self.client.post(reverse("store_adjustment"), {
+            "item": self.flour.pk, "quantity": "-3",
+            "reason": "Spoiled in the store", "notes": "Rain leak",
+        }, follow=True)
+
+        adjustment = StoreAdjustment.objects.get()
+        self.assertEqual(adjustment.quantity, Decimal("-3"))
+        self.assertEqual(adjustment.reason, "Spoiled in the store")
+        self.assertEqual(adjustment.created_by, self.admin)
+
+        audit = AuditLog.objects.get(model_name="StoreAdjustment")
+        self.assertEqual(audit.school, self.school)
+        self.assertIn("Maize flour", audit.action)
+        self.assertIn("Spoiled in the store", audit.action_details)
+        self.assertEqual(Decimal(audit.before["available"]), Decimal("10"))
+        self.assertEqual(Decimal(audit.after["available"]), Decimal("7"))
+
+        self.assertContains(response, "Adjustment recorded")
+
+        dashboard = self.client.get(reverse("store_dashboard"))
+        self.assertEqual(dashboard.context["negative_count"], 0)
+        row = next(r for r in dashboard.context["store_data"]
+                   if r["id"] == self.flour.pk)
+        self.assertEqual(row["available"], Decimal("7.00"))
+        self.assertEqual(row["available_display"], "7 kg")
+
+    def test_a_reason_is_required(self):
+        response = self.client.post(reverse("store_adjustment"), {
+            "item": self.flour.pk, "quantity": "2", "reason": "  ",
+        }, follow=True)
+        self.assertContains(response, "A reason is required")
+        self.assertEqual(StoreAdjustment.objects.count(), 0)
+
+    def test_a_positive_adjustment_clears_negative_stock(self):
+        self.buy(self.flour, 1, "60")
+        StoreConsumption.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("4"),
+            used_for="FOOD")
+        self.assertEqual(stock_issues(self.school)["total"], 1)
+
+        self.client.post(reverse("store_adjustment"), {
+            "item": self.flour.pk, "quantity": "3", "reason": "Stock count",
+        })
+        issues = stock_issues(self.school)
+        self.assertEqual(issues["negative"], [])
+        self.assertEqual(issues["total"], 0)
+
+
+class StockIssuesReportTests(StoreTestBase):
+    def setUp(self):
+        super().setUp()
+        self.buy(self.flour, 1, "60")
+        StoreConsumption.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("4"),
+            used_for="FOOD")
+        StoreConsumption.objects.create(
+            school=self.school, item=self.projector, quantity=Decimal("1"),
+            used_for="OTHER")
+        # Another school's problem must never appear here.
+        StorePurchase.objects.create(
+            school=self.other_school, item=self.foreign_item,
+            quantity=Decimal("1"), unit_cost=Decimal("90"))
+        StoreConsumption.objects.create(
+            school=self.other_school, item=self.foreign_item,
+            quantity=Decimal("5"), used_for="FOOD")
+
+    def test_report_lists_bad_records_with_numbers(self):
+        response = self.client.get(reverse("store_stock_issues"))
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(response, "Maize flour")
+        self.assertContains(response, "-3 kg")       # 1 bought − 4 used
+        self.assertContains(response, "4 kg")        # consumed
+
+        self.assertContains(response, "Projector")
+        self.assertContains(response, "1 piece")     # asset consumption
+
+        self.assertNotContains(response, "Foreign beans")
+
+    def test_report_is_admin_only(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("store_stock_issues"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("store_dashboard"))
+
+    def test_stock_issues_service_does_not_change_rows(self):
+        before = list(StoreConsumption.objects.values_list("pk", "quantity"))
+        stock_issues(self.school)
+        after = list(StoreConsumption.objects.values_list("pk", "quantity"))
+        self.assertEqual(before, after)
+        self.assertEqual(StoreAdjustment.objects.count(), 0)
+
+
+class TenantIsolationTests(StoreTestBase):
+    def test_consumption_cannot_target_another_schools_item(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("add_consumption"), {
+            "item": self.foreign_item.pk, "quantity": "1", "used_for": "FOOD",
+        }, follow=True)
+
+        self.assertContains(response, "not in this school")
+        self.assertEqual(StoreConsumption.objects.count(), 0)
+
+    def test_adjustment_cannot_target_another_schools_item(self):
+        response = self.client.post(reverse("store_adjustment"), {
+            "item": self.foreign_item.pk, "quantity": "5", "reason": "Correction",
+        }, follow=True)
+
+        self.assertContains(response, "not in this school")
+        self.assertEqual(StoreAdjustment.objects.count(), 0)
+
+    def test_dashboard_only_counts_the_callers_school(self):
+        StorePurchase.objects.create(
+            school=self.other_school, item=self.foreign_item,
+            quantity=Decimal("10"), unit_cost=Decimal("90"))
+        StorePurchase.objects.create(
+            school=self.school, item=self.flour,
+            quantity=Decimal("2"), unit_cost=Decimal("60"))
+
+        response = self.client.get(reverse("store_dashboard"))
+        self.assertEqual(response.context["total_items"], 3)
+        self.assertNotContains(response, "Foreign beans")

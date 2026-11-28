@@ -34,7 +34,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from results.decorators import subscription_required
-from results.models import Asset, School, Staff, StoreItem
+from results.models import (
+    Asset, School, Staff, StoreAdjustment, StoreConsumption, StoreItem,
+    format_quantity,
+)
+from results.store_services import stock_totals
 from results.utils.assets import asset_queryset, asset_totals, asset_value_by_category, format_kes
 from results.views import has_perm_flag
 
@@ -64,6 +68,12 @@ SECTIONS = [
     {"key": "inventory", "label": "Inventory", "tabs": [
         ("stock-alerts", "Stock Alerts"),
     ]},
+    {"key": "kitchen", "label": "Kitchen", "tabs": [
+        ("today", "Today"),
+        ("stock", "Stock watch"),
+        ("usage", "Usage log"),
+        ("adjustments", "Adjustments"),
+    ]},
     {"key": "people", "label": "People", "tabs": [
         ("exits", "Exit Requests"),
     ]},
@@ -73,15 +83,18 @@ SECTION_PERM = {
     "assets": "can_manage_assets",
     "procurement": "can_access_erp",
     "inventory": "can_access_erp",
+    "kitchen": "can_access_erp",
     "people": "can_access_erp",
 }
 DEFAULT_TAB = {
     "assets": "register",
     "procurement": "suppliers",
     "inventory": "stock-alerts",
+    "kitchen": "today",
     "people": "exits",
 }
-LOCK_KEY = {"assets": "assets", "procurement": "erp", "inventory": "erp", "people": "erp"}
+LOCK_KEY = {"assets": "assets", "procurement": "erp", "inventory": "erp",
+            "kitchen": "erp", "people": "erp"}
 
 ASSET_STATUS = dict(Asset.STATUS_CHOICES)
 PO_STATUS_PILL = {
@@ -369,6 +382,105 @@ def dashboard(request):
         ctx["store_items"] = (StoreItem.objects.filter(school=school) if school
                               else StoreItem.objects.all()).order_by("-quantity")[:10]
 
+    # ── KITCHEN section ──
+    # Kitchen stock is the store's kitchen/food category. Everything shown
+    # here is computed from the store ledger, so the kitchen and the store
+    # can never disagree about what is on the shelf.
+    elif section == "kitchen":
+        kitchen_items = list(
+            (StoreItem.objects.filter(school=school, category="kitchen") if school
+             else StoreItem.objects.filter(category="kitchen")).order_by("name")
+        )
+        totals = stock_totals(school) if school else {}
+        today = timezone.localdate()
+
+        kitchen_rows = []
+        kitchen_value = Decimal("0.00")
+        for item in kitchen_items:
+            row = totals.get(item.id, {})
+            available = row.get("available", Decimal("0"))
+            purchased = row.get("purchased", Decimal("0"))
+            consumed = row.get("consumed", Decimal("0"))
+            adjusted = row.get("adjusted", Decimal("0"))
+            reorder = item.reorder_level or Decimal("0")
+            target = reorder if reorder else max(purchased, available)
+            pct = 0
+            if target:
+                pct = int(min(max(available / target * 100, 0), 100))
+            elif available > 0:
+                pct = 100
+
+            if available < 0:
+                status = "negative"
+            elif available == 0:
+                status = "out"
+            elif reorder and available <= reorder:
+                status = "low"
+            else:
+                status = "ok"
+
+            kitchen_value += max(available, Decimal("0")) * item.unit_value
+            kitchen_rows.append({
+                "item": item,
+                "available": available,
+                "purchased": purchased,
+                "consumed": consumed,
+                "adjusted": adjusted,
+                "available_display": format_quantity(available, item.unit),
+                "target_display": format_quantity(target, item.unit),
+                "purchased_display": format_quantity(purchased, item.unit),
+                "consumed_display": format_quantity(consumed, item.unit),
+                "reorder_display": format_quantity(reorder, item.unit),
+                "pct": pct,
+                "status": status,
+                "value": max(available, Decimal("0")) * item.unit_value,
+            })
+
+        if school:
+            usage_qs = (StoreConsumption.objects
+                        .filter(school=school, item__category="kitchen")
+                        .select_related("item", "recorded_by").order_by("-date"))
+            kitchen_adjustments_qs = (StoreAdjustment.objects
+                                      .filter(school=school, item__category="kitchen")
+                                      .select_related("item", "created_by")
+                                      .order_by("-created_at"))
+        else:
+            usage_qs = StoreConsumption.objects.none()
+            kitchen_adjustments_qs = StoreAdjustment.objects.none()
+
+        month_usage = usage_qs.filter(date__year=today.year, date__month=today.month)
+        usage_month_value = sum(
+            (entry.quantity * entry.item.unit_value for entry in month_usage),
+            Decimal("0.00"),
+        )
+
+        ctx["kitchen_rows"] = kitchen_rows
+        ctx["kitchen_items"] = kitchen_items
+        ctx["kitchen_out"] = len([r for r in kitchen_rows
+                                  if r["status"] in ("out", "negative")])
+        ctx["kitchen_low"] = len([r for r in kitchen_rows if r["status"] == "low"])
+        ctx["kitchen_negative"] = len([r for r in kitchen_rows
+                                       if r["status"] == "negative"])
+        ctx["kitchen_value"] = kitchen_value
+        ctx["kitchen_value_display"] = format_kes(kitchen_value)
+        ctx["kitchen_attention"] = [r for r in kitchen_rows if r["status"] != "ok"]
+        ctx["kitchen_usage_today"] = list(usage_qs.filter(date__date=today)[:12])
+        ctx["kitchen_usage_all"] = list(usage_qs[:40])
+        ctx["kitchen_usage_today_count"] = usage_qs.filter(date__date=today).count()
+        ctx["kitchen_usage_month_value"] = usage_month_value
+        ctx["kitchen_usage_month_count"] = month_usage.count()
+        ctx["kitchen_adjustments"] = list(kitchen_adjustments_qs[:40])
+        ctx["kitchen_adjustment_count"] = kitchen_adjustments_qs.count()
+        ctx["kitchen_kpis"] = [
+            {"label": "Kitchen items", "value": len(kitchen_rows), "tone": "brand"},
+            {"label": "Out of stock", "value": ctx["kitchen_out"], "tone": "danger"},
+            {"label": "Low stock", "value": ctx["kitchen_low"], "tone": "warning"},
+            {"label": "Stock value", "value": ctx["kitchen_value_display"], "tone": "success"},
+            {"label": "Issued today", "value": ctx["kitchen_usage_today_count"], "tone": "blue"},
+            {"label": "Issued this month", "value": format_kes(usage_month_value), "tone": "brand"},
+        ]
+        ctx["usage_choices"] = StoreConsumption._meta.get_field("used_for").choices
+
     # ── PEOPLE section (exit requests; reviews now live in HR & Payroll) ──
     elif section == "people":
         search = request.GET.get("q", "").strip()
@@ -475,6 +587,12 @@ def dashboard(request):
             "purchase-orders": "erp/procurement_orders.html",
         },
         "inventory": {"stock-alerts": "erp/inventory_alerts.html"},
+        "kitchen": {
+            "today": "erp/kitchen.html",
+            "stock": "erp/kitchen.html",
+            "usage": "erp/kitchen.html",
+            "adjustments": "erp/kitchen.html",
+        },
         "people": {"exits": "erp/people_exits.html"},
     }
     template = (section_templates[section] if section == "overview"

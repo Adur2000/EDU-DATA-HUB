@@ -247,7 +247,7 @@ def actor_role(user):
 
 def log_event(user, school, action, *, action_type=EVENT_TYPE_VIEW, module="",
               model_name="HTTP", object_id="", details="", ip_address=None,
-              request=None, url_name="", actor_role=""):
+              request=None, url_name="", actor_role="", before=None, after=None):
     """Write one audit row. Never raises — auditing must not break requests."""
     try:
         from .models import AuditLog
@@ -266,6 +266,8 @@ def log_event(user, school, action, *, action_type=EVENT_TYPE_VIEW, module="",
             model_name=model_name or "HTTP",
             object_id=str(object_id) if object_id else "",
             action_details=(details or "")[:255],
+            before=before,
+            after=after,
             ip_address=ip_address,
         )
     except Exception:

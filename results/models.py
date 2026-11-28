@@ -2571,6 +2571,38 @@ class Supplier(models.Model):
         ordering = ["name"]
 
 
+# Units a school store can hold stock in. Kept as a short, fixed list so
+# quantities stay comparable ("12 kg", "4 crates") and the kitchen can read
+# them at a glance.
+STORE_UNIT_CHOICES = [
+    ("kg", "kg"),
+    ("g", "g"),
+    ("litre", "litre"),
+    ("ml", "ml"),
+    ("piece", "piece"),
+    ("bag", "bag"),
+    ("crate", "crate"),
+    ("packet", "packet"),
+    ("bunch", "bunch"),
+]
+
+
+def format_quantity(value, unit="piece"):
+    """Render a stock quantity with its unit, dropping trailing zeros.
+
+    ``format_quantity(Decimal("12.00"), "kg")`` -> ``"12 kg"``.
+    """
+    try:
+        qty = Decimal(value if value is not None else 0)
+    except (TypeError, ValueError, ArithmeticError):
+        qty = Decimal("0")
+    if qty == qty.to_integral_value():
+        text = f"{qty:.0f}"
+    else:
+        text = f"{qty.normalize():f}"
+    return f"{text} {unit}".strip()
+
+
 class StoreItem(models.Model):
     CATEGORY_CHOICES = [
         ("kitchen", "Kitchen / Food"),
@@ -2596,6 +2628,15 @@ class StoreItem(models.Model):
     reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0,
                                         help_text="Alert when stock falls below this level")
     unit_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # What one "quantity" means for this item: kg of maize flour, litres of
+    # cooking oil, pieces of chalk. Existing rows keep "piece" — the field is
+    # additive and never rewrites a stored quantity.
+    unit = models.CharField(
+        max_length=10,
+        choices=STORE_UNIT_CHOICES,
+        default="piece",
+        help_text="Unit that quantities are counted in (kg, litre, piece…)",
+    )
     expiry_date = models.DateField(null=True, blank=True,
                                    help_text="For perishable/food items")
     description = models.TextField(blank=True, null=True)
@@ -2613,6 +2654,10 @@ class StoreItem(models.Model):
 
     def total_value(self):
         return self.quantity * self.unit_value
+
+    def qty_label(self, value):
+        """A quantity formatted with this item's unit, e.g. "12 kg"."""
+        return format_quantity(value, self.unit)
 
     @property
     def is_low_stock(self):
@@ -2653,6 +2698,50 @@ class StoreConsumption(models.Model):
 
     notes = models.TextField(blank=True, null=True)
     date = models.DateTimeField(auto_now_add=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="store_consumption_entries",
+    )
+
+    def quantity_label(self):
+        return format_quantity(self.quantity, self.item.unit if self.item_id else "piece")
+
+
+class StoreAdjustment(models.Model):
+    """A deliberate, explained correction to an item's stock.
+
+    Positive quantities add stock, negative quantities remove it. This is the
+    only way to fix a record that is already wrong (negative availability or
+    consumption logged against a fixed asset): existing rows are never
+    rewritten automatically, and every adjustment is audited.
+    """
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    item = models.ForeignKey(StoreItem, on_delete=models.CASCADE,
+                             related_name="adjustments")
+    quantity = models.DecimalField(
+        max_digits=12, decimal_places=2,
+        help_text="Positive adds stock, negative removes it.",
+    )
+    reason = models.CharField(max_length=255)
+    notes = models.TextField(blank=True, null=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="store_adjustments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.item} {self.quantity:+} ({self.reason})"
+
+    def quantity_label(self):
+        qty = self.quantity or Decimal("0")
+        unit = self.item.unit if self.item_id else "piece"
+        return f"{qty:+} {unit}"
+
 
 class UserLoginHistory(models.Model):
 

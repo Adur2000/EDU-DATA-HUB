@@ -75,12 +75,21 @@ body{
             </div>
 
             <div>
-                <label>Quantity</label>
+                <label>Opening quantity ({{ item.unit }})</label>
                 <input type="number"
                        step="0.01"
                        name="quantity"
                        value="{{ item.quantity }}"
                        class="custom-input">
+            </div>
+
+            <div>
+                <label>Unit of measure</label>
+                <select name="unit" class="custom-input">
+                    {% for value, label in unit_choices %}
+                    <option value="{{ value }}"{% if item.unit == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
             </div>
 
             <div>

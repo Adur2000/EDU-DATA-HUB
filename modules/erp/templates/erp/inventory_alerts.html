@@ -80,8 +80,8 @@
           {% for item in store_items %}
             <tr>
               <td data-label="Item" class="cell-name">{{ item.name }}</td>
-              <td data-label="Quantity">{{ item.quantity }}</td>
-              <td data-label="Reorder level">{{ item.reorder_level }}</td>
+              <td data-label="Quantity">{{ item.quantity|floatformat:"-2g" }} {{ item.unit }}</td>
+              <td data-label="Reorder level">{{ item.reorder_level|floatformat:"-2g" }} {{ item.unit }}</td>
               <td data-label="Unit value" class="num">{{ item.unit_value|kes }}</td>
             </tr>
           {% endfor %}

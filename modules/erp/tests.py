@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from results.models import (
     Asset, AssetAssignment, MaintenanceSchedule, School, SchoolFeatureAccess,
-    Staff, StaffPermission, StaffRecord,
+    Staff, StaffPermission, StaffRecord, StoreItem, StorePurchase,
 )
 from results.utils.assets import format_kes
 
@@ -398,6 +398,48 @@ class ErpSectionContentTests(MergeTestBase):
             asset=self.van, maintenance_type="Service", scheduled_date=date(2026, 5, 1))
         self.assertContains(self.client.get(_erp("assets", "assignments")), "Jane Doe")
         self.assertContains(self.client.get(_erp("assets", "maintenance")), "Service")
+
+
+class KitchenSectionTests(MergeTestBase):
+    """The Kitchen tab reads the store ledger and never another school's."""
+
+    def setUp(self):
+        super().setUp()
+        self.flour = StoreItem.objects.create(
+            school=self.school, name="Maize flour", category="kitchen",
+            unit="kg", unit_value=Decimal("60"), reorder_level=Decimal("20"))
+        StorePurchase.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("12"),
+            unit_cost=Decimal("60"))
+        StoreItem.objects.create(
+            school=self.other_school, name="Foreign flour", category="kitchen",
+            unit="kg", unit_value=Decimal("60"))
+
+    def test_every_kitchen_tab_renders(self):
+        for tab in ("today", "stock", "usage", "adjustments"):
+            with self.subTest(tab=tab):
+                response = self.client.get(_erp("kitchen", tab))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Kitchen")
+
+    def test_kitchen_stock_shows_units_and_hides_other_schools(self):
+        body = self.client.get(_erp("kitchen", "stock")).content.decode()
+        self.assertIn("Maize flour", body)
+        self.assertIn("12 kg", body)
+        self.assertIn("20 kg", body)          # reorder level
+        self.assertNotIn("Foreign flour", body)
+
+    def test_kitchen_tab_requires_the_erp_grant(self):
+        self.client.force_login(make_staff(self.school, "kitchen_assets", assets=True))
+        self.assertEqual(self.client.get(_erp("kitchen", "today")).status_code, 302)
+
+    def test_low_stock_appears_in_needs_attention(self):
+        StorePurchase.objects.create(
+            school=self.school, item=self.flour, quantity=Decimal("2"),
+            unit_cost=Decimal("60"))
+        body = self.client.get(_erp("kitchen", "today")).content.decode()
+        self.assertIn("Needs attention", body)
+        self.assertIn("reorder at 20 kg", body)
 
 
 class HrPerformanceReviewsTests(MergeTestBase):
