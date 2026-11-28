@@ -32,6 +32,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from results.decorators import subscription_required
 from results.models import (
@@ -45,6 +46,11 @@ from results.views import has_perm_flag
 from .models import (
     DepreciationRecord,
     ExitRequest,
+    KitchenMealService,
+    KitchenMenu,
+    KitchenRecipe,
+    KitchenRequisition,
+    KitchenWasteLog,
     PurchaseOrder,
     PurchaseOrderItem,
     StockAlert,
@@ -70,9 +76,12 @@ SECTIONS = [
     ]},
     {"key": "kitchen", "label": "Kitchen", "tabs": [
         ("today", "Today"),
-        ("stock", "Stock watch"),
-        ("usage", "Usage log"),
-        ("adjustments", "Adjustments"),
+        ("menu", "Menu planner"),
+        ("requisitions", "Requisitions"),
+        ("meals", "Meals served"),
+        ("recipes", "Recipes"),
+        ("waste", "Waste log"),
+        ("reports", "Reports"),
     ]},
     {"key": "people", "label": "People", "tabs": [
         ("exits", "Exit Requests"),
@@ -383,103 +392,17 @@ def dashboard(request):
                               else StoreItem.objects.all()).order_by("-quantity")[:10]
 
     # ── KITCHEN section ──
-    # Kitchen stock is the store's kitchen/food category. Everything shown
-    # here is computed from the store ledger, so the kitchen and the store
-    # can never disagree about what is on the shelf.
+    # The kitchen console (menu → requisition → store) lives in kitchen.py so
+    # the view stays a router and every number comes from the store ledger.
     elif section == "kitchen":
-        kitchen_items = list(
-            (StoreItem.objects.filter(school=school, category="kitchen") if school
-             else StoreItem.objects.filter(category="kitchen")).order_by("name")
-        )
-        totals = stock_totals(school) if school else {}
-        today = timezone.localdate()
-
-        kitchen_rows = []
-        kitchen_value = Decimal("0.00")
-        for item in kitchen_items:
-            row = totals.get(item.id, {})
-            available = row.get("available", Decimal("0"))
-            purchased = row.get("purchased", Decimal("0"))
-            consumed = row.get("consumed", Decimal("0"))
-            adjusted = row.get("adjusted", Decimal("0"))
-            reorder = item.reorder_level or Decimal("0")
-            target = reorder if reorder else max(purchased, available)
-            pct = 0
-            if target:
-                pct = int(min(max(available / target * 100, 0), 100))
-            elif available > 0:
-                pct = 100
-
-            if available < 0:
-                status = "negative"
-            elif available == 0:
-                status = "out"
-            elif reorder and available <= reorder:
-                status = "low"
-            else:
-                status = "ok"
-
-            kitchen_value += max(available, Decimal("0")) * item.unit_value
-            kitchen_rows.append({
-                "item": item,
-                "available": available,
-                "purchased": purchased,
-                "consumed": consumed,
-                "adjusted": adjusted,
-                "available_display": format_quantity(available, item.unit),
-                "target_display": format_quantity(target, item.unit),
-                "purchased_display": format_quantity(purchased, item.unit),
-                "consumed_display": format_quantity(consumed, item.unit),
-                "reorder_display": format_quantity(reorder, item.unit),
-                "pct": pct,
-                "status": status,
-                "value": max(available, Decimal("0")) * item.unit_value,
-            })
-
-        if school:
-            usage_qs = (StoreConsumption.objects
-                        .filter(school=school, item__category="kitchen")
-                        .select_related("item", "recorded_by").order_by("-date"))
-            kitchen_adjustments_qs = (StoreAdjustment.objects
-                                      .filter(school=school, item__category="kitchen")
-                                      .select_related("item", "created_by")
-                                      .order_by("-created_at"))
-        else:
-            usage_qs = StoreConsumption.objects.none()
-            kitchen_adjustments_qs = StoreAdjustment.objects.none()
-
-        month_usage = usage_qs.filter(date__year=today.year, date__month=today.month)
-        usage_month_value = sum(
-            (entry.quantity * entry.item.unit_value for entry in month_usage),
-            Decimal("0.00"),
-        )
-
-        ctx["kitchen_rows"] = kitchen_rows
-        ctx["kitchen_items"] = kitchen_items
-        ctx["kitchen_out"] = len([r for r in kitchen_rows
-                                  if r["status"] in ("out", "negative")])
-        ctx["kitchen_low"] = len([r for r in kitchen_rows if r["status"] == "low"])
-        ctx["kitchen_negative"] = len([r for r in kitchen_rows
-                                       if r["status"] == "negative"])
-        ctx["kitchen_value"] = kitchen_value
-        ctx["kitchen_value_display"] = format_kes(kitchen_value)
-        ctx["kitchen_attention"] = [r for r in kitchen_rows if r["status"] != "ok"]
-        ctx["kitchen_usage_today"] = list(usage_qs.filter(date__date=today)[:12])
-        ctx["kitchen_usage_all"] = list(usage_qs[:40])
-        ctx["kitchen_usage_today_count"] = usage_qs.filter(date__date=today).count()
-        ctx["kitchen_usage_month_value"] = usage_month_value
-        ctx["kitchen_usage_month_count"] = month_usage.count()
-        ctx["kitchen_adjustments"] = list(kitchen_adjustments_qs[:40])
-        ctx["kitchen_adjustment_count"] = kitchen_adjustments_qs.count()
-        ctx["kitchen_kpis"] = [
-            {"label": "Kitchen items", "value": len(kitchen_rows), "tone": "brand"},
-            {"label": "Out of stock", "value": ctx["kitchen_out"], "tone": "danger"},
-            {"label": "Low stock", "value": ctx["kitchen_low"], "tone": "warning"},
-            {"label": "Stock value", "value": ctx["kitchen_value_display"], "tone": "success"},
-            {"label": "Issued today", "value": ctx["kitchen_usage_today_count"], "tone": "blue"},
-            {"label": "Issued this month", "value": format_kes(usage_month_value), "tone": "brand"},
-        ]
-        ctx["usage_choices"] = StoreConsumption._meta.get_field("used_for").choices
+        if school is None:
+            messages.error(
+                request,
+                "Connect this account to a school before using the kitchen console.",
+            )
+            return redirect(reverse("module_erp:dashboard"))
+        from .kitchen import kitchen_context
+        ctx.update(kitchen_context(request, school, tab))
 
     # ── PEOPLE section (exit requests; reviews now live in HR & Payroll) ──
     elif section == "people":
@@ -587,15 +510,13 @@ def dashboard(request):
             "purchase-orders": "erp/procurement_orders.html",
         },
         "inventory": {"stock-alerts": "erp/inventory_alerts.html"},
-        "kitchen": {
-            "today": "erp/kitchen.html",
-            "stock": "erp/kitchen.html",
-            "usage": "erp/kitchen.html",
-            "adjustments": "erp/kitchen.html",
-        },
+        # One console: the seven kitchen tabs share a template and switch on
+        # erp_tab, so a new tab never needs a template lookup entry.
+        "kitchen": "erp/kitchen.html",
         "people": {"exits": "erp/people_exits.html"},
     }
-    template = (section_templates[section] if section == "overview"
+    template = (section_templates[section]
+                if section in ("overview", "kitchen")
                 else section_templates[section][tab])
     return render(request, template, ctx)
 
@@ -858,3 +779,373 @@ def depreciation_delete(request, pk):
         rec.delete()
         messages.success(request, "Depreciation record removed.")
     return redirect(section_url("assets", "depreciation"))
+
+
+# ─── KITCHEN: menu → requisition → store ─────────────────────────────────────
+#
+# Every write below lands on the same redirect helper so the tab (and the
+# requisition the user was reading) survives the POST. Stock only moves in
+# ``issue_requisition`` and only through ``results.store_services``.
+
+def kitchen_url(tab="today", **params):
+    url = f"{reverse('module_erp:dashboard')}?section=kitchen&tab={tab}"
+    for key, value in params.items():
+        if value not in (None, ""):
+            url += f"&{key}={value}"
+    return url
+
+
+def _kitchen_day(request):
+    return parse_date((request.POST.get("date") or "").strip()) or timezone.localdate()
+
+
+@erp_gate
+def kitchen_requisition_detail(request, pk):
+    from . import kitchen as kt
+
+    school = get_school(request)
+    req = (KitchenRequisition.objects.filter(school=school, pk=pk)
+           .select_related("menu", "requested_by", "decided_by", "issued_by")
+           .first())
+    if req is None:
+        messages.error(request, "That requisition is not in this school.")
+        return redirect(kitchen_url("requisitions"))
+
+    data = kt.requisition_detail(req)
+    kitchen_section = next(s for s in SECTIONS if s["key"] == "kitchen")
+    ctx = erp_context(request)
+    ctx.update({
+        "erp_section": "kitchen",
+        "erp_tab": "requisitions",
+        "erp_tabs": kitchen_section["tabs"],
+        "erp_tab_badges": {
+            "requisitions": KitchenRequisition.objects.filter(
+                school=school, status="awaiting_approval").count()
+        },
+        "requisition": req,
+        "lines": data["lines"],
+        "short_lines": data["short_lines"],
+        "total_value": data["total_value"],
+        "total_value_display": data["total_value_display"],
+        "approval_limit": kt.APPROVAL_LIMIT,
+        "can_approve": req.status in ("awaiting_approval", "changes_requested")
+        and kt._can_approve(request.user, req),
+        "needs_admin": req.total_value > kt.APPROVAL_LIMIT,
+        "is_school_admin": bool(
+            getattr(request.user, "is_superuser", False)
+            or getattr(request.user, "role", "") in ("admin", "ceo", "super_admin")
+        ),
+        "steps": [
+            ("Requested", req.requested_by, req.created_at),
+            ("Approval", req.decided_by, req.decided_at),
+            ("Issued by store", req.issued_by, req.issued_at),
+            ("Received by kitchen", req.issued_by, req.received_at),
+            ("Closed", None, req.closed_at),
+        ],
+    })
+    return render(request, "erp/kitchen_requisition.html", ctx)
+
+
+@erp_gate
+def kitchen_requisition_new(request):
+    from . import kitchen as kt
+
+    if request.method != "POST":
+        return redirect(kitchen_url("requisitions", new=1))
+    school = get_school(request)
+    day = _kitchen_day(request)
+    meal = request.POST.get("meal") or "lunch"
+    menu = None
+    if request.POST.get("menu"):
+        menu = KitchenMenu.objects.filter(school=school, pk=request.POST.get("menu")).first()
+    lines = []
+    for index in range(1, 16):
+        item_id = request.POST.get(f"item_{index}")
+        qty = request.POST.get(f"qty_{index}")
+        if item_id and qty:
+            lines.append((item_id, qty, request.POST.get(f"note_{index}", "")))
+    try:
+        req = kt.create_requisition(
+            school=school, user=request.user, date=day, meal=meal,
+            note=request.POST.get("note", ""), menu=menu, lines=lines,
+        )
+    except kt.KitchenError as exc:
+        messages.error(request, str(exc))
+        return redirect(kitchen_url("requisitions", new=1, menu=menu.pk if menu else "",
+                                    date=day.isoformat()))
+    messages.success(request, f"{req.number} sent to the store for approval.")
+    return redirect(kitchen_url("requisitions", open=req.pk))
+
+
+@erp_gate
+def kitchen_requisition_approve(request, pk):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        school = get_school(request)
+        approved = {
+            key[len("approved_"):]: value
+            for key, value in request.POST.items()
+            if key.startswith("approved_")
+        }
+        try:
+            req = kt.approve_requisition(
+                school=school, user=request.user, pk=pk,
+                approved=approved, note=request.POST.get("decision_note", ""),
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"{req.number} approved — the store can now issue it.",
+            )
+    return redirect(kitchen_url("requisitions", open=pk))
+
+
+@erp_gate
+def kitchen_requisition_changes(request, pk):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            req = kt.request_changes(
+                school=get_school(request), user=request.user, pk=pk,
+                note=request.POST.get("decision_note", ""),
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.warning(request, f"{req.number}: the store asked for changes.")
+    return redirect(kitchen_url("requisitions", open=pk))
+
+
+@erp_gate
+def kitchen_requisition_reject(request, pk):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            req = kt.reject_requisition(
+                school=get_school(request), user=request.user, pk=pk,
+                note=request.POST.get("decision_note", ""),
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.warning(request, f"{req.number} rejected.")
+    return redirect(kitchen_url("requisitions", open=pk))
+
+
+@erp_gate
+def kitchen_requisition_issue(request, pk):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            req = kt.issue_requisition(school=get_school(request), user=request.user, pk=pk)
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"{req.number} issued — the stock ledger has the consumption entry.",
+            )
+    return redirect(kitchen_url("requisitions", open=pk))
+
+
+@erp_gate
+def kitchen_requisition_close(request, pk):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            req = kt.close_requisition(school=get_school(request), user=request.user, pk=pk)
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, f"{req.number} closed.")
+    return redirect(kitchen_url("requisitions", open=pk))
+
+
+@erp_gate
+def kitchen_requisition_purchase(request, pk):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            order = kt.start_purchase_request(
+                school=get_school(request), user=request.user, pk=pk,
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Draft purchase order {order.po_number} created for the shortfall.",
+            )
+    return redirect(kitchen_url("requisitions", open=pk))
+
+
+@erp_gate
+def kitchen_meals_log(request):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            service = kt.log_meals(
+                school=get_school(request), date=_kitchen_day(request),
+                meal=request.POST.get("meal") or "lunch",
+                students=request.POST.get("students"),
+                staff=request.POST.get("staff"),
+                boarders=request.POST.get("boarders"),
+                notes=request.POST.get("notes", ""), user=request.user,
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"{service.total_served} meals recorded for {service.get_meal_display().lower()}.",
+            )
+    return redirect(kitchen_url("meals"))
+
+
+@erp_gate
+def kitchen_menu_plan(request):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            entry = kt.plan_menu(
+                school=get_school(request), date=_kitchen_day(request),
+                meal=request.POST.get("meal") or "lunch",
+                dish=request.POST.get("dish", ""),
+                students=request.POST.get("students"),
+                staff=request.POST.get("staff"),
+                boarders=request.POST.get("boarders"),
+                user=request.user,
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, f"Menu saved for {entry.get_meal_display().lower()}.")
+        return redirect(kitchen_url("menu"))
+
+    entry_id = request.GET.get("menu_id")
+    status = request.GET.get("status")
+    if entry_id and status:
+        try:
+            kt.set_menu_status(school=get_school(request), entry_id=entry_id, status=status)
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+    return redirect(kitchen_url("menu"))
+
+
+@erp_gate
+def kitchen_recipe_add(request):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        ingredients = list(zip(
+            request.POST.getlist("item[]"), request.POST.getlist("quantity[]")
+        ))
+        try:
+            recipe = kt.create_recipe(
+                school=get_school(request), name=request.POST.get("name", ""),
+                meal_type=request.POST.get("meal_type") or "lunch",
+                base_portions=request.POST.get("base_portions"),
+                ingredients=ingredients, user=request.user,
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, f"Recipe “{recipe.name}” saved.")
+    return redirect(kitchen_url("recipes"))
+
+
+@erp_gate
+def kitchen_waste_add(request):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            kt.log_waste(
+                school=get_school(request), user=request.user, date=_kitchen_day(request),
+                item_id=request.POST.get("item") or None,
+                description=request.POST.get("description", ""),
+                quantity=request.POST.get("quantity"),
+                unit=request.POST.get("unit") or "kg",
+                reason=request.POST.get("reason") or "spoiled",
+                notes=request.POST.get("notes", ""),
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Waste recorded.")
+    return redirect(kitchen_url("waste"))
+
+
+@erp_gate
+def kitchen_budget_set(request):
+    from . import kitchen as kt
+
+    if request.method == "POST":
+        try:
+            budget = kt.set_budget(
+                school=get_school(request),
+                academic_year=request.POST.get("academic_year") or timezone.now().year,
+                term=request.POST.get("term", ""),
+                amount=request.POST.get("amount"),
+            )
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, f"Kitchen budget set to {budget}.")
+    return redirect(kitchen_url("reports"))
+
+
+@erp_gate
+def kitchen_export(request, kind):
+    from . import kitchen as kt
+
+    school = get_school(request)
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="kitchen-{kind}-{timezone.localdate()}.csv"'
+    writer = csv.writer(response)
+
+    if kind == "requisitions":
+        writer.writerow(["Requisition", "Date", "Meal", "Status", "Lines",
+                         "Value (KES)", "Requested by"])
+        for req in (KitchenRequisition.objects.filter(school=school)
+                    .select_related("requested_by").prefetch_related("lines")):
+            writer.writerow([
+                req.number, req.date, req.get_meal_display(), req.get_status_display(),
+                req.lines.count(), f"{req.total_value:.2f}",
+                req.requested_by.get_full_name() if req.requested_by else "",
+            ])
+    elif kind == "waste":
+        writer.writerow(["Date", "Item", "Description", "Quantity", "Unit",
+                         "Reason", "Value (KES)", "Recorded by"])
+        for row in (KitchenWasteLog.objects.filter(school=school)
+                    .select_related("item", "recorded_by")):
+            writer.writerow([
+                row.date, row.item.name if row.item_id else "", row.description,
+                f"{row.quantity:g}", row.unit, row.get_reason_display(),
+                f"{row.estimated_value:.2f}",
+                row.recorded_by.get_full_name() if row.recorded_by else "",
+            ])
+    else:
+        term = kt.current_term(school)
+        start = term.start_date if term and term.start_date else timezone.localdate()
+        writer.writerow(["Date", "Item", "Quantity", "Unit", "Used for", "Notes", "Recorded by"])
+        entries = (StoreConsumption.objects
+                   .filter(school=school, item__category="kitchen", date__date__gte=start)
+                   .select_related("item", "recorded_by"))
+        for row in entries:
+            writer.writerow([
+                row.date.strftime("%Y-%m-%d %H:%M"), row.item.name, f"{row.quantity:g}",
+                row.item.unit, row.get_used_for_display(), row.notes or "",
+                row.recorded_by.get_full_name() if row.recorded_by else "",
+            ])
+    return response

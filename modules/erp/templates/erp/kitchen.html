@@ -3,50 +3,124 @@
 
 {% block erp_content %}
 <style>
-/* Kitchen console — scoped to this page, built from the ERP tokens. */
-.kt-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;margin-top:14px}
-.kt-col{display:grid;gap:16px;align-content:start;min-width:0}
-.kt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-.kt-title{font-size:17px;font-weight:500;color:var(--brand-deep)}
-.kt-sub{margin:2px 0 0;font-size:12.5px;color:var(--text-muted)}
-.kt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
-.kt-row:last-child{border-bottom:0}
-.kt-row-main{min-width:0}
-.kt-name{display:block;font-size:14px;font-weight:600;color:var(--text);line-height:1.3}
-.kt-meta{display:block;font-size:12px;color:var(--text-muted);margin-top:1px}
-.kt-qty{font-size:13.5px;font-weight:600;color:var(--brand-deep);white-space:nowrap}
-.kt-bar{height:6px;border-radius:999px;background:var(--surface-muted,rgba(18,48,90,.08));overflow:hidden;margin-top:7px}
-.kt-bar > span{display:block;height:100%;border-radius:999px;background:var(--brand)}
-.kt-bar.is-low > span{background:var(--warning)}
-.kt-bar.is-out > span{background:var(--danger)}
-.kt-issue{display:flex;align-items:flex-start;gap:11px;padding:12px 0;border-bottom:1px solid var(--border)}
-.kt-issue:last-child{border-bottom:0}
-.kt-ico{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+/* Kitchen console. Everything here builds on the ERP shell's tokens so the
+   page follows light/dark mode and the rest of the module without new colours. */
+.kt-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+.kt-col{display:grid;gap:16px;min-width:0}
+.kt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.kt-title{font-size:17px;font-weight:500;color:var(--brand-deep);margin:0}
+.kt-sub{margin:3px 0 0;font-size:12.5px;color:var(--text-muted)}
+
+.kt-menu-row{display:flex;align-items: flex-start;justify-content:space-between;gap:14px;
+  padding:11px 0;border-bottom:1px solid var(--border)}
+.kt-menu-row:last-child{border-bottom:0}
+.kt-meal{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);
+  min-width:82px;padding-top:2px}
+.kt-dish{font-size:14.5px;font-weight:500;color:var(--text);line-height:1.35}
+.kt-menu-meta{font-size:12.5px;color:var(--text-muted);margin-top:2px}
+.kt-menu-side{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+.kt-req-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:11px 0;border-bottom:1px solid var(--border)}
+.kt-req-row:last-child{border-bottom:0}
+.kt-req-main{min-width:0}
+.kt-req-name{font-size:14px;font-weight:500;color:var(--text)}
+.kt-req-meta{font-size:12.5px;color:var(--text-muted);margin-top:2px}
+
+.kt-att{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid var(--border)}
+.kt-att:last-child{border-bottom:0}
+.kt-att-ico{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;
   background:var(--status-warning-bg);color:var(--warning);flex:0 0 auto;font-size:14px}
-.kt-ico.danger{background:var(--status-danger-bg);color:var(--danger)}
-.kt-issue-text{font-size:13.5px;line-height:1.45;color:var(--text);min-width:0}
-.kt-issue-text strong{color:var(--text)}
-.kt-issue-cta{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--brand);white-space:nowrap;text-decoration:none}
-.kt-issue-cta:hover{text-decoration:underline}
-.kt-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kt-form .full{grid-column:1 / -1}
-.kt-form label{display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:4px}
-.kt-form input,.kt-form select{width:100%;min-height:40px;padding:0 11px;border:1px solid var(--border);
-  border-radius:9px;background:var(--card);color:var(--text);font:inherit;font-size:13.5px}
-.kt-form input:focus,.kt-form select:focus{outline:2px solid var(--brand-tint);border-color:var(--brand)}
-.kt-form-foot{grid-column:1 / -1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px}
-.kt-empty{padding:22px 4px;text-align:center;color:var(--text-muted);font-size:13.5px}
-.kt-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);margin-top:10px}
-.kt-legend i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:5px}
-.kt-note{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--text-muted)}
-.kt-note code{font-size:11.5px}
-.kt-amount{font-size:22px;font-weight:600;color:var(--brand-deep);letter-spacing:-.01em}
-.kt-amount small{font-size:12px;font-weight:500;color:var(--text-muted);letter-spacing:0}
-@media (max-width:1000px){.kt-grid{grid-template-columns:1fr}}
-@media (max-width:560px){.kt-form{grid-template-columns:1fr}}
+.kt-att-ico.danger{background:var(--status-danger-bg);color:var(--danger)}
+.kt-att-text{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--text)}
+.kt-att-text span{display:block;color:var(--text-muted);font-size:12.5px;margin-top:1px}
+.kt-att-cta{font-size:12.5px;font-weight:500;color:var(--brand);white-space:nowrap;text-decoration:none;padding-top:2px}
+.kt-att-cta:hover{text-decoration:underline}
+
+.kt-stock-row{padding:9px 0;border-bottom:1px solid var(--border)}
+.kt-stock-row:last-child{border-bottom:0}
+.kt-stock-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.kt-stock-name{font-size:13.5px;font-weight:500;color:var(--text)}
+.kt-stock-qty{font-size:12.5px;color:var(--text-muted);white-space:nowrap}
+.kt-bar{height:6px;border-radius:999px;background:var(--surface-muted,rgba(18,48,90,.08));overflow:hidden;margin-top:6px}
+.kt-bar span{display:block;height:100%;border-radius:999px;background:var(--brand)}
+.kt-bar.is-low span{background:var(--warning)}
+.kt-bar.is-out span{background:var(--danger)}
+
+.kt-chart{display:flex;align-items:flex-end;gap:14px;height:150px;padding-top:6px}
+.kt-chart-day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%}
+.kt-chart-stack{display:flex;align-items:flex-end;gap:3px;height:100%;width:100%;justify-content:center}
+.kt-chart-bar{width:16px;border-radius:4px 4px 0 0;background:var(--brand-green)}
+.kt-chart-bar.blue{background:var(--blue)}
+.kt-chart-label{font-size:11.5px;color:var(--text-muted)}
+.kt-legend{display:flex;gap:14px;font-size:12px;color:var(--text-muted);margin-top:8px}
+.kt-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+
+.kt-amount{font-size:24px;font-weight:500;color:var(--brand-deep);letter-spacing:-.01em}
+.kt-amount small{font-size:13px;font-weight:400;color:var(--text-muted)}
+.kt-note{font-size:12.5px;color:var(--text-muted);line-height:1.5;margin:8px 0 0}
+
+.kt-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.kt-filter a{display:inline-flex;align-items:center;min-height:30px;padding:0 11px;border-radius:999px;
+  border:1px solid var(--border);background:var(--card);color:var(--text);text-decoration:none;font-size:12.5px}
+.kt-filter a.active{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+
+.kt-day{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.kt-day:last-child{border-bottom:0}
+.kt-day-date{min-width:96px;font-size:13px;color:var(--text-muted)}
+.kt-day-date b{display:block;color:var(--text);font-weight:500;font-size:13.5px}
+.kt-day-dish{flex:1;min-width:0;font-size:13.5px;color:var(--text)}
+.kt-day-dish span{display:block;color:var(--text-muted);font-size:12px}
+
+.kt-recipe{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.kt-recipe-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.kt-recipe-name{font-size:15px;font-weight:500;color:var(--text)}
+.kt-recipe-meta{font-size:12.5px;color:var(--text-muted);margin-top:2px}
+.kt-ing{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.kt-ing span{font-size:12px;background:var(--brand-tint);color:var(--brand-deep);border-radius:999px;padding:3px 9px}
+
+.kt-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kt-form .full{grid-column:1/-1}
+.kt-inline{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+
+/* Requisition detail */
+.kt-req-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.kt-req-title{font-size:22px;font-weight:500;color:var(--brand-deep);margin:0}
+.kt-req-tag{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted)}
+.kt-stepper{display:flex;align-items:flex-start;gap:0;margin:16px 0 4px;overflow-x:auto;padding-bottom:4px}
+.kt-step{flex:1;min-width:118px;position:relative;text-align:center}
+.kt-step::before{content:"";position:absolute;top:13px;left:-50%;right:50%;height:2px;background:var(--border)}
+.kt-step:first-child::before{display:none}
+.kt-step.done::before,.kt-step.current::before{background:var(--brand-green)}
+.kt-step-dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);background:var(--card);
+  color:var(--text-muted);display:inline-flex;align-items:center;justify-content:center;font-size:12px;
+  position:relative;z-index:1}
+.kt-step.done .kt-step-dot{background:var(--brand-green);border-color:var(--brand-green);color:#fff}
+.kt-step.current .kt-step-dot{border-color:var(--brand-green);color:var(--brand-green);font-weight:600}
+.kt-step-label{display:block;font-size:11.5px;color:var(--text-muted);margin-top:5px}
+.kt-step.current .kt-step-label{color:var(--brand-deep);font-weight:500}
+
+.kt-lines-total{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:12px 0 0;font-size:14px;color:var(--text-muted)}
+.kt-lines-total b{font-size:16px;color:var(--brand-deep)}
+.kt-approve-input{width:92px;min-height:34px;padding:4px 8px;border:1px solid var(--border);
+  border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:13px;text-align:right}
+
+.kt-side-card + .kt-side-card{margin-top:16px}
+.kt-side-list{display:grid;gap:10px;font-size:13px;color:var(--text)}
+.kt-side-list div{display:flex;gap:8px;align-items:flex-start;line-height:1.45}
+.kt-side-list .ic{color:var(--brand);flex:0 0 auto}
+.kt-history-row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.kt-history-row:last-child{border-bottom:0}
+.kt-history-bar{width:3px;border-radius:2px;background:var(--brand-green);flex:0 0 auto}
+.kt-history-row span{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}
+
+@media(max-width:1000px){.kt-grid{grid-template-columns:1fr}}
+@media(max-width:620px){.kt-form{grid-template-columns:1fr}.kt-meal{min-width:64px}}
 </style>
 
-<div class="section-label">Kitchen</div>
+{% if erp_tab == 'today' %}
+<div class="section-label">Today · {{ kitchen.day|date:"D, j M Y" }}</div>
 <div class="kpi-grid" style="grid-template-columns:repeat(6,minmax(0,1fr))">
   {% for kpi in kitchen_kpis %}
     <div class="kpi tone-{{ kpi.tone }}">
@@ -56,76 +130,111 @@
   {% endfor %}
 </div>
 
-{% if erp_tab == 'today' %}
 <div class="kt-grid">
   <div class="kt-col">
     <section class="panel">
       <div class="kt-head">
         <div>
-          <h2 class="kt-title">Issued from the store today</h2>
-          <p class="kt-sub">{{ kitchen_usage_today_count }} entr{{ kitchen_usage_today_count|pluralize:"y,ies" }} recorded for kitchen items</p>
+          <h2 class="kt-title">Today's menu</h2>
+          <p class="kt-sub">{{ kitchen.day|date:"l, j M" }} · what the kitchen is cooking</p>
         </div>
-        <a class="panel-link" href="?section=kitchen&amp;tab=usage">All usage →</a>
+        <a class="panel-link" href="?section=kitchen&amp;tab=menu">Menu planner →</a>
       </div>
 
-      {% if kitchen_usage_today %}
-        {% for entry in kitchen_usage_today %}
-        <div class="kt-row">
-          <div class="kt-row-main">
-            <span class="kt-name">{{ entry.item.name }}</span>
-            <span class="kt-meta">
-              {{ entry.get_used_for_display }}
-              {% if entry.notes %} · {{ entry.notes }}{% endif %}
-              · {{ entry.date|date:"H:i" }}
-              {% if entry.recorded_by %} · {{ entry.recorded_by.get_full_name|default:entry.recorded_by.username }}{% endif %}
-            </span>
+      {% for entry in kitchen.menu_today %}
+      <div class="kt-menu-row">
+        <div class="kt-meal">{{ entry.get_meal_display }}</div>
+        <div style="flex:1;min-width:0">
+          <div class="kt-dish">{{ entry.dish }}</div>
+          <div class="kt-menu-meta">
+            {% if entry.boarders %}Boarders {{ entry.boarders }}{% else %}Students {{ entry.expected_students }} · Staff {{ entry.expected_staff }}{% endif %}
+            · {{ entry.expected_portions }} portions
+            {% if entry.recipe_id %} · from {{ entry.recipe.name }}{% endif %}
           </div>
-          <span class="kt-qty">{{ entry.quantity_label }}</span>
         </div>
-        {% endfor %}
-      {% else %}
-        <div class="kt-empty">
-          Nothing issued yet today. Record usage from the form on the right, or open the
-          <a href="{% url 'store_dashboard' %}?tab=consumption">store's consumption tab</a>.
+        <div class="kt-menu-side">
+          {% if entry.status == 'served' %}
+            <span class="pill success">Served {{ entry.served_portions }}</span>
+          {% elif entry.status == 'preparing' %}
+            <span class="pill warning">Preparing</span>
+          {% else %}
+            <span class="pill grey">Planned</span>
+          {% endif %}
+          {% if entry.status != 'served' %}
+          <form method="post" action="{% url 'module_erp:kitchen_menu_plan' %}?menu_id={{ entry.pk }}&amp;status={% if entry.status == 'planned' %}preparing{% else %}served{% endif %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline btn-sm">
+              {% if entry.status == 'planned' %}Start cooking{% else %}Mark served{% endif %}
+            </button>
+          </form>
+          {% endif %}
         </div>
-      {% endif %}
+      </div>
+      {% empty %}
+      <div class="empty">
+        <div class="empty-ico">🍲</div>
+        <p>Nothing planned for today yet.</p>
+        <a class="btn btn-primary btn-sm" href="?section=kitchen&amp;tab=menu&amp;open=menu">Plan today's menu</a>
+      </div>
+      {% endfor %}
     </section>
 
     <section class="panel">
       <div class="kt-head">
         <div>
-          <h2 class="kt-title">Stock watch</h2>
-          <p class="kt-sub">Kitchen items, available against their reorder level</p>
+          <h2 class="kt-title">Requisitions to the store</h2>
+          <p class="kt-sub">What the kitchen has asked for, and what the store has done</p>
         </div>
-        <a class="panel-link" href="?section=kitchen&amp;tab=stock">All kitchen stock →</a>
+        <a class="panel-link" href="?section=kitchen&amp;tab=requisitions">All requisitions →</a>
       </div>
 
-      {% for row in kitchen_rows|slice:":6" %}
-      <div class="kt-row" style="display:block">
-        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
-          <div class="kt-row-main">
-            <span class="kt-name">{{ row.item.name }}</span>
-            <span class="kt-meta">
-              Reorder at {{ row.reorder_display }}
-              {% if row.status == 'low' %}· below the reorder level{% elif row.status == 'out' or row.status == 'negative' %}· needs restocking{% endif %}
-            </span>
+      {% for req in kitchen.requisitions %}
+      <div class="kt-req-row">
+        <div class="kt-req-main">
+          <div class="kt-req-name">{{ req.number }} · {{ req.get_meal_display }}, {{ req.date|date:"D, j M" }}</div>
+          <div class="kt-req-meta">
+            {{ req.requested_by.get_full_name|default:req.requested_by.username|default:"Kitchen" }}
+            · {{ req.lines.count }} item{{ req.lines.count|pluralize }}
+            · {{ req.total_value|kes }}
+            {% if req.decision_note %} · {{ req.decision_note }}{% endif %}
           </div>
-          <span class="kt-qty">{{ row.available_display }} <small style="color:var(--text-muted);font-weight:400">/ {{ row.target_display }}</small></span>
         </div>
-        <div class="kt-bar{% if row.status == 'low' %} is-low{% elif row.status == 'out' or row.status == 'negative' %} is-out{% endif %}">
-          <span style="width:{{ row.pct }}%"></span>
+        <div class="kt-menu-side">
+          <span class="pill {{ req.status|req_tone }}">{{ req.get_status_display }}</span>
+          <a class="btn btn-primary btn-sm" href="?section=kitchen&amp;tab=requisitions&amp;open={{ req.pk }}">Review</a>
         </div>
       </div>
       {% empty %}
-      <div class="kt-empty">
-        No kitchen items yet. Add them in the store with the “Kitchen / Food” category.
+      <div class="empty">
+        <div class="empty-ico">📋</div>
+        <p>No requisitions yet. Plan a menu, then request its ingredients from the store.</p>
+        <a class="btn btn-primary btn-sm" href="?section=kitchen&amp;tab=requisitions&amp;new=1">New requisition</a>
       </div>
       {% endfor %}
+    </section>
 
+    <section class="panel">
+      <div class="kt-head">
+        <div>
+          <h2 class="kt-title">Meals served this week</h2>
+          <p class="kt-sub">{{ kitchen_week_start|date:"j M" }} – {{ kitchen_week_end|date:"j M" }}</p>
+        </div>
+        <a class="panel-link" href="?section=kitchen&amp;tab=meals">Meals served →</a>
+      </div>
+      <div class="kt-chart">
+        {% for day in kitchen.week_chart %}
+        <div class="kt-chart-day">
+          <div class="kt-chart-stack" title="{{ day.total }} served on {{ day.date|date:'D' }}">
+            {% if day.students_pct %}<div class="kt-chart-bar" style="height:{{ day.students_pct }}%"></div>{% endif %}
+            {% if day.staff_pct %}<div class="kt-chart-bar blue" style="height:{{ day.staff_pct }}%"></div>{% endif %}
+          </div>
+          <div class="kt-chart-label">{{ day.label }}</div>
+        </div>
+        {% endfor %}
+      </div>
       <div class="kt-legend">
-        <span><i style="background:var(--brand)"></i>In stock</span>
-        <span><i style="background:var(--warning)"></i>Low</span>
-        <span><i style="background:var(--danger)"></i>Out / negative</span>
+        <span><i style="background:var(--brand-green)"></i>Students</span>
+        <span><i style="background:var(--blue)"></i>Teachers and staff</span>
       </div>
     </section>
   </div>
@@ -134,258 +243,609 @@
     <section class="panel">
       <div class="kt-head">
         <div><h2 class="kt-title">Needs attention</h2></div>
-        <a class="panel-link" href="{% url 'store_stock_issues' %}">Report →</a>
+        <a class="panel-link" href="{% url 'store_stock_issues' %}">Stock issues →</a>
       </div>
-
-      {% for row in kitchen_attention|slice:":6" %}
-      <div class="kt-issue">
-        <span class="kt-ico{% if row.status == 'out' or row.status == 'negative' %} danger{% endif %}">
-          {% if row.status == 'low' %}!{% else %}×{% endif %}
+      {% for item in kitchen.needs_attention|slice:":6" %}
+      <div class="kt-att">
+        <span class="kt-att-ico{% if item.severity == 'danger' %} danger{% endif %}">
+          {% if item.kind == 'stock' %}!{% else %}⏱{% endif %}
         </span>
-        <div class="kt-issue-text">
-          <strong>{{ row.item.name }}</strong> has {{ row.available_display }} left
-          {% if row.item.reorder_level %}(reorder at {{ row.reorder_display }}){% endif %}.
-          {% if row.status == 'negative' %}The balance is below zero and needs a correction.{% elif row.status == 'out' %}Nothing is left in the store.{% else %}Plan a restock.{% endif %}
+        <div class="kt-att-text">
+          {{ item.title }}<span>{{ item.detail }}</span>
         </div>
-        <a class="kt-issue-cta" href="?section=kitchen&amp;tab=adjustments">Adjust</a>
+        <a class="kt-att-cta" href="{{ item.action_url }}">{{ item.action_label }}</a>
       </div>
       {% empty %}
-      <div class="kt-empty">Every kitchen item is above its reorder level.</div>
+      <div class="all-clear">✓ Nothing needs your attention today.</div>
       {% endfor %}
     </section>
 
     <section class="panel">
       <div class="kt-head">
         <div>
-          <h2 class="kt-title">Record kitchen usage</h2>
-          <p class="kt-sub">Issued items are validated against the stock on hand.</p>
+          <h2 class="kt-title">Stock watch</h2>
+          <p class="kt-sub">Store items used in this week's menu</p>
+        </div>
+        <a class="panel-link" href="{% url 'store_dashboard' %}?tab=inventory">Open store →</a>
+      </div>
+      {% for row in kitchen.stock_watch %}
+      <div class="kt-stock-row">
+        <div class="kt-stock-top">
+          <span class="kt-stock-name">{{ row.item.name }}</span>
+          <span class="kt-stock-qty">{{ row.available_display }} · need {{ row.needed_display }}</span>
+        </div>
+        <div class="kt-bar{% if row.status == 'low' %} is-low{% elif row.status == 'out' %} is-out{% endif %}">
+          <span style="width:{{ row.pct }}%"></span>
         </div>
       </div>
-
-      <form method="post" action="{% url 'add_consumption' %}" class="kt-form">
-        {% csrf_token %}
-        <div class="full">
-          <label for="kt-item">Item</label>
-          <select id="kt-item" name="item" required>
-            <option value="">Select a consumable kitchen item</option>
-            {% for item in kitchen_items %}
-              {% if item.is_consumable %}
-              <option value="{{ item.id }}">{{ item.name }} ({{ item.unit }})</option>
-              {% endif %}
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="kt-qty">Quantity</label>
-          <input type="number" step="0.01" min="0" id="kt-qty" name="quantity" required>
-        </div>
-        <div>
-          <label for="kt-used">Used for</label>
-          <select id="kt-used" name="used_for" required>
-            {% for value, label in usage_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-          </select>
-        </div>
-        <div class="full">
-          <label for="kt-notes">Notes</label>
-          <input type="text" id="kt-notes" name="notes" placeholder="Optional — e.g. Tuesday lunch, 412 students">
-        </div>
-        <div class="kt-form-foot">
-          <button type="submit" class="btn btn-primary btn-sm">Record usage</button>
-          <a class="btn btn-ghost btn-sm" href="{% url 'store_dashboard' %}?tab=consumption">Open store ledger</a>
-        </div>
-      </form>
+      {% empty %}
+      <div class="kt-note">
+        No ingredients to watch yet — add recipes to your menu dishes and they will
+        appear here with the stock the store is holding.
+      </div>
+      {% endfor %}
     </section>
 
     <section class="panel">
       <div class="kt-head">
         <div>
-          <h2 class="kt-title">Issued this month</h2>
-          <p class="kt-sub">{{ kitchen_usage_month_count }} entr{{ kitchen_usage_month_count|pluralize:"y,ies" }} · valued at current unit prices</p>
+          <h2 class="kt-title">Cost this term</h2>
+          <p class="kt-sub">{% if kitchen.term.term %}{{ kitchen.term.term.name }} · {% endif %}food issued to the kitchen</p>
         </div>
+        <a class="panel-link" href="?section=kitchen&amp;tab=reports">Reports →</a>
       </div>
-      <div class="kt-amount">{{ kitchen_usage_month_value|floatformat:"2g" }} <small>KES</small></div>
+      <div class="kt-amount">{{ kitchen.term.spent_display }}
+        {% if kitchen.term.budget %}<small>of {{ kitchen.term.budget_display }} budget</small>{% endif %}
+      </div>
+      {% if kitchen.term.budget %}
+      <div class="kt-bar" style="margin-top:10px"><span style="width:{{ kitchen.term.pct }}%"></span></div>
+      <p class="kt-note">{{ kitchen.term.pct }}% of the term's food budget used.</p>
+      {% else %}
+      <p class="kt-note">Set a term budget in Reports to track spend against it.</p>
+      {% endif %}
       <p class="kt-note">
-        Stock value on hand is {{ kitchen_value_display }}. Usage value is the same quantity ×
-        unit value used across the store, so the kitchen and the store always agree.
+        Average {{ kitchen.cost.per_person_display }} per student today · {{ kitchen.cost.served }}
+        people fed.
       </p>
     </section>
   </div>
 </div>
 
-{% elif erp_tab == 'stock' %}
-<section class="panel">
-  <div class="kt-head">
-    <div>
-      <h2 class="kt-title">Kitchen stock</h2>
-      <p class="kt-sub">Available = purchases + adjustments − consumption</p>
-    </div>
-    <a class="panel-link" href="{% url 'store_dashboard' %}?tab=inventory">Open store inventory →</a>
-  </div>
-
-  {% if kitchen_rows %}
-  <div class="table-wrap">
-    <table class="dt">
-      <thead>
-        <tr>
-          <th>Item</th>
-          <th>Purchased</th>
-          <th>Consumed</th>
-          <th>Adjusted</th>
-          <th>Available</th>
-          <th>Reorder level</th>
-          <th>Stock value (KES)</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in kitchen_rows %}
-        <tr>
-          <td data-label="Item" class="cell-name"><strong>{{ row.item.name }}</strong></td>
-          <td data-label="Purchased">{{ row.purchased_display }}</td>
-          <td data-label="Consumed">{{ row.consumed_display }}</td>
-          <td data-label="Adjusted">{% if row.adjusted %}{{ row.adjusted|floatformat:"-2g" }} {{ row.item.unit }}{% else %}—{% endif %}</td>
-          <td data-label="Available"><strong>{{ row.available_display }}</strong></td>
-          <td data-label="Reorder level">{{ row.reorder_display }}</td>
-          <td data-label="Stock value">{{ row.value|floatformat:"2g" }}</td>
-          <td data-label="Status">
-            {% if row.status == 'ok' %}<span class="pill success">In stock</span>
-            {% elif row.status == 'low' %}<span class="pill warning">Low</span>
-            {% elif row.status == 'out' %}<span class="pill danger">Out of stock</span>
-            {% else %}<span class="pill danger">Negative</span>{% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <div class="empty">
-    <div class="empty-ico">🥣</div>
-    <p>No kitchen items yet. Add items with the “Kitchen / Food” category in the store.</p>
-    <a class="btn btn-outline" href="{% url 'store_dashboard' %}?tab=inventory">Open store</a>
-  </div>
-  {% endif %}
-</section>
-
-{% elif erp_tab == 'usage' %}
-<section class="panel">
-  <div class="kt-head">
-    <div>
-      <h2 class="kt-title">Kitchen usage log</h2>
-      <p class="kt-sub">Every item issued out of the store to the kitchen</p>
-    </div>
-    <a class="panel-link" href="?section=kitchen&amp;tab=today">Record usage →</a>
-  </div>
-
-  {% if kitchen_usage_all %}
-  <div class="table-wrap">
-    <table class="dt">
-      <thead>
-        <tr><th>Date</th><th>Item</th><th>Quantity</th><th>Used for</th><th>Recorded by</th><th>Notes</th></tr>
-      </thead>
-      <tbody>
-        {% for entry in kitchen_usage_all %}
-        <tr>
-          <td data-label="Date">{{ entry.date|date:"j M Y, H:i" }}</td>
-          <td data-label="Item" class="cell-name"><strong>{{ entry.item.name }}</strong></td>
-          <td data-label="Quantity">{{ entry.quantity_label }}</td>
-          <td data-label="Used for">{{ entry.get_used_for_display }}</td>
-          <td data-label="Recorded by">{% if entry.recorded_by %}{{ entry.recorded_by.get_full_name|default:entry.recorded_by.username }}{% else %}—{% endif %}</td>
-          <td data-label="Notes">{{ entry.notes|default:"—" }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <div class="empty">
-    <div class="empty-ico">📋</div>
-    <p>No kitchen usage recorded yet.</p>
-    <a class="btn btn-primary" href="?section=kitchen&amp;tab=today">Record usage</a>
-  </div>
-  {% endif %}
-</section>
-
-{% elif erp_tab == 'adjustments' %}
+{% elif erp_tab == 'menu' %}
 <div class="kt-grid">
   <div class="kt-col">
     <section class="panel">
       <div class="kt-head">
         <div>
-          <h2 class="kt-title">Adjustment history</h2>
-          <p class="kt-sub">{{ kitchen_adjustment_count }} correction{{ kitchen_adjustment_count|pluralize }} · each one audited</p>
+          <h2 class="kt-title">This week's menu</h2>
+          <p class="kt-sub">{{ kitchen_week_start|date:"j M" }} – {{ kitchen_week_end|date:"j M" }}</p>
         </div>
-        <a class="panel-link" href="{% url 'store_stock_issues' %}">Stock issues report →</a>
+        <a class="panel-link" href="?section=kitchen&amp;tab=today">Today →</a>
       </div>
 
-      {% if kitchen_adjustments %}
-      <div class="table-wrap">
-        <table class="dt">
-          <thead>
-            <tr><th>Date</th><th>Item</th><th>Quantity</th><th>Reason</th><th>By</th></tr>
-          </thead>
-          <tbody>
-            {% for row in kitchen_adjustments %}
-            <tr>
-              <td data-label="Date">{{ row.created_at|date:"j M Y, H:i" }}</td>
-              <td data-label="Item" class="cell-name"><strong>{{ row.item.name }}</strong></td>
-              <td data-label="Quantity">{{ row.quantity_label }}</td>
-              <td data-label="Reason">{{ row.reason }}</td>
-              <td data-label="By">{% if row.created_by %}{{ row.created_by.get_full_name|default:row.created_by.username }}{% else %}—{% endif %}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      {% regroup kitchen_week by date as week_days %}
+      {% for block in week_days %}
+      <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:500;color:var(--brand-deep);margin-bottom:6px">
+          {{ block.grouper|date:"l, j M" }}{% if block.grouper == kitchen.day %} · today{% endif %}
+        </div>
+        {% for entry in block.list %}
+        <div class="kt-menu-row" style="padding:7px 0;border-bottom:0">
+          <div class="kt-meal">{{ entry.get_meal_display }}</div>
+          <div style="flex:1;min-width:0">
+            <div class="kt-dish" style="font-size:14px">{{ entry.dish }}</div>
+            <div class="kt-menu-meta">
+              {{ entry.expected_portions }} portions
+              {% if entry.recipe_id %} · {{ entry.recipe.name }}{% endif %}
+            </div>
+          </div>
+          <div class="kt-menu-side">
+            <span class="pill {% if entry.status == 'served' %}success{% elif entry.status == 'preparing' %}warning{% else %}grey{% endif %}">
+              {{ entry.get_status_display }}
+            </span>
+          </div>
+        </div>
+        {% endfor %}
       </div>
-      {% else %}
-      <div class="kt-empty">No kitchen adjustments recorded.</div>
-      {% endif %}
+      {% empty %}
+      <div class="empty">
+        <div class="empty-ico">🗓️</div>
+        <p>No menu planned for this week.</p>
+        <button type="button" class="btn btn-primary btn-sm" onclick="erpOpenModal('kt-menu-modal')">Plan a meal</button>
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="panel">
+      <div class="kt-head">
+        <div>
+          <h2 class="kt-title">Coming up</h2>
+          <p class="kt-sub">The next dishes on the planner</p>
+        </div>
+      </div>
+      {% for entry in kitchen_upcoming %}
+      <div class="kt-day">
+        <div class="kt-day-date"><b>{{ entry.date|date:"D, j M" }}</b>{{ entry.get_meal_display }}</div>
+        <div class="kt-day-dish">{{ entry.dish }}<span>{{ entry.expected_portions }} portions</span></div>
+        <span class="pill {% if entry.status == 'served' %}success{% elif entry.status == 'preparing' %}warning{% else %}grey{% endif %}">{{ entry.get_status_display }}</span>
+      </div>
+      {% empty %}
+      <div class="kt-empty kt-note">Nothing planned ahead yet.</div>
+      {% endfor %}
     </section>
   </div>
 
   <div class="kt-col">
     <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Plan a meal</h2>
+        <p class="kt-sub">A dish per meal, with the portions the kitchen expects to cook</p></div></div>
+      <form method="post" action="{% url 'module_erp:kitchen_menu_plan' %}" class="kt-form">
+        {% csrf_token %}
+        <div><label class="field"><span>Date</span><input type="date" name="date" value="{{ kitchen.day|date:'Y-m-d' }}" required></label></div>
+        <div><label class="field"><span>Meal</span>
+          <select name="meal" required>
+            {% for value, label in meal_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select></label></div>
+        <div class="full"><label class="field"><span>Dish</span>
+          <input type="text" name="dish" placeholder="e.g. Ugali, beans and sukuma wiki" required></label></div>
+        <div><label class="field"><span>Students</span><input type="number" min="0" name="students" value="0"></label></div>
+        <div><label class="field"><span>Staff</span><input type="number" min="0" name="staff" value="0"></label></div>
+        <div><label class="field"><span>Boarders (if boarders only)</span><input type="number" min="0" name="boarders" value="0"></label></div>
+        <div class="full"><button type="submit" class="btn btn-primary">Save to menu</button></div>
+      </form>
+      <p class="kt-note">Saving the same date and meal again updates that entry instead of creating a duplicate.</p>
+    </section>
+
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Turn the menu into a requisition</h2></div></div>
+      <p class="kt-note" style="margin-top:0">
+        A dish with a recipe becomes a requisition in one click: the recipe is scaled to the
+        portions planned and the store checks it against the shelf.
+      </p>
+      <div class="chips" style="margin-top:10px">
+        {% for entry in kitchen.menu_today %}
+          {% if entry.recipe_id %}
+          <a class="chip" href="?section=kitchen&amp;tab=requisitions&amp;new=1&amp;menu={{ entry.pk }}">
+            {{ entry|meal_icon }} {{ entry.get_meal_display }} ingredients
+          </a>
+          {% endif %}
+        {% empty %}
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+
+{% elif erp_tab == 'requisitions' %}
+<section class="panel" style="margin-top:14px">
+  <div class="kt-head">
+    <div>
+      <h2 class="kt-title">Requisitions</h2>
+      <p class="kt-sub">Requested by the kitchen, approved and issued by the store</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" onclick="erpOpenModal('kt-req-modal')">+ New requisition</button>
+  </div>
+
+  <div class="kt-filter">
+    <a href="?section=kitchen&amp;tab=requisitions" class="{% if not requisition_filter %}active{% endif %}">All</a>
+    {% for value, label in requisition_statuses %}
+    <a href="?section=kitchen&amp;tab=requisitions&amp;status={{ value }}" class="{% if requisition_filter == value %}active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="table-wrap">
+    <table class="dt">
+      <thead><tr><th>Requisition</th><th>Meal</th><th>Items</th><th>Value</th><th>Status</th><th>Requested by</th><th></th></tr></thead>
+      <tbody>
+        {% for req in kitchen_requisitions %}
+        <tr>
+          <td data-label="Requisition" class="cell-name"><strong>{{ req.number }}</strong></td>
+          <td data-label="Meal">{{ req.get_meal_display }} · {{ req.date|date:"j M" }}</td>
+          <td data-label="Items">{{ req.lines.count }}</td>
+          <td data-label="Value" class="num">{{ req.total_value|kes }}</td>
+          <td data-label="Status"><span class="pill {{ req.status|req_tone }}">{{ req.get_status_display }}</span></td>
+          <td data-label="Requested by">{{ req.requested_by.get_full_name|default:req.requested_by.username|default:"—" }}</td>
+          <td class="actions">
+            <a class="btn btn-outline btn-sm" href="?section=kitchen&amp;tab=requisitions&amp;open={{ req.pk }}">Open</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty"><div class="empty-ico">📋</div><p>No requisitions match this filter.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% elif erp_tab == 'meals' %}
+<div class="kt-grid" style="margin-top:14px">
+  <div class="kt-col">
+    <section class="panel">
       <div class="kt-head">
-        <div>
-          <h2 class="kt-title">Correct a stock record</h2>
-          <p class="kt-sub">Use a positive quantity to add stock, a negative one to write it off.</p>
+        <div><h2 class="kt-title">Meals served</h2>
+          <p class="kt-sub">Actual people fed — this is what cost per student uses</p></div>
+      </div>
+      <div class="table-wrap">
+        <table class="dt">
+          <thead><tr><th>Date</th><th>Meal</th><th>Students</th><th>Staff</th><th>Boarders</th><th>Total</th></tr></thead>
+          <tbody>
+            {% for row in kitchen_meals %}
+            <tr>
+              <td data-label="Date" class="cell-name"><strong>{{ row.date|date:"j M Y" }}</strong></td>
+              <td data-label="Meal">{{ row.get_meal_display }}</td>
+              <td data-label="Students">{{ row.students }}</td>
+              <td data-label="Staff">{{ row.staff }}</td>
+              <td data-label="Boarders">{{ row.boarders }}</td>
+              <td data-label="Total"><strong>{{ row.total_served }}</strong></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty"><div class="empty-ico">🍽️</div><p>No meals recorded yet.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">This week</h2>
+        <p class="kt-sub">{{ kitchen_week_start|date:"j M" }} – {{ kitchen_week_end|date:"j M" }}</p></div></div>
+      <div class="kt-chart">
+        {% for day in kitchen.week_chart %}
+        <div class="kt-chart-day">
+          <div class="kt-chart-stack">
+            {% if day.students_pct %}<div class="kt-chart-bar" style="height:{{ day.students_pct }}%"></div>{% endif %}
+            {% if day.staff_pct %}<div class="kt-chart-bar blue" style="height:{{ day.staff_pct }}%"></div>{% endif %}
+          </div>
+          <div class="kt-chart-label">{{ day.label }}</div>
         </div>
+        {% endfor %}
+      </div>
+      <div class="kt-legend">
+        <span><i style="background:var(--brand-green)"></i>Students</span>
+        <span><i style="background:var(--blue)"></i>Staff</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Log meals</h2>
+        <p class="kt-sub">One record per meal and day; logging again updates it</p></div></div>
+      <form method="post" action="{% url 'module_erp:kitchen_meals_log' %}" class="kt-form">
+        {% csrf_token %}
+        <div><label class="field"><span>Date</span><input type="date" name="date" value="{{ kitchen.day|date:'Y-m-d' }}" required></label></div>
+        <div><label class="field"><span>Meal</span>
+          <select name="meal">{% for value, label in meal_choices %}<option value="{{ value }}" {% if meal_today and value == 'lunch' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </label></div>
+        <div><label class="field"><span>Students</span><input type="number" min="0" name="students" value="{{ meal_today.lunch.students|default:0 }}"></label></div>
+        <div><label class="field"><span>Staff</span><input type="number" min="0" name="staff" value="{{ meal_today.lunch.staff|default:0 }}"></label></div>
+        <div><label class="field"><span>Boarders</span><input type="number" min="0" name="boarders" value="{{ meal_today.lunch.boarders|default:0 }}"></label></div>
+        <div><label class="field"><span>Notes</span><input type="text" name="notes" maxlength="255" placeholder="Optional"></label></div>
+        <div class="full"><button type="submit" class="btn btn-primary">Save meals</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+
+{% elif erp_tab == 'recipes' %}
+<div class="kt-grid" style="margin-top:14px">
+  <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head">
+        <div><h2 class="kt-title">Recipes</h2>
+          <p class="kt-sub">Ingredients per batch — the basis for every requisition</p></div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="erpOpenModal('kt-recipe-modal')">+ New recipe</button>
       </div>
 
-      <form method="post" action="{% url 'store_adjustment' %}" class="kt-form">
-        {% csrf_token %}
-        <input type="hidden" name="return_to" value="kitchen">
-        <div class="full">
-          <label for="kt-adj-item">Item</label>
-          <select id="kt-adj-item" name="item" required>
-            <option value="">Select item</option>
-            {% for item in kitchen_items %}
-            <option value="{{ item.id }}">{{ item.name }} ({{ item.unit }})</option>
+      {% for recipe in kitchen_recipes %}
+      <div class="kt-recipe">
+        <div class="kt-recipe-top">
+          <div>
+            <div class="kt-recipe-name">{{ recipe|meal_icon }} {{ recipe.name }}</div>
+            <div class="kt-recipe-meta">{{ recipe.get_meal_type_display }} · {{ recipe.base_portions }} portions · {{ recipe.ingredients.count }} ingredient{{ recipe.ingredients.count|pluralize }}</div>
+          </div>
+          <a class="panel-link" href="?section=kitchen&amp;tab=menu&amp;open=menu">Plan it →</a>
+        </div>
+        <div class="kt-ing">
+          {% for line in recipe.ingredients.all %}
+          <span>{{ line.item.name }} {{ line.quantity|floatformat:"-2g" }} {{ line.item.unit }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% empty %}
+      <div class="empty">
+        <div class="empty-ico">📖</div>
+        <p>No recipes yet. Add one and the kitchen can turn its menu into a requisition automatically.</p>
+        <button type="button" class="btn btn-primary btn-sm" onclick="erpOpenModal('kt-recipe-modal')">Add the first recipe</button>
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+
+  <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Why recipes matter</h2></div></div>
+      <div class="kt-side-list">
+        <div><span class="ic">◎</span><span>Menu dishes built from a recipe generate a requisition in one click — scaled to the portions you planned.</span></div>
+        <div><span class="ic">◎</span><span>Quantities are always checked against the store, so the kitchen never approves more than is on the shelf.</span></div>
+        <div><span class="ic">◎</span><span>Cost per student is real: store unit values × portions actually served.</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+{% elif erp_tab == 'waste' %}
+<div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px">
+  <div class="kpi tone-danger">
+    <div class="kpi-value">{{ waste_totals.value_display }}</div>
+    <div class="kpi-label">Wasted this week</div>
+  </div>
+  <div class="kpi tone-warning">
+    <div class="kpi-value">{{ waste_totals.pct_display }}</div>
+    <div class="kpi-label">Of issued food value</div>
+  </div>
+  <div class="kpi tone-blue">
+    <div class="kpi-value">{{ waste_totals.rows|length }}</div>
+    <div class="kpi-label">Entries this week</div>
+  </div>
+</div>
+
+<div class="kt-grid">
+  <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Waste log</h2>
+        <p class="kt-sub">Spoiled, overproduced or expired food, with its cost</p></div></div>
+      <div class="table-wrap">
+        <table class="dt">
+          <thead><tr><th>Date</th><th>What</th><th>Quantity</th><th>Reason</th><th>Value</th></tr></thead>
+          <tbody>
+            {% for row in kitchen_waste %}
+            <tr>
+              <td data-label="Date" class="cell-name"><strong>{{ row.date|date:"j M" }}</strong></td>
+              <td data-label="What">{% if row.item_id %}{{ row.item.name }}{% else %}{{ row.description|default:"—" }}{% endif %}</td>
+              <td data-label="Quantity">{{ row.quantity|floatformat:"-2g" }} {{ row.unit }}</td>
+              <td data-label="Reason">{{ row.get_reason_display }}</td>
+              <td data-label="Value">{{ row.estimated_value|kes }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5"><div class="empty"><div class="empty-ico">♻️</div><p>No waste recorded — keep it that way.</p></div></td></tr>
             {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="kt-adj-qty">Quantity (+ / −)</label>
-          <input type="number" step="0.01" id="kt-adj-qty" name="quantity" placeholder="e.g. 5 or -5" required>
-        </div>
-        <div>
-          <label for="kt-adj-reason">Reason</label>
-          <input type="text" id="kt-adj-reason" name="reason" maxlength="255" placeholder="e.g. Stock count" required>
-        </div>
-        <div class="full">
-          <label for="kt-adj-notes">Notes</label>
-          <input type="text" id="kt-adj-notes" name="notes" placeholder="Optional">
-        </div>
-        <div class="kt-form-foot">
-          <button type="submit" class="btn btn-primary btn-sm">Save adjustment</button>
-        </div>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Record waste</h2></div></div>
+      <form method="post" action="{% url 'module_erp:kitchen_waste_add' %}" class="kt-form">
+        {% csrf_token %}
+        <div><label class="field"><span>Date</span><input type="date" name="date" value="{{ kitchen.day|date:'Y-m-d' }}" required></label></div>
+        <div><label class="field"><span>Reason</span>
+          <select name="reason">{% for value, label in waste_reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+        </label></div>
+        <div class="full"><label class="field"><span>Stock item (optional)</span>
+          <select name="item">
+            <option value="">— Not a stock item —</option>
+            {% for item in kitchen_items %}<option value="{{ item.pk }}">{{ item.name }} ({{ item.unit }})</option>{% endfor %}
+          </select></label></div>
+        <div class="full"><label class="field"><span>Description (if no stock item)</span>
+          <input type="text" name="description" maxlength="200" placeholder="e.g. Leftover ugali"></label></div>
+        <div><label class="field"><span>Quantity</span><input type="number" step="0.01" min="0" name="quantity" required></label></div>
+        <div><label class="field"><span>Unit</span><input type="text" name="unit" value="kg" maxlength="20"></label></div>
+        <div class="full"><label class="field"><span>Notes</span><input type="text" name="notes" maxlength="255"></label></div>
+        <div class="full"><button type="submit" class="btn btn-primary">Save waste entry</button></div>
       </form>
+    </section>
+  </div>
+</div>
+
+{% elif erp_tab == 'reports' %}
+<div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px">
+  <div class="kpi tone-brand">
+    <div class="kpi-value">{{ kitchen_reports.served }}</div>
+    <div class="kpi-label">Meals served this term</div>
+  </div>
+  <div class="kpi tone-blue">
+    <div class="kpi-value money">{{ kitchen_reports.food_cost|kes }}</div>
+    <div class="kpi-label">Food issued this term</div>
+  </div>
+  <div class="kpi tone-success">
+    <div class="kpi-value money">{{ kitchen_reports.cost_per_meal|kes }}</div>
+    <div class="kpi-label">Cost per meal</div>
+  </div>
+  <div class="kpi tone-danger">
+    <div class="kpi-value">{{ kitchen_reports.waste.pct_display }}</div>
+    <div class="kpi-label">Waste of issued value</div>
+  </div>
+</div>
+
+<div class="kt-grid">
+  <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head">
+        <div><h2 class="kt-title">Top ingredients this term</h2>
+          <p class="kt-sub">By quantity issued from the store</p></div>
+        <div class="chips">
+          <a class="chip" href="{% url 'module_erp:kitchen_export' 'consumption' %}">⬇ Usage CSV</a>
+          <a class="chip" href="{% url 'module_erp:kitchen_export' 'requisitions' %}">⬇ Requisitions CSV</a>
+          <a class="chip" href="{% url 'module_erp:kitchen_export' 'waste' %}">⬇ Waste CSV</a>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="dt">
+          <thead><tr><th>Item</th><th>Quantity issued</th></tr></thead>
+          <tbody>
+            {% for row in kitchen_reports.top_items %}
+            <tr>
+              <td data-label="Item" class="cell-name"><strong>{{ row.item__name }}</strong></td>
+              <td data-label="Quantity">{{ row.total_qty|floatformat:"-2g" }} {{ row.item__unit }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="2"><div class="empty"><div class="empty-ico">📊</div><p>No food issued this term yet.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Meals served this week</h2></div></div>
+      <div class="kt-chart">
+        {% for day in kitchen_reports.week_chart %}
+        <div class="kt-chart-day">
+          <div class="kt-chart-stack">
+            {% if day.students_pct %}<div class="kt-chart-bar" style="height:{{ day.students_pct }}%"></div>{% endif %}
+            {% if day.staff_pct %}<div class="kt-chart-bar blue" style="height:{{ day.staff_pct }}%"></div>{% endif %}
+          </div>
+          <div class="kt-chart-label">{{ day.label }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="kt-legend">
+        <span><i style="background:var(--brand-green)"></i>Students</span>
+        <span><i style="background:var(--blue)"></i>Staff</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Term budget</h2>
+        <p class="kt-sub">What the kitchen may spend on food this term</p></div></div>
+      <div class="kt-amount">{{ kitchen_reports.term.spent_display }}
+        <small>{% if kitchen_reports.term.budget %}of {{ kitchen_reports.term.budget_display }}{% else %}spent so far{% endif %}</small>
+      </div>
+      {% if kitchen_reports.term.budget %}
+      <div class="kt-bar" style="margin-top:10px"><span style="width:{{ kitchen_reports.term.pct }}%"></span></div>
+      <p class="kt-note">{{ kitchen_reports.term.pct }}% used.</p>
+      {% endif %}
+      <form method="post" action="{% url 'module_erp:kitchen_budget_set' %}" class="kt-form" style="margin-top:12px">
+        {% csrf_token %}
+        <div><label class="field"><span>Year</span>
+          <input type="text" name="academic_year" maxlength="9"
+                 value="{% if kitchen_reports.term.term and kitchen_reports.term.term.start_date %}{{ kitchen_reports.term.term.start_date.year }}{% else %}{{ kitchen.day.year }}{% endif %}"></label></div>
+        <div><label class="field"><span>Term</span>
+          <input type="text" name="term" maxlength="20"
+                 value="{% if kitchen_reports.term.term %}{{ kitchen_reports.term.term.name }}{% endif %}" placeholder="Term 2"></label></div>
+        <div class="full"><label class="field"><span>Budget (KES)</span>
+          <input type="number" step="0.01" min="0" name="amount"
+                 value="{% if kitchen_reports.term.budget %}{{ kitchen_reports.term.budget.amount|floatformat:2 }}{% endif %}"></label></div>
+        <div class="full"><button type="submit" class="btn btn-primary btn-sm">Save budget</button></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="kt-head"><div><h2 class="kt-title">Waste this term</h2></div></div>
+      <div class="kt-amount">{{ kitchen_reports.waste.value_display }}</div>
       <p class="kt-note">
-        Existing rows are never rewritten. An adjustment is a new ledger entry and is
-        written to the audit log with the before and after balances.
+        {{ kitchen_reports.waste.pct_display }} of the food issued this term.
+        {% if kitchen_reports.term.term %}Since {{ kitchen_reports.term.start|date:"j M" }}.{% endif %}
       </p>
     </section>
   </div>
 </div>
 {% endif %}
+
+<!-- ─── Modals: header buttons and empty states open these ─────────────── -->
+<div class="modal{% if kitchen_modal == 'meals' %} open{% endif %}" id="kt-meals-modal">
+  <div class="modal-box">
+    <div class="modal-head"><h2 class="modal-title">Log meals</h2>
+      <button type="button" class="modal-close" onclick="erpCloseModal('kt-meals-modal')">✕</button></div>
+    <form method="post" action="{% url 'module_erp:kitchen_meals_log' %}" class="kt-form">
+      {% csrf_token %}
+      <div><label class="field"><span>Date</span><input type="date" name="date" value="{{ kitchen.day|date:'Y-m-d' }}" required></label></div>
+      <div><label class="field"><span>Meal</span>
+        <select name="meal">{% for value, label in meal_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label></div>
+      <div><label class="field"><span>Students</span><input type="number" min="0" name="students" value="0"></label></div>
+      <div><label class="field"><span>Staff</span><input type="number" min="0" name="staff" value="0"></label></div>
+      <div><label class="field"><span>Boarders</span><input type="number" min="0" name="boarders" value="0"></label></div>
+      <div><label class="field"><span>Notes</span><input type="text" name="notes" maxlength="255"></label></div>
+      <div class="full modal-actions"><button type="submit" class="btn btn-primary">Save meals</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal{% if kitchen_modal == 'menu' %} open{% endif %}" id="kt-menu-modal">
+  <div class="modal-box">
+    <div class="modal-head"><h2 class="modal-title">Plan a meal</h2>
+      <button type="button" class="modal-close" onclick="erpCloseModal('kt-menu-modal')">✕</button></div>
+    <form method="post" action="{% url 'module_erp:kitchen_menu_plan' %}" class="kt-form">
+      {% csrf_token %}
+      <div><label class="field"><span>Date</span><input type="date" name="date" value="{{ kitchen.day|date:'Y-m-d' }}" required></label></div>
+      <div><label class="field"><span>Meal</span>
+        <select name="meal">{% for value, label in meal_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label></div>
+      <div class="full"><label class="field"><span>Dish</span><input type="text" name="dish" required placeholder="e.g. Rice and cabbage stew"></label></div>
+      <div><label class="field"><span>Students</span><input type="number" min="0" name="students" value="0"></label></div>
+      <div><label class="field"><span>Staff</span><input type="number" min="0" name="staff" value="0"></label></div>
+      <div class="full"><label class="field"><span>Boarders</span><input type="number" min="0" name="boarders" value="0"></label></div>
+      <div class="full modal-actions"><button type="submit" class="btn btn-primary">Save to menu</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal{% if kitchen_modal == 'requisition' %} open{% endif %}" id="kt-req-modal">
+  <div class="modal-box" style="max-width:640px">
+    <div class="modal-head"><h2 class="modal-title">New requisition</h2>
+      <button type="button" class="modal-close" onclick="erpCloseModal('kt-req-modal')">✕</button></div>
+    <form method="post" action="{% url 'module_erp:kitchen_requisition_new' %}">
+      {% csrf_token %}
+      <div class="kt-form">
+        <div><label class="field"><span>Date</span><input type="date" name="date" value="{{ kitchen.day|date:'Y-m-d' }}" required></label></div>
+        <div><label class="field"><span>Meal</span>
+          <select name="meal">{% for value, label in meal_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label></div>
+        <div class="full"><label class="field"><span>Generate from today's menu (optional)</span>
+          <select name="menu">
+            <option value="">— Enter ingredients by hand —</option>
+            {% for entry in kitchen.menu_today %}
+              {% if entry.recipe_id %}<option value="{{ entry.pk }}">{{ entry.get_meal_display }} · {{ entry.dish }}</option>{% endif %}
+            {% endfor %}
+          </select></label></div>
+      </div>
+      <p class="modal-note" style="margin-top:12px">Or list the ingredients the store should send:</p>
+      <div class="kt-form">
+        {% for i in "123456" %}
+        <div><label class="field"><span>Item {{ i }}</span>
+          <select name="item_{{ i }}">
+            <option value="">—</option>
+            {% for item in kitchen_items %}<option value="{{ item.pk }}">{{ item.name }} ({{ item.unit }})</option>{% endfor %}
+          </select></label></div>
+        <div><label class="field"><span>Quantity {{ i }}</span><input type="number" step="0.01" min="0" name="qty_{{ i }}"></label></div>
+        {% endfor %}
+        <div class="full"><label class="field"><span>Note for the store</span><input type="text" name="note" maxlength="255"></label></div>
+      </div>
+      <div class="modal-actions"><button type="submit" class="btn btn-primary">Send to store</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal{% if kitchen_modal == 'recipe' %} open{% endif %}" id="kt-recipe-modal">
+  <div class="modal-box" style="max-width:640px">
+    <div class="modal-head"><h2 class="modal-title">New recipe</h2>
+      <button type="button" class="modal-close" onclick="erpCloseModal('kt-recipe-modal')">✕</button></div>
+    <form method="post" action="{% url 'module_erp:kitchen_recipe_add' %}">
+      {% csrf_token %}
+      <div class="kt-form">
+        <div class="full"><label class="field"><span>Name</span><input type="text" name="name" required placeholder="e.g. Ugali and beans"></label></div>
+        <div><label class="field"><span>Meal</span>
+          <select name="meal_type">{% for value, label in meal_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label></div>
+        <div><label class="field"><span>Base portions</span><input type="number" min="1" name="base_portions" value="100" required></label></div>
+      </div>
+      <p class="modal-note" style="margin-top:12px">Ingredients for those portions:</p>
+      <div class="kt-form">
+        {% for i in "12345" %}
+        <div><label class="field"><span>Ingredient {{ i }}</span>
+          <select name="item[]">
+            <option value="">—</option>
+            {% for item in kitchen_items %}<option value="{{ item.pk }}">{{ item.name }} ({{ item.unit }})</option>{% endfor %}
+          </select></label></div>
+        <div><label class="field"><span>Quantity {{ i }}</span><input type="number" step="0.01" min="0" name="quantity[]"></label></div>
+        {% endfor %}
+      </div>
+      <div class="modal-actions"><button type="submit" class="btn btn-primary">Save recipe</button></div>
+    </form>
+  </div>
+</div>
+
 {% endblock %}

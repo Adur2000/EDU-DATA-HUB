@@ -37,3 +37,31 @@ def po_tone(status):
         "received": "success",
         "cancelled": "grey",
     }.get(status, "grey")
+
+
+@register.filter
+def dict_get(mapping, key):
+    """{{ counts|dict_get:tab_key }} — a safe lookup in a plain dict."""
+    if not hasattr(mapping, "get"):
+        return None
+    return mapping.get(key)
+
+
+@register.filter
+def req_tone(status):
+    """Kitchen requisition status -> pill tone class."""
+    return {
+        "awaiting_approval": "warning",
+        "ready_to_issue": "blue",
+        "received": "success",
+        "closed": "grey",
+        "changes_requested": "warning",
+        "rejected": "danger",
+    }.get(status, "grey")
+
+
+@register.filter
+def meal_icon(meal):
+    return {
+        "breakfast": "☕", "lunch": "🍛", "supper": "🍲", "snack": "🍎",
+    }.get(meal, "🍽️")

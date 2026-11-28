@@ -416,30 +416,35 @@ class KitchenSectionTests(MergeTestBase):
             unit="kg", unit_value=Decimal("60"))
 
     def test_every_kitchen_tab_renders(self):
-        for tab in ("today", "stock", "usage", "adjustments"):
+        for tab in ("today", "menu", "requisitions", "meals", "recipes", "waste", "reports"):
             with self.subTest(tab=tab):
                 response = self.client.get(_erp("kitchen", tab))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, "Kitchen")
 
     def test_kitchen_stock_shows_units_and_hides_other_schools(self):
-        body = self.client.get(_erp("kitchen", "stock")).content.decode()
+        resp = self.client.get(_erp("kitchen", "today"))
+        body = resp.content.decode()
         self.assertIn("Maize flour", body)
-        self.assertIn("12 kg", body)
-        self.assertIn("20 kg", body)          # reorder level
-        self.assertNotIn("Foreign flour", body)
+        names = [item.name for item in resp.context["kitchen_items"]]
+        self.assertIn("Maize flour", names)
+        self.assertNotIn("Foreign flour", names)
+        rows = {row["item"].name: row for row in resp.context["kitchen"]["rows"]}
+        self.assertEqual(rows["Maize flour"]["available_display"], "12 kg")
+        self.assertEqual(rows["Maize flour"]["target_display"], "20 kg")
 
     def test_kitchen_tab_requires_the_erp_grant(self):
         self.client.force_login(make_staff(self.school, "kitchen_assets", assets=True))
         self.assertEqual(self.client.get(_erp("kitchen", "today")).status_code, 302)
 
-    def test_low_stock_appears_in_needs_attention(self):
+    def test_low_stock_is_counted_on_the_console(self):
         StorePurchase.objects.create(
             school=self.school, item=self.flour, quantity=Decimal("2"),
             unit_cost=Decimal("60"))
-        body = self.client.get(_erp("kitchen", "today")).content.decode()
-        self.assertIn("Needs attention", body)
-        self.assertIn("reorder at 20 kg", body)
+        resp = self.client.get(_erp("kitchen", "today"))
+        self.assertContains(resp, "Needs attention")
+        self.assertContains(resp, "Maize flour")
+        self.assertEqual(resp.context["kitchen"]["low_count"], 1)
 
 
 class HrPerformanceReviewsTests(MergeTestBase):

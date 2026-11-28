@@ -285,3 +285,354 @@ class DepreciationRecord(models.Model):
 
     def __str__(self):
         return f"Depreciation: {self.asset} – {self.financial_year}"
+
+
+# ─── KITCHEN (menu, requisitions, meals served, recipes, waste) ─────────────
+#
+# The kitchen never owns stock. Every ingredient is a ``StoreItem`` with the
+# kitchen/food category, and issuing a requisition records ordinary
+# ``StoreConsumption`` rows through ``results.store_services``. That keeps one
+# ledger: what the store shows on the shelf is exactly what the kitchen sees.
+
+
+class KitchenRecipe(models.Model):
+    """A dish the kitchen cooks, with the ingredients one batch needs."""
+
+    MEAL_CHOICES = [
+        ("breakfast", "Breakfast"),
+        ("lunch", "Lunch"),
+        ("supper", "Supper"),
+        ("snack", "Snack"),
+    ]
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="kitchen_recipes"
+    )
+    name = models.CharField(max_length=200)
+    meal_type = models.CharField(max_length=20, choices=MEAL_CHOICES, default="lunch")
+    base_portions = models.PositiveIntegerField(
+        default=100, help_text="Portions the ingredient quantities below produce."
+    )
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_recipes_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = [("school", "name")]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_meal_type_display()})"
+
+    @property
+    def ingredient_count(self):
+        return self.ingredients.count()
+
+
+class KitchenRecipeIngredient(models.Model):
+    """One ingredient line: quantity for the recipe's ``base_portions``."""
+
+    recipe = models.ForeignKey(
+        KitchenRecipe, on_delete=models.CASCADE, related_name="ingredients"
+    )
+    item = models.ForeignKey(
+        "results.StoreItem", on_delete=models.CASCADE, related_name="recipe_lines"
+    )
+    quantity = models.DecimalField(
+        max_digits=12, decimal_places=2,
+        help_text="Quantity needed for the recipe's base portions.",
+    )
+
+    class Meta:
+        ordering = ["item__name"]
+        unique_together = [("recipe", "item")]
+
+    def __str__(self):
+        return f"{self.item.name} × {self.quantity:g}"
+
+    def quantity_for(self, portions):
+        """Scale this line to a number of portions (never negative)."""
+        base = self.recipe.base_portions or 0
+        if not base:
+            return Decimal("0")
+        return (self.quantity * Decimal(portions) / Decimal(base)).quantize(Decimal("0.01"))
+
+
+class KitchenMenu(models.Model):
+    """One dish planned for one meal on one day."""
+
+    MEAL_CHOICES = KitchenRecipe.MEAL_CHOICES
+    STATUS_CHOICES = [
+        ("planned", "Planned"),
+        ("preparing", "Preparing"),
+        ("served", "Served"),
+    ]
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="kitchen_menu"
+    )
+    date = models.DateField()
+    meal = models.CharField(max_length=20, choices=MEAL_CHOICES, default="lunch")
+    dish = models.CharField(max_length=200)
+    recipe = models.ForeignKey(
+        KitchenRecipe, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="menu_entries",
+    )
+    expected_students = models.PositiveIntegerField(default=0)
+    expected_staff = models.PositiveIntegerField(default=0)
+    boarders = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="planned")
+    served_portions = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_menu_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "kitchen menu entry"
+        verbose_name_plural = "kitchen menu"
+        ordering = ["date", "meal"]
+        unique_together = [("school", "date", "meal")]
+
+    def __str__(self):
+        return f"{self.date} {self.get_meal_display()}: {self.dish}"
+
+    @property
+    def expected_portions(self):
+        if self.boarders:
+            return self.boarders
+        return self.expected_students + self.expected_staff
+
+    @property
+    def has_recipe(self):
+        return bool(self.recipe_id)
+
+
+class KitchenRequisition(models.Model):
+    """A kitchen request for ingredients, approved and issued by the store."""
+
+    STATUS_CHOICES = [
+        ("awaiting_approval", "Awaiting approval"),
+        ("ready_to_issue", "Ready to issue"),
+        ("received", "Received"),
+        ("changes_requested", "Changes requested"),
+        ("rejected", "Rejected"),
+        ("closed", "Closed"),
+    ]
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="kitchen_requisitions"
+    )
+    number = models.CharField(max_length=30)
+    menu = models.ForeignKey(
+        KitchenMenu, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="requisitions",
+    )
+    date = models.DateField()
+    meal = models.CharField(max_length=20, choices=KitchenRecipe.MEAL_CHOICES, default="lunch")
+    requested_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_requisitions_requested",
+    )
+    status = models.CharField(
+        max_length=25, choices=STATUS_CHOICES, default="awaiting_approval"
+    )
+    note = models.TextField(blank=True)
+    decision_note = models.CharField(max_length=255, blank=True)
+    decided_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_requisitions_decided",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    issued_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_requisitions_issued",
+    )
+    issued_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_requisitions",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        unique_together = [("school", "number")]
+
+    def __str__(self):
+        return f"{self.number} ({self.get_status_display()})"
+
+    @classmethod
+    def next_number(cls, school):
+        last = (cls.objects.filter(school=school)
+                .order_by("-id").values_list("number", flat=True).first())
+        seq = 1
+        if last:
+            try:
+                seq = int(last.rsplit("-", 1)[-1]) + 1
+            except ValueError:
+                seq = cls.objects.filter(school=school).count() + 1
+        return f"REQ-{seq:04d}"
+
+    @property
+    def is_open(self):
+        return self.status in ("awaiting_approval", "ready_to_issue")
+
+    @property
+    def step_index(self):
+        """Where the five-step tracker stops (1 = Requested … 5 = Closed)."""
+        return {
+            "awaiting_approval": 2,
+            "changes_requested": 2,
+            "rejected": 2,
+            "ready_to_issue": 3,
+            "received": 4,
+            "closed": 5,
+        }.get(self.status, 1)
+
+    @property
+    def total_value(self):
+        return sum((line.value for line in self.lines.all()), Decimal("0.00"))
+
+    @property
+    def short_lines(self):
+        return [line for line in self.lines.all() if line.shortfall > 0]
+
+
+class KitchenRequisitionLine(models.Model):
+    requisition = models.ForeignKey(
+        KitchenRequisition, on_delete=models.CASCADE, related_name="lines"
+    )
+    item = models.ForeignKey(
+        "results.StoreItem", on_delete=models.CASCADE, related_name="requisition_lines"
+    )
+    requested_qty = models.DecimalField(max_digits=12, decimal_places=2)
+    approved_qty = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="What the store will actually issue. Blank until approved.",
+    )
+    note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["item__name"]
+        unique_together = [("requisition", "item")]
+
+    def __str__(self):
+        return f"{self.item.name} × {self.requested_qty:g}"
+
+    @property
+    def quantity(self):
+        return self.approved_qty if self.approved_qty is not None else self.requested_qty
+
+    @property
+    def value(self):
+        return (self.quantity or Decimal("0")) * (self.item.unit_value or Decimal("0"))
+
+    @property
+    def available(self):
+        from results.store_services import item_available
+        return item_available(self.item)
+
+    @property
+    def shortfall(self):
+        """How much of the requested quantity the store cannot cover."""
+        gap = self.quantity - self.available
+        return gap if gap > 0 else Decimal("0")
+
+
+class KitchenMealService(models.Model):
+    """How many people were actually fed at one meal."""
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="kitchen_meal_services"
+    )
+    date = models.DateField()
+    meal = models.CharField(max_length=20, choices=KitchenRecipe.MEAL_CHOICES, default="lunch")
+    students = models.PositiveIntegerField(default=0)
+    staff = models.PositiveIntegerField(default=0)
+    boarders = models.PositiveIntegerField(default=0)
+    notes = models.CharField(max_length=255, blank=True)
+    recorded_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_meals_recorded",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "meal"]
+        unique_together = [("school", "date", "meal")]
+
+    def __str__(self):
+        return f"{self.date} {self.get_meal_display()}: {self.total_served} served"
+
+    @property
+    def total_served(self):
+        return self.students + self.staff + self.boarders
+
+
+class KitchenWasteLog(models.Model):
+    REASON_CHOICES = [
+        ("spoiled", "Spoiled"),
+        ("overproduction", "Overproduction"),
+        ("expired", "Expired"),
+        ("dropped", "Dropped / spilled"),
+        ("other", "Other"),
+    ]
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="kitchen_waste"
+    )
+    date = models.DateField()
+    item = models.ForeignKey(
+        "results.StoreItem", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_waste",
+    )
+    description = models.CharField(
+        max_length=200, blank=True, help_text="What was wasted, if no stock item applies."
+    )
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    unit = models.CharField(max_length=20, default="kg")
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES, default="spoiled")
+    estimated_value = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"),
+        help_text="Value of the wasted food at the store's unit price.",
+    )
+    notes = models.CharField(max_length=255, blank=True)
+    recorded_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kitchen_waste_recorded",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        label = self.description or (self.item.name if self.item_id else "Waste")
+        return f"{label} — {self.quantity:g} {self.unit}"
+
+
+class KitchenBudget(models.Model):
+    """The kitchen's food budget for one term, used for the cost card."""
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="kitchen_budgets"
+    )
+    academic_year = models.CharField(max_length=9, help_text="e.g. 2026")
+    term = models.CharField(max_length=20, help_text="e.g. Term 2")
+    amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    notes = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-academic_year", "term"]
+        unique_together = [("school", "academic_year", "term")]
+
+    def __str__(self):
+        return f"{self.academic_year} {self.term}: KES {self.amount:,.0f}"

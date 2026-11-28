@@ -32,6 +32,22 @@ urlpatterns = [
     path("exit/<int:pk>/approve/", views.exit_approve, name="exit_approve"),
     path("exit/<int:pk>/complete/", views.exit_complete, name="exit_complete"),
 
+    # ── Kitchen ───────────────────────────────────────────────────────────
+    path("kitchen/requisitions/new/", views.kitchen_requisition_new, name="kitchen_requisition_new"),
+    path("kitchen/requisitions/<int:pk>/", views.kitchen_requisition_detail, name="kitchen_requisition_detail"),
+    path("kitchen/requisitions/<int:pk>/approve/", views.kitchen_requisition_approve, name="kitchen_requisition_approve"),
+    path("kitchen/requisitions/<int:pk>/changes/", views.kitchen_requisition_changes, name="kitchen_requisition_changes"),
+    path("kitchen/requisitions/<int:pk>/reject/", views.kitchen_requisition_reject, name="kitchen_requisition_reject"),
+    path("kitchen/requisitions/<int:pk>/issue/", views.kitchen_requisition_issue, name="kitchen_requisition_issue"),
+    path("kitchen/requisitions/<int:pk>/close/", views.kitchen_requisition_close, name="kitchen_requisition_close"),
+    path("kitchen/requisitions/<int:pk>/purchase/", views.kitchen_requisition_purchase, name="kitchen_requisition_purchase"),
+    path("kitchen/meals/log/", views.kitchen_meals_log, name="kitchen_meals_log"),
+    path("kitchen/menu/plan/", views.kitchen_menu_plan, name="kitchen_menu_plan"),
+    path("kitchen/recipes/add/", views.kitchen_recipe_add, name="kitchen_recipe_add"),
+    path("kitchen/waste/add/", views.kitchen_waste_add, name="kitchen_waste_add"),
+    path("kitchen/budget/set/", views.kitchen_budget_set, name="kitchen_budget_set"),
+    path("kitchen/export/<str:kind>.csv", views.kitchen_export, name="kitchen_export"),
+
     # ── Depreciation ──────────────────────────────────────────────────────
     path("depreciation/calculate/", views.depreciation_calculate, name="depreciation_calculate"),
     path("depreciation/<int:pk>/delete/", views.depreciation_delete, name="depreciation_delete"),

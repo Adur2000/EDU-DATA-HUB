@@ -1,0 +1,296 @@
+{% extends "erp/erp_shell.html" %}
+{% load erp_tags %}
+
+{% block erp_content %}
+<style>
+.kt-back{display:inline-flex;align-items:center;gap:7px;margin:14px 0 10px;font-size:13.5px;
+  color:var(--brand);text-decoration:none}
+.kt-back:hover{text-decoration:underline}
+.kt-req-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.kt-req-tag{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted)}
+.kt-req-title{font-size:24px;font-weight:500;color:var(--brand-deep);margin:2px 0 4px;line-height:1.2}
+.kt-req-meta{font-size:13px;color:var(--text-muted)}
+
+.kt-stepper{display:flex;align-items:flex-start;margin:18px 0 2px;overflow-x:auto;padding-bottom:4px}
+.kt-step{flex:1;min-width:110px;position:relative;text-align:center}
+.kt-step::before{content:"";position:absolute;top:13px;left:-50%;right:50%;height:2px;background:var(--border)}
+.kt-step:first-child::before{display:none}
+.kt-step.done::before,.kt-step.current::before{background:var(--brand-green)}
+.kt-step-dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);background:var(--card);
+  color:var(--text-muted);display:inline-flex;align-items:center;justify-content:center;font-size:12px;
+  position:relative;z-index:1}
+.kt-step.done .kt-step-dot{background:var(--brand-green);border-color:var(--brand-green);color:#fff}
+.kt-step.current .kt-step-dot{border-color:var(--brand-green);color:var(--brand-green);font-weight:700}
+.kt-step-label{display:block;font-size:11.5px;color:var(--text-muted);margin-top:5px}
+.kt-step.current .kt-step-label{color:var(--brand-deep);font-weight:500}
+
+.kt-detail{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.kt-col{display:grid;gap:16px;min-width:0}
+.kt-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;min-width:0}
+.kt-panel h2{font-size:16px;font-weight:500;color:var(--brand-deep);margin:0 0 4px}
+.kt-panel .kt-sub{font-size:12.5px;color:var(--text-muted);margin:0 0 10px}
+
+.kt-lines .dt tbody tr{height:auto}
+.kt-lines .dt td{padding:9px 10px;vertical-align:top}
+.kt-item-name{font-size:13.5px;font-weight:500;color:var(--text);display:block}
+.kt-item-type{font-size:11.5px;color:var(--text-muted)}
+.kt-approve-input{width:88px;min-height:32px;padding:3px 8px;border:1px solid var(--border);
+  border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:13px;text-align:right}
+.kt-approve-input:focus{outline:2px solid var(--brand-tint);border-color:var(--brand)}
+.kt-qty{font-size:13.5px;color:var(--text);white-space:nowrap}
+.kt-qty b{font-weight:500}
+.kt-qty .kt-qty-out{color:var(--danger)}
+.kt-qty .kt-qty-short{color:var(--warning)}
+.kt-total{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:12px 4px 0;font-size:13.5px;color:var(--text-muted);border-top:1px solid var(--border);margin-top:6px}
+.kt-total b{font-size:16px;color:var(--brand-deep)}
+
+.kt-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.kt-note{font-size:12px;color:var(--text-muted);line-height:1.5;margin:10px 0 0}
+.kt-warn{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;line-height:1.45}
+.kt-warn:last-child{border-bottom:0}
+.kt-warn .ic{flex:0 0 auto;color:var(--warning);font-size:15px}
+.kt-warn.danger .ic{color:var(--danger)}
+.kt-warn b{font-weight:500}
+.kt-side-list{display:grid;gap:9px;font-size:13px;color:var(--text);margin-top:2px}
+.kt-side-list div{display:flex;gap:8px;align-items:flex-start;line-height:1.45}
+.kt-side-list .ic{color:var(--brand);flex:0 0 auto}
+.kt-history{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+.kt-history:last-child{border-bottom:0}
+.kt-history-bar{width:3px;border-radius:2px;background:var(--brand-green);flex:0 0 auto}
+.kt-history span{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}
+.kt-req-side{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media(max-width:1000px){.kt-detail{grid-template-columns:1fr}}
+</style>
+
+<a class="kt-back" href="{% url 'module_erp:dashboard' %}?section=kitchen&amp;tab=requisitions">← Back to requisitions</a>
+
+<div class="kt-req-card">
+  <div class="kt-req-side" style="justify-content:space-between">
+    <div>
+      <div class="kt-req-tag">Kitchen requisition</div>
+      <h1 class="kt-req-title">{{ requisition.number }}
+        <span class="pill {{ requisition.status|req_tone }}" style="vertical-align:middle">{{ requisition.get_status_display }}</span>
+      </h1>
+      <p class="kt-req-meta">
+        Requested by {{ requisition.requested_by.get_full_name|default:requisition.requested_by.username|default:"the kitchen" }}
+        {% if requisition.requested_by.staff_record %} ({{ requisition.requested_by.staff_record.role }}){% endif %}
+        · for {{ requisition.get_meal_display }}, {{ requisition.date|date:"D, j M" }}
+        {% if requisition.menu %}
+          · {{ requisition.menu.expected_portions }} portions
+          {% if requisition.menu.boarders %}(boarders {{ requisition.menu.boarders }})
+          {% else %}(students {{ requisition.menu.expected_students }}, staff {{ requisition.menu.expected_staff }}){% endif %}
+        {% endif %}
+      </p>
+      {% if requisition.note %}<p class="kt-req-meta" style="margin-top:6px">“{{ requisition.note }}”</p>{% endif %}
+    </div>
+    <a class="btn btn-outline btn-sm" href="{% url 'module_erp:dashboard' %}?section=kitchen&amp;tab=requisitions">Back to requisitions</a>
+  </div>
+
+  <div class="kt-stepper" aria-label="Requisition progress">
+    {% for label, who, when in steps %}
+    <div class="kt-step{% if forloop.counter < requisition.step_index or forloop.counter == 1 %} done{% elif forloop.counter == requisition.step_index %} current{% endif %}">
+      <span class="kt-step-dot">{% if forloop.counter < requisition.step_index or forloop.counter == 1 %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+      <span class="kt-step-label">{{ label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="kt-detail">
+  <div class="kt-col">
+    <section class="kt-panel kt-lines">
+      <h2>Items requested</h2>
+      <p class="kt-sub">Based on the menu and the recipe the kitchen scaled to these portions</p>
+
+      {% if can_approve %}
+      <form method="post" action="{% url 'module_erp:kitchen_requisition_approve' requisition.pk %}">
+        {% csrf_token %}
+      {% endif %}
+      <div class="table-wrap">
+        <table class="dt">
+          <thead>
+            <tr>
+              <th>Item</th><th>Requested</th><th>In store</th>
+              <th>{% if can_approve %}Approve{% else %}Approved{% endif %}</th>
+              <th>Value (KES)</th><th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in lines %}
+            <tr>
+              <td data-label="Item" class="cell-name">
+                <span class="kt-item-name">{{ row.item.name }}</span>
+                <span class="kt-item-type">Consumable · {{ row.item.unit }}</span>
+              </td>
+              <td data-label="Requested" class="kt-qty">{{ row.requested_display }}</td>
+              <td data-label="In store" class="kt-qty">
+                <b class="{% if row.status == 'out' %}kt-qty-out{% elif row.status == 'short' %}kt-qty-short{% endif %}">{{ row.available_display }}</b>
+              </td>
+              <td data-label="Approve" class="kt-qty">
+                {% if can_approve %}
+                  <input class="kt-approve-input" type="number" step="0.01" min="0"
+                         name="approved_{{ row.line.pk }}"
+                         value="{{ row.line.quantity|floatformat:'-2' }}"
+                         aria-label="Approved quantity for {{ row.item.name }}">
+                  <span class="kt-item-type">{{ row.item.unit }}</span>
+                {% else %}
+                  {% if row.line.approved_qty is not None %}{{ row.approved_display }}{% else %}—{% endif %}
+                {% endif %}
+              </td>
+              <td data-label="Value" class="kt-qty">{{ row.value|floatformat:"0" }}</td>
+              <td data-label="Note">
+                {% if row.status == 'out' %}
+                  <span class="pill danger">Out of stock</span>
+                {% elif row.status == 'short' %}
+                  <span class="pill warning">Short by {{ row.shortfall_display }}</span>
+                {% else %}
+                  <span class="pill success">In stock</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty"><div class="empty-ico">📋</div><p>This requisition has no lines.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="kt-total">
+        <span>Total approved value at store prices</span>
+        <b>{{ total_value_display }}</b>
+      </div>
+
+      <div class="kt-actions">
+        {% if can_approve %}
+          <button type="submit" class="btn btn-primary">Approve as edited</button>
+          </form>
+          <form method="post" action="{% url 'module_erp:kitchen_requisition_changes' requisition.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline">Request changes</button>
+          </form>
+          <form method="post" action="{% url 'module_erp:kitchen_requisition_reject' requisition.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)">Reject</button>
+          </form>
+        {% endif %}
+
+        {% if requisition.status == 'ready_to_issue' %}
+        <form method="post" action="{% url 'module_erp:kitchen_requisition_issue' requisition.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">Issue from store</button>
+        </form>
+        {% endif %}
+
+        {% if requisition.status == 'received' %}
+        <form method="post" action="{% url 'module_erp:kitchen_requisition_close' requisition.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">Close requisition</button>
+        </form>
+        {% endif %}
+      </div>
+
+      {% if short_lines %}
+      <div class="kt-actions" style="margin-top:10px">
+        {% if requisition.purchase_order_id %}
+          <a class="btn btn-outline btn-sm" href="{% url 'module_erp:po_detail' requisition.purchase_order_id %}">
+            View purchase order {{ requisition.purchase_order.po_number }}
+          </a>
+        {% else %}
+          <form method="post" action="{% url 'module_erp:kitchen_requisition_purchase' requisition.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline">Start purchase request for the shortfall</button>
+          </form>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <p class="kt-note">
+        Approving cannot exceed what is in the store. Issuing records the items as
+        consumption in the store ledger and links it to this requisition.
+      </p>
+    </section>
+  </div>
+
+  <div class="kt-col">
+    <section class="kt-panel">
+      <h2>Check before approving</h2>
+      {% for row in short_lines|slice:":4" %}
+      <div class="kt-warn{% if row.status == 'out' %} danger{% endif %}">
+        <span class="ic">!</span>
+        <div>
+          <b>{{ row.item.name }}</b> is short:
+          {{ row.available_display }} in the store against {{ row.requested_display }} requested.
+          {% if row.status == 'out' %}Nothing is left to issue.{% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <div class="kt-warn">
+        <span class="ic" style="color:var(--brand-green)">✓</span>
+        <div>Every line fits in the store — approving it commits stock that is on the shelf.</div>
+      </div>
+      {% endfor %}
+
+      {% if requisition.menu %}
+      <div class="kt-warn" style="border-top:1px solid var(--border);border-bottom:0;padding-top:10px">
+        <span class="ic" style="color:var(--blue)">◎</span>
+        <div>
+          Quantities match the menu: {{ requisition.menu.expected_portions }} portions ×
+          the recipe amounts{% if requisition.menu.recipe_id %} ({{ requisition.menu.recipe.name }}){% endif %}.
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="kt-panel">
+      <h2>Who can do what</h2>
+      <div class="kt-side-list">
+        <div><span class="ic">👩‍🍳</span><span>Kitchen staff request and confirm receipt.</span></div>
+        <div><span class="ic">🏪</span><span>Store manager approves and issues.</span></div>
+        <div><span class="ic">🏫</span><span>School admin approves above {{ approval_limit|kes }} and sees all costs.</span></div>
+      </div>
+      {% if needs_admin and not is_school_admin %}
+      <p class="kt-note" style="color:var(--warning)">
+        This requisition is above {{ approval_limit|kes }}, so only a school admin can approve it.
+      </p>
+      {% endif %}
+    </section>
+
+    <section class="kt-panel">
+      <h2>History</h2>
+      <div class="kt-history">
+        <span class="kt-history-bar"></span>
+        <div>Requested by {{ requisition.requested_by.get_full_name|default:requisition.requested_by.username|default:"the kitchen" }}
+          <span>{{ requisition.created_at|date:"j M Y, H:i" }}</span></div>
+      </div>
+      {% if requisition.menu %}
+      <div class="kt-history">
+        <span class="kt-history-bar"></span>
+        <div>Generated from the {{ requisition.menu.date|date:"l" }} {{ requisition.menu.get_meal_display|lower }} menu
+          <span>{{ requisition.menu.dish }}</span></div>
+      </div>
+      {% endif %}
+      {% if requisition.decided_at %}
+      <div class="kt-history">
+        <span class="kt-history-bar"></span>
+        <div>{{ requisition.get_status_display }} by {{ requisition.decided_by.get_full_name|default:requisition.decided_by.username|default:"the store" }}
+          <span>{{ requisition.decided_at|date:"j M Y, H:i" }}{% if requisition.decision_note %} · {{ requisition.decision_note }}{% endif %}</span></div>
+      </div>
+      {% endif %}
+      {% if requisition.issued_at %}
+      <div class="kt-history">
+        <span class="kt-history-bar"></span>
+        <div>Issued by {{ requisition.issued_by.get_full_name|default:requisition.issued_by.username|default:"the store" }}
+          <span>{{ requisition.issued_at|date:"j M Y, H:i" }}</span></div>
+      </div>
+      {% endif %}
+      {% if requisition.closed_at %}
+      <div class="kt-history">
+        <span class="kt-history-bar"></span>
+        <div>Closed <span>{{ requisition.closed_at|date:"j M Y, H:i" }}</span></div>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
