@@ -1,6 +1,6 @@
 """Login must recover from a stale CSRF token instead of dead-ending."""
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
 from results.models import School
 
@@ -38,6 +38,25 @@ class CsrfRecoveryTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertNotEqual(response["Location"], "/login/")
         self.assertIn("sessionid", client.cookies)
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_preview_host_gets_cross_site_cookies_automatically(self):
+        client = Client(enforce_csrf_checks=True)
+        page = client.get("/login/", HTTP_HOST="demo-123.freebuff.site")
+        csrf = page.cookies["csrftoken"]
+        self.assertEqual(csrf["samesite"], "None")
+        self.assertTrue(csrf["secure"])
+
+        response = client.post(
+            "/login/",
+            {"username": "csrf_login", "password": "pw-test-2026",
+             "csrfmiddlewaretoken": csrf.value},
+            HTTP_HOST="demo-123.freebuff.site",
+        )
+        self.assertEqual(response.status_code, 302)
+        session = response.cookies["sessionid"]
+        self.assertEqual(session["samesite"], "None")
+        self.assertTrue(session["secure"])
 
     def test_signed_in_stale_token_gets_a_recoverable_page(self):
         client = Client(enforce_csrf_checks=True)

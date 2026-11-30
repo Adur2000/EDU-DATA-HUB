@@ -50,7 +50,8 @@ Optional / tuning:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | derived from `DJANGO_ALLOWED_HOSTS` | extra origins |
-| `DJANGO_COOKIE_SAMESITE` | `Lax` | `None` only for cross-site preview iframes (forces Secure cookies) |
+| `DJANGO_COOKIE_SAMESITE` | `Lax` | advanced override; preview hosts (`*.freebuff.site`, `*.style.dev`, …) get `SameSite=None; Secure` automatically — no variable required |
+| `DJANGO_PREVIEW_HOSTS` | built-in preview suffixes | extra comma-separated host suffixes that should receive cross-site cookies |
 | `DJANGO_SECURE_SSL_REDIRECT` | `True` in production | disable only while debugging redirects |
 | `DJANGO_SECURE_HSTS_SECONDS` | `31536000` | HSTS max-age |
 | `DJANGO_DB_CONN_MAX_AGE` | `600` | persistent DB connections |

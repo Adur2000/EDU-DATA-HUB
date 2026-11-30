@@ -153,21 +153,74 @@ class ActiveUserMiddleware:
 
 
 class PreviewCookieMiddleware:
-    """Rewrite the CSRF cookie on every response in an embedded preview.
+    """Make login cookies work inside an embedded, cross-site preview.
 
-    A browser may already hold a ``SameSite=Lax`` csrftoken from an earlier
-    visit. Django only re-sets the cookie when the token changes, so that old
-    cookie would keep being rejected by the cross-site preview iframe. Marking
-    the cookie for update makes every response emit it with the configured
-    (``SameSite=None; Secure``) attributes, without changing its name.
+    Preview runtimes serve the app on a generated host (for example
+    ``*.freebuff.site``) inside an iframe owned by another site. Browsers do not
+    send ``SameSite=Lax`` cookies on that cross-site login POST, which used to
+    surface as the "session was refreshed" CSRF page.
+
+    When the request is on a known preview host, every session and CSRF cookie
+    this response sets is rewritten to ``SameSite=None; Secure``. No environment
+    variable is needed: the host itself is the signal. An explicit
+    ``DJANGO_COOKIE_SAMESITE`` setting still wins for any other cross-site host.
+
+    The old ``Lax`` CSRF cookie a browser may already hold is re-emitted on each
+    response (``CSRF_COOKIE_NEEDS_UPDATE``), so it is replaced rather than kept.
     """
+
+    #: Hosts used by embedded preview runtimes. A custom host can be added with
+    #: DJANGO_PREVIEW_HOSTS (comma-separated suffixes).
+    DEFAULT_PREVIEW_HOSTS = (
+        ".freebuff.site",
+        ".e2b.app",
+        ".style.dev",
+        ".replit.dev",
+        ".repl.co",
+        ".replit.app",
+        ".daytonaproxy01.net",
+    )
 
     def __init__(self, get_response):
         self.get_response = get_response
 
-    def __call__(self, request):
+    def _preview_hosts(self):
+        import os
+
+        hosts = list(self.DEFAULT_PREVIEW_HOSTS)
+        extra = os.environ.get("DJANGO_PREVIEW_HOSTS", "")
+        hosts += [item.strip() for item in extra.split(",") if item.strip()]
+        return tuple(host.lower() for host in hosts)
+
+    def _is_embedded_preview(self, request):
         from django.conf import settings
 
         if str(getattr(settings, "CSRF_COOKIE_SAMESITE", "")).lower() == "none":
+            return True
+        host = request.get_host().split(":")[0].lower()
+        return any(
+            host == suffix.lstrip(".") or host.endswith(suffix)
+            for suffix in self._preview_hosts()
+        )
+
+    def __call__(self, request):
+        from django.conf import settings
+
+        embedded = self._is_embedded_preview(request)
+        if embedded:
+            # Replace any Lax token the browser already stored.
             request.META["CSRF_COOKIE_NEEDS_UPDATE"] = True
-        return self.get_response(request)
+
+        response = self.get_response(request)
+        if not embedded:
+            return response
+
+        names = {
+            getattr(settings, "SESSION_COOKIE_NAME", "sessionid"),
+            getattr(settings, "CSRF_COOKIE_NAME", "csrftoken"),
+        }
+        for name in names:
+            if name in response.cookies:
+                response.cookies[name]["samesite"] = "None"
+                response.cookies[name]["secure"] = True
+        return response

@@ -480,9 +480,10 @@ CSRF_COOKIE_HTTPONLY = False  # templates read the token via {% csrf_token %}
 # Cookie policy for embedded previews. A dev preview is served from a
 # different site (for example an app origin embedding a *.freebuff.site
 # iframe), and SameSite=Lax cookies are then not sent on the login POST — the
-# CSRF check fails even though the form was freshly rendered. Set
-# DJANGO_COOKIE_SAMESITE=None for such an environment; that requires Secure
-# cookies, which browsers also permit on http://localhost during development.
+# CSRF check fails even though the form was freshly rendered.
+# PreviewCookieMiddleware detects preview hosts automatically and emits those
+# cookies as SameSite=None; Secure. DJANGO_COOKIE_SAMESITE=None remains an
+# escape hatch for any other cross-site embedding.
 COOKIE_SAMESITE = (os.environ.get('DJANGO_COOKIE_SAMESITE') or 'Lax').strip().lower()
 if COOKIE_SAMESITE not in ('lax', 'strict', 'none'):
     COOKIE_SAMESITE = 'lax'
