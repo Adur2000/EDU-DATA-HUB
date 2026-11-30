@@ -1,0 +1,45 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Community</p>
+    <h1>Public competition portal</h1>
+    <p>A login-free page for parents, schools and media. Only competitions you publish appear — drafts stay private.</p>
+  </div>
+  <div class="es-actions">
+    <a class="es-btn primary sm" href="{{ panel.public_url }}" target="_blank" rel="noopener">Open public page ↗</a>
+  </div>
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Your public address</h2><span class="es-badge">No login needed</span></div>
+  <p class="es-note" style="margin-top:0;word-break:break-all">{{ request.scheme }}://{{ request.get_host }}{{ panel.public_url }}</p>
+  <p class="es-note">Share this link with parents, visiting schools and local media. Tables show approved results only; unpublished competitions return “not found” to the public.</p>
+</div>
+
+<div class="es-card flush">
+  <div class="es-card-head" style="padding:14px 16px"><h2>Published competitions</h2><span class="es-badge green">{{ panel.competitions|length }}</span></div>
+  <div class="es-table-wrap" style="border:0;border-radius:0">
+    <table class="es-table">
+      <thead><tr><th>Competition</th><th>Sport</th><th>Format</th><th>Season</th><th></th></tr></thead>
+      <tbody>
+        {% for competition in panel.competitions %}
+        <tr>
+          <td><strong>{{ competition.name }}</strong></td>
+          <td>{{ competition.sport|sport_name }}</td>
+          <td>{{ competition.get_format_display }}</td>
+          <td>{{ competition.season|default:"—" }}</td>
+          <td><a class="es-btn ghost sm" href="{% url 'edusport:public_competition' organisation.slug competition.pk %}" target="_blank" rel="noopener">View public page ↗</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5"><div class="es-empty"><span class="ic">🌐</span><strong>Nothing published yet</strong><p>Open a competition and press “Publish” to make it visible on the public portal.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

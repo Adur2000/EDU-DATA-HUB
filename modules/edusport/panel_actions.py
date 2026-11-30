@@ -6,6 +6,7 @@ audit entry. Nothing here bypasses ``org_access`` — the workspace view has
 already resolved the active membership before dispatch.
 """
 from datetime import date
+from decimal import Decimal
 
 from django.contrib import messages
 from django.shortcuts import redirect
@@ -642,3 +643,382 @@ def handle_action(request, organisation):
     if handler is None:
         return None
     return handler(request, organisation)
+
+
+# =========================================================
+# PRO ACTIONS — registry, officials, training, welfare,
+# finance, transport and live scoring
+# =========================================================
+def _pro():
+    from modules.sports import pro
+    return pro
+
+
+def _org_athlete(organisation, pk):
+    from modules.sports.models import Athlete
+    return Athlete.objects.filter(organisation=organisation, pk=pk).first()
+
+
+def create_athlete(request, organisation):
+    pro = _pro()
+    sport = request.POST.get("sport") or "football"
+    dob = parse_date(request.POST.get("date_of_birth") or "")
+    try:
+        athlete = pro.register_athlete(
+            organisation,
+            first_name=request.POST.get("first_name") or "",
+            last_name=request.POST.get("last_name") or "",
+            sport=sport,
+            date_of_birth=dob,
+            gender=(request.POST.get("gender") or "")[:10],
+            position=(request.POST.get("position") or "").strip()[:60],
+            membership_number=(request.POST.get("membership_number") or "").strip()[:40],
+            email=(request.POST.get("email") or "").strip()[:254],
+            phone=(request.POST.get("phone") or "").strip()[:40],
+            guardian_name=(request.POST.get("guardian_name") or "").strip()[:120],
+            guardian_phone=(request.POST.get("guardian_phone") or "").strip()[:40],
+            national_id=(request.POST.get("national_id") or "").strip()[:40],
+            school=organisation.school,
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return _back("registry")
+    record_audit(organisation, request.user, "athlete.registered", target=athlete,
+                 request=request, detail={"name": athlete.full_name, "sport": sport})
+    messages.success(request, f"{athlete.full_name} registered as {athlete.membership_number}.")
+    return _back("registry")
+
+
+def transfer_athlete(request, organisation):
+    pro = _pro()
+    athlete = _org_athlete(organisation, request.POST.get("athlete") or "")
+    if athlete is None:
+        messages.error(request, "That athlete is not in this workspace.")
+        return _back("registry")
+    direction = request.POST.get("direction") or "out"
+    pro.transfer_athlete(
+        athlete, direction=direction,
+        counterpart=request.POST.get("counterpart") or "",
+        notes=request.POST.get("notes") or "",
+    )
+    record_audit(organisation, request.user, "athlete.transferred", target=athlete,
+                 request=request, detail={"direction": direction})
+    messages.success(request, f"{athlete.full_name} marked as {direction}.")
+    return _back("registry")
+
+
+def create_official(request, organisation):
+    from modules.sports.models import Official
+    name = (request.POST.get("name") or "").strip()[:140]
+    if not name:
+        messages.error(request, "Give the official a name.")
+        return _back("officials")
+    official, created = Official.objects.get_or_create(
+        organisation=organisation, name=name,
+        defaults={
+            "school": organisation.school,
+            "sport": request.POST.get("sport") or "football",
+            "grade": request.POST.get("grade") or "local",
+            "email": (request.POST.get("email") or "").strip()[:254],
+            "phone": (request.POST.get("phone") or "").strip()[:40],
+            "license_number": (request.POST.get("license_number") or "").strip()[:40],
+        },
+    )
+    if created:
+        record_audit(organisation, request.user, "official.added", target=official,
+                     request=request, detail={"name": name})
+        messages.success(request, f"{name} added to the officials register.")
+    else:
+        messages.info(request, f"{name} is already in the officials register.")
+    return _back("officials")
+
+
+def appoint_official(request, organisation):
+    from modules.sports.models import MatchAppointment, Official, TournamentMatch
+    tie = TournamentMatch.objects.filter(
+        pk=request.POST.get("tie") or 0, tournament__organisation=organisation,
+    ).first()
+    official = Official.objects.filter(
+        organisation=organisation, pk=request.POST.get("official") or 0).first()
+    if tie is None or official is None:
+        messages.error(request, "Choose a fixture and an official from this workspace.")
+        return _back("officials")
+    role = request.POST.get("role") or "referee"
+    try:
+        fee = Decimal(request.POST.get("fee") or "0")
+    except Exception:
+        fee = Decimal("0")
+    appointment, created = MatchAppointment.objects.get_or_create(
+        tournament_match=tie, official=official, role=role,
+        defaults={"fee": fee, "notes": (request.POST.get("notes") or "")[:200]},
+    )
+    if not created:
+        messages.info(request, f"{official.name} is already appointed for that role.")
+    else:
+        record_audit(organisation, request.user, "official.appointed",
+                     target=appointment, request=request,
+                     detail={"fixture": str(tie), "official": official.name})
+        messages.success(request, f"{official.name} appointed to {tie}.")
+    return _back("officials")
+
+
+def respond_appointment(request, organisation):
+    from modules.sports.models import MatchAppointment
+    appointment = MatchAppointment.objects.filter(
+        pk=request.POST.get("appointment") or 0,
+        official__organisation=organisation,
+    ).first()
+    status = request.POST.get("status") or ""
+    if appointment is None or status not in dict(MatchAppointment.STATUSES):
+        messages.error(request, "That appointment is not available.")
+        return _back("officials")
+    appointment.status = status
+    appointment.save(update_fields=["status"])
+    messages.success(request, f"{appointment.official.name}: {appointment.get_status_display()}.")
+    return _back("officials")
+
+
+def create_training(request, organisation):
+    from modules.sports.models import SportTeam, TrainingSession
+    team = SportTeam.objects.filter(
+        organisation=organisation, pk=request.POST.get("team") or 0).first()
+    session_date = parse_date(request.POST.get("date") or "") or timezone.localdate()
+    start = parse_time(request.POST.get("start_time") or "")
+    try:
+        duration = max(int(request.POST.get("duration") or 60), 10)
+        intensity = min(max(int(request.POST.get("intensity") or 5), 1), 10)
+    except ValueError:
+        messages.error(request, "Duration and intensity must be numbers.")
+        return _back("training")
+    session = TrainingSession.objects.create(
+        organisation=organisation, school=organisation.school, team=team,
+        date=session_date, start_time=start, duration_minutes=duration,
+        intensity=intensity, focus=(request.POST.get("focus") or "").strip()[:120],
+        venue=(request.POST.get("venue") or "").strip()[:120],
+    )
+    record_audit(organisation, request.user, "training.created", target=session,
+                 request=request, detail={"date": str(session.date)})
+    messages.success(request, f"Session on {session.date} added.")
+    return _back("training")
+
+
+def mark_attendance(request, organisation):
+    from modules.sports.models import Athlete, TrainingAttendance, TrainingSession
+    session = TrainingSession.objects.filter(
+        organisation=organisation, pk=request.POST.get("session") or 0).first()
+    if session is None:
+        messages.error(request, "Choose a session.")
+        return _back("training")
+    present_ids = {value for value in request.POST.getlist("present") if value.isdigit()}
+    athletes = Athlete.objects.filter(organisation=organisation, status="active")
+    for athlete in athletes:
+        TrainingAttendance.objects.update_or_create(
+            session=session, athlete=athlete,
+            defaults={"present": str(athlete.pk) in present_ids},
+        )
+    messages.success(request, f"Attendance saved for {athletes.count()} athlete(s).")
+    return _back("training")
+
+
+def create_welfare(request, organisation):
+    from modules.sports.models import WelfareRecord
+    athlete = _org_athlete(organisation, request.POST.get("athlete") or "")
+    title = (request.POST.get("title") or "").strip()[:160]
+    if athlete is None or not title:
+        messages.error(request, "Choose an athlete and describe the case.")
+        return _back("training")
+    record = WelfareRecord.objects.create(
+        organisation=organisation, school=organisation.school, athlete=athlete,
+        kind=request.POST.get("kind") or "injury", title=title,
+        occurred_on=parse_date(request.POST.get("occurred_on") or "") or timezone.localdate(),
+        return_on=parse_date(request.POST.get("return_on") or ""),
+        restricted_notes=(request.POST.get("restricted_notes") or "").strip()[:2000],
+        guardian_consent=bool(request.POST.get("guardian_consent")),
+        clearance_required=bool(request.POST.get("clearance_required")),
+    )
+    record_audit(organisation, request.user, "welfare.created", target=record,
+                 request=request, detail={"athlete": athlete.full_name, "kind": record.kind})
+    messages.success(request, f"Welfare case recorded for {athlete.full_name}.")
+    return _back("training")
+
+
+def close_welfare(request, organisation):
+    from modules.sports.models import WelfareRecord
+    record = WelfareRecord.objects.filter(
+        organisation=organisation, pk=request.POST.get("record") or 0).first()
+    status = request.POST.get("status") or "closed"
+    if record is None or status not in dict(WelfareRecord.STATUSES):
+        messages.error(request, "That welfare case is not available.")
+        return _back("training")
+    record.status = status
+    record.return_on = parse_date(request.POST.get("return_on") or "") or record.return_on
+    record.save(update_fields=["status", "return_on"])
+    messages.success(request, f"{record.athlete.full_name}: {record.get_status_display()}.")
+    return _back("training")
+
+
+def create_transaction(request, organisation):
+    pro = _pro()
+    from modules.sports.models import SportTeam, Tournament
+    team = SportTeam.objects.filter(
+        organisation=organisation, pk=request.POST.get("team") or 0).first()
+    tournament = Tournament.objects.filter(
+        organisation=organisation, pk=request.POST.get("tournament") or 0).first()
+    try:
+        pro.record_transaction(
+            organisation,
+            direction=request.POST.get("direction") or "income",
+            category=request.POST.get("category") or "other",
+            amount=request.POST.get("amount") or "0",
+            method=request.POST.get("method") or "mpesa",
+            reference=request.POST.get("reference") or "",
+            occurred_on=parse_date(request.POST.get("occurred_on") or "") or timezone.localdate(),
+            description=request.POST.get("description") or "",
+            team=team, tournament=tournament,
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return _back("sports_finance")
+    record_audit(organisation, request.user, "finance.recorded", request=request,
+                 detail={"amount": request.POST.get("amount")})
+    messages.success(request, "Transaction recorded.")
+    return _back("sports_finance")
+
+
+def import_mpesa(request, organisation):
+    pro = _pro()
+    result = pro.import_mpesa_lines(organisation, request.POST.get("lines") or "")
+    if result["created"]:
+        messages.success(
+            request,
+            f"{result['created']} M-Pesa message(s) imported, {result['skipped']} skipped.")
+    else:
+        messages.info(request, "No new M-Pesa confirmations found in that text.")
+    return _back("sports_finance")
+
+
+def reconcile_mpesa(request, organisation):
+    pro = _pro()
+    matched = pro.auto_reconcile(organisation)
+    messages.success(request, f"{matched} payment(s) matched to transactions.")
+    return _back("sports_finance")
+
+
+def create_trip(request, organisation):
+    from modules.sports.models import SportTeam, Tournament, TransportTrip
+    destination = (request.POST.get("destination") or "").strip()[:160]
+    departure = request.POST.get("departure_at") or ""
+    departure_at = timezone.datetime.fromisoformat(departure) if departure else None
+    if departure_at is not None and timezone.is_naive(departure_at):
+        departure_at = timezone.make_aware(departure_at)
+    if not destination or departure_at is None:
+        messages.error(request, "A destination and departure time are required.")
+        return _back("transport")
+    trip = TransportTrip.objects.create(
+        organisation=organisation, school=organisation.school,
+        team=SportTeam.objects.filter(
+            organisation=organisation, pk=request.POST.get("team") or 0).first(),
+        tournament=Tournament.objects.filter(
+            organisation=organisation, pk=request.POST.get("tournament") or 0).first(),
+        departure_at=departure_at, destination=destination,
+        origin=(request.POST.get("origin") or "").strip()[:120],
+        vehicle=(request.POST.get("vehicle") or "").strip()[:80],
+        driver_name=(request.POST.get("driver_name") or "").strip()[:120],
+        driver_phone=(request.POST.get("driver_phone") or "").strip()[:40],
+        seats=int(request.POST.get("seats") or 0),
+        cost=Decimal(request.POST.get("cost") or "0"),
+    )
+    record_audit(organisation, request.user, "transport.planned", target=trip,
+                 request=request, detail={"destination": destination})
+    messages.success(request, f"Trip to {destination} planned.")
+    return _back("transport")
+
+
+def trip_status(request, organisation):
+    from modules.sports.models import TransportTrip
+    trip = TransportTrip.objects.filter(
+        organisation=organisation, pk=request.POST.get("trip") or 0).first()
+    status = request.POST.get("status") or ""
+    if trip is None or status not in dict(TransportTrip.STATUSES):
+        messages.error(request, "That trip is not available.")
+        return _back("transport")
+    trip.status = status
+    trip.save(update_fields=["status"])
+    messages.success(request, f"Trip to {trip.destination}: {trip.get_status_display()}.")
+    return _back("transport")
+
+
+def create_live(request, organisation):
+    pro = _pro()
+    from modules.sports.models import TournamentMatch
+    sport = request.POST.get("sport") or "football"
+    tie = None
+    tie_id = request.POST.get("tie") or ""
+    home = request.POST.get("home_name") or ""
+    away = request.POST.get("away_name") or ""
+    if tie_id.isdigit():
+        tie = TournamentMatch.objects.filter(
+            pk=int(tie_id), tournament__organisation=organisation).first()
+        if tie is not None:
+            home = home or tie.home_name
+            away = away or tie.away_name
+    if not home or not away:
+        messages.error(request, "Give both sides a name or pick a fixture.")
+        return _back("live")
+    live = pro.create_live(
+        organisation, sport=sport, home_name=home, away_name=away,
+        user=request.user, tournament_match=tie if tie is not None else None,
+    )
+    record_audit(organisation, request.user, "live.created", target=live,
+                 request=request, detail={"home": home, "away": away})
+    return _back("live", live=live.pk)
+
+
+def live_event(request, organisation):
+    pro = _pro()
+    from django.http import JsonResponse
+    from modules.sports.models import LiveMatch
+    live = LiveMatch.objects.filter(
+        organisation=organisation, pk=request.POST.get("live") or 0).first()
+    if live is None:
+        return JsonResponse({"ok": False, "error": "unknown match"}, status=404)
+    kind = request.POST.get("kind") or "point"
+    if kind == "undo":
+        pro.undo_last_event(live)
+    elif kind == "finish":
+        pro.finish_live(live, user=request.user)
+    else:
+        pro.record_score_event(
+            live, kind=kind, side=request.POST.get("side") or "",
+            value=int(request.POST.get("value") or 1),
+            period=int(request.POST.get("period") or live.period or 1),
+            note=request.POST.get("note") or "",
+            user=request.user,
+            client_event_id=request.POST.get("client_event_id") or "",
+        )
+    payload = pro.scoreboard(live)
+    payload["ok"] = True
+    if request.headers.get("X-Live-Event") == "1" or request.headers.get(
+            "x-requested-with") == "fetch":
+        return JsonResponse(payload)
+    return _back("live", live=live.pk)
+
+
+ACTIONS.update({
+    "create_athlete": create_athlete,
+    "transfer_athlete": transfer_athlete,
+    "create_official": create_official,
+    "appoint_official": appoint_official,
+    "respond_appointment": respond_appointment,
+    "create_training": create_training,
+    "mark_attendance": mark_attendance,
+    "create_welfare": create_welfare,
+    "close_welfare": close_welfare,
+    "create_transaction": create_transaction,
+    "import_mpesa": import_mpesa,
+    "reconcile_mpesa": reconcile_mpesa,
+    "create_trip": create_trip,
+    "trip_status": trip_status,
+    "create_live": create_live,
+    "live_event": live_event,
+})

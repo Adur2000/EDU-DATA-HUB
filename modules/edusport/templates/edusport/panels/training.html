@@ -1,0 +1,148 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Performance</p>
+    <h1>Training, load & welfare</h1>
+    <p>Sessions, attendance, injuries and return-to-play — with guardian consent tracked for minors.</p>
+  </div>
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+{% if can_write %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Plan a session</h2><span class="es-count">Load = minutes × intensity</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="training">
+    <input type="hidden" name="action" value="create_training">
+    <div class="es-formrow">
+      <div><label for="ts-team">Team</label>
+        <select id="ts-team" name="team"><option value="">All squads</option>
+          {% for team in panel.teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="ts-date">Date</label><input id="ts-date" name="date" type="date" value="{{ panel.today|date:'Y-m-d' }}"></div>
+      <div><label for="ts-start">Start</label><input id="ts-start" name="start_time" type="time"></div>
+      <div><label for="ts-dur">Minutes</label><input id="ts-dur" name="duration" type="number" min="10" max="300" value="90"></div>
+      <div><label for="ts-int">Intensity (1–10)</label><input id="ts-int" name="intensity" type="number" min="1" max="10" value="6"></div>
+      <div><label for="ts-focus">Focus</label><input id="ts-focus" name="focus" maxlength="120" placeholder="Pressing shape"></div>
+      <div><label for="ts-venue">Venue</label><input id="ts-venue" name="venue" maxlength="120"></div>
+      <div><button class="es-btn primary sm" type="submit">Add session</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Log attendance</h2><span class="es-count">{{ panel.athletes|length }} active athletes</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="training">
+    <input type="hidden" name="action" value="mark_attendance">
+    <div class="es-formrow">
+      <div class="full"><label for="ta-session">Session</label>
+        <select id="ta-session" name="session" required>
+          {% for session in panel.sessions %}<option value="{{ session.pk }}">{{ session.date|date:"d M" }} · {{ session.team.name|default:"All squads" }} · {{ session.focus|default:"Session" }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;margin:10px 0">
+      {% for athlete in panel.athletes %}
+      <label style="display:flex;gap:7px;align-items:center;font-size:.84rem">
+        <input type="checkbox" name="present" value="{{ athlete.pk }}" checked> {{ athlete.full_name }}
+      </label>
+      {% empty %}
+      <p class="es-note">Register athletes first — attendance is recorded per athlete profile.</p>
+      {% endfor %}
+    </div>
+    <button class="es-btn ghost sm" type="submit" {% if not panel.athletes %}disabled{% endif %}>Save attendance</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="es-card flush">
+  <div class="es-card-head" style="padding:14px 16px"><h2>Recent sessions</h2><span class="es-badge">Avg load {{ panel.training.avg_load }}</span></div>
+  <div class="es-table-wrap" style="border:0;border-radius:0">
+    <table class="es-table">
+      <thead><tr><th>Date</th><th>Team</th><th>Focus</th><th class="num">Minutes</th><th class="num">Intensity</th><th class="num">Load</th><th class="num">Attendance</th></tr></thead>
+      <tbody>
+        {% for session in panel.sessions %}
+        <tr>
+          <td>{{ session.date|date:"d M Y" }}{% if session.start_time %}<br><span class="es-note" style="margin:0">{{ session.start_time|time:"H:i" }}</span>{% endif %}</td>
+          <td>{{ session.team.name|default:"All squads" }}</td>
+          <td>{{ session.focus|default:"—" }}</td>
+          <td class="num">{{ session.duration_minutes }}</td>
+          <td class="num">{{ session.intensity }}</td>
+          <td class="num"><strong>{{ session.planned_load }}</strong></td>
+          <td class="num">{% if session.attendance_rate is not None %}{{ session.attendance_rate }}%{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="es-empty"><span class="ic">🩺</span><strong>No sessions yet</strong><p>Plan a session to start tracking load and attendance.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_write %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Record a welfare case</h2><span class="es-count">Injury, illness, check-in or consent</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="training">
+    <input type="hidden" name="action" value="create_welfare">
+    <div class="es-formrow">
+      <div><label for="wf-athlete">Athlete</label>
+        <select id="wf-athlete" name="athlete" required>
+          {% for athlete in panel.athletes %}<option value="{{ athlete.pk }}">{{ athlete.full_name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="wf-kind">Type</label>
+        <select id="wf-kind" name="kind">{% for value, label in panel.kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="wf-title">Title</label><input id="wf-title" name="title" required maxlength="160" placeholder="Ankle sprain"></div>
+      <div><label for="wf-date">Occurred on</label><input id="wf-date" name="occurred_on" type="date" value="{{ panel.today|date:'Y-m-d' }}"></div>
+      <div><label for="wf-return">Return on</label><input id="wf-return" name="return_on" type="date"></div>
+      <div><label for="wf-notes">Restricted notes</label><input id="wf-notes" name="restricted_notes" maxlength="200" placeholder="Clinical detail"></div>
+      <div><label style="display:flex;gap:6px;align-items:center;text-transform:none"><input type="checkbox" name="guardian_consent"> Guardian consent on file</label></div>
+      <div><label style="display:flex;gap:6px;align-items:center;text-transform:none"><input type="checkbox" name="clearance_required" checked> Clearance needed to return</label></div>
+      <div><button class="es-btn primary sm" type="submit">Record case</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="es-card flush">
+  <div class="es-card-head" style="padding:14px 16px"><h2>Welfare register</h2><span class="es-badge {% if panel.health.open %}warn{% endif %}">{{ panel.health.open }} open</span></div>
+  <div class="es-table-wrap" style="border:0;border-radius:0">
+    <table class="es-table">
+      <thead><tr><th>Athlete</th><th>Case</th><th>Type</th><th>Since</th><th>Return</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for record in panel.welfare %}
+        <tr>
+          <td><strong>{{ record.athlete.full_name }}</strong></td>
+          <td>{{ record.title }}</td>
+          <td>{{ record.get_kind_display }}</td>
+          <td>{{ record.occurred_on|date:"d M Y" }}</td>
+          <td>{{ record.return_on|date:"d M Y"|default:"—" }}</td>
+          <td><span class="es-badge {% if record.status == 'closed' %}green{% elif record.status == 'recovering' %}blue{% else %}warn{% endif %}">{{ record.get_status_display }}</span></td>
+          <td>
+            {% if can_write and record.status != 'closed' %}
+            <form method="post" action="{% url 'edusport:workspace' %}" style="display:flex;gap:4px;align-items:center">
+              {% csrf_token %}
+              <input type="hidden" name="panel" value="training">
+              <input type="hidden" name="action" value="close_welfare">
+              <input type="hidden" name="record" value="{{ record.pk }}">
+              <button class="es-btn ghost sm" name="status" value="recovering" type="submit">Recovering</button>
+              <button class="es-btn ghost sm" name="status" value="closed" type="submit">Close</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="es-empty"><strong>No welfare cases</strong><p>Injuries and consent records appear here as they are logged.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

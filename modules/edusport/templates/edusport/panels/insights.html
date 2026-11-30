@@ -1,0 +1,74 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Performance</p>
+    <h1>Analytics & advisory insights</h1>
+    <p>Participation, competition throughput, money and welfare — with suggestions drawn only from this organisation's records.</p>
+  </div>
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>What needs attention</h2><span class="es-badge">Advisory only</span></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+    {% for insight in panel.insights %}
+    <a href="{% url 'edusport:workspace' %}?panel={{ insight.panel }}"
+       style="text-decoration:none;border:1px solid var(--es-line);border-left:4px solid {% if insight.tone == 'danger' %}#BE123C{% elif insight.tone == 'warn' %}#B45309{% elif insight.tone == 'ok' %}#15803D{% else %}#1D4ED8{% endif %};border-radius:10px;padding:12px 13px;background:var(--es-surface-2)">
+      <strong style="display:block;font-size:.9rem;color:var(--es-ink);margin-bottom:4px">{{ insight.title }}</strong>
+      <span style="font-size:.8rem;color:var(--es-muted)">{{ insight.detail }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="es-note">Insights are generated from your own data with fixed rules. They never approve results, select athletes or make medical decisions.</p>
+</div>
+
+<div class="es-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
+  <div class="es-card flush">
+    <div class="es-card-head" style="padding:14px 16px"><h2>Participation by sport</h2></div>
+    <div class="es-table-wrap" style="border:0;border-radius:0">
+      <table class="es-table">
+        <thead><tr><th>Sport</th><th class="num">Athletes</th><th>Share</th></tr></thead>
+        <tbody>
+          {% for row in panel.analytics.by_sport %}
+          <tr><td>{{ row.sport|sport_name }}</td><td class="num">{{ row.count }}</td>
+            <td><div class="es-meter"><i style="width:{% widthratio row.count panel.analytics.active_athletes 100 %}%"></i></div></td></tr>
+          {% empty %}
+          <tr><td colspan="3"><div class="es-empty"><p>Register athletes to see participation.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="es-card flush">
+    <div class="es-card-head" style="padding:14px 16px"><h2>Competitions</h2><span class="es-badge">{{ panel.analytics.competitions }} total</span></div>
+    <div class="es-table-wrap" style="border:0;border-radius:0">
+      <table class="es-table">
+        <thead><tr><th>Competition</th><th class="num">Played</th><th class="num">Pending</th><th>Champion</th></tr></thead>
+        <tbody>
+          {% for row in panel.analytics.competitions_rows %}
+          <tr><td>{{ row.name }}</td><td class="num">{{ row.played }}</td><td class="num">{{ row.pending }}</td><td>{{ row.champion|default:"—" }}</td></tr>
+          {% empty %}
+          <tr><td colspan="4"><div class="es-empty"><p>No competitions yet.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Programme health</h2></div>
+  <div class="es-kpis" style="margin-bottom:0">
+    <div class="es-kpi"><b>{{ panel.currency }} {{ panel.analytics.balance|floatformat:0 }}</b><span>Sports balance</span></div>
+    <div class="es-kpi"><b>{{ panel.analytics.live_now }}</b><span>Live now</span></div>
+    <div class="es-kpi"><b>{{ panel.analytics.sessions_30d }}</b><span>Sessions (all time)</span></div>
+    <div class="es-kpi {% if panel.analytics.consent_missing %}warn{% endif %}"><b>{{ panel.analytics.consent_missing }}</b><span>Consent missing</span></div>
+    <div class="es-kpi {% if panel.analytics.unreconciled %}warn{% endif %}"><b>{{ panel.analytics.unreconciled }}</b><span>Unreconciled M-Pesa</span></div>
+  </div>
+</div>

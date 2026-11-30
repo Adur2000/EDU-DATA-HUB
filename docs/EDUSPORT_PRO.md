@@ -92,28 +92,30 @@ are unchanged and shared with the existing Sports & Clubs pages.
 * Visual check at 1440 px on a seeded standalone club: dashboard, competition
   centre, league table and knockout bracket render without horizontal overflow.
 
-## 4. Remaining phases (not yet built)
+## 4. Delivered phases
 
-These are the parts of the brief that this change does **not** cover. They are
-sequenced so each builds on the competition engine above.
+All seven phases below are implemented on top of the competition engine.
 
-1. **Athlete registry for non-students** — independent `Athlete` profile,
-   passport number, guardian/consent fields, affiliations and transfers, with
-   school athletes still referencing `results.Student`.
-2. **Sport-specific live scoring** — a matchday event model per scoring mode
-   (sets/points/runs/timed), live centre, referee confirmation, offline queue
-   and idempotent sync.
-3. **Officials & appointments** — referee registry, appointments, match
-   reports, disciplinary cases.
-4. **Training & welfare** — sessions, attendance, load, injury/return-to-play
-   with restricted access, consent records for minors.
-5. **Finance & transport** — sports fees/expenses ledger with M-Pesa
-   reconciliation hooks, and transport trips that reuse the existing fleet
-   service rather than duplicating it.
-6. **Public portal** — published competition pages, brackets, tables and
-   results with explicit privacy rules for minors.
-7. **Analytics & AI assistance** — participation, utilisation and financial
-   dashboards; AI suggestions kept advisory (no medical or result decisions).
+1. **Athlete registry for non-students** — `sports.Athlete` with membership
+   number, guardian/consent, minors flag, affiliations and transfers; school
+   athletes can still link a `results.Student`. Panel: `?panel=registry`.
+2. **Sport-specific live scoring** — `LiveMatch` + append-only `ScoreEvent`
+   per scoring mode (sets/points/runs/timed), scoreboard panel (`?panel=live`),
+   offline localStorage queue with `client_event_id` idempotency, undo replay
+   and finish-to-submit for approval.
+3. **Officials & appointments** — `Official` and `MatchAppointment` registry,
+   confirmation/decline/completion and match fees. Panel: `?panel=officials`.
+4. **Training & welfare** — `TrainingSession` with planned load and attendance,
+   `WelfareRecord` for injury/illness/consent with restricted notes and
+   return-to-play. Panel: `?panel=training`.
+5. **Finance & transport** — `SportsTransaction` ledger and `MpesaMessage`
+   import/auto-reconciliation (`?panel=sports_finance`); `TransportTrip` planning
+   with drivers, seats, cost and status (`?panel=transport`).
+6. **Public portal** — login-free `/edusport/public/<org-slug>/` pages showing
+   only `published` competitions, approved results, tables and brackets.
+7. **Analytics & AI assistance** — participation, competition, finance and
+   welfare analytics plus rule-based advisory insights (`?panel=insights`);
+   advice never approves results or makes medical decisions.
 
 ## 5. How to extend safely
 
@@ -123,5 +125,6 @@ sequenced so each builds on the competition engine above.
 * New panel: register a builder in `panels.BUILDERS`, map its entitlement in
   `PANEL_FEATURES`, add a sidebar `NavItem`, and (for writes) an action in
   `panel_actions.ACTIONS`.
-* Every new queryset must go through `panels.scoped`; every write must record
-  an audit entry.
+* Every new queryset must go through `panels.scoped` (or `tournament__organisation`
+  for `TournamentMatch`, which has no direct organisation column); every write
+  must record an audit entry.

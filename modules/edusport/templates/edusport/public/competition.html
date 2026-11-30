@@ -1,0 +1,105 @@
+{% extends "edusport/public/base.html" %}
+{% load edusport_extra %}
+{% block title %}{{ tournament.name }}{% endblock %}
+{% block content %}
+<p style="margin:0 0 6px"><a href="{% url 'edusport:public_home' organisation.slug %}" style="text-decoration:none">← All competitions</a></p>
+<h1>{{ tournament.name }}</h1>
+<p class="sub">
+  {{ tournament.sport|sport_name }} · {{ tournament.get_format_display }}{% if tournament.season %} · {{ tournament.season }}{% endif %}
+  {% if tournament.age_group %} · {{ tournament.get_age_group_display }}{% endif %} · {{ tournament.get_gender_display }}
+</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+  <span class="badge">{{ info.entries }} entries</span>
+  <span class="badge">{{ info.played }} results approved</span>
+  {% if info.champion %}<span class="badge">🏆 {{ info.champion }}</span>{% endif %}
+</div>
+
+{% if single_table or tournament.format == "league" or tournament.format == "league_double" %}
+<div style="margin-top:16px">
+  <h2>League table</h2>
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>#</th><th>Team</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th><th>Form</th></tr></thead>
+      <tbody>
+        {% for row in single_table %}
+        <tr>
+          <td>{{ row.position }}</td><td><b>{{ row.name }}</b></td>
+          <td class="num">{{ row.played }}</td><td class="num">{{ row.won }}</td><td class="num">{{ row.drawn }}</td><td class="num">{{ row.lost }}</td>
+          <td class="num">{{ row.gf }}</td><td class="num">{{ row.ga }}</td><td class="num">{{ row.gd }}</td><td class="num"><b>{{ row.points }}</b></td>
+          <td class="form">{% for f in row.form %}<span>{{ f }}</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if tables %}
+<div class="grid">
+  {% for table in tables %}
+  <div>
+    <h2>Group {{ table.name }}</h2>
+    <div style="overflow-x:auto">
+      <table class="table">
+        <thead><tr><th>#</th><th>Team</th><th class="num">P</th><th class="num">GD</th><th class="num">Pts</th></tr></thead>
+        <tbody>
+          {% for row in table.rows %}
+          <tr>
+            <td>{{ row.position }}</td><td>{{ row.name }}{% if row.qualifies %} <span class="badge">Q</span>{% endif %}</td>
+            <td class="num">{{ row.played }}</td><td class="num">{{ row.gd }}</td><td class="num"><b>{{ row.points }}</b></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if bracket %}
+<div style="margin-top:20px">
+  <h2>Knockout</h2>
+  <div class="bracket">
+    {% for round in bracket %}
+    <div>
+      <div class="round-label">{{ round.label }}</div>
+      {% for tie in round.matches %}
+      <div class="tie">
+        <div><span>{{ tie.home_name|default:"TBC" }}</span><b>{% if tie.status == 'approved' %}{{ tie.home_score|default:"–" }}{% else %}–{% endif %}</b></div>
+        <div><span>{{ tie.away_name|default:"TBC" }}</span><b>{% if tie.status == 'approved' %}{{ tie.away_score|default:"–" }}{% else %}–{% endif %}</b></div>
+        {% if tie.status != 'approved' %}<div style="margin-top:4px;color:var(--muted);font-size:.72rem">{{ tie.get_status_display }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div style="margin-top:22px">
+  <h2>Fixtures & approved results</h2>
+  {% if fixtures %}
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Round</th><th>Kick-off</th><th>Home</th><th class="num">Score</th><th>Away</th><th>Venue</th></tr></thead>
+      <tbody>
+        {% for tie in fixtures %}
+        <tr>
+          <td>{{ tie.round }}</td>
+          <td>{{ tie.kickoff|date:"d M H:i"|default:"TBC" }}</td>
+          <td>{{ tie.home_name|default:"TBC" }}</td>
+          <td class="num"><b>{% if tie.status == 'approved' %}{{ tie.home_score }} – {{ tie.away_score }}{% else %}v{% endif %}</b></td>
+          <td>{{ tie.away_name|default:"TBC" }}</td>
+          <td>{{ tie.venue|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card"><p class="meta" style="margin:0">No fixtures have been drawn yet.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

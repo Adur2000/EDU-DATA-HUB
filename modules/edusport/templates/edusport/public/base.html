@@ -1,0 +1,65 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Competitions{% endblock %} · {{ branding.display_name|default:organisation.name }}</title>
+<style>
+  :root{
+    --brand:{{ branding.primary_color|default:"#0B3A4A" }};
+    --accent:{{ branding.accent_color|default:"#0F766E" }};
+    --ink:#0B2530;--muted:#5E7480;--line:#DCE7EA;--surface:#F5F9FA;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--surface)}
+  a{color:var(--accent)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header.pub{background:linear-gradient(120deg,var(--brand),var(--accent));color:#fff;padding:22px 0}
+  header.pub .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header.pub img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:10px;padding:4px}
+  header.pub b{font-size:1.15rem;display:block;line-height:1.2}
+  header.pub span{font-size:.78rem;opacity:.85}
+  header.pub .live{margin-left:auto;font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;
+    border:1px solid rgba(255,255,255,.45);padding:5px 10px;border-radius:999px}
+  main{padding:26px 0 60px}
+  h1{font-size:1.7rem;margin:0 0 4px;letter-spacing:-.02em}
+  h2{font-size:1.05rem;margin:0 0 10px}
+  p.sub{margin:0 0 20px;color:var(--muted);font-size:.92rem}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card a{text-decoration:none}
+  .card .meta{font-size:.78rem;color:var(--muted);margin-top:2px}
+  .badge{display:inline-block;border-radius:999px;padding:3px 9px;font-size:.7rem;font-weight:700;
+    background:#E6F7F3;color:#0B5F58}
+  .table{width:100%;border-collapse:collapse;font-size:.86rem;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .table th{background:#EEF5F6;text-align:left;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;
+    color:#48606C;padding:9px 11px}
+  .table td{padding:10px 11px;border-top:1px solid var(--line)}
+  .table td.num,.table th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:18px}
+  .bracket{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+  .tie{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;margin-bottom:8px;font-size:.85rem}
+  .tie div{display:flex;justify-content:space-between;gap:8px}
+  .tie b{font-variant-numeric:tabular-nums}
+  .round-label{font-size:.7rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:7px}
+  .form span{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:4px;
+    font-size:.65rem;font-weight:800;margin-right:2px;background:#E7EFF1;color:#334}
+  footer.pub{border-top:1px solid var(--line);padding:16px 0;color:var(--muted);font-size:.78rem;background:#fff}
+  @media(max-width:640px){.table{font-size:.78rem;min-width:0}.table th,.table td{padding:8px}}
+</style>
+</head>
+<body>
+<header class="pub">
+  <div class="wrap">
+    <img src="{% static 'images/EduData Hub logo design.png' %}" alt="">
+    <div>
+      <b>{{ branding.display_name|default:organisation.name }}</b>
+      <span>{{ organisation.get_org_type_display }} · {{ organisation.country }} · Powered by EduSport</span>
+    </div>
+    <span class="live">Public results</span>
+  </div>
+</header>
+<main class="wrap">{% block content %}{% endblock %}</main>
+<footer class="pub"><div class="wrap">Results are published by {{ branding.display_name|default:organisation.name }}. Only approved scores appear here.</div></footer>
+</body>
+</html>

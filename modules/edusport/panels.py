@@ -101,14 +101,18 @@ def _initials(name):
 
 def base(request, organisation, entitlements, *, key, label, icon, kicker,
          title, subtitle="", kpis=(), sections=(), actions=(), template=None,
-         badges=()):
-    return {
+         badges=(), extra=None, **more):
+    panel = {
         "key": key, "label": label, "icon": icon, "kicker": kicker,
         "title": title, "subtitle": subtitle, "kpis": list(kpis),
         "sections": list(sections), "actions": list(actions),
         "badges": list(badges),
         "template": template or "edusport/panels/generic.html",
     }
+    if extra:
+        panel.update(extra)
+    panel.update(more)
+    return panel
 
 
 # =========================================================
@@ -1029,6 +1033,14 @@ def audit_panel(request, organisation, entitlements):
 #: Panel -> entitlement key. A direct ``?panel=`` URL is gated exactly like the
 #: sidebar item that links to it.
 PANEL_FEATURES = {
+    "registry": "athletes",
+    "officials": "officials",
+    "training": "athletes",
+    "sports_finance": "finance",
+    "transport": "matches",
+    "live": "matches",
+    "insights": "reports",
+    "portal": "public_portal",
     "teams": "teams",
     "team": "teams",
     "clubs": "clubs",
@@ -1065,3 +1077,7 @@ def panel_meta(key):
 
 #: Panels the sidebar may open, in sidebar order.
 PANEL_KEYS = tuple(BUILDERS)
+
+
+# Pro panels register themselves into the same BUILDERS mapping.
+from . import panels_pro  # noqa: E402,F401  (import after BUILDERS exists)

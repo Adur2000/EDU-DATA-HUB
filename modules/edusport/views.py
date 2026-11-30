@@ -950,3 +950,71 @@ def platform_org(request, org_id):
         "usage": entitlements_for(organisation).usage(),
     }
     return render(request, "edusport/platform_org.html", context)
+
+
+# =========================================================
+# PUBLIC COMPETITION PORTAL (no login)
+# =========================================================
+def _public_org(slug):
+    organisation = get_object_or_404(
+        SportsOrganisation, slug=slug,
+        status__in=("active", "trial"),
+    )
+    return organisation
+
+
+def public_home(request, slug):
+    """Login-free competition index for one organisation."""
+    from modules.sports import competition
+    from modules.sports.models import Tournament
+
+    organisation = _public_org(slug)
+    tournaments = (
+        Tournament.objects.filter(organisation=organisation, published=True)
+        .order_by("-start_date", "-created_at")
+    )
+    cards = []
+    for tournament in tournaments:
+        info = competition.summary(tournament)
+        cards.append({
+            "tournament": tournament,
+            "info": info,
+            "url": reverse("edusport:public_competition",
+                           args=[organisation.slug, tournament.pk]),
+            "leader": (competition.standings(tournament)[:3]
+                       if tournament.format != "knockout" else []),
+        })
+    return render(request, "edusport/public/home.html", {
+        "organisation": organisation,
+        "cards": cards,
+        "branding": getattr(organisation, "branding", None),
+    })
+
+
+def public_competition(request, slug, pk):
+    """Published competition: table, bracket and approved results."""
+    from modules.sports import competition
+    from modules.sports.models import Tournament
+
+    organisation = _public_org(slug)
+    tournament = get_object_or_404(
+        Tournament, pk=pk, organisation=organisation, published=True)
+    info = competition.summary(tournament)
+    tables = competition.group_tables(tournament) if tournament.format in (
+        "groups", "groups_knockout") else []
+    single_table = (
+        competition.standings(tournament)
+        if tournament.format in ("league", "league_double") else [])
+    bracket = competition.bracket_rounds(tournament)
+    fixtures = list(competition.fixtures(tournament).exclude(
+        home_entry__isnull=True, away_entry__isnull=True)[:80])
+    return render(request, "edusport/public/competition.html", {
+        "organisation": organisation,
+        "tournament": tournament,
+        "info": info,
+        "tables": tables,
+        "single_table": single_table,
+        "bracket": bracket,
+        "fixtures": fixtures,
+        "branding": getattr(organisation, "branding", None),
+    })

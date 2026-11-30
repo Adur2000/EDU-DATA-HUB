@@ -1,0 +1,76 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Operations</p>
+    <h1>Team transport</h1>
+    <p>Trips, drivers, seats and cost — planned against real squads and competitions.</p>
+  </div>
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+{% if can_write %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Plan a trip</h2></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="transport">
+    <input type="hidden" name="action" value="create_trip">
+    <div class="es-formrow">
+      <div><label for="tp-team">Team</label>
+        <select id="tp-team" name="team"><option value="">—</option>{% for team in panel.teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}</select></div>
+      <div><label for="tp-comp">Competition</label>
+        <select id="tp-comp" name="tournament"><option value="">—</option>{% for comp in panel.tournaments %}<option value="{{ comp.pk }}">{{ comp.name }}</option>{% endfor %}</select></div>
+      <div><label for="tp-dep">Departure</label><input id="tp-dep" name="departure_at" type="datetime-local" required></div>
+      <div><label for="tp-dest">Destination</label><input id="tp-dest" name="destination" required maxlength="160" placeholder="Machakos Stadium"></div>
+      <div><label for="tp-origin">From</label><input id="tp-origin" name="origin" maxlength="120" placeholder="School gate"></div>
+      <div><label for="tp-vehicle">Vehicle</label><input id="tp-vehicle" name="vehicle" maxlength="80" placeholder="Bus KDA 123X"></div>
+      <div><label for="tp-driver">Driver</label><input id="tp-driver" name="driver_name" maxlength="120"></div>
+      <div><label for="tp-phone">Driver phone</label><input id="tp-phone" name="driver_phone" maxlength="40"></div>
+      <div><label for="tp-seats">Seats</label><input id="tp-seats" name="seats" type="number" min="0" max="120" value="45"></div>
+      <div><label for="tp-cost">Cost</label><input id="tp-cost" name="cost" type="number" min="0" step="0.01" value="0"></div>
+      <div><button class="es-btn primary sm" type="submit">Plan trip</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="es-card flush">
+  <div class="es-card-head" style="padding:14px 16px"><h2>Trip schedule</h2><span class="es-badge">{{ panel.summary.upcoming }} upcoming</span></div>
+  <div class="es-table-wrap" style="border:0;border-radius:0">
+    <table class="es-table">
+      <thead><tr><th>Departure</th><th>Destination</th><th>Team</th><th>Vehicle / driver</th><th class="num">Seats</th><th class="num">Cost</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for trip in panel.trips %}
+        <tr>
+          <td>{{ trip.departure_at|date:"d M Y" }}<br><span class="es-note" style="margin:0">{{ trip.departure_at|time:"H:i" }}</span></td>
+          <td><strong>{{ trip.destination }}</strong>{% if trip.origin %}<br><span class="es-note" style="margin:0">from {{ trip.origin }}</span>{% endif %}</td>
+          <td>{{ trip.team.name|default:"—" }}{% if trip.tournament %}<br><span class="es-note" style="margin:0">{{ trip.tournament.name }}</span>{% endif %}</td>
+          <td>{{ trip.vehicle|default:"—" }}{% if trip.driver_name %}<br><span class="es-note" style="margin:0">{{ trip.driver_name }}{% if trip.driver_phone %} · {{ trip.driver_phone }}{% endif %}</span>{% endif %}</td>
+          <td class="num">{{ trip.seats }}</td>
+          <td class="num">{{ trip.cost|floatformat:0 }}</td>
+          <td><span class="es-badge {% if trip.status == 'confirmed' %}green{% elif trip.status == 'cancelled' %}danger{% elif trip.status == 'completed' %}blue{% else %}warn{% endif %}">{{ trip.get_status_display }}</span></td>
+          <td>
+            {% if can_write %}
+            <form method="post" action="{% url 'edusport:workspace' %}" style="display:flex;gap:4px">
+              {% csrf_token %}
+              <input type="hidden" name="panel" value="transport">
+              <input type="hidden" name="action" value="trip_status">
+              <input type="hidden" name="trip" value="{{ trip.pk }}">
+              <button class="es-btn ghost sm" name="status" value="confirmed" type="submit">Confirm</button>
+              <button class="es-btn ghost sm" name="status" value="cancelled" type="submit">Cancel</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8"><div class="es-empty"><span class="ic">🚐</span><strong>No trips planned</strong><p>Plan transport for the next away fixture so drivers and seats are confirmed early.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

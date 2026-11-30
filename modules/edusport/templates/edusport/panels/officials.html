@@ -1,0 +1,117 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Competitions</p>
+    <h1>Officials & appointments</h1>
+    <p>Referees, umpires, scorers and delegates — appointed to real fixtures with fees and confirmation.</p>
+  </div>
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+<div class="es-card flush">
+  <div class="es-card-head" style="padding:14px 16px"><h2>Appointments</h2><span class="es-badge">{{ panel.appointments|length }} recent</span></div>
+  <div class="es-table-wrap" style="border:0;border-radius:0">
+    <table class="es-table">
+      <thead><tr><th>Fixture</th><th>Official</th><th>Role</th><th class="num">Fee</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for appointment in panel.appointments %}
+        <tr>
+          <td><strong>{{ appointment.tournament_match.tournament.name }}</strong><br>
+            <span class="es-note" style="margin:0">{{ appointment.tournament_match.home_name }} v {{ appointment.tournament_match.away_name }}</span></td>
+          <td>{{ appointment.official.name }}<br><span class="es-note" style="margin:0">{{ appointment.official.get_grade_display }}</span></td>
+          <td>{{ appointment.get_role_display }}</td>
+          <td class="num">{{ appointment.fee|floatformat:0 }}</td>
+          <td><span class="es-badge {% if appointment.status == 'confirmed' %}green{% elif appointment.status == 'declined' %}danger{% elif appointment.status == 'completed' %}blue{% endif %}">{{ appointment.get_status_display }}</span></td>
+          <td>
+            {% if can_write and appointment.status != 'completed' %}
+            <form method="post" action="{% url 'edusport:workspace' %}" style="display:flex;gap:4px">
+              {% csrf_token %}
+              <input type="hidden" name="panel" value="officials">
+              <input type="hidden" name="action" value="respond_appointment">
+              <input type="hidden" name="appointment" value="{{ appointment.pk }}">
+              <button class="es-btn ghost sm" name="status" value="confirmed" type="submit">Confirm</button>
+              <button class="es-btn ghost sm" name="status" value="declined" type="submit">Decline</button>
+              <button class="es-btn ghost sm" name="status" value="completed" type="submit">Done</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6"><div class="es-empty"><span class="ic">🧑‍⚖️</span><strong>No appointments yet</strong><p>Add an official below, then appoint them to a fixture.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_write %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Add an official</h2></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="officials">
+    <input type="hidden" name="action" value="create_official">
+    <div class="es-formrow">
+      <div><label for="off-name">Full name</label><input id="off-name" name="name" required maxlength="140" autocomplete="off"></div>
+      <div><label for="off-sport">Sport</label>
+        <select id="off-sport" name="sport">{% for code, name in panel.sports %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+      <div><label for="off-grade">Grade</label>
+        <select id="off-grade" name="grade">{% for value, label in panel.grades %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="off-license">Licence no.</label><input id="off-license" name="license_number" maxlength="40"></div>
+      <div><label for="off-phone">Phone</label><input id="off-phone" name="phone" maxlength="40"></div>
+      <div><label for="off-email">Email</label><input id="off-email" name="email" type="email" maxlength="254"></div>
+      <div><button class="es-btn primary sm" type="submit">Add official</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Appoint to a fixture</h2><span class="es-count">Confirmed before kick-off</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="officials">
+    <input type="hidden" name="action" value="appoint_official">
+    <div class="es-formrow">
+      <div class="full"><label for="ap-tie">Fixture</label>
+        <select id="ap-tie" name="tie" required>
+          {% for tie in panel.ties %}<option value="{{ tie.pk }}">{{ tie.tournament.name }} · {{ tie.home_name }} v {{ tie.away_name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="ap-official">Official</label>
+        <select id="ap-official" name="official" required>
+          {% for official in panel.officials %}<option value="{{ official.pk }}">{{ official.name }} ({{ official.get_grade_display }})</option>{% endfor %}
+        </select></div>
+      <div><label for="ap-role">Role</label>
+        <select id="ap-role" name="role">{% for value, label in panel.roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="ap-fee">Match fee</label><input id="ap-fee" name="fee" type="number" min="0" step="0.01" value="0"></div>
+      <div><button class="es-btn primary sm" type="submit">Appoint official</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Officials register</h2><span class="es-badge">{{ panel.officials|length }}</span></div>
+  <div class="es-table-wrap">
+    <table class="es-table">
+      <thead><tr><th>Name</th><th>Sport</th><th>Grade</th><th>Contact</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for official in panel.officials %}
+        <tr>
+          <td><strong>{{ official.name }}</strong>{% if official.license_number %}<br><span class="es-note" style="margin:0">{{ official.license_number }}</span>{% endif %}</td>
+          <td>{{ official.sport|sport_name }}</td>
+          <td>{{ official.get_grade_display }}</td>
+          <td>{{ official.phone|default:"—" }}{% if official.email %}<br><span class="es-note" style="margin:0">{{ official.email }}</span>{% endif %}</td>
+          <td>{% if official.is_active %}<span class="es-badge green">Active</span>{% else %}<span class="es-badge">Inactive</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5"><div class="es-empty"><strong>No officials registered</strong><p>Add referees and scorers so fixtures are never left uncovered.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

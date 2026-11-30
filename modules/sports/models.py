@@ -1037,3 +1037,402 @@ class ParentFeedback(models.Model):
 
     def __str__(self):
         return f"Feedback for {self.student.name} from {self.sender_name}"
+
+
+# =========================================================
+# PRO EXTENSIONS — independent athletes, officials, training,
+# welfare, finance, transport and live scoring
+# =========================================================
+class Athlete(OrganisationScoped):
+    """An athlete profile owned by the organisation, not a school record.
+
+    Clubs, academies and federations register people here directly; a
+    school-linked athlete may also point at the learner in ``student`` so
+    the school record stays the single source for academic data.
+    """
+
+    STATUSES = [
+        ("active", "Active"), ("trial", "On trial"),
+        ("inactive", "Inactive"), ("transferred", "Transferred"),
+    ]
+    GENDERS = [("male", "Male"), ("female", "Female"), ("other", "Other")]
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_athletes")
+    student = models.ForeignKey("results.Student", on_delete=models.SET_NULL, null=True,
+                                blank=True, related_name="sports_athlete_profiles")
+    first_name = models.CharField(max_length=80)
+    last_name = models.CharField(max_length=80)
+    date_of_birth = models.DateField(null=True, blank=True)
+    gender = models.CharField(max_length=10, choices=GENDERS, blank=True)
+    sport = models.CharField(max_length=20, choices=SPORT_CHOICES, default="football")
+    position = models.CharField(max_length=60, blank=True)
+    membership_number = models.CharField(max_length=40, blank=True, db_index=True)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    national_id = models.CharField(max_length=40, blank=True)
+    guardian_name = models.CharField(max_length=120, blank=True)
+    guardian_phone = models.CharField(max_length=40, blank=True)
+    status = models.CharField(max_length=12, choices=STATUSES, default="active",
+                              db_index=True)
+    joined_on = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["first_name", "last_name"]
+        indexes = [models.Index(fields=["organisation", "sport", "status"],
+                                name="sports_athlete_org_idx")]
+
+    def __str__(self):
+        return self.full_name
+
+    @property
+    def full_name(self):
+        return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def age(self):
+        if not self.date_of_birth:
+            return None
+        today = timezone.localdate()
+        return today.year - self.date_of_birth.year - (
+            (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day)
+        )
+
+    @property
+    def is_minor(self):
+        age = self.age
+        return age is not None and age < 18
+
+
+class AthleteTransfer(models.Model):
+    """A registration move in or out of the organisation (audit trail)."""
+
+    DIRECTIONS = [("in", "Registered in"), ("out", "Moved out")]
+    athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE,
+                               related_name="transfers")
+    direction = models.CharField(max_length=4, choices=DIRECTIONS, default="in")
+    counterpart = models.CharField(max_length=160, blank=True)
+    effective_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=16, default="completed")
+    notes = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class Official(OrganisationScoped):
+    """A referee, umpire, scorer or other match official."""
+
+    GRADES = [("local", "Local"), ("regional", "Regional"),
+              ("national", "National"), ("international", "International")]
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_officials")
+    name = models.CharField(max_length=140)
+    sport = models.CharField(max_length=20, choices=SPORT_CHOICES, default="football")
+    grade = models.CharField(max_length=16, choices=GRADES, default="local")
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    license_number = models.CharField(max_length=40, blank=True)
+    is_active = models.BooleanField(default=True)
+    notes = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [models.Index(fields=["organisation", "sport"],
+                                name="sports_official_org_idx")]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_sport_display()})"
+
+
+class MatchAppointment(models.Model):
+    """An official appointed to one tie, with confirmation and match fee."""
+
+    ROLES = [("referee", "Referee"), ("assistant", "Assistant referee"),
+             ("fourth", "Fourth official"), ("scorer", "Scorer"),
+             ("timekeeper", "Timekeeper"), ("delegate", "Match delegate")]
+    STATUSES = [("appointed", "Appointed"), ("confirmed", "Confirmed"),
+                ("declined", "Declined"), ("completed", "Completed")]
+
+    tournament_match = models.ForeignKey(TournamentMatch, on_delete=models.CASCADE,
+                                         related_name="appointments")
+    official = models.ForeignKey(Official, on_delete=models.CASCADE,
+                                related_name="appointments")
+    role = models.CharField(max_length=16, choices=ROLES, default="referee")
+    status = models.CharField(max_length=12, choices=STATUSES, default="appointed")
+    fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    notes = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["role", "official__name"]
+        constraints = [models.UniqueConstraint(
+            fields=["tournament_match", "official", "role"],
+            name="unique_appointment_per_role",
+        )]
+
+    def __str__(self):
+        return f"{self.official.name} · {self.get_role_display()}"
+
+
+class TrainingSession(OrganisationScoped):
+    """A squad session with a planned load; attendance feeds the load report."""
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_training_sessions")
+    team = models.ForeignKey(SportTeam, on_delete=models.CASCADE, null=True, blank=True,
+                             related_name="training_sessions")
+    date = models.DateField(default=timezone.localdate)
+    start_time = models.TimeField(null=True, blank=True)
+    duration_minutes = models.PositiveSmallIntegerField(default=60)
+    focus = models.CharField(max_length=120, blank=True)
+    intensity = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(1), MaxValueValidator(10)])
+    venue = models.CharField(max_length=120, blank=True)
+    notes = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        indexes = [models.Index(fields=["organisation", "date"],
+                                name="sports_training_org_idx")]
+
+    def __str__(self):
+        return f"{self.team.name if self.team_id else 'Session'} · {self.date}"
+
+    @property
+    def planned_load(self):
+        return self.duration_minutes * self.intensity
+
+    @property
+    def attendance_rate(self):
+        rows = list(self.attendance.all())
+        if not rows:
+            return None
+        return round(sum(1 for row in rows if row.present) / len(rows) * 100)
+
+
+class TrainingAttendance(models.Model):
+    session = models.ForeignKey(TrainingSession, on_delete=models.CASCADE,
+                                related_name="attendance")
+    athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE,
+                                related_name="training_attendance")
+    present = models.BooleanField(default=True)
+    rpe = models.PositiveSmallIntegerField(null=True, blank=True)
+    note = models.CharField(max_length=160, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["session", "athlete"], name="unique_attendance_per_session")]
+
+    def __str__(self):
+        return f"{self.athlete.full_name} · {'present' if self.present else 'absent'}"
+
+
+class WelfareRecord(OrganisationScoped):
+    """Injury, illness, wellbeing and consent records for one athlete."""
+
+    KINDS = [("injury", "Injury"), ("illness", "Illness"),
+             ("wellbeing", "Wellbeing check-in"), ("consent", "Guardian consent")]
+    STATUSES = [("open", "Open"), ("recovering", "Recovering"),
+                ("closed", "Closed")]
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_welfare_records")
+    athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE,
+                                related_name="welfare_records")
+    kind = models.CharField(max_length=12, choices=KINDS, default="injury")
+    title = models.CharField(max_length=160)
+    occurred_on = models.DateField(default=timezone.localdate)
+    status = models.CharField(max_length=12, choices=STATUSES, default="open",
+                              db_index=True)
+    return_on = models.DateField(null=True, blank=True)
+    restricted_notes = models.TextField(
+        blank=True, help_text="Clinical detail — visible to welfare staff only.")
+    guardian_consent = models.BooleanField(default=False)
+    clearance_required = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-occurred_on", "-id"]
+        indexes = [models.Index(fields=["organisation", "status"],
+                                name="sports_welfare_org_idx")]
+
+    def __str__(self):
+        return f"{self.athlete.full_name} · {self.title}"
+
+
+class SportsTransaction(OrganisationScoped):
+    """Sports income or expense, including M-Pesa reconciliation state."""
+
+    DIRECTIONS = [("income", "Income"), ("expense", "Expense")]
+    CATEGORIES = [
+        ("fees", "Player fees"), ("entry", "Competition entry"),
+        ("gate", "Gate and tickets"), ("sponsorship", "Sponsorship"),
+        ("kit", "Kit and equipment"), ("transport", "Transport"),
+        ("medical", "Medical"), ("officials", "Officials"),
+        ("facility", "Facility hire"), ("other", "Other"),
+    ]
+    METHODS = [("mpesa", "M-Pesa"), ("cash", "Cash"), ("bank", "Bank"),
+               ("card", "Card")]
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_transactions")
+    direction = models.CharField(max_length=8, choices=DIRECTIONS, default="income")
+    category = models.CharField(max_length=16, choices=CATEGORIES, default="other")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=8, choices=METHODS, default="mpesa")
+    reference = models.CharField(max_length=80, blank=True, db_index=True)
+    occurred_on = models.DateField(default=timezone.localdate)
+    description = models.CharField(max_length=200, blank=True)
+    team = models.ForeignKey(SportTeam, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="transactions")
+    tournament = models.ForeignKey(Tournament, on_delete=models.SET_NULL, null=True,
+                                   blank=True, related_name="transactions")
+    reconciled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-occurred_on", "-id"]
+        indexes = [models.Index(fields=["organisation", "occurred_on"],
+                                name="sports_txn_org_idx")]
+
+    def __str__(self):
+        return f"{self.get_direction_display()} {self.amount} · {self.get_category_display()}"
+
+    @property
+    def signed_amount(self):
+        return self.amount if self.direction == "income" else -self.amount
+
+
+class MpesaMessage(OrganisationScoped):
+    """An M-Pesa confirmation line awaiting or holding a reconciliation match."""
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_mpesa_messages")
+    code = models.CharField(max_length=40)
+    phone = models.CharField(max_length=40, blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    received_at = models.DateTimeField(default=timezone.now)
+    raw_text = models.TextField(blank=True)
+    transaction = models.OneToOneField(SportsTransaction, on_delete=models.SET_NULL,
+                                       null=True, blank=True,
+                                       related_name="mpesa_message")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-received_at"]
+        constraints = [models.UniqueConstraint(
+            fields=["organisation", "code"], name="unique_mpesa_code_per_org")]
+
+    def __str__(self):
+        return f"{self.code} · {self.amount}"
+
+
+class TransportTrip(OrganisationScoped):
+    """A team trip: where, when, who drives and what it costs."""
+
+    STATUSES = [("planned", "Planned"), ("confirmed", "Confirmed"),
+                ("completed", "Completed"), ("cancelled", "Cancelled")]
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_trips")
+    team = models.ForeignKey(SportTeam, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="trips")
+    tournament = models.ForeignKey(Tournament, on_delete=models.SET_NULL, null=True,
+                                   blank=True, related_name="trips")
+    departure_at = models.DateTimeField()
+    return_at = models.DateTimeField(null=True, blank=True)
+    origin = models.CharField(max_length=120, blank=True)
+    destination = models.CharField(max_length=160)
+    vehicle = models.CharField(max_length=80, blank=True)
+    driver_name = models.CharField(max_length=120, blank=True)
+    driver_phone = models.CharField(max_length=40, blank=True)
+    seats = models.PositiveSmallIntegerField(default=0)
+    cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    status = models.CharField(max_length=12, choices=STATUSES, default="planned")
+    notes = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["departure_at"]
+        indexes = [models.Index(fields=["organisation", "departure_at"],
+                                name="sports_trip_org_idx")]
+
+    def __str__(self):
+        return f"{self.destination} · {self.departure_at:%d %b %H:%M}"
+
+
+class LiveMatch(OrganisationScoped):
+    """A live scoreboard driven by the sport's scoring model.
+
+    ``state`` is the authoritative scoreboard document; ``home_score`` /
+    ``away_score`` / ``home_sets`` / ``away_sets`` are denormalised for lists
+    and filters. Every change is an append-only :class:`ScoreEvent`, which is
+    what makes offline replay idempotent: the client sends a unique
+    ``client_event_id`` and a repeated delivery changes nothing.
+    """
+
+    STATUSES = [("scheduled", "Scheduled"), ("live", "Live"),
+                ("paused", "Paused"), ("finished", "Finished")]
+
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_live_matches")
+    tournament_match = models.ForeignKey(TournamentMatch, on_delete=models.SET_NULL,
+                                         null=True, blank=True, related_name="live_matches")
+    match = models.ForeignKey(Match, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="live_matches")
+    sport = models.CharField(max_length=20, choices=SPORT_CHOICES, default="football")
+    scoring = models.CharField(max_length=12, default="goals")
+    home_name = models.CharField(max_length=120)
+    away_name = models.CharField(max_length=120)
+    home_score = models.PositiveIntegerField(default=0)
+    away_score = models.PositiveIntegerField(default=0)
+    home_sets = models.PositiveSmallIntegerField(default=0)
+    away_sets = models.PositiveSmallIntegerField(default=0)
+    period = models.PositiveSmallIntegerField(default=1)
+    status = models.CharField(max_length=10, choices=STATUSES, default="scheduled",
+                              db_index=True)
+    state = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["organisation", "status"],
+                                name="sports_live_org_idx")]
+
+    def __str__(self):
+        return f"{self.home_name} v {self.away_name}"
+
+
+class ScoreEvent(models.Model):
+    """One idempotent scoreboard change (append-only)."""
+
+    KINDS = [("point", "Point"), ("set", "Set won"), ("period", "Period"),
+             ("time", "Time / distance"), ("note", "Note"), ("undo", "Undo"),
+             ("start", "Start"), ("finish", "Finish")]
+
+    live = models.ForeignKey(LiveMatch, on_delete=models.CASCADE,
+                             related_name="events")
+    client_event_id = models.CharField(max_length=64)
+    kind = models.CharField(max_length=10, choices=KINDS, default="point")
+    side = models.CharField(max_length=5, blank=True)  # home / away
+    value = models.PositiveSmallIntegerField(default=1)
+    period = models.PositiveSmallIntegerField(default=1)
+    note = models.CharField(max_length=160, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [models.UniqueConstraint(
+            fields=["live", "client_event_id"], name="unique_live_event_id")]

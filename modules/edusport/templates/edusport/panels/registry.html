@@ -1,0 +1,107 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Sport</p>
+    <h1>Athlete registry</h1>
+    <p>Independent athlete profiles owned by this organisation — school learners stay linked to their student record.</p>
+  </div>
+  {% if can_write %}<div class="es-actions"><a class="es-btn primary sm" href="#es-add">+ Register athlete</a></div>{% endif %}
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Find an athlete</h2><span class="es-badge">{{ panel.athletes|length }} shown</span></div>
+  <form method="get" action="{% url 'edusport:workspace' %}">
+    <input type="hidden" name="panel" value="registry">
+    <div class="es-formrow">
+      <div><label for="reg-q">Name or membership no.</label>
+        <input id="reg-q" name="q" value="{{ panel.filters.q }}" placeholder="Search" autocomplete="off"></div>
+      <div><label for="reg-sport">Sport</label>
+        <select id="reg-sport" name="sport">
+          <option value="">All sports</option>
+          {% for code, name in panel.sports %}<option value="{{ code }}" {% if panel.filters.sport == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="reg-status">Status</label>
+        <select id="reg-status" name="status">
+          <option value="">Any status</option>
+          {% for value, label in panel.status_choices %}<option value="{{ value }}" {% if panel.filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+      <div><button class="es-btn ghost sm" type="submit">Apply</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="es-card flush">
+  <div class="es-card-head" style="padding:14px 16px"><h2>Registered athletes</h2><span class="es-badge">{{ panel.stats.total }} total</span></div>
+  <div class="es-table-wrap" style="border:0;border-radius:0">
+    <table class="es-table">
+      <thead><tr><th>Member</th><th>Sport</th><th>Position</th><th>Age</th><th>Status</th><th>Guardian</th></tr></thead>
+      <tbody>
+        {% for athlete in panel.athletes %}
+        <tr>
+          <td><strong>{{ athlete.full_name }}</strong><br><span class="es-note" style="margin:0">{{ athlete.membership_number }}{% if athlete.student_id %} · learner {{ athlete.student.student_id }}{% endif %}</span></td>
+          <td>{{ athlete.sport|sport_name }}</td>
+          <td>{{ athlete.position|default:"—" }}</td>
+          <td>{% if athlete.age %}{{ athlete.age }}{% if athlete.is_minor %} <span class="es-badge warn">minor</span>{% endif %}{% else %}—{% endif %}</td>
+          <td><span class="es-badge {% if athlete.status == 'active' %}green{% elif athlete.status == 'trial' %}warn{% endif %}">{{ athlete.get_status_display }}</span></td>
+          <td>{{ athlete.guardian_name|default:"—" }}{% if athlete.guardian_phone %}<br><span class="es-note" style="margin:0">{{ athlete.guardian_phone }}</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6"><div class="es-empty"><span class="ic">🪪</span><strong>No athletes yet</strong><p>Register the first athlete below — a membership number is issued automatically.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Register an athlete</h2><span class="es-count">Works for clubs, academies and federations</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="registry">
+    <input type="hidden" name="action" value="create_athlete">
+    <div class="es-formrow">
+      <div><label for="ath-first">First name</label><input id="ath-first" name="first_name" required maxlength="80" autocomplete="off"></div>
+      <div><label for="ath-last">Last name</label><input id="ath-last" name="last_name" required maxlength="80" autocomplete="off"></div>
+      <div><label for="ath-dob">Date of birth</label><input id="ath-dob" name="date_of_birth" type="date"></div>
+      <div><label for="ath-gender">Gender</label>
+        <select id="ath-gender" name="gender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+      <div><label for="ath-sport">Sport</label>
+        <select id="ath-sport" name="sport">{% for code, name in panel.sports %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+      <div><label for="ath-pos">Position</label><input id="ath-pos" name="position" maxlength="60" placeholder="e.g. Centre back"></div>
+      <div><label for="ath-phone">Phone</label><input id="ath-phone" name="phone" maxlength="40"></div>
+      <div><label for="ath-email">Email</label><input id="ath-email" name="email" type="email" maxlength="254"></div>
+      <div><label for="ath-guardian">Guardian name</label><input id="ath-guardian" name="guardian_name" maxlength="120"></div>
+      <div><label for="ath-gphone">Guardian phone</label><input id="ath-gphone" name="guardian_phone" maxlength="40"></div>
+      <div class="full"><button class="es-btn primary sm" type="submit">Register athlete</button></div>
+    </div>
+    <p class="es-note">A membership number is generated from the sport unless you supply one. Athletes under 18 are flagged as minors.</p>
+  </form>
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Transfers & registrations</h2></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="registry">
+    <input type="hidden" name="action" value="transfer_athlete">
+    <div class="es-formrow">
+      <div><label for="tr-athlete">Athlete</label>
+        <select id="tr-athlete" name="athlete" required>
+          {% for athlete in panel.athletes %}<option value="{{ athlete.pk }}">{{ athlete.full_name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="tr-dir">Direction</label>
+        <select id="tr-dir" name="direction"><option value="out">Moved out</option><option value="in">Registered in</option></select></div>
+      <div><label for="tr-club">Counterpart</label><input id="tr-club" name="counterpart" maxlength="160" placeholder="Club / school"></div>
+      <div><label for="tr-notes">Notes</label><input id="tr-notes" name="notes" maxlength="200"></div>
+      <div><button class="es-btn ghost sm" type="submit">Record transfer</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}

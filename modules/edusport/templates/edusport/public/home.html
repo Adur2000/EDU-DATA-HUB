@@ -1,0 +1,37 @@
+{% extends "edusport/public/base.html" %}
+{% load edusport_extra %}
+{% block title %}Competitions{% endblock %}
+{% block content %}
+<h1>{{ organisation.name }} competitions</h1>
+<p class="sub">Fixtures, tables and results for the current season. Updated as organisers approve results.</p>
+
+{% if cards %}
+<div class="cards">
+  {% for card in cards %}
+  <div class="card">
+    <span class="badge">{{ card.tournament.sport|sport_name }}</span>
+    <h2 style="margin:8px 0 2px"><a href="{{ card.url }}">{{ card.tournament.name }}</a></h2>
+    <p class="meta">{{ card.tournament.get_format_display }}{% if card.tournament.season %} · {{ card.tournament.season }}{% endif %}{% if card.tournament.age_group %} · {{ card.tournament.get_age_group_display }}{% endif %}</p>
+    <p class="meta">{{ card.info.entries }} entries · {{ card.info.played }} played{% if card.info.pending %} · {{ card.info.pending }} awaiting approval{% endif %}</p>
+    {% if card.info.champion %}<p class="meta" style="color:var(--accent);font-weight:700">🏆 {{ card.info.champion }}</p>{% endif %}
+    {% if card.leader %}
+    <table class="table" style="margin-top:10px;font-size:.8rem">
+      <thead><tr><th>#</th><th>Team</th><th class="num">P</th><th class="num">Pts</th></tr></thead>
+      <tbody>
+        {% for row in card.leader %}
+        <tr><td>{{ row.position }}</td><td>{{ row.name }}</td><td class="num">{{ row.played }}</td><td class="num"><b>{{ row.points }}</b></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    <p style="margin:12px 0 0"><a href="{{ card.url }}">Full table & results →</a></p>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <h2>No competitions published yet</h2>
+  <p class="meta">The organiser has not published a competition to the public portal. Please check back soon.</p>
+</div>
+{% endif %}
+{% endblock %}

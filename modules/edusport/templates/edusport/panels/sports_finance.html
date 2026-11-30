@@ -1,0 +1,123 @@
+{% load edusport_extra %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Performance</p>
+    <h1>Sports finance & M-Pesa</h1>
+    <p>Income, expenses and M-Pesa reconciliation for this sports programme.</p>
+  </div>
+</div>
+
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}"><b>{{ kpi.value }}</b><span>{{ kpi.label }}</span></div>
+  {% endfor %}
+</div>
+
+{% if can_write %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Record a transaction</h2></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="sports_finance">
+    <input type="hidden" name="action" value="create_transaction">
+    <div class="es-formrow">
+      <div><label for="tx-dir">Direction</label>
+        <select id="tx-dir" name="direction">{% for value, label in panel.directions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="tx-cat">Category</label>
+        <select id="tx-cat" name="category">{% for value, label in panel.categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="tx-amt">Amount</label><input id="tx-amt" name="amount" type="number" min="1" step="0.01" required></div>
+      <div><label for="tx-method">Method</label>
+        <select id="tx-method" name="method">{% for value, label in panel.methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="tx-ref">Reference</label><input id="tx-ref" name="reference" maxlength="80" placeholder="M-Pesa code"></div>
+      <div><label for="tx-date">Date</label><input id="tx-date" name="occurred_on" type="date" value="{{ panel.today|date:'Y-m-d' }}"></div>
+      <div><label for="tx-team">Team</label>
+        <select id="tx-team" name="team"><option value="">—</option>{% for team in panel.teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}</select></div>
+      <div><label for="tx-comp">Competition</label>
+        <select id="tx-comp" name="tournament"><option value="">—</option>{% for comp in panel.tournaments %}<option value="{{ comp.pk }}">{{ comp.name }}</option>{% endfor %}</select></div>
+      <div class="full"><label for="tx-desc">Description</label><input id="tx-desc" name="description" maxlength="200" placeholder="Matchday gate collection"></div>
+      <div><button class="es-btn primary sm" type="submit">Record transaction</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Import M-Pesa confirmations</h2><span class="es-count">{{ panel.summary.mpesa_unmatched }} unmatched</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="sports_finance">
+    <input type="hidden" name="action" value="import_mpesa">
+    <div class="es-formrow">
+      <div class="full"><label for="mp-lines">Paste confirmation lines (one per row)</label>
+        <textarea id="mp-lines" name="lines" rows="4" placeholder="QK12ABC34 Confirmed. Ksh1,500.00 sent to Sports Club on 1/12/26 at 9:12 AM"></textarea></div>
+      <div><button class="es-btn primary sm" type="submit">Import messages</button></div>
+    </div>
+  </form>
+  <form method="post" action="{% url 'edusport:workspace' %}" style="margin-top:8px">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="sports_finance">
+    <input type="hidden" name="action" value="reconcile_mpesa">
+    <button class="es-btn ghost sm" type="submit">Auto-match messages to payments</button>
+  </form>
+  <p class="es-note">Matching pairs a confirmation with an M-Pesa transaction of the same amount (code first), then marks the transaction reconciled.</p>
+</div>
+{% endif %}
+
+<div class="es-card flush">
+  <div class="es-card-head" style="padding:14px 16px"><h2>M-Pesa inbox</h2><span class="es-badge">{{ panel.messages|length }} recent</span></div>
+  <div class="es-table-wrap" style="border:0;border-radius:0">
+    <table class="es-table">
+      <thead><tr><th>Code</th><th>Phone</th><th class="num">Amount</th><th>Received</th><th>Matched to</th></tr></thead>
+      <tbody>
+        {% for message in panel.messages %}
+        <tr>
+          <td class="mono">{{ message.code }}</td>
+          <td>{{ message.phone|default:"—" }}</td>
+          <td class="num">{{ message.amount|floatformat:2 }}</td>
+          <td>{{ message.received_at|date:"d M Y H:i" }}</td>
+          <td>{% if message.transaction_id %}<span class="es-badge green">Reconciled</span>{% else %}<span class="es-badge warn">Unmatched</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5"><div class="es-empty"><strong>No M-Pesa messages</strong><p>Paste confirmation lines above to build the reconciliation inbox.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="es-grid two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
+  <div class="es-card flush">
+    <div class="es-card-head" style="padding:14px 16px"><h2>By category</h2></div>
+    <div class="es-table-wrap" style="border:0;border-radius:0">
+      <table class="es-table">
+        <thead><tr><th>Category</th><th>Type</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+          {% for row in panel.summary.by_category %}
+          <tr><td>{{ row.category|title }}</td><td>{{ row.direction|title }}</td><td class="num">{{ row.total|floatformat:0 }}</td></tr>
+          {% empty %}
+          <tr><td colspan="3"><div class="es-empty"><p>No transactions recorded yet.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="es-card flush">
+    <div class="es-card-head" style="padding:14px 16px"><h2>Recent transactions</h2></div>
+    <div class="es-table-wrap" style="border:0;border-radius:0">
+      <table class="es-table">
+        <thead><tr><th>Date</th><th>Detail</th><th class="num">Amount</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for tx in panel.summary.recent %}
+          <tr>
+            <td>{{ tx.occurred_on|date:"d M" }}</td>
+            <td>{{ tx.get_category_display }}{% if tx.description %} · {{ tx.description|truncatechars:28 }}{% endif %}</td>
+            <td class="num">{% if tx.direction == 'expense' %}−{% endif %}{{ tx.amount|floatformat:0 }}</td>
+            <td>{% if tx.method == 'mpesa' %}{% if tx.reconciled %}<span class="es-badge green">Matched</span>{% else %}<span class="es-badge warn">Unmatched</span>{% endif %}{% else %}<span class="es-badge">{{ tx.get_method_display }}</span>{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4"><div class="es-empty"><p>No transactions yet.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

@@ -36,6 +36,7 @@ GROUPS = (
         NavItem("teams", "Teams", "👥", "teams", "teams"),
         NavItem("clubs", "Clubs & societies", "🏛️", "clubs", "clubs"),
         NavItem("athletes", "Athletes", "🎓", "athletes", "athletes", requires_school=True),
+        NavItem("registry", "Athlete registry", "🪪", "registry", "athletes"),
     )),
     ("competitions", "Competitions", (
         NavItem("matchday", "Matchday Centre", "📋", "matchday", "matches",
@@ -44,14 +45,20 @@ GROUPS = (
                 "competitions"),
         NavItem("fixtures", "Fixtures & results", "📅", "fixtures", "matches"),
         NavItem("calendar", "Calendar", "🗓️", "calendar"),
+        NavItem("live", "Live scoring", "🔴", "live", "matches"),
+        NavItem("officials", "Officials", "🧑‍⚖️", "officials", "officials"),
     )),
     ("operations", "Operations", (
         NavItem("schedule", "Schedule", "🧭", "schedule"),
         NavItem("facilities", "Facilities", "🏟️", "facilities"),
         NavItem("equipment", "Equipment", "🎽", "equipment"),
+        NavItem("transport", "Transport", "🚐", "transport", "matches"),
     )),
     ("performance", "Performance", (
         NavItem("scouting", "Talent & scouting", "🔭", "scouting", requires_school=True),
+        NavItem("training", "Training & welfare", "🩺", "training", "athletes"),
+        NavItem("sports_finance", "Finance", "💳", "sports_finance", "finance"),
+        NavItem("insights", "Analytics & insights", "📈", "insights", "reports"),
         NavItem("reports", "Reports", "📊", "reports", "reports"),
         NavItem("certificates", "Certification Centre", "🏅", "certificates",
                 "certificates", requires_school=True),
@@ -59,6 +66,7 @@ GROUPS = (
     ("community", "Community", (
         NavItem("parent", "Parent & athlete access", "👨‍👩‍👧", "parent",
                 requires_school=True),
+        NavItem("portal", "Public portal", "🌐", "portal", "public_portal"),
     )),
     ("organisation", "Organisation", (
         NavItem("members", "Members & roles", "🧑‍🤝‍🧑", "members", "members",
