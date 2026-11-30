@@ -684,7 +684,7 @@ body.modal-open{overflow:hidden;}
                     <option value="">— Unassigned —</option>
                     {% for dep in departments %}<option value="{{ dep.id }}">{{ dep.name }}</option>{% endfor %}
                 </select>
-                <div class="file-hint">Shared with HR &amp; Payroll; shown on the directory and profile.</div>
+                <div class="file-hint">Shared with HR &amp; Payroll; shown on the directory and profile.{% if not departments %} <a href="{% url 'hr_workspace_slug' 'departments' %}">Add a department</a> — none are configured yet.{% endif %}</div>
             </div>
             <div class="form-row">
                 <label>Additional roles <span style="text-transform:none;font-weight:600;">(select all that apply)</span></label>

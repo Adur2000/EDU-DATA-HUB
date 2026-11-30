@@ -471,9 +471,22 @@ def _departments(school):
     extra = [{"name": name, "head": None, "headcount": data["headcount"], "monthly_cost": data["salary"]} for name, data in stats.items()]
     total = sum((row.get("monthly_cost") if isinstance(row, dict) else row.monthly_cost for row in rows), ZERO) + sum((row["monthly_cost"] for row in extra), ZERO)
     assigned_staff = sum(row.headcount for row in rows)
+    # Heads come from every staff login in the school (contract holders,
+    # school admins and staff records with an account), so the picker is
+    # never empty on a school that has people but few payroll contracts.
+    from .models import User as _User
+
+    staff_choices = list(
+        _User.objects.filter(
+            Q(contracts__school=school)
+            | Q(schooladmin__school=school)
+            | Q(staff_record__school=school)
+        ).distinct().order_by("first_name", "username")
+    )
     return {
         "title": "Departments",
         "subtitle": "Structure, heads and payroll cost",
+        "staff_choices": staff_choices,
         "cards": [
             _kpi("Departments", len(rows) + len(extra), "Configured"),
             _kpi("Staff assigned", assigned_staff, "With a department"),

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block body_class %} school-theme{% endblock %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="hr-layout">
 {% include "results/hr_includes/sub_sidebar.html" with active="dashboard" %}
@@ -32,48 +32,48 @@
     <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
     {% endfor %}
 
-    <div class="hr-kpi-grid five hr-dash-kpis">
-        <div class="hr-kpi-card teal">
-            <div class="hr-kpi-top">
-                <span class="hr-kpi-icon">▤</span>
-                <span class="hr-kpi-hint">{{ payroll_run_open_count }} open · {{ payroll_run_closed_count }} closed</span>
-            </div>
-            <div class="hr-kpi-value">{{ payroll_run_count }}</div>
-            <div class="hr-kpi-label">Payroll runs</div>
-        </div>
-        <div class="hr-kpi-card blue">
-            <div class="hr-kpi-top">
-                <span class="hr-kpi-icon">◫</span>
-                <span class="hr-kpi-hint">{{ contracts_total }} on file</span>
-            </div>
-            <div class="hr-kpi-value">{{ active_contracts }}</div>
-            <div class="hr-kpi-label">Active contracts</div>
-        </div>
-        <div class="hr-kpi-card teal">
-            <div class="hr-kpi-top">
-                <span class="hr-kpi-icon">👥</span>
-                <span class="hr-kpi-hint">{{ active_contracts }} covered</span>
-            </div>
-            <div class="hr-kpi-value">{{ total_staff }}</div>
-            <div class="hr-kpi-label">On payroll</div>
-        </div>
-        <div class="hr-kpi-card ink">
-            <div class="hr-kpi-top">
-                <span class="hr-kpi-icon">KES</span>
-                <span class="hr-kpi-hint">{{ payroll_month_count }} payslip{{ payroll_month_count|pluralize }}</span>
-            </div>
-            <div class="hr-kpi-value hr-kpi-money"><small>KES</small>{{ payroll_this_month|floatformat:0 }}</div>
-            <div class="hr-kpi-label">Net payroll</div>
-        </div>
-        <div class="hr-kpi-card amber">
-            <div class="hr-kpi-top">
-                <span class="hr-kpi-icon">◷</span>
-                <span class="hr-kpi-hint">{{ payroll_month_paid }} paid</span>
-            </div>
-            <div class="hr-kpi-value">{{ payroll_month_pending }}</div>
-            <div class="hr-kpi-label">Pending payslips</div>
-        </div>
-    </div>
+    <section class="hr-snapshot hr-dash-kpis" aria-label="Payroll snapshot">
+        <a class="hr-snap teal" href="{% url 'payroll_runs' %}">
+            <span class="hr-snap-ic">▤</span>
+            <span class="hr-snap-body">
+                <b>{{ payroll_run_count }}</b>
+                <span>Payroll runs</span>
+                <small>{{ payroll_run_open_count }} open · {{ payroll_run_closed_count }} closed</small>
+            </span>
+        </a>
+        <a class="hr-snap blue" href="{% url 'hr_workspace_slug' 'employees' %}">
+            <span class="hr-snap-ic">◫</span>
+            <span class="hr-snap-body">
+                <b>{{ active_contracts }}</b>
+                <span>Active contracts</span>
+                <small>{{ contracts_total }} on file</small>
+            </span>
+        </a>
+        <a class="hr-snap ink" href="{% url 'teachers_and_staff' %}?tab=staff">
+            <span class="hr-snap-ic">👥</span>
+            <span class="hr-snap-body">
+                <b>{{ total_staff }}</b>
+                <span>Staff records</span>
+                <small>{{ active_contracts }} on payroll</small>
+            </span>
+        </a>
+        <a class="hr-snap violet" href="{% url 'payroll_reports' %}">
+            <span class="hr-snap-ic">KES</span>
+            <span class="hr-snap-body">
+                <b class="hr-snap-money">{{ payroll_this_month|floatformat:0 }}</b>
+                <span>Net payroll</span>
+                <small>{{ payroll_period_label }} · {{ payroll_month_count }} slip{{ payroll_month_count|pluralize }}</small>
+            </span>
+        </a>
+        <a class="hr-snap amber" href="{% url 'hr_workspace_slug' 'payroll-centre' %}">
+            <span class="hr-snap-ic">◷</span>
+            <span class="hr-snap-body">
+                <b>{{ payroll_month_pending }}</b>
+                <span>Pending payslips</span>
+                <small>{{ payroll_month_paid }} paid</small>
+            </span>
+        </a>
+    </section>
 
     <div class="hr-dash-split">
         <div class="hr-dash-column">
@@ -697,7 +697,7 @@
         <div class="hr-panel-head">
             <div>
                 <div class="hr-panel-title"><span class="dot" style="background:#be123c;box-shadow:0 0 0 4px #fff1f2;"></span> Biometric attendance</div>
-                <div class="hr-panel-sub">Import staff clock-in and clock-out scans · 20 per page</div>
+                <div class="hr-panel-sub">Import staff clock-in and clock-out scans · 8 per page</div>
             </div>
         </div>
         <div class="hr-panel-body">

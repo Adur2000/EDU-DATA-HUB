@@ -1,17 +1,60 @@
 <section class="hrw-card">
-  <h2>Department directory</h2>
+  <h2>Add a department</h2>
+  <p class="hrw-note" style="margin-top:0">
+    Departments created here are the same records the Teachers &amp; Staff directory
+    offers when adding or editing a staff member or teacher.
+  </p>
+  <form method="post" action="{% url 'department_add' %}" class="hrw-form-grid">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'hr_workspace_slug' 'departments' %}">
+    <label>
+      Department name
+      <input name="name" required maxlength="100" placeholder="e.g. Science">
+    </label>
+    <label>
+      Head (optional)
+      <select name="head_id">
+        <option value="">— Unassigned —</option>
+        {% for person in staff_choices %}
+          <option value="{{ person.id }}">{{ person.get_full_name|default:person.username }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Description (optional)
+      <input name="description" maxlength="200" placeholder="What this department covers">
+    </label>
+    <div class="hrw-form-actions">
+      <button type="submit" class="hrw-btn">Create department</button>
+    </div>
+  </form>
+</section>
+
+<section class="hrw-card">
+  <h2>Department directory <span class="hrw-muted">{{ rows|length }} configured</span></h2>
   {% if rows or extra %}
   <div style="overflow:auto">
     <table class="hrw-table">
-      <thead><tr><th>Department</th><th>Head</th><th class="num">Headcount</th><th class="num">Monthly basic</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Department</th><th>Head</th><th class="num">Staff</th><th class="num">Monthly basic</th><th>Actions</th></tr></thead>
       <tbody>
       {% for row in rows %}
         <tr>
-          <td>{{ row.name }}</td>
+          <td>
+            <strong>{{ row.name }}</strong>
+            {% if row.description %}<div class="hrw-note" style="margin:2px 0 0">{{ row.description|truncatechars:60 }}</div>{% endif %}
+          </td>
           <td>{% if row.head %}{{ row.head.get_full_name|default:row.head.username }}{% else %}<span class="hrw-pill muted">Unassigned</span>{% endif %}</td>
           <td class="num">{{ row.headcount }}</td>
           <td class="num">KES {{ row.monthly_cost|floatformat:0 }}</td>
-          <td>{% if row.id %}<a class="hrw-btn ghost" href="{% url 'teachers_and_staff' %}?tab=staff&department={{ row.id }}">Assign staff</a>{% endif %}</td>
+          <td style="white-space:nowrap">
+            <a class="hrw-btn ghost small" href="{% url 'teachers_and_staff' %}?tab=staff&department={{ row.id }}">Assign staff</a>
+            <form method="post" action="{% url 'department_delete' row.id %}" style="display:inline"
+                  onsubmit="return confirm('Delete department &quot;{{ row.name|escapejs }}&quot;? Staff records keep their history but lose this department.');">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{% url 'hr_workspace_slug' 'departments' %}">
+              <button type="submit" class="hrw-btn ghost small">Delete</button>
+            </form>
+          </td>
         </tr>
       {% endfor %}
       {% for row in extra %}
@@ -26,9 +69,10 @@
       </tbody>
     </table>
   </div>
-  {% else %}<p class="hrw-empty">No departments configured yet.</p>{% endif %}
+  {% else %}
+    <p class="hrw-empty">No departments configured yet. Create your first department above — it appears immediately in the staff and teacher forms.</p>
+  {% endif %}
   <div class="hrw-toolbar" style="margin-top:12px">
-    <a class="hrw-btn ghost" href="{% url 'department_add' %}">Add department</a>
     <a class="hrw-btn ghost" href="{% url 'teachers_and_staff' %}?tab=staff&department=unassigned">Assign unassigned staff</a>
   </div>
 </section>

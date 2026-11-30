@@ -1483,3 +1483,99 @@
     .hr-pager { align-items: flex-start; }
     .hr-pager-btns { width: 100%; justify-content: space-between; }
 }
+
+/* ============================================================
+   Payroll snapshot strip
+   One compact band of five metrics replaces the old oversized
+   five-card grid, so the header stays tidy from 1920px down to
+   a phone without leaving a half-empty row.
+   ============================================================ */
+.hr-snapshot {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1px;
+    border: 1px solid var(--hr-line);
+    border-radius: 12px;
+    background: var(--hr-line);
+    overflow: hidden;
+    margin-bottom: 15px;
+}
+
+.hr-snap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px 14px;
+    background: var(--hr-card);
+    color: inherit;
+    text-decoration: none;
+    transition: background .14s;
+}
+
+.hr-snap:hover { background: #f7fbfa; }
+.hr-snap:focus-visible { outline: 2px solid var(--hr-teal); outline-offset: -2px; }
+
+.hr-snap-ic {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: var(--snap-bg, #e6f7f3);
+    color: var(--snap-ink, #0f766e);
+    font-size: 9.5px;
+    font-weight: 900;
+}
+
+.hr-snap-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.hr-snap-body b {
+    color: var(--hr-ink);
+    font-size: clamp(16px, 1.1vw, 20px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hr-snap-body > span {
+    margin-top: 2px;
+    color: #63788a;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.hr-snap-body small {
+    margin-top: 1px;
+    color: #91a0af;
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hr-snap.teal { --snap-bg: #e6f7f3; --snap-ink: #0f766e; }
+.hr-snap.blue { --snap-bg: #eaf1ff; --snap-ink: #1d4ed8; }
+.hr-snap.ink { --snap-bg: #eaf0f4; --snap-ink: #173f52; }
+.hr-snap.violet { --snap-bg: #f3edff; --snap-ink: #6d28d9; }
+.hr-snap.amber { --snap-bg: #fff7e6; --snap-ink: #b45309; }
+
+@media (max-width: 1280px) {
+    .hr-snapshot { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+    .hr-snapshot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hr-snap { padding: 10px 11px; }
+    .hr-snap-body b { font-size: 16px; }
+}

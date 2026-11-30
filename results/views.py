@@ -16346,8 +16346,9 @@ def hr_dashboard(request):
     school = get_school(request.user)
 
     # Counts first (on the full querysets), then the tables are capped so a
-    # school with years of history still renders this page instantly.
-    HR_TABLE_LIMIT = 50
+    # school with years of history still renders this page instantly. The
+    # dashboard is a summary; each full register has its own page.
+    HR_TABLE_LIMIT = 15
 
     contracts_qs = Contract.objects.filter(
         school=school).select_related("user").order_by("-created_at")
@@ -16367,9 +16368,21 @@ def hr_dashboard(request):
     payroll_total = payroll_qs.count()
 
     now = timezone.now()
+    # Use this month when it has payslips, otherwise the most recent period
+    # that does: an empty November must not hide September's payroll.
+    latest_period = (
+        PayrollRecord.objects.filter(school=school)
+        .order_by("-year", "-month")
+        .values_list("year", "month")
+        .first()
+    )
+    period_year, period_month = (
+        latest_period if latest_period else (now.year, now.month)
+    )
+    payroll_period_label = f"{cal.month_name[period_month]} {period_year}"
     # One aggregate instead of loading every record of the month into Python.
     payroll_month_qs = PayrollRecord.objects.filter(
-        school=school, month=now.month, year=now.year,
+        school=school, month=period_month, year=period_year,
     )
     payroll_month_totals = payroll_month_qs.aggregate(
         net=Sum("net_salary"),
@@ -16413,11 +16426,15 @@ def hr_dashboard(request):
     _attach_numbers(leave_requests)
     _attach_numbers(payroll_records)
 
-    staff_users = _User.objects.filter(
-        contracts__school=school
-    ).distinct() | _User.objects.filter(
-        schooladmin__school=school
-    ).distinct()
+    # Everyone who can be a department head: payroll contracts, school
+    # admins, and staff records that carry a login of their own.
+    staff_users = (
+        _User.objects.filter(contracts__school=school).distinct()
+        | _User.objects.filter(schooladmin__school=school).distinct()
+        | _User.objects.filter(
+            staff_record__school=school, staff_record__user__isnull=False,
+        ).distinct()
+    )
     staff_users = staff_users.order_by("first_name", "username")
     staff_user_choices = list(staff_users)  # evaluate once, reused by 3 modals
 
@@ -16518,7 +16535,7 @@ def hr_dashboard(request):
             )
 
     biometric_page = Paginator(
-        BiometricScan.objects.filter(school=school).select_related("user"), 20
+        BiometricScan.objects.filter(school=school).select_related("user"), 8
     ).get_page(request.GET.get("scan_page"))
 
     return render(request, "results/hr_dashboard.html", {
@@ -16546,6 +16563,7 @@ def hr_dashboard(request):
         "months":             months,
         "current_month_name": cal.month_name[now.month],
         "current_year":       now.year,
+        "payroll_period_label": payroll_period_label,
         # Advanced sidebar additions
         "payroll_runs":       PayrollRun.objects.filter(school=school),
         "payroll_run_count":  payroll_run_open_count + payroll_run_closed_count,
@@ -17094,16 +17112,31 @@ def salary_advance_decide(request, pk):
 @login_required
 @require_perm("can_manage_hr")
 def department_add(request):
+    """Create a department from wherever it was requested.
+
+    Both the classic command centre and the HR workspace post here, so the
+    redirect honours a safe ``next`` and otherwise returns to the dashboard.
+    """
     if request.method != "POST":
         return redirect("hr_dashboard")
+
+    def _back():
+        target = request.POST.get("next") or ""
+        if target and url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("hr_dashboard")
+
     school = get_school(request.user)
     name = request.POST.get("name", "").strip()
     if not name:
         messages.error(request, "Department name is required.")
-        return redirect("hr_dashboard")
+        return _back()
     if StaffDepartment.objects.filter(school=school, name=name).exists():
         messages.error(request, f'Department "{name}" already exists.')
-        return redirect("hr_dashboard")
+        return _back()
     head_id = request.POST.get("head_id")
     # School isolation: a department head must belong to THIS school — never
     # an arbitrary user id posted from the client.
@@ -17113,17 +17146,18 @@ def department_add(request):
         head = User.objects.filter(pk=head_id).filter(
             Q(school=school) | Q(teacher__school=school)
             | Q(contracts__school=school) | Q(schooladmin__school=school)
+            | Q(staff_record__school=school)
         ).first()
         if head is None:
             messages.error(request, "That user is not a member of this school.")
-            return redirect("hr_dashboard")
+            return _back()
     StaffDepartment.objects.create(
         school=school, name=name,
         head=head,
         description=request.POST.get("description", "").strip(),
     )
     messages.success(request, f'Department "{name}" created.')
-    return redirect("hr_dashboard")
+    return _back()
 
 
 @login_required
@@ -17132,8 +17166,18 @@ def department_delete(request, pk):
     school = get_school(request.user)
     dep = get_object_or_404(StaffDepartment, pk=pk, school=school)
     if request.method == "POST":
+        # Clear the assignment on staff records first so the directory never
+        # keeps a dangling department label after a delete.
+        from .models import StaffRecord
+        StaffRecord.objects.filter(department=dep).update(department=None)
         dep.delete()
         messages.success(request, "Department deleted.")
+    target = request.POST.get("next") or ""
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(target)
     return redirect("hr_dashboard")
 
 
