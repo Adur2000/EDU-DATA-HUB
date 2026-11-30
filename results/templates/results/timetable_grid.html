@@ -429,6 +429,62 @@ th {
 .lesson-teacher { opacity: .7; margin-top: 1px; }
 .lesson:hover { background: var(--sa-brand, #0f766e); transform: translateY(-1px); }
 
+
+/* ================= EXPORT PANEL ================= */
+.export-panel {
+    background: var(--sa-card, #fff);
+    border: 1px solid var(--sa-border, #dce7ea);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin: 0 0 10px;
+    box-shadow: 0 1px 2px rgba(11, 58, 74, .05);
+}
+.export-panel-head {
+    display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.export-panel-head h3 {
+    margin: 0; font-size: 12.5px; font-weight: 800;
+    color: var(--sa-deep, #0b3a4a);
+}
+.export-panel-head span { font-size: 10.5px; color: var(--sa-muted, #5b7480); }
+.export-grid {
+    display: grid; gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.export-card {
+    border: 1px solid var(--sa-border, #dce7ea);
+    border-radius: 9px;
+    padding: 8px 9px;
+    background: var(--sa-page, #f7fbfc);
+    display: flex; flex-direction: column; gap: 6px;
+}
+.export-card > label {
+    font-size: 10px; font-weight: 800; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--sa-muted, #5b7480);
+}
+.export-card > p { margin: 0; font-size: 11px; color: var(--sa-text, #12303a); }
+.export-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.export-row select {
+    min-height: 32px; padding: 5px 7px; border-radius: 8px;
+    border: 1px solid var(--sa-border, #dce7ea); background: #fff;
+    font: inherit; font-size: 11px; font-weight: 600;
+    color: var(--sa-text, #12303a); max-width: 210px;
+}
+.export-row select:first-child { flex: 1 1 120px; }
+
+/* ================= MANY LESSONS PER SLOT ================= */
+/* A slot can hold a whole year group: the row grows instead of clipping, and
+   the fixed table layout keeps every period column the same width. */
+.lesson-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: stretch;
+}
+.lesson-stack .lesson { margin: 0; }
+.cell-free { font-size: 9px; color: #94a3b8; letter-spacing: .04em; }
+
 @media print {
     body { background: #fff; }
     .header > div, .break-settings { display: none; }
@@ -445,8 +501,14 @@ th {
     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
         {% if teacher_view %}
             {% if my_teacher %}
-            <a href="{% url 'download_teacher_timetable' %}?teacher={{ my_teacher.id }}"
-               class="add-btn btn-green">📥 Download my timetable</a>
+            <form method="GET" action="{% url 'download_teacher_timetable' %}"
+                  style="display:flex; gap:5px; align-items:center;">
+                <select name="format" aria-label="Format" class="select-teacher" style="max-width:130px">
+                    <option value="pdf">PDF</option>
+                    <option value="docx">Word</option>
+                </select>
+                <button type="submit" class="add-btn btn-green">📥 Download my timetable</button>
+            </form>
             {% endif %}
         {% else %}
             <a href="{% url 'add_timetable' %}" class="add-btn btn-green">➕ Add Lesson</a>
@@ -456,21 +518,67 @@ th {
                 <button type="submit" class="add-btn btn-blue">🤖 Auto Generate</button>
             </form>
             <a href="{% url 'timeslot_list' %}" class="add-btn btn-orange">⏰ Time Slots</a>
-            <a href="{% url 'download_master_timetable' %}" class="add-btn btn-green">📥 Master PDF</a>
-
-            <form method="GET" action="{% url 'download_teacher_timetable' %}"
-                  style="display:flex; gap:5px; align-items:center;">
-                <select name="teacher" aria-label="Teacher" class="select-teacher">
-                    <option value="">👨‍🏫 Select Teacher</option>
-                    {% for t in teachers %}
-                        <option value="{{ t.id }}">{{ t.full_name }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit" class="add-btn btn-blue">Download</button>
-            </form>
         {% endif %}
     </div>
 </div>
+
+{% if not teacher_view %}
+<section class="export-panel" aria-label="Download timetables">
+    <div class="export-panel-head">
+        <h3>📥 Download timetables</h3>
+        <span>Choose who and the file format — PDF for printing, Word to edit.</span>
+    </div>
+    <div class="export-grid">
+        <form class="export-card" method="GET" action="{% url 'download_master_timetable' %}">
+            <label for="master-format">Master timetable</label>
+            <p>Every class and teacher in one weekly grid.</p>
+            <div class="export-row">
+                <select id="master-format" name="format">
+                    <option value="pdf">PDF document</option>
+                    <option value="docx">Word document</option>
+                </select>
+                <button type="submit" class="add-btn btn-green">Download</button>
+            </div>
+        </form>
+
+        <form class="export-card" method="GET" action="{% url 'download_class_timetable' %}">
+            <label for="class-select">Class timetable</label>
+            <p>One class, its subjects and teachers only.</p>
+            <div class="export-row">
+                <select id="class-select" name="class" required>
+                    <option value="">Choose a class</option>
+                    {% for c in classes %}
+                    <option value="{{ c.id }}">{{ c.name }}{% if c.stream %} · {{ c.stream }}{% endif %}</option>
+                    {% endfor %}
+                </select>
+                <select name="format" aria-label="Format">
+                    <option value="pdf">PDF</option>
+                    <option value="docx">Word</option>
+                </select>
+                <button type="submit" class="add-btn btn-blue">Download</button>
+            </div>
+        </form>
+
+        <form class="export-card" method="GET" action="{% url 'download_teacher_timetable' %}">
+            <label for="teacher-select">Teacher timetable</label>
+            <p>A single teacher's week, with free periods.</p>
+            <div class="export-row">
+                <select id="teacher-select" name="teacher" required>
+                    <option value="">Choose a teacher</option>
+                    {% for t in teachers %}
+                    <option value="{{ t.id }}">{{ t.full_name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="format" aria-label="Format">
+                    <option value="pdf">PDF</option>
+                    <option value="docx">Word</option>
+                </select>
+                <button type="submit" class="add-btn btn-blue">Download</button>
+            </div>
+        </form>
+    </div>
+</section>
+{% endif %}
 
     {% if teacher_view and not my_teacher %}
     <p class="empty-note">No teacher profile is linked to this login yet. Ask your school admin to link your account.</p>
@@ -553,53 +661,38 @@ th {
             </thead>
 
             <tbody>
-
-                <!-- DAYS ROWS -->
-                {% for d in days %}
+                {% for row in timetable_rows %}
                 <tr>
+                    <th class="day-cell" scope="row">{{ row.day }}</th>
 
-                    <!-- DAY LABEL -->
-                    <th class="day-cell" scope="row">
-                        {{ d }}
-                    </th>
-
-                    <!-- TIME SLOT / BREAK COLUMNS -->
-                    {% for col in timetable_columns %}
-                        {% if col.column == "break" %}
+                    {% for cell in row.cells %}
+                        {% if cell.column == "break" %}
                             {% if forloop.parentloop.first %}
                             <td rowspan="{{ days|length }}"
-                                class="break-cell break-{{ col.kind }}"
-                                data-break="{{ col.kind }}"
-                                aria-label="{{ col.label|title }} {{ col.start }}–{{ col.end }}, Monday to Friday">
-                                <span class="break-spine">{{ col.label }}</span>
+                                class="break-cell break-{{ cell.break.kind }}"
+                                data-break="{{ cell.break.kind }}"
+                                aria-label="{{ cell.break.label|title }} {{ cell.break.start }}–{{ cell.break.end }}, Monday to Friday">
+                                <span class="break-spine">{{ cell.break.label }}</span>
                             </td>
                             {% endif %}
                         {% else %}
                             <td class="cell">
-
-                                {% for t in timetable %}
-
-                                    {% if t.timeslot.day == d and t.timeslot.start_time == col.slot.start_time and t.timeslot.end_time == col.slot.end_time %}
-
+                                <div class="lesson-stack">
+                                    {% for t in cell.lessons %}
                                         <div class="lesson"{% if not teacher_view %} onclick="window.location.href='{% url 'edit_timetable' t.id %}'"{% endif %}>
-
                                             <strong>{{ t.subject.name }}</strong>
                                             <span class="lesson-meta">{{ t.class_obj }}{% if t.stream %} · {{ t.stream }}{% endif %}</span>
                                             {% if not teacher_view %}<span class="lesson-teacher">{{ t.teacher.full_name }}</span>{% endif %}
-
                                         </div>
-
-                                    {% endif %}
-
-                                {% endfor %}
-
+                                    {% empty %}
+                                        <span class="cell-free">Free</span>
+                                    {% endfor %}
+                                </div>
                             </td>
                         {% endif %}
                     {% endfor %}
-
                 </tr>
                 {% endfor %}
-
             </tbody>
 
         </table>

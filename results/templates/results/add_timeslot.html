@@ -1,118 +1,127 @@
 {% extends "base.html" %}{% block content %}
 
 <style>
-body{
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    min-height: 100vh;
-}
-
-/* CENTER WRAPPER */
-.slot-wrapper{
-    max-width: 550px;
-    margin: 40px auto;
-    padding: 20px;
-}
-
-/* CARD */
-.slot-card{
-    background: rgba(255,255,255,0.95);
-    border-radius: 16px;
-    padding: 25px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-    backdrop-filter: blur(10px);
-}
-
-/* HEADER */
-.slot-card h2{
-    text-align: center;
-    margin-bottom: 20px;
-    font-weight: 700;
-    color: #1e3c72;
-}
-
-/* FORM STYLE */
-.slot-card form p{
-    margin-bottom: 15px;
-}
-
-.slot-card label{
-    font-weight: 600;
-    color: #333;
-    display: block;
-    margin-bottom: 5px;
-}
-
-.slot-card input,
-.slot-card select{
-    width: 100%;
-    padding: 10px;
-    border-radius: 10px;
-    border: 1px solid #ddd;
-    outline: none;
-    transition: 0.2s;
-}
-
-.slot-card input:focus,
-.slot-card select:focus{
-    border-color: #6366f1;
-    box-shadow: 0 0 5px rgba(99,102,241,0.3);
-}
-
-/* BUTTON */
-.save-btn{
-    width: 100%;
-    padding: 12px;
-    border: none;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #1e3c72, #2a5298);
-    color: white;
-    font-weight: bold;
-    font-size: 14px;
-    cursor: pointer;
-    transition: 0.3s;
-}
-
-.save-btn:hover{
-    transform: translateY(-2px);
-    opacity: 0.95;
-}
-
-/* BACK LINK */
-.back-link{
-    display: inline-block;
-    margin-bottom: 10px;
-    text-decoration: none;
-    color: white;
-    font-weight: bold;
-    background: rgba(255,255,255,0.2);
-    padding: 6px 10px;
-    border-radius: 8px;
-}
+  body { background: var(--sa-page, #f2f7f8); }
+  .slot-page { max-width: 620px; margin: 0 auto; padding: 18px 16px 40px;
+    color: var(--sa-text, #12303a); }
+  .slot-back { display: inline-flex; align-items: center; gap: 6px;
+    margin-bottom: 12px; font-size: 12px; font-weight: 700;
+    color: var(--sa-brand, #0f766e); text-decoration: none; }
+  .slot-back:hover { text-decoration: underline; }
+  .slot-card { background: #fff; border: 1px solid var(--sa-border, #dce7ea);
+    border-radius: 14px; padding: 22px; box-shadow: 0 10px 28px -22px rgba(11,58,74,.45); }
+  .slot-eyebrow { margin: 0 0 4px; font-size: 10px; font-weight: 800;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--sa-brand, #0f766e); }
+  .slot-card h1 { margin: 0 0 4px; font-size: 1.3rem; letter-spacing: -.02em;
+    color: var(--sa-deep, #0b3a4a); }
+  .slot-card .lede { margin: 0 0 18px; font-size: 12.5px; color: var(--sa-muted, #5b7480); }
+  .slot-field { margin-bottom: 14px; }
+  .slot-field label { display: block; margin-bottom: 5px; font-size: 10.5px;
+    font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--sa-muted, #5b7480); }
+  .slot-field select, .slot-field input {
+    width: 100%; box-sizing: border-box; min-height: 42px; padding: 9px 11px;
+    border: 1px solid var(--sa-border, #dce7ea); border-radius: 9px;
+    background: #fff; color: var(--sa-deep, #0b3a4a); font: inherit; font-size: 13px; }
+  .slot-field select:focus, .slot-field input:focus {
+    outline: none; border-color: var(--sa-brand, #0f766e);
+    box-shadow: 0 0 0 3px rgba(15,118,110,.14); }
+  .slot-field .help { margin: 5px 0 0; font-size: 11px; color: var(--sa-muted, #5b7480); }
+  .slot-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .slot-preview { display: flex; align-items: center; gap: 8px;
+    border: 1px dashed var(--sa-border, #dce7ea); border-radius: 10px;
+    padding: 9px 12px; background: var(--sa-page, #f7fbfc);
+    font-size: 12px; color: var(--sa-muted, #5b7480); margin-bottom: 16px; }
+  .slot-preview b { color: var(--sa-deep, #0b3a4a); }
+  .slot-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .slot-btn { display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; min-height: 42px; padding: 10px 16px; border-radius: 9px;
+    border: 1px solid transparent; font: inherit; font-size: 12.5px;
+    font-weight: 700; text-decoration: none; cursor: pointer; }
+  .slot-btn.primary { background: var(--sa-brand, #0f766e); color: #fff; }
+  .slot-btn.ghost { background: #fff; color: var(--sa-deep, #0b3a4a);
+    border-color: var(--sa-border, #dce7ea); }
+  .slot-errors { background: #fdecea; border: 1px solid #f5c2bd;
+    color: #b42318; border-radius: 9px; padding: 10px 12px;
+    font-size: 12px; margin-bottom: 14px; }
+  .slot-errors ul { margin: 4px 0 0; padding-left: 18px; }
+  @media (max-width: 520px) { .slot-pair { grid-template-columns: 1fr; } }
 </style>
 
-<div class="slot-wrapper">
+<div class="slot-page">
+  <a href="{% url 'timeslot_list' %}" class="slot-back">← Back to time slots</a>
 
-    <a href="{% url 'timeslot_list' %}" class="back-link">
-        ⬅ Back to Time Slots
-    </a>
+  <div class="slot-card">
+    <p class="slot-eyebrow">Timetable setup</p>
+    <h1>{% if mode == "edit" %}Edit time slot{% else %}Add time slot{% endif %}</h1>
+    <p class="lede">{% if mode == "edit" %}Changes apply to every lesson already
+      scheduled in this period.{% else %}Create a period once per weekday. It will
+      appear as a column on the weekly timetable.{% endif %}</p>
 
-    <div class="slot-card">
-
-        <h2>⏰ Add Time Slot</h2>
-
-        <form method="post">
-            {% csrf_token %}
-
-            {{ form.as_p }}
-
-            <button type="submit" class="save-btn">
-                💾 Save Time Slot
-            </button>
-
-        </form>
-
+    {% if form.non_field_errors %}
+    <div class="slot-errors">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% if form.errors %}
+    <div class="slot-errors">
+      Please check the highlighted fields.
+      <ul>{% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}</ul>
     </div>
+    {% endif %}
 
+    <form method="post" novalidate>
+      {% csrf_token %}
+
+      <div class="slot-field">
+        <label for="{{ form.day.id_for_label }}">Weekday</label>
+        {{ form.day }}
+        <p class="help">Periods are reused across the timetable for this weekday.</p>
+      </div>
+
+      <div class="slot-pair">
+        <div class="slot-field">
+          <label for="{{ form.start_time.id_for_label }}">Starts</label>
+          {{ form.start_time }}
+        </div>
+        <div class="slot-field">
+          <label for="{{ form.end_time.id_for_label }}">Ends</label>
+          {{ form.end_time }}
+        </div>
+      </div>
+
+      <div class="slot-preview">
+        <span>🕘</span>
+        <span>This lesson will run for <b id="slot-duration">—</b> on the timetable.</span>
+      </div>
+
+      <div class="slot-actions">
+        <button type="submit" class="slot-btn primary">
+          {% if mode == "edit" %}💾 Save changes{% else %}💾 Save time slot{% endif %}
+        </button>
+        <a href="{% url 'timeslot_list' %}" class="slot-btn ghost">Cancel</a>
+      </div>
+    </form>
+  </div>
 </div>
+
+<script>
+  (function () {
+    var start = document.getElementById('{{ form.start_time.id_for_label }}');
+    var end = document.getElementById('{{ form.end_time.id_for_label }}');
+    var out = document.getElementById('slot-duration');
+    function update() {
+      if (!start || !end || !out) { return; }
+      var a = start.value, b = end.value;
+      if (!a || !b) { out.textContent = '—'; return; }
+      var parts = a.split(':'), partsB = b.split(':');
+      var mins = (parseInt(partsB[0], 10) * 60 + parseInt(partsB[1], 10))
+               - (parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10));
+      if (isNaN(mins) || mins <= 0) { out.textContent = 'an invalid length'; return; }
+      out.textContent = mins + ' minutes';
+    }
+    if (start) { start.addEventListener('input', update); }
+    if (end) { end.addEventListener('input', update); }
+    update();
+  })();
+</script>
 
 {% endblock %}

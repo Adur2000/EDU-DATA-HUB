@@ -14331,10 +14331,42 @@ def timetable_grid(request):
         timetable = timetable.filter(
             teacher=my_teacher) if my_teacher else timetable.none()
 
-    classes = SchoolClass.objects.filter(school=school)
+    classes = SchoolClass.objects.filter(school=school).select_related("stream")
     streams = Stream.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school)
     teachers = Teacher.objects.filter(school=school)
+
+    # Group lessons once, so each cell renders its own short list instead of
+    # scanning the whole timetable for every cell. Large schools put 30+
+    # lessons in one slot; the template lays them out in a responsive grid.
+    lessons_by_slot = {}
+    for lesson in timetable:
+        key = (
+            lesson.timeslot.day,
+            lesson.timeslot.start_time,
+            lesson.timeslot.end_time,
+        )
+        lessons_by_slot.setdefault(key, []).append(lesson)
+    for items in lessons_by_slot.values():
+        items.sort(key=lambda item: (
+            str(item.class_obj).lower(),
+            str(item.stream or "").lower(),
+            str(item.subject).lower(),
+        ))
+    timetable_rows = []
+    for day in days:
+        cells = []
+        for column in timetable_columns:
+            if column["column"] == "break":
+                cells.append({"column": "break", "break": column})
+            else:
+                slot = column["slot"]
+                cells.append({
+                    "column": "slot",
+                    "lessons": lessons_by_slot.get(
+                        (day, slot.start_time, slot.end_time), []),
+                })
+        timetable_rows.append({"day": day, "cells": cells})
 
     return render(request, "results/timetable_grid.html", {
         "days": days,
@@ -14353,6 +14385,9 @@ def timetable_grid(request):
         "my_teacher": my_teacher,
         "conflicts": timetable,
         "timeslot_choices": all_slots,
+        "timetable_rows": timetable_rows,
+        "lesson_count": timetable.count() if hasattr(timetable, "count")
+                        else len(timetable),
     })
 
 
@@ -14619,25 +14654,54 @@ from .models import TimeSlot
 from .utils import get_school  # adjust if needed
 
 
+def _ordered_slots(school):
+    """Every slot for a school in week order, grouped by weekday."""
+    slots = list(TimeSlot.objects.filter(school=school))
+    day_index = {day: index for index, day in enumerate(TIMETABLE_DAYS)}
+    slots.sort(key=lambda slot: (
+        day_index.get(slot.day, 99), slot.start_time, slot.end_time))
+    groups = []
+    for day in TIMETABLE_DAYS:
+        items = [slot for slot in slots if slot.day == day]
+        if not items:
+            continue
+        minutes = sum(
+            (datetime.combine(date.today(), slot.end_time)
+             - datetime.combine(date.today(), slot.start_time)).seconds // 60
+            for slot in items
+        )
+        groups.append({
+            "day": day,
+            "slots": items,
+            "lesson_minutes": minutes,
+            "hours": round(minutes / 60, 1),
+        })
+    return groups, slots
+
+
 @login_required
 def timeslot_list(request):
     if not _is_school_admin(request.user):
         return _timetable_denied(request)
 
     school = get_school(request.user)
-
-    timeslots = TimeSlot.objects.filter(school=school).order_by("day", "start_time")
+    groups, slots = _ordered_slots(school)
+    used_slot_ids = set(
+        Timetable.objects.filter(school=school).values_list(
+            "timeslot_id", flat=True)
+    )
+    for group in groups:
+        for slot in group["slots"]:
+            slot.is_used = slot.pk in used_slot_ids
 
     return render(request, "results/timeslot_list.html", {
-        "timeslots": timeslots
+        "groups": groups,
+        "timeslots": slots,
+        "total_slots": len(slots),
+        "used_slots": len(used_slot_ids),
+        "total_hours": round(
+            sum(group["lesson_minutes"] for group in groups) / 60, 1),
     })
-
-
-from django.shortcuts import render, redirect
-from django.contrib.auth.decorators import login_required
-from .models import TimeSlot
-from .forms import TimeSlotForm
-from .utils import get_school
 
 
 @login_required
@@ -14645,23 +14709,66 @@ def add_timeslot(request):
     if not _is_school_admin(request.user):
         return _timetable_denied(request)
 
+    from .forms import TimeSlotForm
+
     school = get_school(request.user)
-
-    if request.method == "POST":
-        form = TimeSlotForm(request.POST)
-
-        if form.is_valid():
-            timeslot = form.save(commit=False)
-            timeslot.school = school
-            timeslot.save()
-            return redirect("timeslot_list")
-
-    else:
-        form = TimeSlotForm()
+    form = TimeSlotForm(request.POST or None)
+    form.instance.school = school
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Time slot added.")
+        return redirect("timeslot_list")
 
     return render(request, "results/add_timeslot.html", {
-        "form": form
+        "form": form,
+        "school": school,
+        "mode": "add",
+        "day_order": TIMETABLE_DAYS,
     })
+
+
+@login_required
+def edit_timeslot(request, id):
+    if not _is_school_admin(request.user):
+        return _timetable_denied(request)
+
+    from .forms import TimeSlotForm
+
+    school = get_school(request.user)
+    slot = get_object_or_404(TimeSlot, id=id, school=school)
+    form = TimeSlotForm(request.POST or None, instance=slot)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Time slot updated.")
+        return redirect("timeslot_list")
+
+    return render(request, "results/add_timeslot.html", {
+        "form": form,
+        "school": school,
+        "mode": "edit",
+        "timeslot": slot,
+        "day_order": TIMETABLE_DAYS,
+    })
+
+
+@login_required
+@require_POST
+def delete_timeslot(request, id):
+    if not _is_school_admin(request.user):
+        return _timetable_denied(request)
+
+    school = get_school(request.user)
+    slot = get_object_or_404(TimeSlot, id=id, school=school)
+    if Timetable.objects.filter(school=school, timeslot=slot).exists():
+        messages.error(
+            request,
+            "This slot still has lessons. Move or delete them before removing "
+            "the slot.",
+        )
+        return redirect("timeslot_list")
+    slot.delete()
+    messages.success(request, "Time slot deleted.")
+    return redirect("timeslot_list")
 
 
 from django.shortcuts import render, get_object_or_404, redirect
@@ -14785,7 +14892,33 @@ def _timetable_pdf(school, lessons, title, subtitle, filename, include_teacher):
                     f"{escape(str(lesson.teacher))}</font>"
                 )
             chunks.append(chunk)
-        return Paragraph("<br/><br/>".join(chunks), lesson_style)
+        if len(chunks) <= 8:
+            return Paragraph("<br/><br/>".join(chunks), lesson_style)
+
+        # Big schools can run 30+ lessons in the same slot. A single stacked
+        # paragraph would make the row taller than the page, so lay the block
+        # out in sub-columns; the row stays readable and the table can split
+        # between days.
+        sub_columns = 2 if len(chunks) <= 20 else 3 if len(chunks) <= 36 else 4
+        row_count = -(-len(chunks) // sub_columns)
+        cells = [
+            Paragraph(chunks[index], lesson_style) if index < len(chunks)
+            else Paragraph("", lesson_style)
+            for index in range(row_count * sub_columns)
+        ]
+        nested = Table(
+            [cells[index:index + sub_columns]
+             for index in range(0, len(cells), sub_columns)],
+            hAlign="LEFT",
+        )
+        nested.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+        ]))
+        return nested
 
     header = [Paragraph("DAY / TIME", head_style)]
     for col in columns:
@@ -14886,6 +15019,220 @@ def _timetable_pdf(school, lessons, title, subtitle, filename, include_teacher):
     return response
 
 
+def _timetable_docx(school, lessons, title, subtitle, filename, include_teacher):
+    """Render the same weekly grid as an editable Word document."""
+    from io import BytesIO
+
+    from docx import Document
+    from docx.enum.section import WD_ORIENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt, RGBColor
+
+    document = Document()
+    section = document.sections[0]
+    section.orientation = WD_ORIENT.LANDSCAPE
+    section.page_width, section.page_height = (
+        section.page_height, section.page_width,
+    )
+    section.left_margin = section.right_margin = Cm(1.2)
+    section.top_margin = section.bottom_margin = Cm(1.2)
+
+    heading = document.add_paragraph()
+    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = heading.add_run(title)
+    run.bold = True
+    run.font.size = Pt(15)
+    run.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
+
+    caption = document.add_paragraph()
+    caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    caption_run = caption.add_run(subtitle)
+    caption_run.font.size = Pt(8)
+    caption_run.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+
+    days = TIMETABLE_DAYS
+    ranges = _time_ranges(
+        list(TimeSlot.objects.filter(school=school).exclude(day=""))
+    )
+    break_schedule = _timetable_break_schedule(school, ranges)
+    columns = _timetable_columns(ranges, break_schedule)
+
+    lessons_by_slot = {}
+    for lesson in lessons:
+        key = (
+            lesson.timeslot.day,
+            lesson.timeslot.start_time,
+            lesson.timeslot.end_time,
+        )
+        lessons_by_slot.setdefault(key, []).append(lesson)
+    for items in lessons_by_slot.values():
+        items.sort(key=lambda item: (
+            str(item.class_obj).lower(),
+            str(item.stream or "").lower(),
+            str(item.subject).lower(),
+        ))
+
+    table = document.add_table(rows=1, cols=len(columns) + 1)
+    table.style = "Table Grid"
+    header = table.rows[0].cells
+    header[0].text = "DAY / TIME"
+    for index, column in enumerate(columns, start=1):
+        if column["column"] == "break":
+            header[index].text = f"{column['label']}\n{column['start']}"
+        else:
+            slot = column["slot"]
+            header[index].text = (
+                f"{slot.start_time:%H:%M}\n{slot.end_time:%H:%M}"
+            )
+    for cell in header:
+        for paragraph in cell.paragraphs:
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            for run in paragraph.runs:
+                run.bold = True
+                run.font.size = Pt(7.5)
+        shade = cell._tc.get_or_add_tcPr().makeelement(
+            qn("w:shd"), {qn("w:fill"): "0F172A"},
+        )
+        cell._tc.get_or_add_tcPr().append(shade)
+
+    for day in days:
+        row = table.add_row().cells
+        row[0].text = day
+        for run in row[0].paragraphs[0].runs:
+            run.bold = True
+            run.font.size = Pt(9)
+
+        for index, column in enumerate(columns, start=1):
+            target = row[index]
+            if column["column"] == "break":
+                if day == days[0]:
+                    paragraph = target.paragraphs[0]
+                    label = paragraph.add_run(column["label"])
+                    label.bold = True
+                    label.font.size = Pt(7)
+                    label.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                continue
+
+            slot = column["slot"]
+            items = lessons_by_slot.get(
+                (day, slot.start_time, slot.end_time), []
+            )
+            if not items:
+                free = target.paragraphs[0].add_run("FREE")
+                free.font.size = Pt(6.5)
+                free.font.color.rgb = RGBColor(0x94, 0xA3, 0xB8)
+                continue
+
+            first = True
+            for lesson in items:
+                paragraph = target.paragraphs[0] if first else target.add_paragraph()
+                first = False
+                subject = paragraph.add_run(str(lesson.subject))
+                subject.bold = True
+                subject.font.size = Pt(7)
+
+                class_name = str(lesson.class_obj.name)
+                if lesson.stream:
+                    class_name += f" · {lesson.stream}"
+                detail = target.add_paragraph()
+                detail_run = detail.add_run(class_name)
+                detail_run.font.size = Pt(6.5)
+                detail_run.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
+
+                if include_teacher and lesson.teacher_id:
+                    teacher_paragraph = target.add_paragraph()
+                    teacher_run = teacher_paragraph.add_run(str(lesson.teacher))
+                    teacher_run.font.size = Pt(6.5)
+                    teacher_run.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+
+    widths = [Cm(2.1)] + [Cm(1.45)] * len(columns)
+    for row in table.rows:
+        for index, width in enumerate(widths):
+            if index < len(row.cells):
+                row.cells[index].width = width
+
+    buffer = BytesIO()
+    document.save(buffer)
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "wordprocessingml.document"
+        ),
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+def _timetable_export(request, school, lessons, *, title, subtitle,
+                      base_filename, include_teacher):
+    """Download the timetable in the format the user picked (PDF or Word)."""
+    fmt = (request.GET.get("format") or "pdf").strip().lower()
+    if fmt in ("docx", "word", "doc"):
+        return _timetable_docx(
+            school, lessons, title=title, subtitle=subtitle,
+            filename=f"{base_filename}.docx", include_teacher=include_teacher,
+        )
+    return _timetable_pdf(
+        school, lessons, title=title, subtitle=subtitle,
+        filename=f"{base_filename}.pdf", include_teacher=include_teacher,
+    )
+
+
+@login_required
+@require_perm("can_view_timetable")
+def download_class_timetable(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+
+    if not _is_school_admin(request.user):
+        messages.error(request, "Only a school admin can download a class timetable.")
+        return redirect("timetable_grid")
+
+    school = get_school(request.user)
+    if school is None:
+        return HttpResponse("No school linked to this account", status=403)
+
+    class_obj = SchoolClass.objects.filter(
+        pk=request.GET.get("class") or 0, school=school,
+    ).first()
+    if class_obj is None:
+        messages.error(request, "Choose a class to download.")
+        return redirect("timetable_grid")
+
+    stream = None
+    stream_id = request.GET.get("stream") or ""
+    if stream_id.isdigit():
+        stream = Stream.objects.filter(pk=int(stream_id), school=school).first()
+
+    lessons = Timetable.objects.filter(
+        school=school, class_obj=class_obj,
+    ).select_related(
+        "subject", "class_obj", "stream", "teacher", "timeslot"
+    ).order_by("timeslot__day", "timeslot__start_time")
+    if stream is not None:
+        lessons = lessons.filter(stream=stream)
+
+    name = str(class_obj.name)
+    if stream is not None:
+        name += f" {stream.name}"
+    log_event(request.user, school, f"Downloaded timetable for {name}",
+              action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
+              model_name="Timetable", request=request)
+
+    return _timetable_export(
+        request, school, lessons,
+        title=f"{name} — Weekly Timetable",
+        subtitle=(
+            f"{school.name} · Monday to Friday · "
+            f"Generated {timezone.localdate().strftime('%d %b %Y')}"
+        ),
+        base_filename=(name.replace(" ", "_").replace("/", "-") + "_timetable"),
+        include_teacher=True,
+    )
+
+
 @login_required
 @require_perm("can_view_timetable")
 def download_teacher_timetable(request):
@@ -14919,14 +15266,15 @@ def download_teacher_timetable(request):
         school=school, teacher=teacher
     ).select_related("subject", "class_obj", "stream", "teacher", "timeslot")
 
-    return _timetable_pdf(
-        school, timetable,
+    return _timetable_export(
+        request, school, timetable,
         title=f"{teacher.full_name or 'Teacher'} — Weekly Timetable",
         subtitle=(
             f"{school.name} · Monday to Friday · "
             f"Generated {timezone.localdate().strftime('%d %b %Y')}"
         ),
-        filename=f"{teacher.full_name or 'teacher'}_timetable.pdf",
+        base_filename=f"{teacher.full_name or 'teacher'}_timetable".replace(
+            " ", "_"),
         include_teacher=False,
     )
 
@@ -14952,14 +15300,14 @@ def download_master_timetable(request):
         "subject", "class_obj", "stream", "teacher", "timeslot"
     )
 
-    return _timetable_pdf(
-        school, timetable,
+    return _timetable_export(
+        request, school, timetable,
         title="Weekly Master Timetable",
         subtitle=(
             f"{school.name} · Monday to Friday · "
             f"Generated {timezone.localdate().strftime('%d %b %Y')}"
         ),
-        filename="master_timetable.pdf",
+        base_filename="master_timetable",
         include_teacher=True,
     )
 

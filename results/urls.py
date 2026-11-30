@@ -442,9 +442,12 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("timetable/auto/", views.auto_schedule, name="auto_schedule"),
     path("timeslots/", views.timeslot_list, name="timeslot_list"),
     path("timeslots/add/", views.add_timeslot, name="add_timeslot"),
+    path("timeslots/<int:id>/edit/", views.edit_timeslot, name="edit_timeslot"),
+    path("timeslots/<int:id>/delete/", views.delete_timeslot, name="delete_timeslot"),
     path("timetable/list/", views.timetable_list, name="timetable_list"),
     path("timetable/edit/<int:id>/", views.edit_timetable, name="edit_timetable"),
     path("timetable/download/master/", views.download_master_timetable, name="download_master_timetable"),
+    path("timetable/download/class/", views.download_class_timetable, name="download_class_timetable"),
     path("timetable/download/teacher/", views.download_teacher_timetable, name="download_teacher_timetable"),
 
 

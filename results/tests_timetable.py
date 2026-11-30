@@ -193,3 +193,151 @@ class TimetableDownloadTests(TestCase):
         self.assertIn("Mathematics A", text)
         self.assertIn("TEA BREAK", text)
         self.assertNotIn("Physics B", text)
+
+
+class TimetableExportFormatTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Export Academy", code="TTE01")
+        self.admin = User.objects.create_user(
+            username="tt_export_admin", password="pass12345",
+            role="admin", school=self.school,
+        )
+        stream = Stream.objects.create(school=self.school, name="North")
+        self.class_a = SchoolClass.objects.create(
+            school=self.school, name="Grade 8A", stream=stream,
+        )
+        self.class_b = SchoolClass.objects.create(
+            school=self.school, name="Grade 8B", stream=stream,
+        )
+        self.slot = TimeSlot.objects.create(
+            school=self.school, day="Monday",
+            start_time=time(8, 0), end_time=time(8, 40),
+        )
+        Timetable.objects.create(
+            school=self.school, class_obj=self.class_a, stream=stream,
+            subject=Subject.objects.create(school=self.school, name="Biology A"),
+            teacher=Teacher.objects.create(school=self.school, full_name="Teacher A"),
+            timeslot=self.slot,
+        )
+        Timetable.objects.create(
+            school=self.school, class_obj=self.class_b, stream=stream,
+            subject=Subject.objects.create(school=self.school, name="Chemistry B"),
+            teacher=Teacher.objects.create(school=self.school, full_name="Teacher B"),
+            timeslot=self.slot,
+        )
+        self.client.force_login(self.admin)
+
+    def test_class_timetable_pdf_only_contains_that_class(self):
+        response = self.client.get(
+            reverse("download_class_timetable"), {"class": self.class_a.id})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        text = pdf_text(response.content)
+        self.assertIn("Biology A", text)
+        self.assertIn("Grade 8A", text)
+        self.assertNotIn("Chemistry B", text)
+
+    def test_class_timetable_word_export(self):
+        from docx import Document
+
+        response = self.client.get(
+            reverse("download_class_timetable"),
+            {"class": self.class_a.id, "format": "docx"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("wordprocessingml", response["Content-Type"])
+        document = Document(BytesIO(response.content))
+        text = " ".join(
+            cell.text
+            for table in document.tables
+            for row in table.rows
+            for cell in row.cells
+        )
+        self.assertIn("Biology A", text)
+        self.assertNotIn("Chemistry B", text)
+
+    def test_master_and_teacher_support_word(self):
+        master = self.client.get(
+            reverse("download_master_timetable"), {"format": "word"})
+        self.assertIn("wordprocessingml", master["Content-Type"])
+
+        teacher = Teacher.objects.get(full_name="Teacher A")
+        response = self.client.get(
+            reverse("download_teacher_timetable"),
+            {"teacher": teacher.id, "format": "docx"},
+        )
+        self.assertIn("wordprocessingml", response["Content-Type"])
+
+    def test_master_pdf_handles_more_than_twelve_lessons_in_one_slot(self):
+        busy_stream = Stream.objects.get(school=self.school, name="North")
+        for index in range(30):
+            extra_class = SchoolClass.objects.create(
+                school=self.school, name=f"Extra {index:02d}",
+                stream=busy_stream,
+            )
+            Timetable.objects.create(
+                school=self.school, class_obj=extra_class, stream=busy_stream,
+                subject=Subject.objects.create(
+                    school=self.school, name=f"Subject {index:02d}"),
+                teacher=Teacher.objects.create(
+                    school=self.school, full_name=f"Teacher {index:02d}"),
+                timeslot=self.slot,
+            )
+        response = self.client.get(reverse("download_master_timetable"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        text = pdf_text(response.content)
+        self.assertIn("Subject 29", text)
+
+
+class TimeSlotPagesTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Slots Academy", code="TTS01")
+        self.admin = User.objects.create_user(
+            username="tt_slot_admin", password="pass12345",
+            role="admin", school=self.school,
+        )
+        self.client.force_login(self.admin)
+
+    def test_list_shows_weekday_and_slot_actions(self):
+        slot = TimeSlot.objects.create(
+            school=self.school, day="Wednesday",
+            start_time=time(9, 0), end_time=time(9, 40),
+        )
+        response = self.client.get(reverse("timeslot_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Wednesday")
+        self.assertContains(response, reverse("edit_timeslot", args=[slot.id]))
+        self.assertContains(response, reverse("delete_timeslot", args=[slot.id]))
+        self.assertContains(response, "Free")
+
+    def test_add_and_edit_slot(self):
+        response = self.client.post(reverse("add_timeslot"), {
+            "day": "Tuesday", "start_time": "08:00", "end_time": "08:40",
+        })
+        self.assertEqual(response.status_code, 302)
+        slot = TimeSlot.objects.get(school=self.school, day="Tuesday")
+        response = self.client.post(reverse("edit_timeslot", args=[slot.id]), {
+            "day": "Tuesday", "start_time": "08:10", "end_time": "08:50",
+        })
+        self.assertEqual(response.status_code, 302)
+        slot.refresh_from_db()
+        self.assertEqual(slot.start_time.strftime("%H:%M"), "08:10")
+
+    def test_used_slot_cannot_be_deleted(self):
+        slot = TimeSlot.objects.create(
+            school=self.school, day="Thursday",
+            start_time=time(10, 0), end_time=time(10, 40),
+        )
+        stream = Stream.objects.create(school=self.school, name="West")
+        class_obj = SchoolClass.objects.create(
+            school=self.school, name="Grade 7", stream=stream)
+        Timetable.objects.create(
+            school=self.school, class_obj=class_obj, stream=stream,
+            subject=Subject.objects.create(school=self.school, name="History"),
+            teacher=Teacher.objects.create(school=self.school, full_name="Teacher H"),
+            timeslot=slot,
+        )
+        response = self.client.post(reverse("delete_timeslot", args=[slot.id]))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(TimeSlot.objects.filter(pk=slot.id).exists())

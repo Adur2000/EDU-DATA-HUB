@@ -1,173 +1,174 @@
 {% extends "base.html" %}{% block content %}
 
 <style>
-body{
-    background: linear-gradient(135deg, #4facfe, #00f2fe);
-    min-height: 100vh;
-}
+  body { background: var(--sa-page, #f2f7f8); }
+  .ts-page {
+    max-width: 1080px; margin: 0 auto; padding: 16px 16px 40px;
+    color: var(--sa-text, #12303a);
+  }
+  .ts-top { display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ts-top .eyebrow { margin: 0 0 4px; font-size: 10px; font-weight: 800;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--sa-brand, #0f766e); }
+  .ts-top h1 { margin: 0; font-size: clamp(1.15rem, 2vw, 1.45rem);
+    letter-spacing: -.02em; color: var(--sa-deep, #0b3a4a); }
+  .ts-top p.lede { margin: 5px 0 0; font-size: 12.5px; color: var(--sa-muted, #5b7480); max-width: 62ch; }
+  .ts-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+  .ts-btn { display: inline-flex; align-items: center; gap: 6px;
+    min-height: 36px; padding: 8px 13px; border-radius: 9px;
+    border: 1px solid transparent; background: #fff; color: var(--sa-deep, #0b3a4a);
+    font: inherit; font-size: 12px; font-weight: 700; text-decoration: none;
+    cursor: pointer; box-shadow: 0 1px 2px rgba(11,58,74,.08); }
+  .ts-btn:hover { filter: brightness(1.04); }
+  .ts-btn.primary { background: var(--sa-brand, #0f766e); color: #fff; }
+  .ts-btn.ghost { border-color: var(--sa-border, #dce7ea); }
 
-/* WRAPPER */
-.slot-container{
-    max-width: 800px;
-    margin: 40px auto;
-    padding: 20px;
-}
+  .ts-stats { display: grid; gap: 10px; margin-bottom: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .ts-stat { background: #fff; border: 1px solid var(--sa-border, #dce7ea);
+    border-left: 3px solid var(--sa-brand, #0f766e); border-radius: 11px;
+    padding: 11px 13px; }
+  .ts-stat b { display: block; font-size: 1.3rem; line-height: 1.1;
+    color: var(--sa-deep, #0b3a4a); font-variant-numeric: tabular-nums; }
+  .ts-stat span { display: block; margin-top: 4px; font-size: 9.5px;
+    font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--sa-muted, #5b7480); }
+  .ts-stat small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--sa-muted, #5b7480); }
 
-/* HEADER CARD */
-.slot-header{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    margin-bottom:15px;
-    color:white;
-}
+  .ts-note { background: #fff; border: 1px solid var(--sa-border, #dce7ea);
+    border-radius: 11px; padding: 10px 13px; font-size: 11.5px;
+    color: var(--sa-muted, #5b7480); margin: 0 0 14px; }
 
-/* TITLE */
-.slot-header h2{
-    margin:0;
-    font-weight:700;
-}
+  .ts-day { background: #fff; border: 1px solid var(--sa-border, #dce7ea);
+    border-radius: 12px; margin-bottom: 12px; overflow: hidden;
+    box-shadow: 0 1px 2px rgba(11,58,74,.05); }
+  .ts-day-head { display: flex; align-items: center; gap: 10px;
+    padding: 9px 13px; background: var(--sa-page, #f7fbfc);
+    border-bottom: 1px solid var(--sa-border, #dce7ea); }
+  .ts-day-head h2 { margin: 0; font-size: 13px; color: var(--sa-deep, #0b3a4a); }
+  .ts-day-head .count { font-size: 10.5px; color: var(--sa-muted, #5b7480); }
+  .ts-day-head .hours { margin-left: auto; font-size: 10px; font-weight: 800;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--sa-brand, #0f766e); }
 
-/* ADD BUTTON */
-.add-btn{
-    background:#10b981;
-    color:white;
-    padding:8px 14px;
-    border-radius:8px;
-    text-decoration:none;
-    font-weight:bold;
-    transition:0.3s;
-}
+  table.ts { width: 100%; border-collapse: collapse; }
+  table.ts th { text-align: left; padding: 8px 13px; font-size: 9px;
+    font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--sa-muted, #5b7480); background: #fff;
+    border-bottom: 1px solid var(--sa-border, #dce7ea); }
+  table.ts td { padding: 9px 13px; font-size: 12.5px;
+    border-bottom: 1px solid #eef3f5; vertical-align: middle; }
+  table.ts tr:last-child td { border-bottom: 0; }
+  table.ts tr:hover td { background: #f8fbfc; }
+  table.ts td.num { font-variant-numeric: tabular-nums; }
+  .ts-period { display: inline-flex; align-items: center; gap: 7px;
+    font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ts-period .index { display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 6px; background: var(--sa-page, #eef4f5);
+    font-size: 10px; color: var(--sa-muted, #5b7480); font-weight: 800; }
+  .ts-time { font-variant-numeric: tabular-nums; color: var(--sa-deep, #0b3a4a); font-weight: 600; }
+  .ts-dash { color: #94a3b8; margin: 0 4px; }
+  .ts-tag { display: inline-block; border-radius: 999px; padding: 3px 9px;
+    font-size: 9.5px; font-weight: 800; letter-spacing: .03em; }
+  .ts-tag.used { background: #e6f7f1; color: #0a7656; }
+  .ts-tag.free { background: #eef3f9; color: #5b7480; }
+  .ts-row-actions { display: flex; gap: 5px; justify-content: flex-end; }
+  .ts-link { background: none; border: 1px solid var(--sa-border, #dce7ea);
+    border-radius: 7px; padding: 4px 9px; font: inherit; font-size: 10.5px;
+    font-weight: 700; color: var(--sa-deep, #0b3a4a); text-decoration: none; cursor: pointer; }
+  .ts-link:hover { border-color: var(--sa-brand, #0f766e); color: var(--sa-brand, #0f766e); }
+  .ts-link.danger:hover { border-color: #b42318; color: #b42318; }
 
-.add-btn:hover{
-    transform: translateY(-2px);
-    opacity:0.9;
-}
-
-/* TABLE CARD */
-.table-card{
-    background: rgba(255,255,255,0.95);
-    border-radius:16px;
-    padding:15px;
-    box-shadow:0 10px 25px rgba(0,0,0,0.2);
-    overflow:hidden;
-}
-
-/* TABLE */
-table{
-    width:100%;
-    border-collapse:collapse;
-}
-
-thead{
-    background:#1e3c72;
-    color:white;
-}
-
-th, td{
-    padding:12px;
-    text-align:left;
-    font-size:14px;
-}
-
-tbody tr{
-    border-bottom:1px solid #eee;
-    transition:0.2s;
-}
-
-tbody tr:hover{
-    background:#f5f7ff;
-}
-
-/* BADGES */
-.time-badge{
-    background:#6366f1;
-    color:white;
-    padding:4px 10px;
-    border-radius:20px;
-    font-size:12px;
-    font-weight:600;
-}
-
-/* EMPTY STATE */
-.empty{
-    text-align:center;
-    padding:20px;
-    color:gray;
-    font-weight:600;
-}
-
-/* FOOTER */
-.footer-note{
-    margin-top:15px;
-    text-align:center;
-    color:white;
-    font-size:13px;
-    font-weight:500;
-}
+  .ts-empty { background: #fff; border: 1px dashed var(--sa-border, #dce7ea);
+    border-radius: 12px; padding: 28px 18px; text-align: center; }
+  .ts-empty .ic { font-size: 1.7rem; display: block; margin-bottom: 8px; }
+  .ts-empty h2 { margin: 0 0 5px; font-size: 15px; color: var(--sa-deep, #0b3a4a); }
+  .ts-empty p { margin: 0 auto 12px; max-width: 46ch; font-size: 12px; color: var(--sa-muted, #5b7480); }
+  @media (max-width: 640px) {
+    table.ts th:nth-child(4), table.ts td:nth-child(4) { display: none; }
+    .ts-top h1 { font-size: 1.1rem; }
+  }
 </style>
 
-<div class="slot-container">
-
-    <!-- HEADER -->
-    <div class="slot-header">
-        <h2>⏰ Time Slots</h2>
-
-        <a href="{% url 'add_timeslot' %}" class="add-btn">
-            ➕ Add Slot
-        </a>
+<div class="ts-page">
+  <div class="ts-top">
+    <div>
+      <p class="eyebrow">Timetable setup</p>
+      <h1>⏰ Time slots</h1>
+      <p class="lede">These periods become the columns of every timetable. Keep the
+        same times Monday to Friday and add as many periods as your school day needs.</p>
     </div>
-
-    <!-- TABLE -->
-    <div class="table-card">
-
-        <table>
-
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Start Time</th>
-                    <th>End Time</th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                {% for t in timeslots %}
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-
-                    <td>
-                        <span class="time-badge">
-                            {{ t.start_time }}
-                        </span>
-                    </td>
-
-                    <td>
-                        <span class="time-badge" style="background:#10b981;">
-                            {{ t.end_time }}
-                        </span>
-                    </td>
-
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="3" class="empty">
-                        No time slots created yet
-                    </td>
-                </tr>
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
+    <div class="ts-actions">
+      <a href="{% url 'timetable_grid' %}" class="ts-btn ghost">← Back to timetable</a>
+      <a href="{% url 'add_timeslot' %}" class="ts-btn primary">➕ Add time slot</a>
     </div>
+  </div>
 
-    <div class="footer-note">
-        Manage school timetable periods efficiently
+  <div class="ts-stats">
+    <div class="ts-stat"><b>{{ total_slots }}</b><span>Time slots</span>
+      <small>{{ groups|length }} day{{ groups|length|pluralize }} with periods</small></div>
+    <div class="ts-stat"><b>{{ used_slots }}</b><span>In use</span>
+      <small>Slots with lessons assigned</small></div>
+    <div class="ts-stat"><b>{{ total_hours }}</b><span>Teaching hours</span>
+      <small>Total scheduled time per week</small></div>
+  </div>
+
+  <p class="ts-note">⚠️ A slot already used by a lesson cannot be deleted — move or
+    delete those lessons first. Changing a slot's time updates every timetable that uses it.</p>
+
+  {% for group in groups %}
+  <section class="ts-day">
+    <div class="ts-day-head">
+      <h2>{{ group.day }}</h2>
+      <span class="count">{{ group.slots|length }} period{{ group.slots|length|pluralize }}</span>
+      <span class="hours">{{ group.hours }} h</span>
     </div>
-
+    <table class="ts">
+      <thead>
+        <tr>
+          <th style="width:60px">Period</th>
+          <th>Start</th>
+          <th>End</th>
+          <th>Status</th>
+          <th style="text-align:right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for slot in group.slots %}
+        <tr>
+          <td><span class="ts-period"><span class="index">{{ forloop.counter }}</span> P{{ forloop.counter }}</span></td>
+          <td class="ts-time">{{ slot.start_time|time:"H:i" }}</td>
+          <td class="ts-time">{{ slot.end_time|time:"H:i" }}</td>
+          <td>
+            {% if slot.is_used %}
+              <span class="ts-tag used">In use</span>
+            {% else %}
+              <span class="ts-tag free">Free</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="ts-row-actions">
+              <a href="{% url 'edit_timeslot' slot.id %}" class="ts-link">Edit</a>
+              <form method="post" action="{% url 'delete_timeslot' slot.id %}"
+                    onsubmit="return confirm('Delete {{ slot.day }} {{ slot.start_time|time:"H:i" }}–{{ slot.end_time|time:"H:i" }}?');">
+                {% csrf_token %}
+                <button type="submit" class="ts-link danger">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% empty %}
+  <div class="ts-empty">
+    <span class="ic">🗓️</span>
+    <h2>No time slots yet</h2>
+    <p>Add your first period — for example Monday 08:00–08:40 — and it will appear
+      as a column on the timetable.</p>
+    <a href="{% url 'add_timeslot' %}" class="ts-btn primary">➕ Add first time slot</a>
+  </div>
+  {% endfor %}
 </div>
 
 {% endblock %}
