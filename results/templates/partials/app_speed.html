@@ -69,11 +69,22 @@ Perceived-speed helpers shared by every full page load.
       }
       return;
     }
-    barStart();
+    // An inline handler can still cancel this click (a submenu toggle or a
+    // modal). Wait for the event to finish so a cancelled click never paints
+    // the loading bar or the full-screen splash for a page that is not opening.
+    setTimeout(function () {
+      if (e.defaultPrevented) return;
+      barStart();
+    }, 0);
   }, true);
 
   document.addEventListener("submit", function (e) {
-    barStart();
+    // Same rule for forms: an onsubmit handler that blocks submission must not
+    // leave a loading screen behind.
+    setTimeout(function () {
+      if (e.defaultPrevented) return;
+      barStart();
+    }, 0);
   }, true);
 
   window.addEventListener("pageshow", function (e) {

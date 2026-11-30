@@ -119,10 +119,7 @@
       {% if sidebar_perms.documents %}<li><a href="{% url 'upload_material' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Upload Documents</span></a></li>{% endif %}
       <li><a href="{% url 'module_documentation:help_home' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-help"/></svg><span class="nav-label">Help &amp; Documentation</span></a></li>
       <li class="has-submenu">
-        <a href="{% url 'module_documentation:payment_settings' %}" onclick="toggleSettingsSubmenu(event)"><svg class="nav-ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Settings</span> <span class="submenu-arrow" id="settingsArrow">▾</span></a>
-        <ul class="submenu" id="settingsSubmenu">
-          <li><a href="{% url 'module_documentation:payment_settings' %}">💳 Payment Settings</a></li>
-        </ul>
+        <a href="{% url 'module_documentation:payment_settings' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Settings</span></a>
       </li>
 
       <li class="nav-group nav-group-upcoming">
@@ -154,19 +151,6 @@
       </ul>
     </div>
 
-    <script>
-    /* Settings submenu — first click expands, second navigates. */
-    function toggleSettingsSubmenu(e) {
-        var menu = document.getElementById('settingsSubmenu');
-        var arrow = document.getElementById('settingsArrow');
-        if (!menu) return;
-        if (!menu.classList.contains('open')) {
-            e.preventDefault();
-            menu.classList.add('open');
-            if (arrow) arrow.classList.add('rotated');
-        }
-    }
-    </script>
 
 </div>
 

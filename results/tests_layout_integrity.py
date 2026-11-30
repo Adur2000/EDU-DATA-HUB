@@ -105,6 +105,13 @@ class HrShellIntegrityTests(TestCase):
             reverse("school_admin_dashboard")).content.decode()
         self.assertNotIn('id="sideCreds"', dashboard)
         self.assertNotIn('id="subChip"', dashboard)
+        # Settings is a direct link, not a submenu toggle that swallows the
+        # first click and only then opens Payment Settings.
+        self.assertIn(
+            f'href="{reverse('module_documentation:payment_settings')}"',
+            dashboard,
+        )
+        self.assertNotIn("toggleSettingsSubmenu", dashboard)
 
         body = self.client.get(
             reverse("module_documentation:payment_settings")).content.decode()
