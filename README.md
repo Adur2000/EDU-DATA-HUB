@@ -4,6 +4,9 @@
 
 Multi-tenant school management SaaS — Django backend (`srms` project, `results` app plus `modules/*` feature apps).
 
+**Deployment:** Django runs on Railway ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)); Netlify can serve the
+public domain by proxying to it ([docs/NETLIFY.md](docs/NETLIFY.md)).
+
 ## Database backups (SQLite)
 
 Backups are automated via a Django management command and stored on the local

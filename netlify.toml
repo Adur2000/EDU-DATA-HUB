@@ -1,0 +1,23 @@
+# Netlify front door for EduDataHub.
+#
+# Django is a long-running Python (WSGI) application, which Netlify cannot
+# execute: Netlify Functions run JavaScript/TypeScript/Go only. The Django app
+# therefore keeps running on its Python host (Railway, see railway.json and
+# docs/DEPLOYMENT.md), and Netlify serves the public domain, proxying every
+# request to that origin through the `django-proxy` edge function.
+#
+# Required Netlify environment variable:
+#   DJANGO_ORIGIN_URL  e.g. https://edudatahub-production.up.railway.app
+#
+# See docs/NETLIFY.md for the full setup.
+
+[build]
+  # Nothing to compile: the edge function is bundled automatically.
+  command = "echo 'EduDataHub: Netlify proxies to the Django origin (DJANGO_ORIGIN_URL)'"
+  # Publish ONLY the small fallback folder. Never publish the repository root:
+  # it would expose source code, media uploads and the SQLite database.
+  publish = "netlify/public"
+  edge_functions = "netlify/edge-functions"
+
+[build.environment]
+  PYTHON_VERSION = "3.12"
