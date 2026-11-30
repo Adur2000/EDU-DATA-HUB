@@ -1,16 +1,12 @@
 {% extends "results/portal/portal_base.html" %}
 {% block portal_content %}
 <style>
-    /* Inside the portal shell the finance page is a section of the portal,
-       not a standalone screen. The portal header already owns the top of the
-       viewport, so the dashboard's own sticky tab bar is turned off here —
-       otherwise it sticks under the header and covers the KPI strip. */
-    .portal-content .tab-nav { position: static; top: auto; }
-    /* The portal's global button rules make every button an inline-flex box
-       with a 44 px touch target; without this the dashboard tabs shrink and
-       their labels paint over each other. */
-    .portal-content .tab-nav .tb { flex: 0 0 auto; min-width: 0; }
+    /* The accountant portal renders the finance sections as a left sidebar
+       (see accountant_sidebar in the shared body), so the dashboard's own
+       horizontal tab strip is not used here. The school-admin version of the
+       same dashboard keeps its tabs untouched. */
     .portal-content .wrap { padding-top: 4px; }
+    .portal-content .acct-side { border-color: rgba(15, 118, 110, .16); }
 </style>
-{% include "results/accountant/accountant_dashboard_body.html" %}
+{% include "results/accountant/accountant_dashboard_body.html" with accountant_sidebar=1 %}
 {% endblock %}

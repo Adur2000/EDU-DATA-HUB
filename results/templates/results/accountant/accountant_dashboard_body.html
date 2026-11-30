@@ -52,6 +52,45 @@ body{background:#f0f2f5;}
 .kpi .chips .mid{background:#fef3c7;color:#92400e;}
 .kpi .chips .bad{background:#fee2e2;color:#991b1b;}
 
+/* ACCOUNTANT PORTAL SIDEBAR — only rendered when the portal includes this
+   body with accountant_sidebar=1. The admin dashboard keeps its tab strip. */
+.acct-shell{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;
+  align-items:start;margin-top:2px;}
+.acct-side{position:sticky;top:12px;background:#fff;border:1px solid #dee2e6;
+  border-radius:14px;padding:14px 10px 12px;max-height:calc(100vh - 96px);
+  overflow-y:auto;box-shadow:0 8px 22px -20px rgba(11,58,74,.5);}
+.acct-side-head{padding:0 8px 10px;border-bottom:1px solid #eef2f4;margin-bottom:8px;}
+.acct-side-head .eyebrow{display:block;font-size:8px;font-weight:800;
+  letter-spacing:.14em;text-transform:uppercase;color:#0f766e;margin-bottom:3px;}
+.acct-side-head strong{display:block;font-size:13px;color:#0b3a4a;letter-spacing:-.01em;}
+.acct-side-head small{display:block;margin-top:3px;font-size:9.5px;color:#5b7480;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.acct-side-nav{display:flex;flex-direction:column;gap:2px;}
+.acct-side-group{margin:10px 8px 3px;font-size:8px;font-weight:800;
+  letter-spacing:.12em;text-transform:uppercase;color:#94a3b8;}
+.acct-nav-item{display:flex;align-items:center;gap:8px;width:100%;
+  padding:7px 9px;border:0;border-radius:8px;background:none;cursor:pointer;
+  font:inherit;font-size:11.5px;font-weight:600;color:#334155;text-align:left;
+  line-height:1.2;transition:background .12s ease,color .12s ease;}
+.acct-nav-item .ic{font-size:12px;line-height:1;flex:0 0 16px;text-align:center;}
+.acct-nav-item:hover{background:#f1f7f7;color:#0b3a4a;}
+.acct-nav-item.active{background:#e6f4f1;color:#0a6650;font-weight:800;
+  box-shadow:inset 3px 0 0 #0f766e;}
+.acct-shell .tab-nav{display:none;}
+.acct-main{min-width:0;}
+@media (max-width:980px){
+  .acct-shell{grid-template-columns:1fr;gap:10px;}
+  .acct-side{position:static;max-height:none;padding:10px 8px;}
+  .acct-side-head{display:none;}
+  .acct-side-nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:2px;}
+  .acct-side-group{display:none;}
+  .acct-nav-item{flex:0 0 auto;width:auto;white-space:nowrap;
+    border:1px solid #e2e8f0;border-radius:999px;padding:6px 11px;}
+  .acct-nav-item.active{box-shadow:none;border-color:#0f766e;}
+}
+@media print{ .acct-side{display:none !important;}
+  .acct-shell{display:block;} }
+
 /* TABS — single scrollable row so 19 tabs never eat three lines */
 .tab-nav{display:flex;gap:2px;border-bottom:2px solid #dee2e6;margin-bottom:12px;
   flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;position:sticky;z-index:20;
@@ -317,6 +356,57 @@ td.left{text-align:left;}
   <div class="kpi c4"><span class="ic">📅</span>
     <div class="n">KES {{ today_total|floatformat:0 }}</div><div class="l">Collected Today</div></div>
 </div>
+
+{% if accountant_sidebar %}
+<div class="acct-shell">
+  <aside class="acct-side" aria-label="Accountant sections">
+    <div class="acct-side-head">
+      <span class="eyebrow">Finance</span>
+      <strong>Workspace</strong>
+      <small>{{ school.name }}</small>
+    </div>
+    <nav class="acct-side-nav">
+      <p class="acct-side-group">Overview</p>
+      <button type="button" class="acct-nav-item{% if active_tab == 'overview' or not active_tab %} active{% endif %}" data-tab="overview" onclick="showTab('overview',this)"><span class="ic">📊</span><span>Overview</span></button>
+
+      {% if tab_flags.fee_structure or tab_flags.invoices or tab_flags.payments or tab_flags.defaulters or tab_flags.statements %}
+      <p class="acct-side-group">Fees &amp; billing</p>
+      {% if tab_flags.fee_structure %}<button type="button" class="acct-nav-item{% if active_tab == 'fee_structure' %} active{% endif %}" data-tab="fee_structure" onclick="showTab('fee_structure',this)"><span class="ic">💰</span><span>Fee Structure</span></button>{% endif %}
+      {% if tab_flags.invoices %}<button type="button" class="acct-nav-item{% if active_tab == 'invoices' %} active{% endif %}" data-tab="invoices" onclick="showTab('invoices',this)"><span class="ic">🧾</span><span>Invoices</span></button>{% endif %}
+      {% if tab_flags.payments %}<button type="button" class="acct-nav-item{% if active_tab == 'payments' %} active{% endif %}" data-tab="payments" onclick="showTab('payments',this)"><span class="ic">💳</span><span>Payments &amp; Receipts</span></button>{% endif %}
+      {% if tab_flags.defaulters %}<button type="button" class="acct-nav-item{% if active_tab == 'defaulters' %} active{% endif %}" data-tab="defaulters" onclick="showTab('defaulters',this)"><span class="ic">📋</span><span>Defaulters</span></button>{% endif %}
+      {% if tab_flags.statements %}<button type="button" class="acct-nav-item{% if active_tab == 'statements' %} active{% endif %}" data-tab="statements" onclick="showTab('statements',this)"><span class="ic">📄</span><span>Statements</span></button>{% endif %}
+      {% endif %}
+
+      {% if tab_flags.students or tab_flags.trends or tab_flags.receipt_history or tab_flags.income or tab_flags.daily or tab_flags.methods %}
+      <p class="acct-side-group">Collections</p>
+      {% if tab_flags.students %}<button type="button" class="acct-nav-item{% if active_tab == 'students' %} active{% endif %}" data-tab="students" onclick="showTab('students',this)"><span class="ic">👨‍🎓</span><span>Students</span></button>{% endif %}
+      {% if tab_flags.trends %}<button type="button" class="acct-nav-item{% if active_tab == 'trends' %} active{% endif %}" data-tab="trends" onclick="showTab('trends',this)"><span class="ic">📈</span><span>Trends</span></button>{% endif %}
+      {% if tab_flags.receipt_history %}<button type="button" class="acct-nav-item{% if active_tab == 'receipt_history' %} active{% endif %}" data-tab="receipt_history" onclick="showTab('receipt_history',this)"><span class="ic">🧾</span><span>Receipt History</span></button>{% endif %}
+      {% if tab_flags.income %}<button type="button" class="acct-nav-item{% if active_tab == 'income' %} active{% endif %}" data-tab="income" onclick="showTab('income',this)"><span class="ic">📊</span><span>Income Analytics</span></button>{% endif %}
+      {% if tab_flags.daily %}<button type="button" class="acct-nav-item{% if active_tab == 'daily' %} active{% endif %}" data-tab="daily" onclick="showTab('daily',this)"><span class="ic">📅</span><span>Daily Collections</span></button>{% endif %}
+      {% if tab_flags.methods %}<button type="button" class="acct-nav-item{% if active_tab == 'methods' %} active{% endif %}" data-tab="methods" onclick="showTab('methods',this)"><span class="ic">💳</span><span>Payment Methods</span></button>{% endif %}
+      {% endif %}
+
+      {% if tab_flags.ledger or tab_flags.cashbook or tab_flags.expenses or tab_flags.budgets %}
+      <p class="acct-side-group">Books</p>
+      {% if tab_flags.ledger %}<button type="button" class="acct-nav-item{% if active_tab == 'ledger' %} active{% endif %}" data-tab="ledger" onclick="showTab('ledger',this)"><span class="ic">📒</span><span>Ledger</span></button>{% endif %}
+      {% if tab_flags.cashbook %}<button type="button" class="acct-nav-item{% if active_tab == 'cashbook' %} active{% endif %}" data-tab="cashbook" onclick="showTab('cashbook',this)"><span class="ic">💵</span><span>Cashbook &amp; Banks</span></button>{% endif %}
+      {% if tab_flags.expenses %}<button type="button" class="acct-nav-item{% if active_tab == 'expenses' %} active{% endif %}" data-tab="expenses" onclick="showTab('expenses',this)"><span class="ic">💸</span><span>Expenses</span></button>{% endif %}
+      {% if tab_flags.budgets %}<button type="button" class="acct-nav-item{% if active_tab == 'budgets' %} active{% endif %}" data-tab="budgets" onclick="showTab('budgets',this)"><span class="ic">📋</span><span>Budgets</span></button>{% endif %}
+      {% endif %}
+
+      {% if tab_flags.store or tab_flags.payroll or tab_flags.reports or tab_flags.permissions %}
+      <p class="acct-side-group">Operations</p>
+      {% if tab_flags.store %}<button type="button" class="acct-nav-item{% if active_tab == 'store' %} active{% endif %}" data-tab="store" onclick="showTab('store',this)"><span class="ic">🏫</span><span>Store</span></button>{% endif %}
+      {% if tab_flags.payroll %}<button type="button" class="acct-nav-item{% if active_tab == 'payroll' %} active{% endif %}" data-tab="payroll" onclick="showTab('payroll',this)"><span class="ic">🧑‍💼</span><span>Payroll</span></button>{% endif %}
+      {% if tab_flags.reports %}<button type="button" class="acct-nav-item{% if active_tab == 'reports' %} active{% endif %}" data-tab="reports" onclick="showTab('reports',this)"><span class="ic">📑</span><span>Reports</span></button>{% endif %}
+      {% if tab_flags.permissions %}<button type="button" class="acct-nav-item{% if active_tab == 'permissions' %} active{% endif %}" data-tab="permissions" onclick="showTab('permissions',this)"><span class="ic">🔐</span><span>Permissions</span></button>{% endif %}
+      {% endif %}
+    </nav>
+  </aside>
+  <div class="acct-main">
+{% endif %}
 
 <!-- ================= TABS ================= -->
 <div class="tab-nav">
@@ -1485,6 +1575,11 @@ td.left{text-align:left;}
 
 </div><!-- /wrap -->
 
+{% if accountant_sidebar %}
+  </div><!-- /acct-main -->
+</div><!-- /acct-shell -->
+{% endif %}
+
 <!-- ================= MODALS ================= -->
 <div class="modal-bd" id="addExpenseModal">
   <div class="modal-box">
@@ -1629,6 +1724,7 @@ td.left{text-align:left;}
 function showTab(name, btn){
   document.querySelectorAll('.tp').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tb').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.acct-nav-item').forEach(b => b.classList.remove('active'));
   var panel = document.getElementById('tab-' + name);
   if (!panel) return;
   panel.classList.add('active');
@@ -1636,8 +1732,12 @@ function showTab(name, btn){
   if (btn) {
     btn.classList.add('active');
     // Keep the chosen tab visible in the single-line tab strip.
-    if (btn.scrollIntoView) btn.scrollIntoView({block:'nearest', inline:'center'});
+    if (btn.classList.contains('tb') && btn.scrollIntoView) {
+      btn.scrollIntoView({block:'nearest', inline:'center'});
+    }
   }
+  var sideItem = document.querySelector('.acct-nav-item[data-tab="' + name + '"]');
+  if (sideItem) sideItem.classList.add('active');
   // Sync the URL, preserving the term/year filters.
   var params = new URLSearchParams(window.location.search);
   params.set('tab', name);
