@@ -147,6 +147,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Re-emit the CSRF cookie with the right SameSite attribute when the app
+    # runs inside a cross-site preview iframe (must precede CsrfViewMiddleware).
+    'results.middleware.PreviewCookieMiddleware',
     'django.middleware.security.SecurityMiddleware',
     # Resolves the real visitor IP from Cloudflare / Railway proxy headers.
     'srms.middleware.CloudflareRealIPMiddleware',
@@ -473,8 +476,23 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False  # templates read the token via {% csrf_token %}
-SESSION_COOKIE_SAMESITE = 'Lax'
-CSRF_COOKIE_SAMESITE = 'Lax'
+
+# Cookie policy for embedded previews. A dev preview is served from a
+# different site (for example an app origin embedding a *.freebuff.site
+# iframe), and SameSite=Lax cookies are then not sent on the login POST — the
+# CSRF check fails even though the form was freshly rendered. Set
+# DJANGO_COOKIE_SAMESITE=None for such an environment; that requires Secure
+# cookies, which browsers also permit on http://localhost during development.
+COOKIE_SAMESITE = (os.environ.get('DJANGO_COOKIE_SAMESITE') or 'Lax').strip().lower()
+if COOKIE_SAMESITE not in ('lax', 'strict', 'none'):
+    COOKIE_SAMESITE = 'lax'
+SESSION_COOKIE_SAMESITE = COOKIE_SAMESITE.capitalize()
+CSRF_COOKIE_SAMESITE = COOKIE_SAMESITE.capitalize()
+if COOKIE_SAMESITE == 'none':
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Existing browsers may hold a Lax csrftoken; PreviewCookieMiddleware
+    # re-emits it on every response so the embedded preview replaces it.
 # Clear, recoverable page instead of Django's debug-style 403.
 CSRF_FAILURE_VIEW = 'results.csrf_failure.csrf_failure'
 SESSION_COOKIE_AGE = env_int('DJANGO_SESSION_COOKIE_AGE', 60 * 60 * 12)

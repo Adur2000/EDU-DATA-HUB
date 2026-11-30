@@ -1,23 +1,58 @@
 """Friendly CSRF failure page.
 
 A mobile browser can restore a cached form after a login (or after the token
-was rotated in another tab). Instead of Django's dead-end error page, show a
-short explanation with a link back to the form so the user can retry with a
-fresh token.
+was rotated in another tab). Instead of Django's dead-end error page:
+
+* a signed-out visitor is sent straight to a fresh login form, keeping the
+  page they were trying to reach as ``next`` — the form they submit next comes
+  with the cookie's current token;
+* a signed-in user gets a short explanation with a link back to the form.
 """
 from urllib.parse import urlparse
 
-from django.shortcuts import render
+from django.conf import settings
+from django.shortcuts import redirect, render
+from django.urls import reverse
+
+
+def _same_host_url(request, url):
+    parsed = urlparse(url or "")
+    if parsed.scheme in ("http", "https") and parsed.netloc == request.get_host():
+        return url
+    return ""
+
+
+def _next_path(request, referer):
+    """Where to send the user after a fresh sign-in."""
+    if not referer:
+        return ""
+    parsed = urlparse(referer)
+    if parsed.netloc != request.get_host():
+        return ""
+    return parsed.path + (f"?{parsed.query}" if parsed.query else "")
 
 
 def csrf_failure(request, reason=""):
     referer = request.META.get("HTTP_REFERER") or ""
-    # Only offer the link when it points at this same host.
-    parsed = urlparse(referer)
-    back_url = referer if (
-        parsed.scheme in ("http", "https")
-        and parsed.netloc == request.get_host()
-    ) else ""
+    back_url = _same_host_url(request, referer)
+
+    # A stale/missing token on a signed-out POST is nearly always a cached
+    # form. Send the visitor to a clean login page instead of a dead end.
+    # CsrfViewMiddleware can run before AuthenticationMiddleware, so fall back
+    # to the session key rather than assuming request.user exists here.
+    user = getattr(request, "user", None)
+    signed_in = bool(getattr(user, "is_authenticated", False)) or bool(
+        getattr(request, "session", {}).get("_auth_user_id")
+    )
+    if not signed_in:
+        login_url = settings.LOGIN_URL or reverse("login")
+        if not login_url.startswith("/"):
+            login_url = reverse(login_url)
+        target = request.POST.get("next") or _next_path(request, referer)
+        if target and not target.startswith(login_url):
+            return redirect(f"{login_url}?next={target}")
+        return redirect(login_url)
+
     return render(
         request,
         "results/csrf_failure.html",

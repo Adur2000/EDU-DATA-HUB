@@ -150,3 +150,24 @@ class ActiveUserMiddleware:
                 except Exception:
                     pass
         return response
+
+
+class PreviewCookieMiddleware:
+    """Rewrite the CSRF cookie on every response in an embedded preview.
+
+    A browser may already hold a ``SameSite=Lax`` csrftoken from an earlier
+    visit. Django only re-sets the cookie when the token changes, so that old
+    cookie would keep being rejected by the cross-site preview iframe. Marking
+    the cookie for update makes every response emit it with the configured
+    (``SameSite=None; Secure``) attributes, without changing its name.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.conf import settings
+
+        if str(getattr(settings, "CSRF_COOKIE_SAMESITE", "")).lower() == "none":
+            request.META["CSRF_COOKIE_NEEDS_UPDATE"] = True
+        return self.get_response(request)
