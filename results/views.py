@@ -46,6 +46,7 @@ from .models import (
     PayrollRun,
     GradingSystem,
     SalaryAdvance,
+    Staff,
     StaffDepartment,
     StaffRecord,
     StatutoryRule,
@@ -16940,6 +16941,79 @@ def hr_dashboard(request):
         "payroll_run_form_open": request.GET.get("new_run") == "1",
         "feedback_stats": feedback_stats,
     })
+
+
+# ── HR & Payroll: exit requests (moved here from ERP & Operations > People) ──
+
+def _hr_exits_redirect():
+    return redirect(reverse("hr_workspace_slug", args=["exits"]))
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_exit_add(request):
+    """Submit an exit request from the HR workspace."""
+    from modules.erp.models import ExitRequest
+
+    school = get_school(request.user)
+    if request.method != "POST":
+        return _hr_exits_redirect()
+    staff = Staff.objects.filter(school=school, pk=request.POST.get("staff_id") or 0).first()
+    exit_type = request.POST.get("exit_type", "")
+    wanted = request.POST.get("requested_exit_date") or ""
+    if not staff or exit_type not in dict(ExitRequest.EXIT_TYPE_CHOICES) or not wanted:
+        messages.error(request, "Choose the employee, the exit type and the exit date.")
+        return _hr_exits_redirect()
+    ExitRequest.objects.create(
+        school=school,
+        staff=staff,
+        exit_type=exit_type,
+        requested_exit_date=wanted,
+        reason=request.POST.get("reason", ""),
+        status="submitted",
+    )
+    messages.success(
+        request,
+        f"Exit request submitted for {staff.user.get_full_name() or staff.user.username}.",
+    )
+    return _hr_exits_redirect()
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_exit_approve(request, pk):
+    """Approve a staff exit (CSRF-protected POST only)."""
+    from modules.erp.models import ExitRequest
+
+    school = get_school(request.user)
+    exit_req = get_object_or_404(ExitRequest, pk=pk)
+    if school is not None and exit_req.school_id != school.id:
+        raise Http404("Exit request not found")
+    if request.method == "POST":
+        exit_req.status = "approved"
+        exit_req.approved_by = request.user
+        exit_req.exit_interview_notes = request.POST.get("exit_interview_notes", "")
+        exit_req.save()
+        messages.success(request, "Exit request approved.")
+    return _hr_exits_redirect()
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_exit_complete(request, pk):
+    """Close an exit once clearance is done."""
+    from modules.erp.models import ExitRequest
+
+    school = get_school(request.user)
+    exit_req = get_object_or_404(ExitRequest, pk=pk)
+    if school is not None and exit_req.school_id != school.id:
+        raise Http404("Exit request not found")
+    if request.method == "POST":
+        exit_req.status = "completed"
+        exit_req.clearance_completed = True
+        exit_req.save(update_fields=["status", "clearance_completed"])
+        messages.success(request, "Exit process completed.")
+    return _hr_exits_redirect()
 
 
 # ── HR & Payroll: performance reviews (moved here from ERP & Operations) ──

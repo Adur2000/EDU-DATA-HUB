@@ -175,7 +175,8 @@
                             <span class="ps-lock">{% nav_icon "lock" %}</span>
                         </a>
                         {% else %}
-                        <a href="{{ item.url }}" class="ps-item{% if item.active %} active{% endif %}">
+                        <a href="{{ item.url }}" class="ps-item{% if item.active %} active{% endif %}"
+                           {% if item.key %}data-ws="{{ item.key }}"{% endif %}>
                             <span class="ps-ic-wrap">{% nav_icon item.icon %}</span>
                             <span class="ps-label">{{ item.label }}</span>
                             {% if item.badge %}<span class="ps-badge">{{ item.badge }}</span>{% endif %}
@@ -193,7 +194,8 @@
                         <span class="ps-lock">{% nav_icon "lock" %}</span>
                     </a>
                     {% else %}
-                    <a href="{{ item.url }}" class="ps-item{% if item.active %} active{% endif %}">
+                    <a href="{{ item.url }}" class="ps-item{% if item.active %} active{% endif %}"
+                       {% if item.key %}data-ws="{{ item.key }}"{% endif %}>
                         <span class="ps-ic-wrap">{% nav_icon item.icon %}</span>
                         <span class="ps-label">{{ item.label }}</span>
                         {% if item.badge %}<span class="ps-badge">{{ item.badge }}</span>{% endif %}

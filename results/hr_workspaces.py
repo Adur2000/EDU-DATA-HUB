@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from .models import (
     Contract,
+    Staff,
     LeaveEntitlement,
     LeaveRequest,
     PayrollRecord,
@@ -49,6 +50,9 @@ NAV = [
     {"slug": "performance-reviews", "label": "Performance Reviews", "group": "HR & Staff", "icon": "target"},
     {"slug": "departments", "label": "Departments", "group": "HR & Staff", "icon": "building"},
     {"slug": "leave-management", "label": "Leave Management", "group": "HR & Staff", "icon": "calendar"},
+    # Exit requests used to live in ERP & Operations > People. They are a people
+    # process, so they belong beside leave, contracts and payroll.
+    {"slug": "exits", "label": "Exit Requests", "group": "HR & Staff", "icon": "logout"},
     {"slug": "salary-advances", "label": "Salary Advances", "group": "HR & Staff", "icon": "cash"},
     {"slug": "suggestions-feedback", "label": "Suggestions & Feedback", "group": "HR & Staff", "icon": "chat"},
 ]
@@ -575,6 +579,43 @@ def _feedback(school):
     }
 
 
+def _exits(school, request):
+    """Staff exits: who is leaving, what the exit interview said, clearance.
+
+    The rows are the same ``ExitRequest`` records the ERP People tab used to
+    own; submitting, approving and completing keep their own POST endpoints
+    (``hr_exit_add`` / ``hr_exit_approve`` / ``hr_exit_complete``).
+    """
+    from modules.erp.models import ExitRequest
+
+    rows = (ExitRequest.objects.filter(school=school)
+            .select_related("staff__user", "approved_by"))
+    status = (request.GET.get("status") or "").strip()
+    if status in dict(ExitRequest.STATUS_CHOICES):
+        rows = rows.filter(status=status)
+    live = rows.exclude(status__in=["completed", "rejected"])
+    return {
+        "title": "Exit Requests",
+        "subtitle": "Resignations, contract ends and clearance — one register",
+        "cards": [
+            _kpi("In progress", live.count(), "Not yet closed", "warn"),
+            _kpi("Awaiting approval", rows.filter(status="submitted").count(),
+                 "Needs a decision", "warn"),
+            _kpi("Clearance pending", rows.filter(status="clearance_pending").count(),
+                 "Handover to finish"),
+            _kpi("Completed", rows.filter(status="completed").count(), "Closed this year", "ok"),
+        ],
+        "rows": rows.order_by("-created_at")[:50],
+        "status": status,
+        "status_choices": ExitRequest.STATUS_CHOICES,
+        "exit_types": ExitRequest.EXIT_TYPE_CHOICES,
+        "staff_choices": (
+            Staff.objects.filter(school=school).select_related("user")
+            .order_by("user__first_name", "user__last_name")
+        ),
+    }
+
+
 BUILDERS = {
     "payroll-centre": lambda school, request: _payroll_centre(school),
     "payroll-reports": lambda school, request: _payroll_reports(school),
@@ -586,6 +627,7 @@ BUILDERS = {
     "performance-reviews": lambda school, request: _performance(school),
     "departments": lambda school, request: _departments(school),
     "leave-management": lambda school, request: _leave(school),
+    "exits": _exits,
     "salary-advances": lambda school, request: _advances(school),
     "suggestions-feedback": lambda school, request: _feedback(school),
 }

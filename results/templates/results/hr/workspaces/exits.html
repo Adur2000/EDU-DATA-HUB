@@ -1,0 +1,106 @@
+<style>
+  .hrex-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .hrex-tools form{display:flex;gap:8px;align-items:center}
+  .hrex-pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700}
+  .hrex-pill.submitted{background:#fff4e5;color:#9a5b00}
+  .hrex-pill.approved{background:#e7f1ff;color:#1b4f9c}
+  .hrex-pill.clearance_pending{background:#f1ecff;color:#5a3ea8}
+  .hrex-pill.completed{background:#e6f6ec;color:#1c6b3a}
+  .hrex-pill.rejected{background:#fdeaea;color:#a12424}
+  .hrex-new{margin-top:16px}
+  .hrex-new summary{cursor:pointer;font-weight:700;color:#0b6b3a;padding:8px 0}
+  .hrex-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}
+  .hrex-form label{display:block;font-size:12px;font-weight:600;color:#5b6472;margin-bottom:4px}
+  .hrex-form input,.hrex-form select,.hrex-form textarea{width:100%;padding:8px 10px;border:1px solid #dfe3e8;border-radius:8px;font:inherit}
+  .hrex-form .wide{grid-column:1/-1}
+  .hrex-actions{display:flex;gap:6px;justify-content:flex-end}
+  .hrex-actions form{margin:0}
+  .hrex-actions button{padding:5px 10px;border-radius:8px;border:1px solid #dfe3e8;background:#fff;cursor:pointer;font:inherit;font-size:12px}
+  .hrex-actions button.primary{background:#0b6b3a;border-color:#0b6b3a;color:#fff}
+</style>
+
+<section class="hrw-card">
+  <div class="hrex-tools">
+    <strong style="font-size:13px;color:#374151">Filter</strong>
+    <form method="get" action="{% url 'hr_workspace_slug' 'exits' %}">
+      <select name="status" onchange="this.form.submit()">
+        <option value="">All statuses</option>
+        {% for value, label in status_choices %}
+        <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <noscript><button type="submit">Apply</button></noscript>
+    </form>
+    {% if status %}<a class="hrw-btn ghost" href="{% url 'hr_workspace_slug' 'exits' %}">Clear filter</a>{% endif %}
+  </div>
+
+  {% if rows %}
+  <table class="hrw-table">
+    <thead>
+      <tr><th>Employee</th><th>Type</th><th>Exit date</th><th>Status</th><th>Approved by</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <strong>{{ row.staff.user.get_full_name|default:row.staff.user.username }}</strong>
+          {% if row.reason %}<div class="hrw-muted" style="font-size:12px">{{ row.reason|truncatechars:80 }}</div>{% endif %}
+        </td>
+        <td>{{ row.get_exit_type_display }}</td>
+        <td>{{ row.requested_exit_date|date:"d M Y" }}</td>
+        <td><span class="hrex-pill {{ row.status }}">{{ row.get_status_display }}</span></td>
+        <td>{% if row.approved_by %}{{ row.approved_by.get_full_name|default:row.approved_by.username }}{% else %}—{% endif %}</td>
+        <td>
+          <div class="hrex-actions">
+            {% if row.status == "submitted" %}
+            <form method="post" action="{% url 'hr_exit_approve' row.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="primary">Approve</button>
+            </form>
+            {% elif row.status != "completed" %}
+            <form method="post" action="{% url 'hr_exit_complete' row.pk %}">
+              {% csrf_token %}
+              <button type="submit">Mark cleared</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hrw-empty">No exit requests {{ status|yesno:"with that status, yet" }}.</p>
+  {% endif %}
+
+  <details class="hrex-new">
+    <summary>+ New exit request</summary>
+    <form method="post" action="{% url 'hr_exit_add' %}" class="hrex-form">
+      {% csrf_token %}
+      <div>
+        <label for="hrexStaff">Employee</label>
+        <select id="hrexStaff" name="staff_id" required>
+          <option value="">Choose staff…</option>
+          {% for staff in staff_choices %}
+          <option value="{{ staff.pk }}">{{ staff.user.get_full_name|default:staff.user.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="hrexType">Type</label>
+        <select id="hrexType" name="exit_type" required>
+          {% for value, label in exit_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="hrexDate">Requested exit date</label>
+        <input id="hrexDate" type="date" name="requested_exit_date" required>
+      </div>
+      <div class="wide">
+        <label for="hrexReason">Reason</label>
+        <textarea id="hrexReason" name="reason" rows="3" placeholder="Why the staff member is leaving"></textarea>
+      </div>
+      <div class="wide"><button type="submit" class="hrw-btn">Submit request</button></div>
+    </form>
+  </details>
+</section>

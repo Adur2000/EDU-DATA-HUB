@@ -32,10 +32,13 @@ urlpatterns = [
     # ── Performance Reviews moved to HR & Payroll ─────────────────────────
     # (/hr/performance-reviews/ — see results.urls)
 
-    # ── Exit Requests ─────────────────────────────────────────────────────
-    path("exit/add/", views.exit_add, name="exit_add"),
-    path("exit/<int:pk>/approve/", views.exit_approve, name="exit_approve"),
-    path("exit/<int:pk>/complete/", views.exit_complete, name="exit_complete"),
+    # ── Chef portal ──────────────────────────────────────────────────────
+    # The kitchen console inside the chef's own portal shell (one sidebar:
+    # Today, Menu planner, Requisitions, Meals, Recipes, Waste, Reports).
+    path("chef/", views.chef_home, name="chef_home"),
+
+    # Exit requests are an HR & Payroll process now:
+    # /hr/workspace/exits/ (see results.hr_workspaces).
 
     # ── Kitchen ───────────────────────────────────────────────────────────
     path("kitchen/requisitions/new/", views.kitchen_requisition_new, name="kitchen_requisition_new"),

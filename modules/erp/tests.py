@@ -205,8 +205,7 @@ class SectionAccessTests(MergeTestBase):
             self.client.get(_erp("assets", "depreciation")).status_code, 200)
         for section, tab in [("procurement", "suppliers"),
                              ("procurement", "purchase-orders"),
-                             ("inventory", "stock-alerts"),
-                             ("people", "exits")]:
+                             ("inventory", "stock-alerts")]:
             resp = self.client.get(_erp(section, tab))
             self.assertEqual(resp.status_code, 302, f"{section}:{tab}")
 
@@ -215,8 +214,7 @@ class SectionAccessTests(MergeTestBase):
         self.client.force_login(user)
         for section, tab in [("procurement", "suppliers"),
                              ("procurement", "purchase-orders"),
-                             ("inventory", "stock-alerts"),
-                             ("people", "exits")]:
+                             ("inventory", "stock-alerts")]:
             self.assertEqual(
                 self.client.get(_erp(section, tab)).status_code, 200,
                 f"{section}:{tab}")
@@ -255,8 +253,7 @@ class OverviewTests(MergeTestBase):
                     _erp("assets", "register"), _erp("assets", "depreciation"),
                     _erp("procurement", "suppliers"),
                     _erp("procurement", "purchase-orders"),
-                    _erp("inventory", "stock-alerts"),
-                    _erp("people", "exits")]:
+                    _erp("inventory", "stock-alerts")]:
             body = self.client.get(url).content.decode()
             self.assertNotIn("KSh", body, url)
             self.assertNotIn("Ksh", body, url)
@@ -372,18 +369,20 @@ class ErpSectionContentTests(MergeTestBase):
             school=self.school, staff=legacy_staff, exit_type="resignation",
             requested_exit_date=date(2026, 4, 30), reason="Relocation")
 
-    def test_people_tabs_render_their_rows(self):
-        resp = self.client.get(_erp("people", "exits"))
+    def test_people_section_is_gone_and_exits_live_in_hr(self):
+        # ERP & Operations is stock and assets; People moved to HR & Payroll,
+        # so the old section no longer opens (and is not in the nav).
+        self.assertEqual(self.client.get(_erp("people", "exits")).status_code, 302)
+        body = self.client.get(reverse("module_erp:dashboard")).content.decode()
+        self.assertNotIn(">People<", body)
+        self.assertNotIn("section=people", body)
+        # The same exit requests are the HR workspace's register.
+        resp = self.client.get(reverse("hr_workspace_slug", args=["exits"]))
         self.assertContains(resp, "Relocation")
         self.assertContains(resp, "Alice Teacher")
-        # Reviews moved to HR & Payroll; ERP no longer offers the tab.
-        body = self.client.get(reverse("module_erp:dashboard")).content.decode()
+        # Reviews moved to HR & Payroll too; ERP no longer offers the tab.
         self.assertNotIn("Performance Reviews", body)
         self.assertNotIn("tab=reviews", body)
-
-    def test_people_search_filters_without_erroring(self):
-        self.assertEqual(
-            self.client.get(_erp("people", "exits") + "&q=alice&status=submitted").status_code, 200)
 
     def test_po_detail_renders_inside_the_shell(self):
         resp = self.client.get(reverse("module_erp:po_detail", args=[self.po.pk]))

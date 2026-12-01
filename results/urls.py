@@ -532,6 +532,11 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("hr/workspace/<slug:slug>/",            hr_workspaces.hr_workspace, name="hr_workspace_slug"),
     path("hr/",                                  views.hr_dashboard,         name="hr_dashboard"),
     path("hr/payroll-number/<int:staff_id>/",     views.hr_set_payroll_number, name="hr_set_payroll_number"),
+    # Exit requests (moved out of ERP & Operations > People): the register is
+    # the HR workspace; these three endpoints do its writes.
+    path("hr/exits/add/",                        views.hr_exit_add,          name="hr_exit_add"),
+    path("hr/exits/<int:pk>/approve/",           views.hr_exit_approve,      name="hr_exit_approve"),
+    path("hr/exits/<int:pk>/complete/",          views.hr_exit_complete,     name="hr_exit_complete"),
     path("hr/performance-reviews/",              views.hr_performance_reviews, name="hr_performance_reviews"),
     path("hr/performance-reviews/add/",          views.hr_review_add,        name="hr_review_add"),
     path("hr/performance-reviews/<int:pk>/edit/", views.hr_review_edit,      name="hr_review_edit"),

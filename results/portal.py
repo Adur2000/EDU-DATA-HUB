@@ -616,6 +616,67 @@ def is_accountant(user):
 #: quietly bypass the approval routing the admin set up.
 STORE_ROLES = ("store manager", "stores manager")
 
+#: StaffRecord roles that run the kitchen. The roster choice is "School Chef";
+#: the two common spellings are accepted so an existing record needs no edit.
+CHEF_ROLES = ("school chef", "head chef", "chef", "kitchen manager")
+
+
+def is_school_chef(user):
+    """True when this login is the school's Chef (StaffRecord role).
+
+    The chef works inside the kitchen console only: menu, requisitions, meals,
+    recipes, waste and reports. Assets, procurement and inventory stay with the
+    store manager, so no ERP mode leaks into the chef's portal.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return False
+    if getattr(user, "role", "") in ("ceo", "super_admin", "admin"):
+        return False
+    record = getattr(user, "staff_record", None)
+    if record is None:
+        return False
+    return (record.role or "").strip().lower() in CHEF_ROLES
+
+
+#: The kitchen tabs, in the order the chef works through a day. Each becomes a
+#: row of the chef portal's ONE sidebar.
+CHEF_KITCHEN_TABS = (
+    ("today", "Today", "🍲"),
+    ("menu", "Menu planner", "🗓"),
+    ("requisitions", "Requisitions", "📋"),
+    ("meals", "Meals served", "🍽"),
+    ("recipes", "Recipes", "📖"),
+    ("waste", "Waste log", "🗑"),
+    ("reports", "Reports", "📈"),
+)
+
+
+def _chef_nav():
+    """The chef's portal: the kitchen console plus their school life.
+
+    The kitchen tabs are real pages (``?section=kitchen&tab=...``), so each one
+    is a sidebar row with a ``key`` the shell uses to light the open page. No
+    ERP section appears: those are the store manager's.
+    """
+    base = _r("module_erp:dashboard") or ""
+    kitchen = [
+        {"label": label, "icon": icon,
+         "url": f"{base}?section=kitchen&tab={key}", "key": key}
+        for key, label, icon in CHEF_KITCHEN_TABS
+    ]
+    school = [
+        {"label": "School Calendar", "icon": "calendar",
+         "url": _r("school_calendar")},
+        {"label": "Communication", "icon": "mail",
+         "url": _r("teacher_communication")},
+        {"label": "News Centre", "icon": "news",
+         "url": _r("module_communication:news_home")},
+    ]
+    return (_grp(kitchen, "Kitchen")
+            + _grp(_items(school), "My school"))
+
 
 def is_store_manager(user):
     """True when this login is the school's Store Manager (StaffRecord role).
@@ -690,6 +751,9 @@ def portal_nav(role, user=None):
     # no teaching or finance module can leak into their sidebar.
     if user is not None and is_store_manager(user):
         return _store_manager_nav()
+    # The Chef owns the kitchen console, and nothing else in ERP.
+    if user is not None and is_school_chef(user):
+        return _chef_nav()
     _perms = None
     if user is not None:
         try:

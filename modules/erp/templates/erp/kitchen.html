@@ -120,6 +120,42 @@
 .kt-history-bar{width:3px;border-radius:2px;background:var(--brand-green);flex:0 0 auto}
 .kt-history-row span{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}
 
+
+/* Service board: the three columns the kitchen works in (planned,
+   preparing, served) — same rows as the menu planner, no second source. */
+.kt-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kt-board-col{background:#f6f8f7;border:1px solid #e8ede9;border-radius:12px;padding:8px}
+.kt-board-head{display:flex;justify-content:space-between;align-items:center;
+  font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:#7a8590;margin-bottom:6px}
+.kt-board-head b{color:#374151;font-size:12px}
+.kt-board-card{background:#fff;border:1px solid #e6ebe7;border-radius:10px;padding:9px;margin-bottom:8px}
+.kt-board-dish{font-weight:700;font-size:13px;line-height:1.25}
+.kt-board-meta{font-size:11.5px;color:#7a8590;margin:2px 0 7px}
+.kt-board-card .btn{width:100%;justify-content:center}
+.kt-board-empty{font-size:12px;color:#9aa3ad;padding:6px 2px}
+/* Can we cook it? */
+.kt-ready-row{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #f0f3f1}
+.kt-ready-row:last-of-type{border-bottom:0}
+.kt-ready-dot{width:9px;height:9px;border-radius:50%;background:#0b6b3a;margin-top:5px;flex:0 0 auto}
+.kt-ready-dot.low{background:#c9821a}
+.kt-ready-dot.out{background:#c0392b}
+.kt-ready-dot.unknown{background:#b6bec7}
+.kt-ready-body{flex:1;min-width:0}
+.kt-ready-body strong{display:block;font-size:13px;line-height:1.3}
+.kt-ready-body span{display:block;font-size:11.5px;color:#7a8590;margin-top:1px}
+/* Tomorrow's forecast */
+.kt-fc-row{display:flex;justify-content:space-between;align-items:baseline;
+  padding:7px 0;border-bottom:1px solid #f2f5f3;font-size:13px}
+.kt-fc-row span{color:#5b6472}
+.kt-fc-row strong{font-size:14px}
+.kt-fc-row small{font-weight:500;color:#8b95a1}
+.kt-fc-total{background:#f6f8f7;border:1px solid #e8ede9;border-radius:12px;
+  padding:10px 12px;margin:10px 0}
+.kt-fc-label{font-size:11px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:#7a8590}
+.kt-fc-big{font-size:26px;font-weight:800;line-height:1.1;color:#152019}
+@media(max-width:1000px){.kt-board{grid-template-columns:1fr}}
 @media(max-width:1000px){.kt-grid{grid-template-columns:1fr}}
 @media(max-width:620px){.kt-form{grid-template-columns:1fr}.kt-meal{min-width:64px}}
 </style>
@@ -140,48 +176,74 @@
     <section class="panel">
       <div class="kt-head">
         <div>
-          <h2 class="kt-title">Today's menu</h2>
-          <p class="kt-sub">{{ kitchen.day|date:"l, j M" }} · what the kitchen is cooking</p>
+          <h2 class="kt-title">Service board</h2>
+          <p class="kt-sub">{{ kitchen.day|date:"l, j M" }} · planned → preparing → served</p>
         </div>
         <a class="panel-link" href="?section=kitchen&amp;tab=menu">Menu planner →</a>
       </div>
 
-      {% for entry in kitchen.menu_today %}
-      <div class="kt-menu-row">
-        <div class="kt-meal">{{ entry.get_meal_display }}</div>
-        <div style="flex:1;min-width:0">
-          <div class="kt-dish">{{ entry.dish }}</div>
-          <div class="kt-menu-meta">
-            {% if entry.boarders %}Boarders {{ entry.boarders }}{% else %}Students {{ entry.expected_students }} · Staff {{ entry.expected_staff }}{% endif %}
-            · {{ entry.expected_portions }} portions
-            {% if entry.recipe_id %} · from {{ entry.recipe.name }}{% endif %}
+      <div class="kt-board">
+        <div class="kt-board-col">
+          <div class="kt-board-head"><span>Planned</span><b>{{ service_board.planned|length }}</b></div>
+          {% for entry in service_board.planned %}
+          <div class="kt-board-card">
+            <div class="kt-board-dish">{{ entry.dish }}</div>
+            <div class="kt-board-meta">
+              {{ entry.expected_portions }} portions
+              {% if entry.boarders %} · {{ entry.boarders }} boarders{% endif %}
+            </div>
+            <form method="post" action="{% url 'module_erp:kitchen_menu_plan' %}?menu_id={{ entry.pk }}&amp;status=preparing">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline btn-sm">Start cooking</button>
+            </form>
           </div>
+          {% empty %}
+          <div class="kt-board-empty">Nothing planned yet.</div>
+          {% endfor %}
         </div>
-        <div class="kt-menu-side">
-          {% if entry.status == 'served' %}
-            <span class="pill success">Served {{ entry.served_portions }}</span>
-          {% elif entry.status == 'preparing' %}
-            <span class="pill warning">Preparing</span>
-          {% else %}
-            <span class="pill grey">Planned</span>
-          {% endif %}
-          {% if entry.status != 'served' %}
-          <form method="post" action="{% url 'module_erp:kitchen_menu_plan' %}?menu_id={{ entry.pk }}&amp;status={% if entry.status == 'planned' %}preparing{% else %}served{% endif %}">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-outline btn-sm">
-              {% if entry.status == 'planned' %}Start cooking{% else %}Mark served{% endif %}
-            </button>
-          </form>
-          {% endif %}
+
+        <div class="kt-board-col">
+          <div class="kt-board-head"><span>Preparing</span><b>{{ service_board.preparing|length }}</b></div>
+          {% for entry in service_board.preparing %}
+          <div class="kt-board-card">
+            <div class="kt-board-dish">{{ entry.dish }}</div>
+            <div class="kt-board-meta">
+              {{ entry.expected_portions }} portions
+              {% if entry.boarders %} · {{ entry.boarders }} boarders{% endif %}
+            </div>
+            <form method="post" action="{% url 'module_erp:kitchen_menu_plan' %}?menu_id={{ entry.pk }}&amp;status=served">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm">Mark served</button>
+            </form>
+          </div>
+          {% empty %}
+          <div class="kt-board-empty">Nothing on the stove.</div>
+          {% endfor %}
+        </div>
+
+        <div class="kt-board-col">
+          <div class="kt-board-head"><span>Served</span><b>{{ service_board.served|length }}</b></div>
+          {% for entry in service_board.served %}
+          <div class="kt-board-card">
+            <div class="kt-board-dish">{{ entry.dish }}</div>
+            <div class="kt-board-meta">
+              {{ entry.get_meal_display }} · {{ entry.served_portions }} of {{ entry.expected_portions }} served
+            </div>
+            <span class="pill success">Served</span>
+          </div>
+          {% empty %}
+          <div class="kt-board-empty">Nothing served yet.</div>
+          {% endfor %}
         </div>
       </div>
-      {% empty %}
-      <div class="empty">
+
+      {% if not kitchen.menu_today %}
+      <div class="empty" style="margin-top:10px">
         <div class="empty-ico">🍲</div>
         <p>Nothing planned for today yet.</p>
         <a class="btn btn-primary btn-sm" href="?section=kitchen&amp;tab=menu&amp;open=menu">Plan today's menu</a>
       </div>
-      {% endfor %}
+      {% endif %}
     </section>
 
     <section class="panel">
@@ -245,6 +307,58 @@
   </div>
 
   <div class="kt-col">
+    <section class="panel">
+      <div class="kt-head">
+        <div>
+          <h2 class="kt-title">Can we cook it?</h2>
+          <p class="kt-sub">Today's dishes against the store's stock</p>
+        </div>
+        <span class="pill {% if readiness_summary.gaps %}warning{% else %}success{% endif %}">
+          {% if readiness_summary.gaps %}{{ readiness_summary.gaps }} gap{{ readiness_summary.gaps|pluralize }}{% else %}Ready{% endif %}
+        </span>
+      </div>
+      {% for row in readiness %}
+      <div class="kt-ready-row">
+        <span class="kt-ready-dot {{ row.status }}"></span>
+        <div class="kt-ready-body">
+          <strong>{{ row.entry.dish }}</strong>
+          <span>{% if row.known %}{{ row.note }}{% else %}{{ row.note }}{% endif %}{% if row.gaps %} · short of {% for gap in row.gaps %}{{ gap.item.name }} ({{ gap.missing_display }}){% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</span>
+        </div>
+        <span class="pill {% if row.status == 'ok' %}success{% elif row.status == 'out' %}danger{% elif row.status == 'low' %}warning{% else %}grey{% endif %}">
+          {% if row.status == 'ok' %}Ready{% elif row.status == 'out' %}Out{% elif row.status == 'low' %}Short{% else %}No recipe{% endif %}
+        </span>
+      </div>
+      {% empty %}
+      <div class="kt-note">Plan today's dishes and this card checks each recipe against the store.</div>
+      {% endfor %}
+      <a class="btn btn-outline btn-sm" style="margin-top:10px" href="?section=kitchen&amp;tab=requisitions&amp;new=1">Draft requisition and purchase for the gaps</a>
+    </section>
+
+    {% if forecast %}
+    <section class="panel">
+      <div class="kt-head">
+        <div>
+          <h2 class="kt-title">Tomorrow's forecast</h2>
+          <p class="kt-sub">From live school data · {{ forecast.date|date:"D j M" }}</p>
+        </div>
+        <span class="pill grey">Estimate</span>
+      </div>
+      <div class="kt-fc-row"><span>Boarders</span><strong>{{ forecast.boarders }}</strong></div>
+      <div class="kt-fc-row"><span>Day scholars present today</span><strong>{{ forecast.present }} <small>of {{ forecast.enrolled }}</small></strong></div>
+      <div class="kt-fc-row"><span>Staff on duty</span><strong>{{ forecast.staff }}</strong></div>
+      <div class="kt-fc-total">
+        <div class="kt-fc-label">Forecast lunch</div>
+        <div class="kt-fc-big">{{ forecast.portions }}</div>
+        <p class="kt-note" style="margin:2px 0 0">
+          portions{% if forecast.value %} · about {{ forecast.value_display }}{% endif %}.
+          {% if forecast.planned %}The plan has {{ forecast.planned }} portions;{% endif %}
+          adjust it so the store issues the right amounts.
+        </p>
+      </div>
+      <a class="btn btn-primary btn-sm" href="?section=kitchen&amp;tab=requisitions&amp;new=1">Use forecast in requisition</a>
+    </section>
+    {% endif %}
+
     <section class="panel">
       <div class="kt-head">
         <div><h2 class="kt-title">Needs attention</h2></div>

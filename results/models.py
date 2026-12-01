@@ -4788,6 +4788,7 @@ class StaffRecord(models.Model):
         ("Accountant", "Accountant"),
         ("Support Staff", "Support Staff"),
         ("Store Manager", "Store Manager"),
+        ("School Chef", "School Chef"),
         ("Herdsman", "Herdsman"),
         ("Mentor", "Mentor"),
         ("Secretary", "Secretary"),

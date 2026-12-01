@@ -11,13 +11,16 @@ Sections and sub-tabs are derived from the current URL:
     /modules/erp/?section=assets&tab=register      -> Assets / Register
     /modules/erp/?section=procurement&tab=suppliers
     /modules/erp/?section=inventory&tab=stock-alerts
-    /modules/erp/?section=people&tab=exits
 
-Performance reviews are an HR & Payroll feature (``/hr/performance-reviews/``);
-they were moved out of this module and are no longer listed here.
+The kitchen console shares this shell for the store manager; the Chef gets the
+same pages inside their own portal sidebar (see ``results.portal``).
+
+People processes now belong to HR & Payroll: performance reviews live at
+``/hr/performance-reviews/`` and exit requests at ``/hr/workspace/exits/``, so
+neither is listed here any more.
 
 Permissions are unchanged: the Assets section keeps ``can_manage_assets``;
-Procurement, Inventory and People keep ``can_access_erp``.
+Procurement, Inventory and Kitchen keep ``can_access_erp``.
 """
 import csv
 import functools
@@ -45,7 +48,6 @@ from results.views import has_perm_flag
 
 from .models import (
     DepreciationRecord,
-    ExitRequest,
     KitchenMealService,
     KitchenMenu,
     KitchenRecipe,
@@ -83,9 +85,8 @@ SECTIONS = [
         ("waste", "Waste log"),
         ("reports", "Reports"),
     ]},
-    {"key": "people", "label": "People", "tabs": [
-        ("exits", "Exit Requests"),
-    ]},
+    # Exit requests moved to HR & Payroll (/hr/workspace/exits/): they are a
+    # people/HR process, not stock or assets.
 ]
 
 SECTION_PERM = {
@@ -93,17 +94,15 @@ SECTION_PERM = {
     "procurement": "can_access_erp",
     "inventory": "can_access_erp",
     "kitchen": "can_access_erp",
-    "people": "can_access_erp",
 }
 DEFAULT_TAB = {
     "assets": "register",
     "procurement": "suppliers",
     "inventory": "stock-alerts",
     "kitchen": "today",
-    "people": "exits",
 }
 LOCK_KEY = {"assets": "assets", "procurement": "erp", "inventory": "erp",
-            "kitchen": "erp", "people": "erp"}
+            "kitchen": "erp"}
 
 ASSET_STATUS = dict(Asset.STATUS_CHOICES)
 PO_STATUS_PILL = {
@@ -136,7 +135,12 @@ def section_url(section, tab=None, extra=""):
 
 
 def _deny(request, section):
-    """Same Access-Denied behaviour the rest of the platform uses."""
+    """Same Access-Denied behaviour the rest of the platform uses.
+
+    A signed-in portal user is never sent back to the sign-in page for a
+    section they may not open: the chef keeps the kitchen console and the
+    store manager keeps the store desk.
+    """
     lock_key = LOCK_KEY.get(section, "erp")
     if getattr(request.user, "role", None) == "teacher":
         return redirect(reverse("module_locked", kwargs={"key": lock_key}) + "?reason=perm")
@@ -145,6 +149,10 @@ def _deny(request, section):
         "You do not have permission to open that part of ERP & Operations. "
         "Ask your school admin to enable it for you.",
     )
+    if is_school_chef(request.user):
+        return redirect("module_erp:chef_home")
+    if is_store_manager(request.user):
+        return redirect("module_erp:store_dashboard")
     return redirect("login")
 
 
@@ -156,6 +164,21 @@ def erp_gate(view_func):
     @functools.wraps(view_func)
     def wrapper(request, *args, **kwargs):
         from modules.sports.access import is_platform_staff
+
+        # The chef works in the kitchen console and uses the requisition
+        # endpoints it posts to. Everything else in the module (assets,
+        # procurement, purchase orders, inventory) stays closed to them.
+        if is_school_chef(request.user):
+            allowed = (view_func.__name__ == "dashboard"
+                       or view_func.__name__.startswith("kitchen"))
+            if allowed:
+                return view_func(request, *args, **kwargs)
+            messages.error(
+                request,
+                "The kitchen console is your workspace. Assets, procurement "
+                "and stock are run by the store manager.",
+            )
+            return redirect("module_erp:chef_home")
 
         if (has_perm_flag(request.user, "can_access_erp")
                 or has_perm_flag(request.user, "can_manage_assets")):
@@ -183,11 +206,27 @@ def erp_gate(view_func):
 
 
 def allowed_sections(user):
+    """The sections this login may open.
+
+    The chef gets the kitchen only (no Overview, Assets, Procurement or
+    Inventory); everyone else follows the permission flags.
+    """
+    if is_school_chef(user):
+        return [s for s in SECTIONS if s["key"] == "kitchen"]
     rows = [SECTIONS[0]]
     for section in SECTIONS[1:]:
         if has_perm_flag(user, SECTION_PERM[section["key"]]):
             rows.append(section)
     return rows
+
+
+def is_school_chef(user):
+    """The school's chef (StaffRecord role) — owns the kitchen console."""
+    try:
+        from results.portal import is_school_chef as _check
+        return _check(user)
+    except Exception:
+        return False
 
 
 def is_store_manager(user):
@@ -219,6 +258,16 @@ def erp_context(request):
         ctx.update(_portal_ctx(request.user, {}, request))
         ctx["portal_role"] = "store manager"
         ctx["portal_workspace"] = workspace_groups(request)
+        ctx["erp_shell_template"] = "erp/erp_shell_portal.html"
+    elif is_school_chef(request.user):
+        # The chef sees the kitchen console inside their own portal shell. The
+        # kitchen tabs are rows of that sidebar, so the module's pill strip is
+        # not repeated on the page.
+        from results.portal_views import _portal_ctx
+
+        ctx.update(_portal_ctx(request.user, {}, request))
+        ctx["portal_role"] = "school chef"
+        ctx["portal_chef"] = True
         ctx["erp_shell_template"] = "erp/erp_shell_portal.html"
     return ctx
 
@@ -327,14 +376,12 @@ def dashboard(request):
         suppliers = Supplier.objects.filter(school=school)
         purchase_orders = PurchaseOrder.objects.filter(school=school).select_related("supplier")
         stock_alerts = StockAlert.objects.filter(school=school)
-        exits = ExitRequest.objects.filter(school=school).select_related("staff")
         depreciations = DepreciationRecord.objects.filter(school=school).select_related("asset")
         staff_list = Staff.objects.filter(school=school)
     else:
         suppliers = Supplier.objects.all()
         purchase_orders = PurchaseOrder.objects.all().select_related("supplier")
         stock_alerts = StockAlert.objects.all()
-        exits = ExitRequest.objects.all().select_related("staff")
         depreciations = DepreciationRecord.objects.all().select_related("asset")
         staff_list = Staff.objects.all()
 
@@ -428,24 +475,6 @@ def dashboard(request):
         from .kitchen import kitchen_context
         ctx.update(kitchen_context(request, school, tab))
 
-    # ── PEOPLE section (exit requests; reviews now live in HR & Payroll) ──
-    elif section == "people":
-        search = request.GET.get("q", "").strip()
-        status = request.GET.get("status", "").strip()
-        ctx["exit_statuses"] = ExitRequest.STATUS_CHOICES
-        rows = exits
-        if search:
-            rows = rows.filter(
-                Q(staff__user__first_name__icontains=search)
-                | Q(staff__user__last_name__icontains=search)
-                | Q(staff__user__username__icontains=search)
-                | Q(reason__icontains=search)
-            )
-        if status:
-            rows = rows.filter(status=status)
-        ctx["all_exits"] = rows.order_by("-created_at")[:50]
-        ctx["filters"] = {"q": search, "status": status}
-
     # ── OVERVIEW ──
     else:
         today = timezone.localdate()
@@ -495,8 +524,6 @@ def dashboard(request):
                     })
             active_alerts = stock_alerts.filter(status="active").count()
             awaiting = purchase_orders.filter(status="submitted").count()
-            exit_requests = exits.filter(
-                status__in=["submitted", "approved", "clearance_pending"]).count()
             if active_alerts:
                 attention.append({
                     "tone": "danger", "text": f"{active_alerts} stock alert{'s' if active_alerts != 1 else ''} active",
@@ -506,11 +533,6 @@ def dashboard(request):
                 attention.append({
                     "tone": "warning", "text": f"{awaiting} purchase order{'s' if awaiting != 1 else ''} await approval",
                     "cta": "Review", "href": section_url("procurement", "purchase-orders"),
-                })
-            if exit_requests:
-                attention.append({
-                    "tone": "blue", "text": f"{exit_requests} exit request{'s' if exit_requests != 1 else ''} in progress",
-                    "cta": "View", "href": section_url("people", "exits"),
                 })
         if can_assets:
             overdue = maintenance_qs(school).exclude(status="completed").filter(
@@ -534,8 +556,9 @@ def dashboard(request):
             {"label": "Pending POs", "value": purchase_orders.filter(
                 status__in=["draft", "submitted", "approved"]).count(), "tone": "warning"},
             {"label": "Stock alerts", "value": stock_alerts.filter(status="active").count(), "tone": "danger"},
-            {"label": "Exit requests", "value": exits.filter(
-                status__in=["submitted", "approved", "clearance_pending"]).count(), "tone": "blue"},
+            {"label": "Kitchen awaiting", "value": (
+                KitchenRequisition.objects.filter(school=school, status="awaiting_approval").count()
+                if school else 0), "tone": "blue"},
         ]
 
     section_templates = {
@@ -554,12 +577,25 @@ def dashboard(request):
         # One console: the seven kitchen tabs share a template and switch on
         # erp_tab, so a new tab never needs a template lookup entry.
         "kitchen": "erp/kitchen.html",
-        "people": {"exits": "erp/people_exits.html"},
     }
     template = (section_templates[section]
                 if section in ("overview", "kitchen")
                 else section_templates[section][tab])
     return render(request, template, ctx)
+
+
+@login_required
+@subscription_required
+def chef_home(request):
+    """The chef's portal home: today's kitchen console, in their own shell.
+
+    A redirect rather than a render, so the console keeps ONE URL per tab and
+    the sidebar rows, bookmarks and the Back button all agree.
+    """
+    if not is_school_chef(request.user):
+        return redirect("module_erp:dashboard")
+    return redirect(
+        f"{reverse('module_erp:dashboard')}?section=kitchen&tab=today")
 
 
 @login_required
@@ -779,48 +815,6 @@ def alert_resolve(request, pk):
         alert.save(update_fields=["status"])
         messages.success(request, "Alert resolved.")
     return redirect(section_url("inventory", "stock-alerts"))
-
-
-# ─── EXIT REQUESTS ────────────────────────────────────────────────────────────
-
-@erp_gate
-def exit_add(request):
-    school = get_school(request)
-    if request.method == "POST":
-        staff = school_object(Staff, request, request.POST.get("staff_id"))
-        ExitRequest.objects.create(
-            school=school or staff.school,
-            staff=staff,
-            exit_type=request.POST.get("exit_type"),
-            requested_exit_date=request.POST.get("requested_exit_date"),
-            reason=request.POST.get("reason", ""),
-            status="submitted",
-        )
-        messages.success(request, f"Exit request submitted for {staff.user.get_full_name() or staff.user.username}.")
-    return redirect(section_url("people", "exits"))
-
-
-@erp_gate
-def exit_approve(request, pk):
-    exit_req = school_object(ExitRequest, request, pk)
-    if request.method == "POST":
-        exit_req.status = "approved"
-        exit_req.approved_by = request.user
-        exit_req.exit_interview_notes = request.POST.get("exit_interview_notes", "")
-        exit_req.save()
-        messages.success(request, "Exit request approved.")
-    return redirect(section_url("people", "exits"))
-
-
-@erp_gate
-def exit_complete(request, pk):
-    exit_req = school_object(ExitRequest, request, pk)
-    if request.method == "POST":
-        exit_req.status = "completed"
-        exit_req.clearance_completed = True
-        exit_req.save(update_fields=["status", "clearance_completed"])
-        messages.success(request, "Exit process completed.")
-    return redirect(section_url("people", "exits"))
 
 
 # ─── DEPRECIATION ─────────────────────────────────────────────────────────────

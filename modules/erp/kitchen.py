@@ -17,7 +17,13 @@ from django.db.models import Sum
 from django.urls import reverse
 from django.utils import timezone
 
-from results.models import StoreConsumption, StoreItem, Term
+from results.models import (
+    Attendance,
+    StoreConsumption,
+    StoreItem,
+    Student,
+    Term,
+)
 from results.store_services import (
     StockError,
     item_available,
@@ -620,6 +626,11 @@ def _can_approve(user, requisition):
     """
     if is_school_admin(user):
         return True
+    # The chef asks; the store decides. Approval stays with the store manager
+    # and the school admin so one person never both requests and approves.
+    from results.portal import is_school_chef
+    if is_school_chef(user):
+        return False
     # The store manager runs the store desk: they approve the kitchen's
     # requests and then issue them. A named-approver list adds desks; it is
     # never a reason to lock the store manager out of their own console.
@@ -890,6 +901,101 @@ def reports_context(school, day=None):
     }
 
 
+def service_board(menus):
+    """Today's dishes in the three columns the kitchen actually works in.
+
+    Planned → start cooking → preparing → mark served. The cards are the same
+    ``KitchenMenu`` rows the planner writes, so the board and the menu can
+    never disagree about what is on today.
+    """
+    board = {"planned": [], "preparing": [], "served": []}
+    for entry in menus:
+        board.setdefault(entry.status if entry.status in board else "planned", []).append(entry)
+    return board
+
+
+def dish_readiness(school, menus):
+    """Per dish: how much of its recipe the store can cover right now.
+
+    A dish is ready when every ingredient it needs is in stock; anything else
+    is a gap the chef can turn into a requisition. Dishes without a recipe say
+    so instead of guessing quantities.
+    """
+    totals = stock_totals(school)
+    rows = []
+    for entry in menus:
+        recipe = getattr(entry, "recipe", None)
+        if recipe is None:
+            rows.append({
+                "entry": entry, "known": False, "ready": 0, "total": 0,
+                "status": "unknown",
+                "note": "No recipe linked yet",
+            })
+            continue
+        portions = entry.expected_portions or recipe.base_portions
+        ready = total = 0
+        gaps = []
+        for line in recipe.ingredients.select_related("item"):
+            total += 1
+            need = line.quantity_for(portions)
+            available = totals.get(line.item_id, {}).get("available", ZERO)
+            if available >= need:
+                ready += 1
+            else:
+                missing = (need - available) if available > 0 else need
+                gaps.append({"item": line.item,
+                             "missing_display": line.item.qty_label(missing)})
+        if not total:
+            status = "unknown"
+        elif ready == total:
+            status = "ok"
+        elif ready == 0:
+            status = "out"
+        else:
+            status = "low"
+        rows.append({
+            "entry": entry, "known": True, "ready": ready, "total": total,
+            "status": status, "gaps": gaps[:2],
+            "note": f"{ready} of {total} ready" if total else "Recipe has no ingredients yet",
+        })
+    return rows
+
+
+def tomorrow_forecast(school, day=None):
+    """Tomorrow's lunch, estimated from live school data (not a guess).
+
+    Boarders and staff come from tomorrow's plan; day scholars from today's
+    register, the only attendance figure that exists yet. The card labels the
+    total as an estimate so nobody reads it as a register.
+    """
+    day = day or timezone.localdate()
+    tomorrow = day + timedelta(days=1)
+    menus = today_menu(school, tomorrow)
+    lunch = [m for m in menus if m.meal == "lunch"]
+    source = lunch or menus
+    boarders = sum(m.boarders for m in source)
+    staff = sum(m.expected_staff for m in source)
+    planned = sum(m.expected_portions for m in source)
+    present = Attendance.objects.filter(
+        student__school=school, date=day, status="Present").count() if school else 0
+    enrolled = Student.objects.filter(school=school).count() if school else 0
+    portions = boarders + present + staff
+    cost = today_cost(school, day)
+    per_head = cost["per_person"]
+    return {
+        "date": tomorrow,
+        "boarders": boarders,
+        "present": present,
+        "enrolled": enrolled,
+        "staff": staff,
+        "planned": planned,
+        "portions": portions or planned,
+        "value": (portions * per_head).quantize(Decimal("0.01")),
+        "value_display": money(portions * per_head) if portions else "—",
+        "has_menu": bool(source),
+    }
+
+
 def kitchen_context(request, school, tab):
     """Template context for the seven kitchen tabs.
 
@@ -922,6 +1028,15 @@ def kitchen_context(request, school, tab):
         ),
         "erp_tab_badges": {"requisitions": overview["awaiting_count"]},
     }
+    # The Today tab is the chef's console: a live service board, whether the
+    # store can cover today's dishes, and tomorrow's forecast.
+    ctx["service_board"] = service_board(overview["menu_today"])
+    ctx["readiness"] = (dish_readiness(school, overview["menu_today"])
+                        if tab == "today" else [])
+    ctx["forecast"] = tomorrow_forecast(school, day) if tab == "today" else None
+    gaps = len([r for r in ctx["readiness"] if r["status"] in ("low", "out")])
+    ctx["readiness_summary"] = {"gaps": gaps, "ok": gaps == 0}
+
     ctx["kitchen_kpis"] = [
         {"label": "Meals today", "value": overview["meals_today_total"],
          "note": f"of {sum(m.expected_portions for m in overview['menu_today']) or '—'} planned",

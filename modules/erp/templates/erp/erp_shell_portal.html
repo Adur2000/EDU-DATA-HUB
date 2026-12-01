@@ -13,6 +13,9 @@
 .portal-content .erp-nav{display:none}
 .portal-content .erp-subnav{padding:0 0 6px}
 .portal-content .erp-subnav a{background:#fff}
+/* The chef's kitchen tabs are rows of the portal sidebar already, so the
+   console does not print the same seven tabs a second time. */
+{% if portal_chef %}.portal-content .erp-subnav{display:none}{% endif %}
 </style>
 
 <div class="erp erp-portal">

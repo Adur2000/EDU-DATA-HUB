@@ -26,6 +26,7 @@ from .models import (
 from .portal import (
     _current_term,
     is_accountant,
+    is_school_chef,
     is_store_manager,
     parent_children,
     parent_dashboard_data,
@@ -74,6 +75,9 @@ def _home_for_role_live(user):
     # of their own, never the generic staff hub.
     if is_store_manager(user):
         return "module_erp:store_dashboard"
+    # The chef owns the kitchen console, in the same portal shell.
+    if is_school_chef(user):
+        return "module_erp:chef_home"
     if role == "staff":
         return "staff_dashboard"
 
@@ -118,6 +122,8 @@ def _portal_ctx(user, data, request=None):
     except Exception:
         sidebar_perms = {}
     nav = portal_nav(role, user)
+    if is_school_chef(user):
+        _annotate_chef_nav(nav, request)
     return {
         "nav": nav,
         # Grouped sidebar (collapsible <details> in portal_base). Roles whose
@@ -131,6 +137,34 @@ def _portal_ctx(user, data, request=None):
         "home_url": home_url,
         "sidebar_perms": sidebar_perms,
     }
+
+
+def _annotate_chef_nav(nav, request):
+    """Light the chef's open kitchen tab and show the live approval count.
+
+    The kitchen rows share one path and differ only by ``?tab=``, so the shelf
+    decides the active row here (the shell's path matching would light them
+    all). The requisitions row carries the number actually waiting.
+    """
+    section = (request.GET.get("section") or "").strip() if request else ""
+    tab = (request.GET.get("tab") or "").strip() if request else ""
+    waiting = 0
+    if request is not None:
+        try:
+            from modules.erp.models import KitchenRequisition
+            school = getattr(request.user, "school", None)
+            if school:
+                waiting = KitchenRequisition.objects.filter(
+                    school=school, status="awaiting_approval").count()
+        except Exception:
+            waiting = 0
+    for item in nav:
+        key = item.get("key")
+        if not key:
+            continue
+        item["active"] = section == "kitchen" and tab == key
+        if key == "requisitions" and waiting:
+            item["badge"] = waiting
 
 
 def _grouped_nav(nav, current_path=None, open_all=False):
@@ -293,6 +327,8 @@ def teacher_dashboard(request):
         return redirect("accountant_dashboard")
     if is_store_manager(user):
         return redirect("module_erp:store_dashboard")
+    if is_school_chef(user):
+        return redirect("module_erp:chef_home")
     data = teacher_dashboard_data(user)
     ctx = _portal_ctx(user, data, request)
     ctx.update({
@@ -389,6 +425,8 @@ def staff_dashboard(request):
         return redirect("accountant_dashboard")
     if is_store_manager(user):
         return redirect("module_erp:store_dashboard")
+    if is_school_chef(user):
+        return redirect("module_erp:chef_home")
     data = teacher_dashboard_data(user)
     ctx = _portal_ctx(user, data, request)
     ctx.update({
