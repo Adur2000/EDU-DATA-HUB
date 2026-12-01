@@ -1,0 +1,47 @@
+{% load static erp_tags %}
+
+    <header class="erp-head">
+      <div>
+        <h1 class="erp-title">ERP &amp; Operations</h1>
+        <p class="erp-sub">Assets, procurement, inventory and people operations</p>
+      </div>
+      <div class="erp-actions">
+        {% if erp_section == 'kitchen' %}
+          <a class="btn btn-outline" href="{% url 'module_erp:dashboard' %}?section=kitchen&amp;tab=meals&amp;open=meals">+ Log meals</a>
+          <a class="btn btn-primary" href="{% url 'module_erp:dashboard' %}?section=kitchen&amp;tab=requisitions&amp;new=1">+ New requisition</a>
+        {% else %}
+        <div class="menu">
+          <button type="button" class="btn btn-outline menu-btn" id="erpNewBtn" aria-haspopup="true" aria-expanded="false">+ New ▾</button>
+          <div class="menu-panel" id="erpNewMenu" role="menu">
+            <a class="menu-item" role="menuitem" href="{% url 'module_erp:dashboard' %}?section=procurement&amp;tab=suppliers&amp;new=supplier">Supplier</a>
+            <a class="menu-item" role="menuitem" href="{% url 'module_erp:dashboard' %}?section=procurement&amp;tab=purchase-orders&amp;new=po">Purchase Order</a>
+            <a class="menu-item" role="menuitem" href="{% url 'module_erp:dashboard' %}?section=people&amp;tab=exits&amp;new=exit">Exit Request</a>
+            <a class="menu-item" role="menuitem" href="{% url 'module_erp:dashboard' %}?section=assets&amp;tab=register&amp;new=asset">Asset</a>
+          </div>
+        </div>
+        <a class="btn btn-primary" href="{% url 'module_erp:dashboard' %}?section=assets&amp;tab=register&amp;new=asset">+ Add asset</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <nav class="erp-nav" aria-label="ERP sections">
+      {% for section in erp_sections %}
+        {% if section.key == 'overview' %}
+          <a href="{% url 'module_erp:dashboard' %}" class="{% if erp_section == 'overview' %}active{% endif %}"{% if erp_section == 'overview' %} aria-current="page"{% endif %}>{{ section.label }}</a>
+        {% else %}
+          <a href="{% url 'module_erp:dashboard' %}?section={{ section.key }}" class="{% if erp_section == section.key %}active{% endif %}"{% if erp_section == section.key %} aria-current="page"{% endif %}>{{ section.label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
+
+    {% if erp_tabs %}
+      <div class="erp-subnav" aria-label="{{ erp_section|capfirst }} views">
+        {% for key, label in erp_tabs %}
+          <a href="{% url 'module_erp:dashboard' %}?section={{ erp_section }}&amp;tab={{ key }}" class="{% if erp_tab == key %}active{% endif %}"{% if erp_tab == key %} aria-current="page"{% endif %}>{{ label }}{% with badge=erp_tab_badges|dict_get:key %}{% if badge %}<span class="erp-tab-badge">{{ badge }}</span>{% endif %}{% endwith %}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% for message in messages %}
+      <div class="erp-flash {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+    {% endfor %}

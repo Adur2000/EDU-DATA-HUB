@@ -48,6 +48,19 @@ def csrf_failure(request, reason=""):
         login_url = settings.LOGIN_URL or reverse("login")
         if not login_url.startswith("/"):
             login_url = reverse(login_url)
+        # A sign-in POST with a stale token (cached form, token rotated in
+        # another tab, a bounced preview session) used to be redirected back
+        # to a blank login page — indistinguishable from "it loaded and went
+        # back to sign-in". Say what happened and keep the form usable.
+        if request.method == "POST" and request.path.rstrip("/") == login_url.rstrip("/"):
+            from django.contrib.auth.forms import AuthenticationForm
+            return render(request, "results/login.html", {
+                "form": AuthenticationForm(),
+                "login_error": (
+                    "Your sign-in page had expired, so the password was not "
+                    "checked. Please enter your username and password again."
+                ),
+            }, status=403)
         target = request.POST.get("next") or _next_path(request, referer)
         if target and not target.startswith(login_url):
             return redirect(f"{login_url}?next={target}")

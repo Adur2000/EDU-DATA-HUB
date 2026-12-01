@@ -54,14 +54,18 @@
         body.portal-student .p-user .meta span{color:#64748b;}
         body.portal-student .p-user:hover{background:#f1f5f7;}
 
-        /* Count/value pill on a sidebar row (e.g. Exams · 3 new, Fees · KES 27,000) */
-        .portal-sidebar .ps-badge{margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.12);
+        /* Count/value pill on a sidebar row (e.g. Exams · 3 new, Fees · KES 27,000) */        .portal-sidebar .ps-badge{margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.12);
             color:#cdd9f7;font-size:10px;font-weight:800;letter-spacing:.02em;
             padding:2px 7px;border-radius:999px;white-space:nowrap;line-height:1.5;}
         .portal-sidebar a.ps-item.active .ps-badge{background:rgba(255,255,255,.22);color:#fff;}
+        /* Sub-tab rows of a role workspace (Assets → Register …) sit indented
+           under their section so the hierarchy reads at a glance. */
+        .portal-sidebar a.ps-item.ps-sub{padding-left:26px;font-size:12px;}
+        .portal-sidebar a.ps-item.ps-sub .ps-ic-wrap{opacity:.45;font-size:11px;}
         @media (max-width:768px){
             .p-navbtn span.txt{display:none;}
             .p-navbtn{padding:7px 9px;}
+            .portal-sidebar a.ps-item.ps-sub{padding-left:22px;font-size:13px;}
         }
 
         /* ── Phone/tablet drawer: one reliable overlay for every portal role ── */
@@ -139,7 +143,7 @@
     <link rel="stylesheet" href="{% static 'css/eye_comfort.css' %}?v=20261115">
   {% include "partials/app_splash_styles.html" %}
 </head>
-<body class="portal{% if portal_role == 'teacher' %} portal-teacher{% elif portal_role == 'parent' %} portal-parent{% elif portal_role == 'student' %} portal-student{% endif %}">
+<body class="portal{% if portal_role == 'teacher' %} portal-teacher{% elif portal_role == 'parent' %} portal-parent{% elif portal_role == 'student' %} portal-student{% elif portal_role == 'accountant' %} portal-accountant{% endif %}">
 {% include "partials/app_splash.html" %}
 <div class="portal-shell">
     <input type="checkbox" id="portalNavToggle" class="p-nav-check"
@@ -195,6 +199,32 @@
                         {% if item.badge %}<span class="ps-badge">{{ item.badge }}</span>{% endif %}
                     </a>
                     {% endif %}
+                {% endfor %}
+            {% endif %}
+
+            {# 2. Role workspace — the role portal's own sections (the Accountant's
+               finance tabs, the Store Manager's ERP sections) as rows of THIS
+               sidebar, never a second sidebar beside it. Rows are marked
+               active on the server; the owner portal may switch them in place
+               with JS (see results/accountant/accountant_dashboard_body.html). #}
+            {% if portal_workspace %}
+                {% for g in portal_workspace %}
+                <details class="ps-group"{% if g.open %} open{% endif %}>
+                    <summary class="ps-group-label">
+                        <span>{{ g.label }}</span>
+                        <svg class="ps-chev" viewBox="0 0 24 24" width="14" height="14" fill="none"
+                             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                             stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    {% for item in g.items %}
+                    <a href="{{ item.url }}" class="ps-item{% if item.sub %} ps-sub{% endif %}{% if item.active %} active{% endif %}"
+                       data-ws="{{ item.key }}"{% if item.active %} aria-current="page"{% endif %}>
+                        <span class="ps-ic-wrap" style="font-size:13px;line-height:1;"
+                              aria-hidden="true">{{ item.icon }}</span>
+                        <span class="ps-label">{{ item.label }}</span>
+                    </a>
+                    {% endfor %}
+                </details>
                 {% endfor %}
             {% endif %}
         </nav>
@@ -361,7 +391,11 @@
             var here = location.pathname;
             var hash = location.hash;
             var links = Array.prototype.slice.call(
-                document.querySelectorAll('.portal-sidebar a'));
+                document.querySelectorAll('.portal-sidebar a'))
+                /* Role-workspace rows (data-ws) are owned by their portal: the
+                   ERP sections share one path, so path matching would light
+                   them all at once. Their active row is decided server-side. */
+                .filter(function (a) { return !a.hasAttribute('data-ws'); });
             var hashOwner = links.some(function (b) {
                 var bp = (b.getAttribute('href') || '').split('#');
                 return bp[0] === here && bp[1] && ('#' + bp[1]) === hash;

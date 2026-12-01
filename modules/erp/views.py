@@ -190,13 +190,37 @@ def allowed_sections(user):
     return rows
 
 
+def is_store_manager(user):
+    """The school's Store Manager (StaffRecord role) — owns the store desk."""
+    try:
+        from results.portal import is_store_manager as _check
+        return _check(user)
+    except Exception:
+        return False
+
+
 def erp_context(request):
-    """Shared shell context: which sections the user may open."""
-    return {
+    """Shared shell context: which sections the user may open.
+
+    A Store Manager reads the same module but inside their own portal: the
+    portal's single sidebar lists every section and sub-tab, so the module's
+    own chrome is swapped for the portal shell instead of being shown twice.
+    """
+    ctx = {
         "erp_sections": allowed_sections(request.user),
         "can_assets": has_perm_flag(request.user, "can_manage_assets"),
         "can_ops": has_perm_flag(request.user, "can_access_erp"),
     }
+    if is_store_manager(request.user):
+        from results.portal_views import _portal_ctx
+
+        from .store_manager import workspace_groups
+
+        ctx.update(_portal_ctx(request.user, {}, request))
+        ctx["portal_role"] = "store manager"
+        ctx["portal_workspace"] = workspace_groups(request)
+        ctx["erp_shell_template"] = "erp/erp_shell_portal.html"
+    return ctx
 
 
 def school_object(model, request, pk):
@@ -452,6 +476,23 @@ def dashboard(request):
         # ── Needs attention: only queues the user can act on ──
         attention = []
         if can_ops:
+            # Kitchen requisitions are approvals, not just kitchen housekeeping.
+            # Without this row the queue was only discoverable inside
+            # Kitchen → Requisitions, so a school admin never saw it.
+            if school:
+                kitchen_waiting = KitchenRequisition.objects.filter(
+                    school=school, status="awaiting_approval").count()
+                if kitchen_waiting:
+                    attention.append({
+                        "tone": "warning",
+                        "text": (
+                            f"{kitchen_waiting} kitchen requisition"
+                            f"{'s' if kitchen_waiting != 1 else ''} await approval"
+                        ),
+                        "cta": "Approve",
+                        "href": section_url(
+                            "kitchen", "requisitions", "&status=awaiting_approval"),
+                    })
             active_alerts = stock_alerts.filter(status="active").count()
             awaiting = purchase_orders.filter(status="submitted").count()
             exit_requests = exits.filter(
@@ -519,6 +560,52 @@ def dashboard(request):
                 if section in ("overview", "kitchen")
                 else section_templates[section][tab])
     return render(request, template, ctx)
+
+
+@login_required
+@subscription_required
+def store_manager_dashboard(request):
+    """The Store Manager portal: today's store desk on one page.
+
+    Open to the Store Manager role and to anyone who may use ERP & Operations
+    (a school admin previewing the desk). Every figure comes from the same
+    ledgers the rest of the module reads — see ``store_manager.overview``.
+    """
+    from . import store_manager
+
+    school = get_school(request)
+    if school is None:
+        messages.error(
+            request,
+            "Your account is not linked to a school. Ask the Control Tower to "
+            "connect it before using the store desk.",
+        )
+        return redirect("dashboard")
+    if not (is_store_manager(request.user)
+            or has_perm_flag(request.user, "can_access_erp")
+            or has_perm_flag(request.user, "can_manage_assets")):
+        messages.error(
+            request,
+            "You do not have permission to open the store desk. Ask your "
+            "school admin to enable ERP & Operations for you.",
+        )
+        return redirect("dashboard")
+    if not is_store_manager(request.user):
+        # Everyone else already has the full ERP console (this desk is the
+        # store manager's own portal workspace, with their sidebar).
+        return redirect("module_erp:dashboard")
+
+    ctx = erp_context(request)
+    ctx.update({
+        "school": school,
+        "erp_section": "store",
+        "erp_tab": "",
+        "erp_tabs": [],
+        "today": timezone.localdate(),
+        "overview_url": section_url("overview"),
+    })
+    ctx.update(store_manager.overview(school))
+    return render(request, "erp/store_portal.html", ctx)
 
 
 def maintenance_qs(school):
@@ -831,10 +918,9 @@ def kitchen_requisition_detail(request, pk):
         "can_approve": req.status in ("awaiting_approval", "changes_requested")
         and kt._can_approve(request.user, req),
         "needs_admin": req.total_value > kt.APPROVAL_LIMIT,
-        "is_school_admin": bool(
-            getattr(request.user, "is_superuser", False)
-            or getattr(request.user, "role", "") in ("admin", "ceo", "super_admin")
-        ),
+        "is_school_admin": kt.is_school_admin(request.user),
+        "assigned_approvers": kt.approvers_for(school),
+        "is_assigned_approver": request.user.pk in kt.assigned_approver_ids(school),
         "steps": [
             ("Requested", req.requested_by, req.created_at),
             ("Approval", req.decided_by, req.decided_at),
@@ -874,7 +960,7 @@ def kitchen_requisition_new(request):
         return redirect(kitchen_url("requisitions", new=1, menu=menu.pk if menu else "",
                                     date=day.isoformat()))
     messages.success(request, f"{req.number} sent to the store for approval.")
-    return redirect(kitchen_url("requisitions", open=req.pk))
+    return redirect("module_erp:kitchen_requisition_detail", pk=req.pk)
 
 
 @erp_gate
@@ -900,7 +986,7 @@ def kitchen_requisition_approve(request, pk):
                 request,
                 f"{req.number} approved — the store can now issue it.",
             )
-    return redirect(kitchen_url("requisitions", open=pk))
+    return redirect("module_erp:kitchen_requisition_detail", pk=pk)
 
 
 @erp_gate
@@ -917,7 +1003,7 @@ def kitchen_requisition_changes(request, pk):
             messages.error(request, str(exc))
         else:
             messages.warning(request, f"{req.number}: the store asked for changes.")
-    return redirect(kitchen_url("requisitions", open=pk))
+    return redirect("module_erp:kitchen_requisition_detail", pk=pk)
 
 
 @erp_gate
@@ -934,7 +1020,7 @@ def kitchen_requisition_reject(request, pk):
             messages.error(request, str(exc))
         else:
             messages.warning(request, f"{req.number} rejected.")
-    return redirect(kitchen_url("requisitions", open=pk))
+    return redirect("module_erp:kitchen_requisition_detail", pk=pk)
 
 
 @erp_gate
@@ -951,7 +1037,7 @@ def kitchen_requisition_issue(request, pk):
                 request,
                 f"{req.number} issued — the stock ledger has the consumption entry.",
             )
-    return redirect(kitchen_url("requisitions", open=pk))
+    return redirect("module_erp:kitchen_requisition_detail", pk=pk)
 
 
 @erp_gate
@@ -965,7 +1051,7 @@ def kitchen_requisition_close(request, pk):
             messages.error(request, str(exc))
         else:
             messages.success(request, f"{req.number} closed.")
-    return redirect(kitchen_url("requisitions", open=pk))
+    return redirect("module_erp:kitchen_requisition_detail", pk=pk)
 
 
 @erp_gate
@@ -984,7 +1070,31 @@ def kitchen_requisition_purchase(request, pk):
                 request,
                 f"Draft purchase order {order.po_number} created for the shortfall.",
             )
-    return redirect(kitchen_url("requisitions", open=pk))
+    return redirect("module_erp:kitchen_requisition_detail", pk=pk)
+
+
+@erp_gate
+def kitchen_approvers_set(request):
+    """School admin names who approves kitchen requisitions.
+
+    With nobody named the console keeps its default (any ERP user below the
+    limit). Naming approvers narrows the desk to those people plus school
+    admins, so a requisition has an owner instead of a guessing game.
+    """
+    from . import kitchen as kt
+
+    if request.method != "POST":
+        return redirect(kitchen_url("requisitions"))
+    try:
+        kt.set_approvers(
+            school=get_school(request), user=request.user,
+            user_ids=request.POST.getlist("approvers"),
+        )
+    except kt.KitchenError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "Kitchen requisition approvers updated.")
+    return redirect(kitchen_url("requisitions"))
 
 
 @erp_gate
@@ -1015,6 +1125,22 @@ def kitchen_meals_log(request):
 def kitchen_menu_plan(request):
     from . import kitchen as kt
 
+    entry_id = request.GET.get("menu_id") or request.POST.get("menu_id")
+    status = request.GET.get("status") or request.POST.get("status")
+    if entry_id and status:
+        # "Start cooking" / "Mark served" on the Today tab post here. A status
+        # change is not a menu plan, so it must short-circuit before the POST
+        # branch below — otherwise an empty dish was "planned" and the button
+        # only ever produced an error.
+        try:
+            kt.set_menu_status(school=get_school(request),
+                               entry_id=entry_id, status=status)
+        except kt.KitchenError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Menu status updated.")
+        return redirect(kitchen_url("today"))
+
     if request.method == "POST":
         try:
             entry = kt.plan_menu(
@@ -1032,13 +1158,6 @@ def kitchen_menu_plan(request):
             messages.success(request, f"Menu saved for {entry.get_meal_display().lower()}.")
         return redirect(kitchen_url("menu"))
 
-    entry_id = request.GET.get("menu_id")
-    status = request.GET.get("status")
-    if entry_id and status:
-        try:
-            kt.set_menu_status(school=get_school(request), entry_id=entry_id, status=status)
-        except kt.KitchenError as exc:
-            messages.error(request, str(exc))
     return redirect(kitchen_url("menu"))
 
 

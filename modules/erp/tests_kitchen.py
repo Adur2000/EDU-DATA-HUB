@@ -18,8 +18,9 @@ from results.models import (
 
 from . import kitchen as kt
 from .models import (
-    KitchenMealService, KitchenMenu, KitchenRecipe, KitchenRecipeIngredient,
-    KitchenRequisition, KitchenRequisitionLine, KitchenWasteLog, PurchaseOrder,
+    KitchenApprovalSetting, KitchenMealService, KitchenMenu, KitchenRecipe,
+    KitchenRecipeIngredient, KitchenRequisition, KitchenRequisitionLine,
+    KitchenWasteLog, PurchaseOrder,
 )
 
 User = get_user_model()
@@ -319,3 +320,90 @@ class KitchenRecordsTests(KitchenBase):
         # Bars scale to the busiest day's total (400 students + 20 staff).
         self.assertEqual(today_row["students_pct"], 95)
         self.assertEqual(today_row["staff_pct"], 4)
+
+
+class ApproverRoutingTests(KitchenBase):
+    """The school admin names the desk that approves kitchen requisitions."""
+
+    def _approve_url(self):
+        return reverse("module_erp:kitchen_requisition_approve", args=[self.req.pk])
+
+    def test_school_admin_assigns_an_approver(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(kitchen_url("requisitions"))
+        self.assertContains(resp, "Who approves requisitions")
+        self.client.post(
+            reverse("module_erp:kitchen_approvers_set"),
+            {"approvers": [self.store_keeper.pk]}, follow=True,
+        )
+        setting = KitchenApprovalSetting.objects.get(school=self.school)
+        self.assertEqual(
+            list(setting.approvers.values_list("id", flat=True)),
+            [self.store_keeper.pk],
+        )
+
+    def test_named_approver_approves_and_others_cannot(self):
+        setting = KitchenApprovalSetting.objects.create(school=self.school)
+        setting.approvers.set([self.store_keeper])
+
+        outsider = make_user(self.school, "outsider")
+        self.client.force_login(outsider)
+        resp = self.client.post(self._approve_url(), follow=True)
+        self.assertContains(resp, "approvers your school admin")
+        self.req.refresh_from_db()
+        self.assertEqual(self.req.status, "awaiting_approval")
+
+        self.client.force_login(self.store_keeper)
+        self.client.post(self._approve_url(), {
+            "approved_%s" % self.line_maize.pk: "12",
+            "approved_%s" % self.line_beans.pk: "22",
+            "approved_%s" % self.line_oil.pk: "0",
+        })
+        self.req.refresh_from_db()
+        self.assertEqual(self.req.status, "ready_to_issue")
+
+    def test_only_a_school_admin_can_change_approvers(self):
+        self.client.force_login(self.store_keeper)
+        self.client.post(
+            reverse("module_erp:kitchen_approvers_set"),
+            {"approvers": [self.store_keeper.pk]}, follow=True,
+        )
+        self.assertFalse(
+            KitchenApprovalSetting.objects.filter(school=self.school).exists())
+
+
+class KitchenNavigationTests(KitchenBase):
+    """Buttons must land where they say they will."""
+
+    def test_requisition_links_open_the_detail_page(self):
+        detail = reverse("module_erp:kitchen_requisition_detail", args=[self.req.pk])
+        resp = self.client.get(kitchen_url("requisitions"))
+        self.assertContains(resp, detail)
+        resp = self.client.get(kitchen_url("today"))
+        self.assertContains(resp, detail)
+
+    def test_decisions_redirect_back_to_the_requisition(self):
+        resp = self.client.post(
+            reverse("module_erp:kitchen_requisition_approve", args=[self.req.pk]),
+            {"approved_%s" % self.line_maize.pk: "12",
+             "approved_%s" % self.line_beans.pk: "22",
+             "approved_%s" % self.line_oil.pk: "0"},
+        )
+        self.assertRedirects(
+            resp, reverse("module_erp:kitchen_requisition_detail", args=[self.req.pk]),
+            fetch_redirect_response=False,
+        )
+
+    def test_today_buttons_move_the_menu_forward(self):
+        url = f"{reverse('module_erp:kitchen_menu_plan')}?menu_id={self.menu.pk}&status=preparing"
+        resp = self.client.post(url)
+        self.assertRedirects(
+            resp, kitchen_url("today"), fetch_redirect_response=False)
+        self.menu.refresh_from_db()
+        self.assertEqual(self.menu.status, "preparing")
+
+        url = f"{reverse('module_erp:kitchen_menu_plan')}?menu_id={self.menu.pk}&status=served"
+        self.client.post(url)
+        self.menu.refresh_from_db()
+        self.assertEqual(self.menu.status, "served")
+        self.assertEqual(self.menu.served_portions, self.menu.expected_portions)

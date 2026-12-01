@@ -240,60 +240,6 @@
         }
         .demo-hint a { color: #0a7a58; font-weight: 700; }
 
-        /* ── Dialog (choose account vs demo mode) ──────────── */
-        .choice-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(20, 20, 40, 0.6);
-            z-index: 9999;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        }
-        .choice-overlay.open { display: flex; }
-        .choice-box {
-            background: #fff;
-            border-radius: 14px;
-            max-width: 330px;
-            width: 100%;
-            padding: 1.15rem 1.15rem 1rem;
-            text-align: center;
-            box-shadow: 0 20px 60px rgba(0,0,0,.35);
-            animation: pop-in .25s ease;
-        }
-        @keyframes pop-in {
-            from { transform: scale(.92); opacity: 0; }
-            to   { transform: scale(1);   opacity: 1; }
-        }
-        .choice-box .choice-icon { font-size: 1.6rem; }
-        .choice-box h3 { color: #1a3c5e; margin: .3rem 0 .2rem; font-size: 1.02rem; }
-        .choice-box p  { color: #6b7280; font-size: .78rem; line-height: 1.4; margin: 0 0 .85rem; }
-        .choice-btn {
-            display: block;
-            width: 100%;
-            border: none;
-            border-radius: 9px;
-            padding: .58rem;
-            font-size: .85rem;
-            font-weight: 700;
-            cursor: pointer;
-            margin-bottom: .45rem;
-            transition: transform .12s ease, box-shadow .12s ease;
-        }
-        .choice-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.15); }
-        .choice-btn.account { background: #1157d3; color: #fff; }
-        .choice-btn.demo    { background: linear-gradient(135deg, #0ca678, #0a7a58); color: #fff; }
-        .choice-cancel {
-            background: none;
-            border: none;
-            color: #9ca3af;
-            font-size: .75rem;
-            cursor: pointer;
-            margin-top: .2rem;
-        }
-        .choice-cancel:hover { color: #6b7280; text-decoration: underline; }
-
         /* ── Responsive ────────────────────────────────────── */
         @media (max-width: 900px) {
             .login-split { flex-direction: column; }
@@ -305,8 +251,8 @@
         }
     </style>
     {% comment %} The splash is part of this page but starts hidden: the credential page
-       must be readable the instant it paints, before anyone has chosen account
-       or demo mode. It is armed only after that choice. {% endcomment %}
+       must be readable the instant it paints. It is armed when the form is
+       actually submitted for real. {% endcomment %}
     {% include "partials/app_splash_styles.html" %}
 </head>
 <body>
@@ -362,7 +308,8 @@
             <div class="access-pill">🛡️ Secure Portal Access</div>
 
             {% if form.errors or login_error %}
-                <div class="login-error">
+                <div class="login-error" role="alert" aria-live="assertive">
+                    <strong>Sign-in failed.</strong>
                     {% if login_error %}{{ login_error }}{% else %}Invalid username or password. Please try again.{% endif %}
                 </div>
             {% endif %}
@@ -387,10 +334,9 @@
             </div>
 
             <div class="demo-hint">
-                🎭 Want to explore first? Enter any username &amp; password, click
-                <strong>Login</strong>, then choose <strong>Demo mode</strong> — or
-                <a href="{% url 'demo_login' %}">jump straight into Demo mode</a> (every
-                page pre-filled with sample data).
+                🎭 Want to explore first?
+                <a href="{% url 'demo_login' %}">Open Demo mode</a> — every page
+                pre-filled with sample data. Your own account always signs in above.
             </div>
 
             <div class="demo-hint" style="margin-top:10px;">
@@ -403,61 +349,22 @@
     </div>
 </div>
 
-<!-- ── Account vs Demo Mode dialog ─────────────────────────────── -->
-<div class="choice-overlay" id="choiceModal">
-    <div class="choice-box">
-        <div class="choice-icon">👋</div>
-        <h3>How would you like to sign in?</h3>
-        <p>Sign into your account, or explore demo mode with sample data.</p>
-        <button type="button" class="choice-btn account" onclick="proceedToAccount()">
-            ✅ Proceed to my account
-        </button>
-        <button type="button" class="choice-btn demo" onclick="goDemoMode()">
-            🎭 Demo mode — explore with sample data
-        </button>
-        <button type="button" class="choice-cancel" onclick="closeChoiceModal()">Go back</button>
-    </div>
-</div>
-
 <script>
+    // The form posts straight to /login/ — never intercept submit here.
+    // A submit listener that called preventDefault() is what silently swallowed
+    // real sign-ins: the browser never sent the POST, so the server saw an
+    // anonymous request and bounced the user back to /login/, and the invalid
+    // username/password message rendered by the view could never be seen.
     const loginForm = document.getElementById('loginForm');
-    const choiceModal = document.getElementById('choiceModal');
-
-    // Intercept the submit: show the dialog instead of logging in immediately
-    loginForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        choiceModal.classList.add('open');
-    });
-
-    function closeChoiceModal() {
-        choiceModal.classList.remove('open');
+    if (loginForm) {
+        loginForm.addEventListener('submit', function () {
+            // A loading screen is only honest once a real request is on its way.
+            // The 350 ms delay means a fast sign-in goes straight through.
+            setTimeout(function () {
+                if (window.AppSplash) window.AppSplash.show();
+            }, 350);
+        });
     }
-
-    // A loading screen is only honest once the visitor has chosen account or
-    // demo mode and a real request is on its way. The 350 ms delay means a
-    // fast sign-in still goes straight to the dashboard with no flash.
-    function armSplash() {
-        setTimeout(function () {
-            if (window.AppSplash) window.AppSplash.show();
-        }, 350);
-    }
-
-    function proceedToAccount() {
-        choiceModal.classList.remove('open');
-        armSplash();
-        // Submits the form for real (bypasses this listener, keeps CSRF token)
-        loginForm.submit();
-    }
-
-    function goDemoMode() {
-        armSplash();
-        window.location.href = "{% url 'demo_login' %}";
-    }
-
-    // Clicking the dark backdrop closes the dialog
-    choiceModal.addEventListener('click', function (e) {
-        if (e.target === choiceModal) closeChoiceModal();
-    });
 
     // ── Photo slideshow ──
     (function () {
@@ -493,9 +400,9 @@
         });
     })();
 </script>
-{% comment %}- No app_speed here: its submit hook armed the splash when Login was
-    intercepted for the account/demo dialog, so a loading screen covered the
-    choice before it was made. -{% endcomment %}
+{% comment %}- No app_speed here: its submit hook armed the splash on every submit,
+    including the intercepted one, so a loading screen covered the credential
+    page before a real request was made. The splash is armed above instead. -{% endcomment %}
 
 </body>
 </html>

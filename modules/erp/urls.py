@@ -7,6 +7,11 @@ urlpatterns = [
     # Main tabbed dashboard
     path("", views.dashboard, name="dashboard"),
 
+    # ── Store Manager portal ────────────────────────────────────────────
+    # The store desk: today's queue, approvals and stock health, inside the
+    # store manager's own portal shell (ONE sidebar, every section in it).
+    path("store/", views.store_manager_dashboard, name="store_dashboard"),
+
     # ── Suppliers ─────────────────────────────────────────────────────────
     path("suppliers/add/", views.supplier_add, name="supplier_add"),
     path("suppliers/<int:pk>/edit/", views.supplier_edit, name="supplier_edit"),
@@ -41,6 +46,7 @@ urlpatterns = [
     path("kitchen/requisitions/<int:pk>/issue/", views.kitchen_requisition_issue, name="kitchen_requisition_issue"),
     path("kitchen/requisitions/<int:pk>/close/", views.kitchen_requisition_close, name="kitchen_requisition_close"),
     path("kitchen/requisitions/<int:pk>/purchase/", views.kitchen_requisition_purchase, name="kitchen_requisition_purchase"),
+    path("kitchen/approvers/", views.kitchen_approvers_set, name="kitchen_approvers_set"),
     path("kitchen/meals/log/", views.kitchen_meals_log, name="kitchen_meals_log"),
     path("kitchen/menu/plan/", views.kitchen_menu_plan, name="kitchen_menu_plan"),
     path("kitchen/recipes/add/", views.kitchen_recipe_add, name="kitchen_recipe_add"),

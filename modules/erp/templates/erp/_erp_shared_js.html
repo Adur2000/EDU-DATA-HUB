@@ -1,0 +1,30 @@
+(function(){
+  var btn = document.getElementById('erpNewBtn');
+  var panel = document.getElementById('erpNewMenu');
+  if (!btn || !panel) return;
+  function close(){ panel.classList.remove('open'); btn.setAttribute('aria-expanded','false'); }
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    var open = panel.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', function(e){ if (!panel.contains(e.target) && e.target !== btn) close(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+})();
+
+function erpOpenModal(id){
+  var m = document.getElementById(id);
+  if (m) m.classList.add('open');
+}
+function erpCloseModal(id){
+  var m = document.getElementById(id);
+  if (m) m.classList.remove('open');
+}
+document.querySelectorAll('.erp .modal').forEach(function(m){
+  m.addEventListener('click', function(e){ if (e.target === m) m.classList.remove('open'); });
+});
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  var open = document.querySelector('.erp .modal.open');
+  if (open) open.classList.remove('open');
+});

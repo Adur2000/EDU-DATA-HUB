@@ -76,12 +76,14 @@ class AccountantPortalTests(TestCase):
         self.assertIn(reverse("module_communication:news_home"), body)
         self.assertEqual(response.context["portal_role"], "accountant")
         self.assertNotIn("My Classes", body)
-        # Finance sections are a sidebar in the portal, not the tab strip the
-        # standalone school-admin dashboard keeps.
-        self.assertIn('class="acct-shell"', body)
-        self.assertIn('class="acct-side"', body)
-        self.assertIn('class="acct-nav-item', body)
+        # The finance sections are rows of the portal's ONE sidebar — not a
+        # second sidebar beside it, and not the tab strip the standalone
+        # school-admin finance page keeps.
+        self.assertIn('data-ws="fee_structure"', body)
         self.assertIn("Fee Structure", body)
+        self.assertNotIn('class="acct-shell"', body)
+        self.assertNotIn('class="acct-side"', body)
+        self.assertNotIn('class="acct-nav-item', body)
 
     def test_private_school_life_pages_open(self):
         for name in ("school_calendar", "teacher_communication",
@@ -102,7 +104,8 @@ class AccountantPortalTests(TestCase):
         body = response.content.decode()
         # Admins keep their own admin chrome, not the portal shell — and their
         # original horizontal tab strip, not the accountant-portal sidebar.
-        self.assertNotIn("portal-sidebar", body)
+        self.assertNotIn('id="portalSidebar"', body)
+        self.assertNotIn('class="ps-item', body)
         self.assertNotIn('class="acct-shell"', body)
         self.assertIn('class="tab-nav"', body)
 

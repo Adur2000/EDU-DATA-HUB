@@ -610,6 +610,50 @@ def is_accountant(user):
     return (record.role or "").strip().lower() == "accountant"
 
 
+#: StaffRecord roles that own the store desk. Deliberately only the roster
+#: role "Store Manager": a "Store Keeper" is an ERP user governed by the
+#: school admin's named-approver list, so recognising that title here would
+#: quietly bypass the approval routing the admin set up.
+STORE_ROLES = ("store manager", "stores manager")
+
+
+def is_store_manager(user):
+    """True when this login is the school's Store Manager (StaffRecord role).
+
+    Like the accountant check, the explicit roster role is what counts: an ERP
+    permission alone keeps a teacher or a bursar in their own portal.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return False
+    if getattr(user, "role", "") in ("ceo", "super_admin", "admin"):
+        return False
+    record = getattr(user, "staff_record", None)
+    if record is None:
+        return False
+    return (record.role or "").strip().lower() in STORE_ROLES
+
+
+def _store_manager_nav():
+    """The store manager's portal: the store desk plus their school life.
+
+    The ERP sections are NOT listed here — the store dashboard adds them as
+    workspace rows to this same sidebar (``portal_workspace``), so the portal
+    has one navigation, not two.
+    """
+    return _grp([
+        {"label": "Store Dashboard", "icon": "wallet",
+         "url": _r("module_erp:store_dashboard")},
+        {"label": "School Calendar", "icon": "calendar",
+         "url": _r("school_calendar")},
+        {"label": "Communication", "icon": "mail",
+         "url": _r("teacher_communication")},
+        {"label": "News Centre", "icon": "news",
+         "url": _r("module_communication:news_home")},
+    ], "Overview")
+
+
 def _accountant_nav():
     """The accountant's own portal: money plus their private school life.
 
@@ -642,6 +686,10 @@ def portal_nav(role, user=None):
     # from a teacher profile). Checked first so no teaching module can leak in.
     if user is not None and is_accountant(user):
         return _accountant_nav()
+    # The Store Manager owns the store desk. Checked beside the accountant so
+    # no teaching or finance module can leak into their sidebar.
+    if user is not None and is_store_manager(user):
+        return _store_manager_nav()
     _perms = None
     if user is not None:
         try:

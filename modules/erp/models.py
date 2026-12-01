@@ -636,3 +636,27 @@ class KitchenBudget(models.Model):
 
     def __str__(self):
         return f"{self.academic_year} {self.term}: KES {self.amount:,.0f}"
+
+
+class KitchenApprovalSetting(models.Model):
+    """Who the school admin has put in charge of approving kitchen requisitions.
+
+    One row per school. With nobody assigned the console keeps its default
+    behaviour (any ERP user may approve up to ``kitchen.APPROVAL_LIMIT``).
+    Once the school admin names approvers, only those people — plus school
+    admins, CEOs and superusers — can approve, so the store no longer has to
+    guess whose desk a requisition belongs on.
+    """
+
+    school = models.OneToOneField(
+        "results.School", on_delete=models.CASCADE,
+        related_name="kitchen_approval_setting",
+    )
+    approvers = models.ManyToManyField(
+        "results.User", blank=True, related_name="kitchen_approval_schools",
+        help_text="Staff who may approve kitchen requisitions for this school.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Kitchen approvers — {self.school.name}"

@@ -1,4 +1,4 @@
-{% extends "erp/erp_shell.html" %}
+{% extends erp_shell_template|default:"erp/erp_shell.html" %}
 {% load erp_tags %}
 
 {% block erp_content %}
@@ -56,6 +56,11 @@
 .kt-legend{display:flex;gap:14px;font-size:12px;color:var(--text-muted);margin-top:8px}
 .kt-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
 
+.kt-att-queue{border:1px solid var(--warning);background:var(--status-warning-bg);border-radius:10px;
+  padding:12px 14px;margin:12px 0 4px}
+.kt-att-queue .kt-title{font-size:14.5px}
+.kt-approver-form select{width:100%;max-width:420px;border:1px solid var(--border);border-radius:8px;
+  background:var(--card);color:var(--text);font:inherit;font-size:13px;padding:6px 8px}
 .kt-amount{font-size:24px;font-weight:500;color:var(--brand-deep);letter-spacing:-.01em}
 .kt-amount small{font-size:13px;font-weight:400;color:var(--text-muted)}
 .kt-note{font-size:12.5px;color:var(--text-muted);line-height:1.5;margin:8px 0 0}
@@ -201,7 +206,7 @@
         </div>
         <div class="kt-menu-side">
           <span class="pill {{ req.status|req_tone }}">{{ req.get_status_display }}</span>
-          <a class="btn btn-primary btn-sm" href="?section=kitchen&amp;tab=requisitions&amp;open={{ req.pk }}">Review</a>
+          <a class="btn btn-primary btn-sm" href="{% url 'module_erp:kitchen_requisition_detail' req.pk %}">Review</a>
         </div>
       </div>
       {% empty %}
@@ -433,6 +438,42 @@
     {% endfor %}
   </div>
 
+  {% if awaiting_requisitions %}
+  {# The decision queue: what is actually waiting, whatever filter is active. #}
+  <div class="kt-att-queue" aria-label="Requisitions awaiting approval">
+    <div class="kt-head" style="margin-bottom:6px">
+      <div>
+        <h3 class="kt-title">Waiting on a decision</h3>
+        <p class="kt-sub">{{ awaiting_requisitions|length }} requisition{{ awaiting_requisitions|length|pluralize }} raised by the kitchen. School admins can approve any value{% if approvers %}; named approvers approve up to {{ approval_limit|kes }}{% endif %}.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="dt">
+        <thead><tr><th>Requisition</th><th>Meal</th><th>Value</th><th>Waiting</th><th></th></tr></thead>
+        <tbody>
+          {% for row in awaiting_requisitions %}
+          <tr>
+            <td data-label="Requisition" class="cell-name"><strong>{{ row.requisition.number }}</strong>{% if row.over_limit %} <span class="pill warning">Above {{ approval_limit|kes }}</span>{% endif %}</td>
+            <td data-label="Meal">{{ row.requisition.get_meal_display }} · {{ row.requisition.date|date:"j M" }}</td>
+            <td data-label="Value" class="num">{{ row.requisition.total_value|kes }}</td>
+            <td data-label="Waiting">{{ row.requisition.created_at|timesince }} ago</td>
+            <td class="actions">
+              {% if row.can_approve %}
+              <form method="post" action="{% url 'module_erp:kitchen_requisition_approve' row.requisition.pk %}" style="display:inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary btn-sm">Approve as requested</button>
+              </form>
+              {% endif %}
+              <a class="btn btn-outline btn-sm" href="{% url 'module_erp:kitchen_requisition_detail' row.requisition.pk %}">Review</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="table-wrap">
     <table class="dt">
       <thead><tr><th>Requisition</th><th>Meal</th><th>Items</th><th>Value</th><th>Status</th><th>Requested by</th><th></th></tr></thead>
@@ -446,7 +487,7 @@
           <td data-label="Status"><span class="pill {{ req.status|req_tone }}">{{ req.get_status_display }}</span></td>
           <td data-label="Requested by">{{ req.requested_by.get_full_name|default:req.requested_by.username|default:"—" }}</td>
           <td class="actions">
-            <a class="btn btn-outline btn-sm" href="?section=kitchen&amp;tab=requisitions&amp;open={{ req.pk }}">Open</a>
+            <a class="btn btn-outline btn-sm" href="{% url 'module_erp:kitchen_requisition_detail' req.pk %}">Open</a>
           </td>
         </tr>
         {% empty %}
@@ -455,6 +496,46 @@
       </tbody>
     </table>
   </div>
+</section>
+
+<section class="panel" style="margin-top:14px">
+  <div class="kt-head">
+    <div>
+      <h2 class="kt-title">Who approves requisitions</h2>
+      <p class="kt-sub">
+        School admins can always approve. Name the store manager (or any staff
+        with ERP access) and those people approve everything up to
+        {{ approval_limit|kes }}; anything above that still needs a school admin.
+      </p>
+    </div>
+  </div>
+
+  {% if can_assign_approvers %}
+  <form method="post" action="{% url 'module_erp:kitchen_approvers_set' %}" class="kt-approver-form">
+    {% csrf_token %}
+    <select name="approvers" multiple size="6" aria-label="Requisition approvers">
+      {% for person in approver_options %}
+      <option value="{{ person.pk }}"{% if person.pk in assigned_approver_ids %} selected{% endif %}>
+        {{ person.get_full_name|default:person.username }}{% if person.role %} · {{ person.role|title }}{% endif %}
+      </option>
+      {% empty %}
+      <option disabled>No school users to choose from yet.</option>
+      {% endfor %}
+    </select>
+    <div class="kt-actions">
+      <button type="submit" class="btn btn-primary btn-sm">Save approvers</button>
+      <span class="kt-sub">Hold Ctrl (⌘ on Mac) to pick more than one. Leave empty to let any ERP user approve below the limit.</span>
+    </div>
+  </form>
+  {% else %}
+  <div class="kt-side-list">
+    {% for person in approvers %}
+    <div><span class="ic">✓</span><span>{{ person.get_full_name|default:person.username }}{% if person.role %} · {{ person.role|title }}{% endif %}</span></div>
+    {% empty %}
+    <div><span class="ic">·</span><span>Not assigned — any ERP user can approve up to {{ approval_limit|kes }}; a school admin approves above it.</span></div>
+    {% endfor %}
+  </div>
+  {% endif %}
 </section>
 
 {% elif erp_tab == 'meals' %}

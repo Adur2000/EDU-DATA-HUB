@@ -1,0 +1,30 @@
+{% extends "results/portal/portal_base.html" %}
+{% load static erp_tags %}
+{% block portal_content %}
+{% include "erp/_erp_styles.html" %}
+<style>
+/* ERP inside the Store Manager portal: the portal already prints the school
+   header, the sign-out controls and the single sidebar, so the module's own
+   header bar and section pills are not repeated. The section's sub-tabs stay
+   as a compact pill row at the top of the workspace. */
+.portal-content .erp{margin:0;padding:0;background:transparent;font-size:15px}
+.portal-content .erp-wrap{max-width:none;padding:0}
+.portal-content .erp-head{display:none}
+.portal-content .erp-nav{display:none}
+.portal-content .erp-subnav{padding:0 0 6px}
+.portal-content .erp-subnav a{background:#fff}
+</style>
+
+<div class="erp erp-portal">
+  <div class="erp-wrap">
+    {% include "erp/_erp_chrome.html" %}
+
+    {% block erp_content %}{% endblock %}
+  </div>
+</div>
+
+<script>
+{% include "erp/_erp_shared_js.html" %}
+{% block erp_scripts %}{% endblock %}
+</script>
+{% endblock %}

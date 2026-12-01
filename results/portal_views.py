@@ -26,6 +26,7 @@ from .models import (
 from .portal import (
     _current_term,
     is_accountant,
+    is_store_manager,
     parent_children,
     parent_dashboard_data,
     portal_nav,
@@ -69,6 +70,10 @@ def _home_for_role_live(user):
     # a "staff" login and for an accountant created from a teacher profile.
     if is_accountant(user):
         return "accountant_dashboard"
+    # The store manager owns the store desk: ERP & Operations inside a portal
+    # of their own, never the generic staff hub.
+    if is_store_manager(user):
+        return "module_erp:store_dashboard"
     if role == "staff":
         return "staff_dashboard"
 
@@ -119,7 +124,8 @@ def _portal_ctx(user, data, request=None):
         # items carry no `group` keep the flat list.
         "nav_grouped": _grouped_nav(
             nav, getattr(request, "path", None),
-            open_all=(role == "teacher" or is_accountant(user))),
+            open_all=(role == "teacher" or is_accountant(user)
+                      or is_store_manager(user))),
         "portal_role": role,
         "unread": data.get("unread", 0) if isinstance(data, dict) else 0,
         "home_url": home_url,
@@ -285,6 +291,8 @@ def teacher_dashboard(request):
         return redirect(_home_for_role(user))
     if is_accountant(user):
         return redirect("accountant_dashboard")
+    if is_store_manager(user):
+        return redirect("module_erp:store_dashboard")
     data = teacher_dashboard_data(user)
     ctx = _portal_ctx(user, data, request)
     ctx.update({
@@ -379,6 +387,8 @@ def staff_dashboard(request):
         return redirect(_home_for_role(user))
     if is_accountant(user):
         return redirect("accountant_dashboard")
+    if is_store_manager(user):
+        return redirect("module_erp:store_dashboard")
     data = teacher_dashboard_data(user)
     ctx = _portal_ctx(user, data, request)
     ctx.update({

@@ -18745,6 +18745,42 @@ def delete_staff(request, pk):
 # ACCOUNTANT DASHBOARD — MERGED FINANCE WORKSPACE
 # One page, every tab gated by what the admin granted.
 # =========================================================
+
+#: The finance sections, grouped the way an accountant works. In the portal
+#: these are rows of the ONE portal sidebar (``portal_workspace``); the admin
+#: finance page keeps its horizontal tab strip. A section the account may not
+#: open is not listed at all, so the sidebar never offers a locked door.
+_ACCOUNTANT_SIDEBAR = (
+    ("Fees & billing", (
+        ("fee_structure", "Fee Structure", "💰"),
+        ("invoices", "Invoices", "🧾"),
+        ("payments", "Payments & Receipts", "💳"),
+        ("defaulters", "Defaulters", "📋"),
+        ("statements", "Statements", "📄"),
+    )),
+    ("Collections", (
+        ("students", "Students", "👨‍🎓"),
+        ("trends", "Trends", "📈"),
+        ("receipt_history", "Receipt History", "🧾"),
+        ("income", "Income Analytics", "📊"),
+        ("daily", "Daily Collections", "📅"),
+        ("methods", "Payment Methods", "💳"),
+    )),
+    ("Books", (
+        ("ledger", "Ledger", "📒"),
+        ("cashbook", "Cashbook & Banks", "💵"),
+        ("expenses", "Expenses", "💸"),
+        ("budgets", "Budgets", "📋"),
+    )),
+    ("Operations", (
+        ("store", "Store", "🏫"),
+        ("payroll", "Payroll", "🧑‍💼"),
+        ("reports", "Reports", "📑"),
+        ("permissions", "Permissions", "🔐"),
+    )),
+)
+
+
 @login_required
 def accountant_dashboard(request):
     from .models import (
@@ -19463,6 +19499,19 @@ def accountant_dashboard(request):
     if _is_accountant(request.user):
         from .portal_views import _portal_ctx
         context.update(_portal_ctx(request.user, {}, request))
+        # The finance sections are rows of the one portal sidebar, grouped the
+        # way an accountant works. The open section is marked here so the
+        # first paint already shows the right row; the body's JS keeps it in
+        # step when a row switches the section without a reload.
+        current = active_tab or "overview"
+        groups = []
+        for label, sections in _ACCOUNTANT_SIDEBAR:
+            rows = [{"key": tab, "label": text, "icon": icon, "url": f"?tab={tab}",
+                     "active": current == tab}
+                    for tab, text, icon in sections if tab_flags.get(tab)]
+            if rows:
+                groups.append({"label": label, "items": rows, "open": True})
+        context["portal_workspace"] = groups
         # The shell prints this in the header badge and the profile card.
         context["portal_role"] = "accountant"
         context.setdefault("page_title", "Accountant Dashboard")

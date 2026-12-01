@@ -14,6 +14,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.db.models import Sum
+from django.urls import reverse
 from django.utils import timezone
 
 from results.models import StoreConsumption, StoreItem, Term
@@ -25,6 +26,7 @@ from results.store_services import (
 )
 
 from .models import (
+    KitchenApprovalSetting,
     KitchenBudget,
     KitchenMealService,
     KitchenMenu,
@@ -321,7 +323,8 @@ def needs_attention(school, day):
                 "detail": f"{req.get_meal_display()} · {req.date:%a, %d %b} · {money(req.total_value)}",
                 "severity": "warning",
                 "action_label": "Review",
-                "action_url": f"?section=kitchen&tab=requisitions&open={req.pk}",
+                "action_url": reverse(
+                    "module_erp:kitchen_requisition_detail", args=[req.pk]),
             })
     return attention
 
@@ -552,16 +555,80 @@ def _requisition_for(school, pk):
     return req
 
 
+# ─── Approval routing ───────────────────────────────────────────────────────
+# The school admin decides whose desk kitchen requisitions land on. With no
+# one assigned the console keeps its default (any ERP user below the limit);
+# once approvers are named, only those people and the school admins may approve.
+
+def is_school_admin(user):
+    return bool(
+        getattr(user, "is_superuser", False)
+        or getattr(user, "role", "") in ("admin", "ceo", "super_admin")
+    )
+
+
+def approval_setting(school):
+    if school is None:
+        return None
+    return (KitchenApprovalSetting.objects.filter(school=school)
+            .prefetch_related("approvers").first())
+
+
+def approvers_for(school):
+    """The users the school admin has put in charge of approving."""
+    setting = approval_setting(school)
+    return list(setting.approvers.all()) if setting else []
+
+
+def assigned_approver_ids(school):
+    setting = approval_setting(school)
+    return set(setting.approvers.values_list("id", flat=True)) if setting else set()
+
+
+def approver_options(school):
+    """School users who could be handed requisition approval."""
+    if school is None:
+        return []
+    from django.contrib.auth import get_user_model
+    return list(
+        get_user_model().objects.filter(school=school, is_active=True)
+        .exclude(role__in=("student", "parent"))
+        .order_by("first_name", "last_name", "username")
+    )
+
+
+def set_approvers(*, school, user, user_ids):
+    """Replace the approver list for a school (school admin only)."""
+    if not is_school_admin(user):
+        raise KitchenError("Only a school admin can choose who approves requisitions.")
+    from django.contrib.auth import get_user_model
+    setting, _created = KitchenApprovalSetting.objects.get_or_create(school=school)
+    valid = get_user_model().objects.filter(
+        school=school, is_active=True, pk__in=[pk for pk in user_ids if pk]
+    )
+    setting.approvers.set(valid)
+    return setting
+
+
 def _can_approve(user, requisition):
     """School admins approve any value; everyone else below the threshold.
 
-    Mirrors the panel shown on the detail page ("School admin approves above
-    KES 20,000 and sees all costs").
+    When the school admin has assigned approvers, the desk is narrowed to
+    those people: an unassigned ERP user can read the requisition but cannot
+    approve it. This mirrors the panel on the detail page ("School admin
+    approves above KES 20,000 and sees all costs").
     """
-    if getattr(user, "is_superuser", False) or getattr(user, "role", "") in (
-        "admin", "ceo", "super_admin",
-    ):
+    if is_school_admin(user):
         return True
+    # The store manager runs the store desk: they approve the kitchen's
+    # requests and then issue them. A named-approver list adds desks; it is
+    # never a reason to lock the store manager out of their own console.
+    from results.portal import is_store_manager
+    if is_store_manager(user):
+        return True
+    approver_ids = assigned_approver_ids(requisition.school)
+    if approver_ids and getattr(user, "pk", None) not in approver_ids:
+        return False
     if requisition.total_value <= APPROVAL_LIMIT:
         return True
     return False
@@ -578,6 +645,12 @@ def approve_requisition(*, school, user, pk, approved=None, note=""):
         if req.status not in ("awaiting_approval", "changes_requested", "ready_to_issue"):
             raise KitchenError(f"{req.number} is already {req.get_status_display().lower()}.")
         if not _can_approve(user, req):
+            approver_ids = assigned_approver_ids(school)
+            if approver_ids and getattr(user, "pk", None) not in approver_ids:
+                raise KitchenError(
+                    f"{req.number} is waiting for the approvers your school admin "
+                    "named. Ask them to approve it, or to add you as an approver."
+                )
             raise KitchenError(
                 f"{req.number} is above KES {APPROVAL_LIMIT:,.0f}; a school admin must approve it."
             )
@@ -885,6 +958,21 @@ def kitchen_context(request, school, tab):
             rows = rows.filter(status=status)
         ctx["kitchen_requisitions"] = list(rows[:60])
         ctx["requisition_filter"] = status
+        # The approver's own queue, independent of the filter above: these are
+        # the requisitions actually waiting on a decision right now.
+        waiting = (KitchenRequisition.objects.filter(
+            school=school, status="awaiting_approval")
+            .select_related("menu", "requested_by").prefetch_related("lines__item")
+            .order_by("created_at"))
+        ctx["awaiting_requisitions"] = [
+            {"requisition": req, "can_approve": _can_approve(request.user, req),
+             "over_limit": req.total_value > APPROVAL_LIMIT}
+            for req in waiting[:20]
+        ]
+        ctx["approvers"] = approvers_for(school)
+        ctx["approver_options"] = approver_options(school)
+        ctx["can_assign_approvers"] = is_school_admin(request.user)
+        ctx["assigned_approver_ids"] = assigned_approver_ids(school)
     elif tab == "meals":
         ctx["kitchen_meals"] = list(
             KitchenMealService.objects.filter(school=school).select_related("recorded_by")[:60]

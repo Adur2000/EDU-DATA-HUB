@@ -1,4 +1,4 @@
-{% extends "erp/erp_shell.html" %}
+{% extends erp_shell_template|default:"erp/erp_shell.html" %}
 {% load erp_tags %}
 
 {% block erp_content %}
@@ -248,10 +248,19 @@
         <div><span class="ic">👩‍🍳</span><span>Kitchen staff request and confirm receipt.</span></div>
         <div><span class="ic">🏪</span><span>Store manager approves and issues.</span></div>
         <div><span class="ic">🏫</span><span>School admin approves above {{ approval_limit|kes }} and sees all costs.</span></div>
+        {% if assigned_approvers %}
+        <div><span class="ic">✍️</span><span>Approvers named by the school admin:
+          {% for person in assigned_approvers %}{{ person.get_full_name|default:person.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>
+        {% endif %}
       </div>
       {% if needs_admin and not is_school_admin %}
       <p class="kt-note" style="color:var(--warning)">
         This requisition is above {{ approval_limit|kes }}, so only a school admin can approve it.
+      </p>
+      {% elif assigned_approvers and not is_assigned_approver and not is_school_admin %}
+      <p class="kt-note" style="color:var(--warning)">
+        Your school admin has named the requisition approvers for this school. Ask
+        one of them to approve it, or ask the admin to add you.
       </p>
       {% endif %}
     </section>

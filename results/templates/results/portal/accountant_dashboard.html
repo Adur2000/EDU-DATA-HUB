@@ -1,12 +1,45 @@
 {% extends "results/portal/portal_base.html" %}
 {% block portal_content %}
 <style>
-    /* The accountant portal renders the finance sections as a left sidebar
-       (see accountant_sidebar in the shared body), so the dashboard's own
-       horizontal tab strip is not used here. The school-admin version of the
-       same dashboard keeps its tabs untouched. */
+    /* One navigation: every finance section is a row in the portal sidebar
+       (see portal_workspace in portal_base), so the workspace fills the full
+       width and the sections are not repeated as a second sidebar. */
     .portal-content .wrap { padding-top: 4px; }
-    .portal-content .acct-side { border-color: rgba(15, 118, 110, .16); }
+    body.portal-accountant .portal-sidebar .ps-group:last-of-type { padding-bottom: 2px; }
 </style>
 {% include "results/accountant/accountant_dashboard_body.html" with accountant_sidebar=1 %}
+
+<script>
+/* Sidebar rows switch the finance section in place: the URL keeps the tab
+   (deep-linkable, back/forward friendly) and the page never reloads. */
+(function () {
+    function openTab(tab) {
+        if (typeof showTab === 'function' && document.getElementById('tab-' + tab)) {
+            showTab(tab, null);
+            return true;
+        }
+        return false;
+    }
+
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest && e.target.closest('.portal-sidebar a[data-acct-tab]');
+        if (!row) return;
+        e.preventDefault();
+        if (!openTab(row.getAttribute('data-acct-tab'))) {
+            window.location.href = row.getAttribute('href');
+            return;
+        }
+        if (window.matchMedia('(max-width: 1079px)').matches && window.portalToggleNav) {
+            window.portalToggleNav(false);
+        }
+        var wrap = document.querySelector('.portal-content');
+        if (wrap && wrap.scrollIntoView) wrap.scrollIntoView({ block: 'start' });
+    });
+
+    /* Coming back to ?tab=… (server redirects, a shared link, or Back) opens
+       that section and lights its row. */
+    var params = new URLSearchParams(window.location.search);
+    openTab(params.get('tab') || 'overview');
+})();
+</script>
 {% endblock %}

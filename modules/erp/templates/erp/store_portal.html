@@ -1,0 +1,343 @@
+{% extends "results/portal/portal_base.html" %}
+{% load static erp_tags %}
+{% block portal_content %}
+<style>
+/* ============================================================
+   Store Manager — store overview (scoped to this page)
+   ============================================================ */
+.sm{--ink:#0f2740;--muted:#64748b;--line:#e2e8f0;--card:#fff;
+  --brand:#0e7490;--brand-ink:#0a5b70;--ok:#0f766e;--warn:#b45309;
+  --bad:#b91c1c;--info:#1d4ed8;color:var(--ink);font-size:14px;}
+.sm *{box-sizing:border-box}
+.sm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+  flex-wrap:wrap;margin:2px 0 14px;}
+.sm-head h1{margin:0;font-size:21px;letter-spacing:-.02em;color:var(--ink)}
+.sm-head p{margin:3px 0 0;color:var(--muted);font-size:12.5px;max-width:62ch}
+.sm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sm-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;
+  border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);
+  font:inherit;font-size:12.5px;font-weight:600;text-decoration:none;cursor:pointer;
+  transition:border-color .15s,background .15s,box-shadow .15s;}
+.sm-btn:hover{border-color:#c7d2dd;box-shadow:0 3px 10px rgba(15,39,64,.08)}
+.sm-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.sm-btn.primary:hover{background:var(--brand-ink);border-color:var(--brand-ink)}
+
+/* KPI strip */
+.sm-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media (max-width:1240px){.sm-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.sm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sm-kpi{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--brand);
+  border-radius:11px;padding:10px 12px;min-width:0}
+.sm-kpi.danger{border-top-color:var(--bad)}
+.sm-kpi.warning{border-top-color:var(--warn)}
+.sm-kpi.success{border-top-color:var(--ok)}
+.sm-kpi.blue{border-top-color:var(--info)}
+.sm-kpi .v{font-size:16px;font-weight:800;letter-spacing:-.02em;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-kpi .l{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-kpi .n{font-size:10.5px;color:#8a99ab;margin-top:1px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+
+/* Layout */
+.sm-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1080px){.sm-grid{grid-template-columns:minmax(0,1fr)}}
+.sm-card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px;margin-bottom:14px}
+.sm-card > h3{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:0 0 10px;font-size:13.5px;color:var(--ink)}
+.sm-card > h3 .hint{font-weight:500;font-size:11px;color:var(--muted)}
+.sm-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;
+  font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;
+  background:#e0f2f1;color:#0f766e}
+.sm-pill.warn{background:#fef3c7;color:#92400e}
+.sm-pill.bad{background:#fee2e2;color:#991b1b}
+.sm-pill.info{background:#e0e7ff;color:#3730a3}
+.sm-next{font-size:11.5px;color:var(--brand);text-decoration:none;font-weight:700}
+
+/* Work queue */
+.sm-queue{display:grid;gap:8px}
+.sm-q{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);
+  border-radius:10px;padding:9px 11px;background:#fbfdfe}
+.sm-q .num{flex:0 0 24px;height:24px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:11px;font-weight:800;background:#eef4f7;color:#33546b}
+.sm-q.warn .num{background:#fef3c7;color:#92400e}
+.sm-q.bad .num{background:#fee2e2;color:#991b1b}
+.sm-q.info .num{background:#e0e7ff;color:#3730a3}
+.sm-q .body{flex:1;min-width:0}
+.sm-q .t{font-size:12.8px;font-weight:700;line-height:1.3}
+.sm-q .m{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+.sm-q .acts{display:flex;align-items:center;gap:6px;flex-shrink:0;padding-top:1px}
+.sm-q .acts form{margin:0}
+.sm-ghost{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:8px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:11.5px;
+  font-weight:700;text-decoration:none;cursor:pointer}
+.sm-ghost:hover{border-color:#c7d2dd}
+.sm-go{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:8px;
+  border:1px solid transparent;background:var(--brand);color:#fff;font:inherit;font-size:11.5px;
+  font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap}
+.sm-go:hover{background:var(--brand-ink)}
+.sm-empty{padding:16px;text-align:center;color:var(--muted);font-size:12.5px;
+  border:1px dashed var(--line);border-radius:10px;background:#fbfdfe}
+
+/* Attention */
+.sm-note{display:flex;gap:9px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.sm-note:last-child{border-bottom:0;padding-bottom:0}
+.sm-note .bar{flex:0 0 3px;border-radius:3px;background:var(--warn)}
+.sm-note.bad .bar{background:var(--bad)}
+.sm-note.info .bar{background:var(--info)}
+.sm-note .body{flex:1;min-width:0}
+.sm-note .t{font-size:12.5px;font-weight:700;line-height:1.35}
+.sm-note .b{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+.sm-note a{font-size:11.5px;font-weight:700;color:var(--brand);text-decoration:none;
+  white-space:nowrap}
+
+/* Tables */
+.sm-table{width:100%;border-collapse:collapse;font-size:12px}
+.sm-table th{text-align:left;font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--muted);padding:0 6px 6px;border-bottom:1px solid var(--line);font-weight:800}
+.sm-table td{padding:7px 6px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.sm-table tr:last-child td{border-bottom:0}
+.sm-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.sm-table .up{color:var(--bad);font-weight:800}
+.sm-table .down{color:var(--ok);font-weight:800}
+.sm-table .sub{display:block;font-size:10.5px;color:var(--muted);font-weight:500}
+.sm-table td.name{font-weight:700}
+
+/* Movements */
+.sm-move{display:flex;gap:9px;align-items:flex-start;padding:7px 0;
+  border-bottom:1px solid #f1f5f9}
+.sm-move:last-child{border-bottom:0}
+.sm-move .ic{flex:0 0 22px;height:22px;border-radius:7px;display:flex;align-items:center;
+  justify-content:center;font-size:11px;font-weight:800;background:#e0f2f1;color:#0f766e}
+.sm-move.out .ic{background:#fee2e2;color:#991b1b}
+.sm-move.adjust .ic{background:#fef3c7;color:#92400e}
+.sm-move .body{flex:1;min-width:0}
+.sm-move .t{font-size:12px;font-weight:600;line-height:1.35}
+.sm-move .m{font-size:10.8px;color:var(--muted);margin-top:1px}
+
+/* Stock health bars */
+.sm-bar{display:grid;grid-template-columns:110px minmax(0,1fr) 62px;gap:10px;
+  align-items:center;padding:5px 0;font-size:12px}
+.sm-bar .track{height:8px;border-radius:999px;background:#eef2f6;overflow:hidden}
+.sm-bar .fill{height:100%;border-radius:999px;background:var(--ok)}
+.sm-bar .fill.low{background:var(--warn)}
+.sm-bar .fill.out{background:var(--bad)}
+.sm-bar .d{text-align:right;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.sm-form-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+</style>
+
+<div class="sm">
+
+  <div class="sm-head">
+    <div>
+      <h1>Store overview</h1>
+      <p>
+        One ledger per school: what came in, what went out, and what to do next.
+        {% if school %}<strong>{{ school.name }}</strong> · {% endif %}{{ today|date:"D d M Y" }}
+      </p>
+    </div>
+    <div class="sm-actions">
+      <a class="sm-btn" href="{% url 'store_dashboard' %}#adjustmentForm">+ Stock count</a>
+      <a class="sm-btn" href="{% url 'store_stock_issues' %}">+ Stock issue</a>
+      <a class="sm-btn primary" href="{% url 'store_dashboard' %}#purchaseForm">+ Record purchase</a>
+    </div>
+  </div>
+
+  <div class="sm-kpis">
+    {% for kpi in store_kpis %}
+      <div class="sm-kpi {{ kpi.tone }}">
+        <div class="v">{{ kpi.value }}</div>
+        <div class="l">{{ kpi.label }}</div>
+        <div class="n">{{ kpi.note }}</div>
+      </div>
+    {% empty %}
+      <div class="sm-kpi"><div class="v">—</div><div class="l">No store yet</div>
+        <div class="n">Add items to start tracking stock</div></div>
+    {% endfor %}
+  </div>
+
+  <div class="sm-grid">
+    <div>
+      <!-- ── WORK QUEUE ─────────────────────────────────────────── -->
+      <section class="sm-card" id="work-queue">
+        <h3>
+          <span>Your work queue</span>
+          <span class="hint">Everything waiting on the store</span>
+        </h3>
+        {% if store_queue %}
+          <div class="sm-queue">
+            {% for row in store_queue %}
+              <div class="sm-q {{ row.tone }}">
+                <span class="num">{{ forloop.counter }}</span>
+                <div class="body">
+                  <div class="t">{{ row.title }}</div>
+                  <div class="m">{{ row.meta }}</div>
+                </div>
+                <div class="acts">
+                  <a class="sm-ghost" href="{{ row.url }}">{{ row.action }}</a>
+                  {% if row.post_url %}
+                    <form method="post" action="{{ row.post_url }}">
+                      {% csrf_token %}
+                      <button type="submit" class="sm-go">{{ row.post_label }}</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="sm-empty">Nothing waiting — the store desk is clear. 🎉</div>
+        {% endif %}
+      </section>
+
+      <!-- ── REORDER SUGGESTIONS ────────────────────────────────── -->
+      <section class="sm-card" id="reorder">
+        <h3>
+          <span>Reorder suggestions
+            {% if store_low_count %}<span class="sm-pill warn">{{ store_low_count }} to buy</span>{% endif %}
+          </span>
+          <span class="hint">Based on real usage over the last 30 days</span>
+        </h3>
+        {% if store_reorder_rows %}
+          <table class="sm-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th class="num">In store</th>
+                <th class="num">Cover</th>
+                <th class="num">Suggest</th>
+                <th class="num">Unit price</th>
+                <th>Supplier</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in store_reorder_rows %}
+                <tr>
+                  <td class="name">{{ row.item.name }}</td>
+                  <td class="num">{{ row.available_display }}</td>
+                  <td class="num">
+                    {% if row.cover is not None %}{{ row.cover }} days{% else %}—{% endif %}
+                  </td>
+                  <td class="num"><strong>{{ row.suggest_display }}</strong></td>
+                  <td class="num">KES {{ row.unit_value|floatformat:0 }}</td>
+                  <td>{{ row.supplier.name|default:"—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <div class="sm-form-row">
+            <a class="sm-btn" href="{% url 'module_erp:dashboard' %}?section=procurement&amp;tab=purchase-orders&amp;new=po">
+              Draft purchase order ({{ store_reorder_rows|length }} item{{ store_reorder_rows|length|pluralize }})
+            </a>
+            <a class="sm-btn" href="{% url 'module_erp:dashboard' %}?section=procurement&amp;tab=suppliers">
+              Suppliers
+            </a>
+          </div>
+        {% else %}
+          <div class="sm-empty">Every item is above its reorder level. Nothing to buy today.</div>
+        {% endif %}
+      </section>
+
+      <!-- ── STOCK HEALTH ───────────────────────────────────────── -->
+      <section class="sm-card">
+        <h3>
+          <span>Stock health: days of cover</span>
+          <a class="sm-next" href="{% url 'store_dashboard' %}">Open ledger →</a>
+        </h3>
+        {% if store_health %}
+          {% for row in store_health %}
+            <div class="sm-bar">
+              <span>{{ row.item.name }}</span>
+              <span class="track">
+                <span class="fill {% if row.cover <= 0 %}out{% elif row.cover <= 4 %}low{% endif %}"
+                      style="width:{{ row.pct }}%"></span>
+              </span>
+              <span class="d">{{ row.cover }} days</span>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="sm-empty">No usage recorded yet, so cover cannot be estimated.</div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div>
+      <!-- ── NEEDS ATTENTION ────────────────────────────────────── -->
+      <section class="sm-card">
+        <h3>
+          <span>Needs attention</span>
+          <a class="sm-next" href="{% url 'module_erp:dashboard' %}?section=inventory&amp;tab=stock-alerts">Stock alerts →</a>
+        </h3>
+        {% for note in store_attention %}
+          <div class="sm-note {% if note.tone == 'danger' %}bad{% elif note.tone == 'info' %}info{% endif %}">
+            <span class="bar"></span>
+            <div class="body">
+              <div class="t">{{ note.title }}</div>
+              <div class="b">{{ note.body }}</div>
+            </div>
+            <a href="{{ note.href }}">{{ note.cta }}</a>
+          </div>
+        {% empty %}
+          <div class="sm-empty">Nothing needs a decision right now.</div>
+        {% endfor %}
+      </section>
+
+      <!-- ── ISSUED AGAINST PLAN ────────────────────────────────── -->
+      <section class="sm-card">
+        <h3>
+          <span>Issued against plan <span class="sm-pill">This week</span></span>
+          <span class="hint">{{ store_plan.label }}</span>
+        </h3>
+        {% if store_plan.rows %}
+          <table class="sm-table">
+            <thead>
+              <tr><th>Item</th><th class="num">Plan</th><th class="num">Issued</th><th class="num">Diff</th></tr>
+            </thead>
+            <tbody>
+              {% for row in store_plan.rows %}
+                <tr>
+                  <td class="name">{{ row.item.name }}</td>
+                  <td class="num">{{ row.plan }}</td>
+                  <td class="num">{{ row.issued }}</td>
+                  <td class="num">
+                    {% if row.diff is None %}—
+                    {% elif row.diff > 0 %}<span class="up">+{{ row.diff }}%</span>
+                    {% elif row.diff < 0 %}<span class="down">{{ row.diff }}%</span>
+                    {% else %}0%{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p class="sm-note b" style="border:0;padding:6px 0 0">
+            Plan is the week's menu recipes scaled to their portions. A large gap
+            usually means a wrong quantity or a wrong recipe, not a wrong ledger.
+          </p>
+        {% else %}
+          <div class="sm-empty">No menu planned for this week, so there is no plan to compare.</div>
+        {% endif %}
+      </section>
+
+      <!-- ── RECENT MOVEMENTS ───────────────────────────────────── -->
+      <section class="sm-card">
+        <h3>
+          <span>Recent movements</span>
+          <a class="sm-next" href="{% url 'store_stock_issues' %}">Ledger →</a>
+        </h3>
+        {% for move in store_movements %}
+          <div class="sm-move {{ move.tone }}">
+            <span class="ic">{{ move.icon }}</span>
+            <div class="body">
+              <div class="t">{{ move.title }}</div>
+              <div class="m">{{ move.meta }}</div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="sm-empty">No stock has moved yet.</div>
+        {% endfor %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
