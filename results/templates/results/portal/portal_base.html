@@ -204,11 +204,13 @@
                 {% endfor %}
             {% endif %}
 
-            {# 2. Role workspace — the role portal's own sections (the Accountant's
-               finance tabs, the Store Manager's ERP sections) as rows of THIS
-               sidebar, never a second sidebar beside it. Rows are marked
-               active on the server; the owner portal may switch them in place
-               with JS (see results/accountant/accountant_dashboard_body.html). #}
+            {% comment %}
+            2. Role workspace — the role portal's own sections (the Accountant's
+            finance tabs, the Store Manager's ERP sections) as rows of THIS
+            sidebar, never a second sidebar beside it. Rows are marked active
+            on the server; the owner portal may switch them in place with JS
+            (see results/accountant/accountant_dashboard_body.html).
+            {% endcomment %}
             {% if portal_workspace %}
                 {% for g in portal_workspace %}
                 <details class="ps-group"{% if g.open %} open{% endif %}>

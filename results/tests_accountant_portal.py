@@ -84,6 +84,11 @@ class AccountantPortalTests(TestCase):
         self.assertNotIn('class="acct-shell"', body)
         self.assertNotIn('class="acct-side"', body)
         self.assertNotIn('class="acct-nav-item', body)
+        # A template comment must never be printed on the page. A `{# ... #}`
+        # that spans lines is not a comment to Django — it used to show up as
+        # literal text at the top of the finance sidebar.
+        self.assertNotIn("{#", body)
+        self.assertNotIn("Role workspace", body)
 
     def test_private_school_life_pages_open(self):
         for name in ("school_calendar", "teacher_communication",
