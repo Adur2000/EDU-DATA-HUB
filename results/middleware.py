@@ -152,6 +152,82 @@ class ActiveUserMiddleware:
         return response
 
 
+class CsrfOriginToleranceMiddleware:
+    """Trust this site's own origin even when the proxy hides the real host.
+
+    Django checks a POST's ``Origin`` header against ``request.get_host()`` and
+    its scheme, then against ``CSRF_TRUSTED_ORIGINS``. Behind Cloudflare ->
+    Railway those can disagree (TLS is terminated at the edge, the host is
+    rewritten, or the site runs with a wildcard host so the trusted-origin list
+    is empty). The token itself is valid, but the request is refused and the
+    visitor is shown the "your session was refreshed" page for *every* form
+    they submit — the same mismatch that made signing in fail.
+
+    This middleware rewrites ``Origin`` to this site's own origin when the
+    origin really is one of ours: the request's host, the proxy's forwarded
+    host, ``PUBLIC_SITE_URL``, or a configured ``ALLOWED_HOSTS`` entry (with
+    www./subdomain equivalence). Any other origin is left untouched, so Django
+    still refuses a genuine cross-site POST.
+    """
+
+    UNSAFE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    @staticmethod
+    def _host_only(value):
+        """Bare host from a host[:(port)] or scheme://host value."""
+        from urllib.parse import urlparse
+
+        raw = (value or "").strip()
+        if not raw:
+            return ""
+        if "//" in raw:
+            raw = urlparse(raw).netloc or ""
+        host = raw.split("@")[-1].split(":")[0].strip().strip(".").lower()
+        if host.startswith("www."):
+            host = host[4:]
+        return host
+
+    def _our_hosts(self, request):
+        """Every name this deployment answers to, without wildcards."""
+        from django.conf import settings
+
+        candidates = [request.get_host()]
+        forwarded = (request.META.get("HTTP_X_FORWARDED_HOST") or "").split(",")[0]
+        candidates.append(forwarded)
+        candidates.append(getattr(settings, "PUBLIC_SITE_URL", "") or "")
+        for host in getattr(settings, "ALLOWED_HOSTS", []) or []:
+            if not host or host == "*":
+                continue
+            candidates.append(host.lstrip("."))
+        tuition = (getattr(settings, "TUITION_COOKIE_DOMAIN", "") or "").lstrip(".")
+        candidates.append(tuition)
+
+        hosts = {self._host_only(item) for item in candidates}
+        return {host for host in hosts if host}
+
+    def __call__(self, request):
+        origin = request.META.get("HTTP_ORIGIN")
+        if origin and request.method in self.UNSAFE_METHODS:
+            origin_host = self._host_only(origin)
+            if origin_host:
+                ours = self._our_hosts(request)
+                related = any(
+                    origin_host == host
+                    or origin_host.endswith("." + host)
+                    or host.endswith("." + origin_host)
+                    for host in ours
+                )
+                if related:
+                    # A same-site origin with a different scheme/port than the
+                    # proxy reports is still our own form.
+                    request.META["HTTP_ORIGIN"] = (
+                        f"{request.scheme}://{request.get_host()}")
+        return self.get_response(request)
+
+
 class PreviewCookieMiddleware:
     """Make login cookies work inside an embedded, cross-site preview.
 

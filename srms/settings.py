@@ -166,6 +166,10 @@ MIDDLEWARE = [
     # ETag / Last-Modified support: repeat visits and static assets are
     # served as 304 Not Modified instead of re-downloading full responses.
     'django.middleware.http.ConditionalGetMiddleware',
+    # A proxy can make the browser's Origin (https, public host) disagree with
+    # what Django sees (http, rewritten host), which rejected every form post
+    # with the "session was refreshed" page. Must run before the CSRF check.
+    'results.middleware.CsrfOriginToleranceMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
     # Per-request cache for the signed-in school's feature/plan row: the

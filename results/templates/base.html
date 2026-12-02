@@ -233,6 +233,7 @@ function closeLockModal(){
 </script>
 {# School-admin modules load this last so they all share one palette and one card/button language with the School Admin dashboard. #}
 <link rel="stylesheet" href="{% static 'css/school_theme.css' %}">
+{% include "includes/csrf_sync.html" %}
 {% include "partials/app_speed.html" %}
 </body>
 </html>

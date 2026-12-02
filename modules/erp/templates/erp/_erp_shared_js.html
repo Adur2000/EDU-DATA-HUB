@@ -28,3 +28,5 @@ document.addEventListener('keydown', function(e){
   var open = document.querySelector('.erp .modal.open');
   if (open) open.classList.remove('open');
 });
+
+{% include "includes/csrf_sync.html" %}

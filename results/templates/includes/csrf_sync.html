@@ -1,0 +1,38 @@
+<script>
+/* Keep every form's security token in step with the cookie.
+   A tab left open across a sign-in (or restored from the back/forward cache)
+   still holds the previous token, so the server answers "your session was
+   refreshed" and the work is lost. Copying the current cookie value into the
+   hidden input just before submit makes those posts go through: the value is
+   the visitor's own cookie, never anything another site supplied. */
+(function () {
+  function cookieToken() {
+    var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+  function syncForm(form) {
+    if (!form || !form.querySelectorAll) return;
+    var token = cookieToken();
+    if (!token) return;
+    var inputs = form.querySelectorAll('input[name="csrfmiddlewaretoken"]');
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].value !== token) inputs[i].value = token;
+    }
+  }
+  function syncAll() {
+    var forms = document.querySelectorAll("form");
+    for (var i = 0; i < forms.length; i++) syncForm(forms[i]);
+  }
+  document.addEventListener("submit", function (event) {
+    syncForm(event.target);
+  }, true);
+  document.addEventListener("DOMContentLoaded", syncAll);
+  window.addEventListener("load", syncAll);
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) syncAll();
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) syncAll();
+  });
+})();
+</script>
