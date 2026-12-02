@@ -9,6 +9,7 @@ new ladder change cannot silently send a role to the wrong place.
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -31,6 +32,10 @@ def _subscription(school):
 
 class LoginLandingTests(TestCase):
     def setUp(self):
+        # The landing destination is cached for 60 s under (pk, role, school).
+        # SQLite reuses a rolled-back test's ids, so without this a later test
+        # would be answered with an earlier test user's destination.
+        cache.clear()
         self.school = School.objects.create(name="Landing Academy")
         _subscription(self.school)
 
