@@ -859,19 +859,45 @@ def portal_nav(role, user=None):
         # locked when the school has no active tuition subscription.
         tuition_item = None
         try:
-            from .tuition_auth import entitlement_for
+            from .tuition_auth import entitlement_for, linked_tutor
             tuition_school = getattr(user, "school", None)
             entitled = bool(
                 tuition_school is not None
                 and entitlement_for(tuition_school).get("allowed")
             )
-            tuition_item = {
-                "label": "Tuition Management",
-                "icon": "wallet",
-                "url": _r("tuition_dashboard" if entitled else "tuition_access_denied"),
-            }
-            if not entitled:
-                tuition_item["badge"] = "Locked"
+            # Mirror the tuition URL guard here, so the row never bounces:
+            #   • a teacher in a full-school tenant needs a linked tutor profile
+            #     (the guard sends them back to the teacher dashboard);
+            #   • everyone else needs the school-level grant, unless the tenant
+            #     bought tuition alone or is a linked tutor.
+            from .tuition_auth import _MANAGER_ROLES
+            role = getattr(user, "role", "") or ""
+            school_is_tuition_only = (
+                getattr(tuition_school, "tenant_mode", "full_school")
+                == "tuition_only")
+            try:
+                is_linked_tutor = linked_tutor(user, tuition_school) is not None
+            except Exception:
+                is_linked_tutor = False
+            is_admin = (bool(getattr(user, "is_superuser", False))
+                        or role in ("admin", "ceo", "super_admin"))
+            teacher_blocked = (role == "teacher" and not school_is_tuition_only
+                               and not is_linked_tutor)
+            can_open = bool(
+                entitled
+                and role in _MANAGER_ROLES
+                and not teacher_blocked
+                and (is_admin or is_linked_tutor or school_is_tuition_only
+                     or bool((_perms or {}).get("tuition")))
+            )
+            if can_open:
+                tuition_item = {"label": "Tuition Management", "icon": "wallet",
+                                "url": _r("tuition_dashboard")}
+            else:
+                tuition_item = {
+                    "label": "Tuition Management", "icon": "wallet",
+                    "url": _r("tuition_access_denied"), "badge": "Locked",
+                }
         except Exception:
             tuition_item = None
         if tuition_item:

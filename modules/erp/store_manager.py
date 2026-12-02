@@ -391,9 +391,9 @@ def workspace_groups(request):
     section = (request.GET.get("section") or "").strip()
     tab = (request.GET.get("tab") or "").strip()
 
+    # No overview row here: "Store Dashboard" in the Overview group already
+    # opens this same desk, so a second row would be the same button twice.
     desk = [
-        {"key": "store-overview", "label": "Store overview", "icon": "📦",
-         "url": reverse("module_erp:store_dashboard"), "active": on_store_desk},
         {"key": "store-ledger", "label": "Stock ledger", "icon": "📒",
          "url": reverse("store_dashboard"), "active": False},
         {"key": "store-issues", "label": "Stock issues", "icon": "📤",

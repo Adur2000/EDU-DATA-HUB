@@ -39,6 +39,7 @@
         <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
         <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
         <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10z"/><path d="M9 22V12h6v10"/></symbol>
     </svg>
 
     <button type="button" class="nav-close" id="navClose" aria-label="Close menu">
@@ -61,6 +62,7 @@
         <span class="nav-group-title">Academic &amp; Admissions</span>
         <span class="nav-group-sub">Daily School Operations</span>
       </li>
+      <li><a href="{% url 'school_admin_dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-home"/></svg><span class="nav-label">Dashboard</span></a></li>
       {# One entry: the Admissions Centre is a tab inside the Admissions page. #}
       {% if sidebar_perms.students %}<li><a href="{% url 'student_list' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-userplus"/></svg><span class="nav-label">Admissions</span></a></li>{% endif %}
       {% if sidebar_perms.staff %}<li><a href="{% url 'teachers_and_staff' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Teachers and Staff</span></a></li>{% endif %}

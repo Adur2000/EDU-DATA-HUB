@@ -15652,11 +15652,20 @@ def export_store_pdf(request):
     return response
 
 def _can_manage_store(user):
-    """School admins (and platform owners) manage store records and reports."""
-    return bool(
-        getattr(user, "is_superuser", False)
-        or getattr(user, "role", "") in ("admin", "ceo", "super_admin")
-    )
+    """School admins, platform owners and the store manager itself.
+
+    The Store Manager runs the store desk, so the stock-issues report is a
+    report they must be able to open from their own sidebar.
+    """
+    if getattr(user, "is_superuser", False):
+        return True
+    if getattr(user, "role", "") in ("admin", "ceo", "super_admin"):
+        return True
+    try:
+        from .portal import is_store_manager
+        return is_store_manager(user)
+    except Exception:
+        return False
 
 
 def store_tab_url(tab):
