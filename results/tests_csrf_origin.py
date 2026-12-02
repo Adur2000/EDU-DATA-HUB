@@ -114,6 +114,23 @@ class CsrfOriginToleranceTests(TestCase):
         middleware.process_view(no_headers, None, (), {})
         self.assertFalse(getattr(no_headers, "csrf_processing_done", False))
 
+    def test_preview_host_post_survives_a_rewritten_host(self):
+        # The Freebuff preview proxy rewrites X-Forwarded-Host to the internal
+        # address, so request.get_host() is not the name the browser used. The
+        # form is still ours and must be accepted.
+        from django.test import RequestFactory
+
+        from .middleware import CsrfOriginToleranceMiddleware
+
+        middleware = CsrfOriginToleranceMiddleware(lambda request: None)
+        request = RequestFactory().post(
+            "/teachers-and-staff/",
+            HTTP_HOST="pv-abc.freebuff.site",
+            HTTP_X_FORWARDED_HOST="127.0.0.1:3000",
+            HTTP_ORIGIN="https://pv-abc.freebuff.site")
+        middleware.process_view(request, None, (), {})
+        self.assertTrue(request.csrf_processing_done)
+
     @override_settings(ALLOWED_HOSTS=["internal.svc", "edudatahub.app"])
     def test_proxy_rewritten_host_is_accepted(self):
         client = Client(enforce_csrf_checks=True, HTTP_HOST="internal.svc")

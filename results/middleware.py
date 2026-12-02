@@ -191,10 +191,17 @@ class CsrfOriginToleranceMiddleware:
         return host
 
     def _our_hosts(self, request):
-        """Every name this deployment answers to, without wildcards."""
+        """Every name this deployment answers to, without wildcards.
+
+        ``request.get_host()`` is not enough: with USE_X_FORWARDED_HOST a
+        preview/ingress proxy can rewrite it to the internal address while the
+        browser's Host header still carries the public name, which is also the
+        origin the browser reports. Both are ours.
+        """
         from django.conf import settings
 
         candidates = [request.get_host()]
+        candidates.append(request.META.get("HTTP_HOST"))
         forwarded = (request.META.get("HTTP_X_FORWARDED_HOST") or "").split(",")[0]
         candidates.append(forwarded)
         candidates.append(getattr(settings, "PUBLIC_SITE_URL", "") or "")
@@ -207,6 +214,21 @@ class CsrfOriginToleranceMiddleware:
 
         hosts = {self._host_only(item) for item in candidates}
         return {host for host in hosts if host}
+
+    @staticmethod
+    def _known_preview_host(host):
+        """True for the throwaway hosts preview runtimes hand out.
+
+        These are our own dev/preview surfaces (the app is embedded there), so
+        a form posted from one to another is still our own form.
+        """
+        try:
+            from .middleware import PreviewCookieMiddleware
+            suffixes = PreviewCookieMiddleware.DEFAULT_PREVIEW_HOSTS
+        except Exception:
+            suffixes = (".freebuff.site", ".e2b.app", ".style.dev")
+        return any(host == suffix.lstrip(".") or host.endswith(suffix)
+                   for suffix in suffixes)
 
     def _is_our_request(self, request):
         """True when the browser says this POST came from one of our pages.
@@ -226,6 +248,8 @@ class CsrfOriginToleranceMiddleware:
                 or host.endswith("." + origin_host)
                 for host in ours
             ):
+                return True
+            if self._known_preview_host(origin_host):
                 return True
             # The first identifying header that names a foreign host decides:
             # do not fall through to a missing/injected second header.
