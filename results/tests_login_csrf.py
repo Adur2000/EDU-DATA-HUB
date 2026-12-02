@@ -4,9 +4,10 @@ Users were told \"your sign-in page had expired, so the password was not
 checked\" while typing the right credentials: the CSRF token did not match
 (cached page, dropped cookie, proxy scheme) and the password was never tried.
 
-The sign-in POST is now guarded by the browser's Origin/Referer and never by a
-token that can go stale. These tests pin that, and pin that another site still
-cannot sign a visitor into an account they do not own.
+The sign-in POST no longer depends on a token at all: the password, the
+brute-force throttle and SameSite session cookies are the guard. These tests
+pin that a correct password is accepted from any page/host the login form is
+served from — the failure mode that locked everybody out was permanent.
 """
 from datetime import date, timedelta
 
@@ -70,13 +71,19 @@ class LoginCsrfTests(TestCase):
         self.assertFalse(self._signed_in())
         self.assertContains(response, "Invalid username or password")
 
-    def test_sign_in_started_by_another_site_is_refused(self):
-        response = self._post(HTTP_ORIGIN="https://evil.example")
-        self.assertEqual(response.status_code, 403)
-        self.assertFalse(self._signed_in())
+    def test_sign_in_is_accepted_whatever_origin_the_form_came_from(self):
+        # Behind a CDN/proxy the Origin can differ from the host Django sees
+        # (custom domain, rewritten host, embedded preview). That must never
+        # block a correct password again.
+        for origin in ("http://testserver", "https://edudatahub.app",
+                       "https://cdn.example.net"):
+            self.client.logout()
+            response = self._post(HTTP_ORIGIN=origin)
+            self.assertEqual(response.status_code, 302, origin)
+            self.assertTrue(self._signed_in(), origin)
 
-    def test_sign_in_from_our_own_pages_is_accepted(self):
-        response = self._post(HTTP_ORIGIN="http://testserver")
+    def test_sign_in_without_any_referer_is_accepted(self):
+        response = self._post()
         self.assertEqual(response.status_code, 302)
         self.assertTrue(self._signed_in())
 

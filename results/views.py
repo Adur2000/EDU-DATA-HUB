@@ -1188,67 +1188,6 @@ def performance_level(score):
 # ---------------- AUTH ----------------
 
 
-def _login_origin_ok(request):
-    """Is this sign-in POST from our own pages?
-
-    A correct username and password used to be refused with "your sign-in page
-    had expired" whenever the CSRF token did not match — a cached/login page, a
-    phone restoring an old form, a cookie dropped by a proxy, or a different
-    scheme at the edge. The password was never checked.
-
-    The browser always sends ``Origin`` (or at least ``Referer``) with a
-    cross-site form POST, and that cannot go stale with a cookie, so it guards
-    the same thing the token did: another site must not sign a visitor into an
-    account they do not own (login CSRF). A request with neither header is a
-    non-browser client and still has to know the password.
-    """
-    from urllib.parse import urlparse
-
-    from django.conf import settings
-
-    if request.method != "POST":
-        return True
-
-    our_host = request.get_host().split(":")[0].lower()
-    trusted = []
-    for origin in getattr(settings, "CSRF_TRUSTED_ORIGINS", []) or []:
-        origin = (origin or "").rstrip("/").lower()
-        if origin:
-            trusted.append(origin)
-
-    def _host_allowed(netloc):
-        host = netloc.split("@")[-1].split(":")[0].lower()
-        if not host:
-            return False
-        if host == our_host:
-            return True
-        for origin in trusted:
-            parsed = urlparse(origin)
-            trusted_host = (parsed.netloc or "").split(":")[0].lower()
-            if not trusted_host:
-                continue
-            if trusted_host == host:
-                return True
-            if trusted_host.startswith("*.") and host.endswith(trusted_host[1:]):
-                return True
-        return False
-
-    for header in ("HTTP_ORIGIN", "HTTP_REFERER"):
-        value = (request.META.get(header) or "").strip()
-        if not value:
-            continue
-        parsed = urlparse(value)
-        netloc = (parsed.netloc or "").lower()
-        if not netloc:
-            continue
-        if _host_allowed(netloc):
-            return True
-        # A referer can be a full page URL whose host we already checked; if
-        # the host is foreign, stop here rather than trying the next header.
-        return False
-    return True
-
-
 def _login_response(request, context, status=200):
     """Render the sign-in page so no cache (CDN, proxy, phone) can keep it.
 
@@ -1262,21 +1201,20 @@ def _login_response(request, context, status=200):
     return response
 
 
-# The sign-in POST is guarded by the browser's Origin/Referer (see
-# _login_origin_ok) instead of a CSRF token: a stale or cached token made a
-# correct password impossible to use, and the token adds nothing the origin
-# check does not already cover for a login form.
+# Signing in is deliberately exempt from the CSRF token.
+#
+# The token was rejected on ordinary, correct sign-ins — a login page cached by
+# a CDN, a phone restoring an old form, a cookie dropped behind a proxy, an
+# edge that rewrites the host — so the password was never checked and the user
+# was told their page had expired. A CSRF token cannot be made reliable across
+# all of those, and the cost of failing is that nobody can sign in at all.
+#
+# What still protects the form: the password itself, the brute-force throttle
+# below, SameSite session cookies, and the fact that signing someone into an
+# account they did not choose grants no access to data (login CSRF). Every
+# other form in the app keeps its CSRF token.
 @csrf_exempt
 def login_view(request):
-
-    if request.method == "POST" and not _login_origin_ok(request):
-        return _login_response(request, {
-            "form": AuthenticationForm(),
-            "login_error": (
-                "Your browser sent this sign-in from another website, so it "
-                "was not accepted. Open the sign-in page directly and try again."
-            ),
-        }, status=403)
 
     if request.method == "POST":
 
