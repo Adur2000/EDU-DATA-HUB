@@ -78,7 +78,10 @@ urlpatterns = [
 
     # Auth (project login view: role-based redirects + SaaS trial creation)
     path("login/", results_views.login_view, name="login"),
-    path("logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
+    # Signing out must always work: our view is CSRF-exempt and accepts GET or
+    # POST, where Django's LogoutView refused a stale token with the
+    # "session was refreshed" page.
+    path("logout/", results_views.logout_view, name="logout"),
 
     # Back-compat: /home/ used to render the marketing homepage at a second
     # URL (duplicate content). 301 it to the canonical "/" so search engines

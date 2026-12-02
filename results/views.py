@@ -1310,7 +1310,14 @@ def login_view(request):
             request, {"form": AuthenticationForm(), "login_error": login_error})
     return _login_response(request, {"form": AuthenticationForm()})
 
+@csrf_exempt
 def logout_view(request):
+    """Sign out. Never fails on a stale token — leaving must always work.
+
+    CSRF on logout only protects against being signed out against your will,
+    which is a nuisance, not a data risk. Being unable to sign out (the
+    "session was refreshed" page) is the worse failure.
+    """
     logout(request)
     return redirect("login")
 def register_view(request):

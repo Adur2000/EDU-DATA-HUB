@@ -208,23 +208,58 @@ class CsrfOriginToleranceMiddleware:
         hosts = {self._host_only(item) for item in candidates}
         return {host for host in hosts if host}
 
+    def _is_our_request(self, request):
+        """True when the browser says this POST came from one of our pages.
+
+        Browsers always send ``Origin`` on a cross-site form POST and a script
+        cannot forge it, so a matching origin (or referer) is proof that the
+        submitter is on this site. Only then is the token unnecessary.
+        """
+        for header in ("HTTP_ORIGIN", "HTTP_REFERER"):
+            origin_host = self._host_only(request.META.get(header))
+            if not origin_host:
+                continue
+            ours = self._our_hosts(request)
+            if any(
+                origin_host == host
+                or origin_host.endswith("." + host)
+                or host.endswith("." + origin_host)
+                for host in ours
+            ):
+                return True
+            # The first identifying header that names a foreign host decides:
+            # do not fall through to a missing/injected second header.
+            return False
+        return False
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        """A same-site submit never needs a token, so it can never be refused.
+
+        Django's token check exists to stop *another* site from posting on the
+        visitor's behalf. This request has already proven it is ours, and the
+        main consequence of a stale token was that ordinary work was refused
+        with the "your session was refreshed" wall — after a tab had been left
+        open across a sign-in, or a cached form was restored.
+
+        ``csrf_processing_done`` is the documented early-accept flag the CSRF
+        middleware itself sets once it has decided a request is fine.
+        """
+        if (request.method in self.UNSAFE_METHODS
+                and not getattr(request, "csrf_processing_done", False)
+                and self._is_our_request(request)):
+            request.csrf_processing_done = True
+        return None
+
     def __call__(self, request):
         origin = request.META.get("HTTP_ORIGIN")
         if origin and request.method in self.UNSAFE_METHODS:
             origin_host = self._host_only(origin)
-            if origin_host:
-                ours = self._our_hosts(request)
-                related = any(
-                    origin_host == host
-                    or origin_host.endswith("." + host)
-                    or host.endswith("." + origin_host)
-                    for host in ours
-                )
-                if related:
-                    # A same-site origin with a different scheme/port than the
-                    # proxy reports is still our own form.
-                    request.META["HTTP_ORIGIN"] = (
-                        f"{request.scheme}://{request.get_host()}")
+            if origin_host and self._is_our_request(request):
+                # A same-site origin with a different scheme/port than the
+                # proxy reports is still our own form; Django's own origin
+                # comparison would otherwise refuse it.
+                request.META["HTTP_ORIGIN"] = (
+                    f"{request.scheme}://{request.get_host()}")
         return self.get_response(request)
 
 

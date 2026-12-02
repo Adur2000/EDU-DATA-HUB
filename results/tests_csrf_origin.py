@@ -58,8 +58,61 @@ class CsrfOriginToleranceTests(TestCase):
         self.assertEqual(self._post(HTTP_ORIGIN="http://testserver").status_code, 302)
 
     def test_foreign_origin_is_still_refused(self):
-        response = self._post(HTTP_ORIGIN="https://evil.example")
+        # Logout is exempt now, so a normal protected form proves the guard.
+        response = self.client.post(
+            reverse("add_leave_request"), {}, HTTP_ORIGIN="https://evil.example")
         self.assertEqual(response.status_code, 403)
+
+    def test_stale_token_on_a_protected_form_still_saves(self):
+        response = self.client.post(
+            reverse("add_leave_request"),
+            {"csrfmiddlewaretoken": "stale-token"},
+            HTTP_ORIGIN="http://testserver")
+        self.assertNotEqual(response.status_code, 403)
+
+    def test_same_site_post_with_a_stale_token_is_accepted(self):
+        # The common real case: the tab was open across a sign-in, so its token
+        # no longer matches. It is still our own form, so it must go through.
+        response = self.client.post(
+            reverse("logout"),
+            {"csrfmiddlewaretoken": "stale-token"},
+            HTTP_ORIGIN="http://testserver")
+        self.assertEqual(response.status_code, 302)
+
+    def test_same_site_post_with_no_token_is_accepted(self):
+        response = self.client.post(
+            reverse("logout"), {}, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 302)
+
+    def test_logout_always_signs_out(self):
+        # The logout button used Django's LogoutView, which refused a stale
+        # token. Signing out must never be blocked by one.
+        response = self.client.post(
+            reverse("logout"), {"csrfmiddlewaretoken": "stale-token"})
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_middleware_marks_only_same_site_requests_as_checked(self):
+        from django.test import RequestFactory
+
+        from .middleware import CsrfOriginToleranceMiddleware
+
+        middleware = CsrfOriginToleranceMiddleware(lambda request: None)
+        factory = RequestFactory()
+
+        same_site = factory.post(
+            "/x/", HTTP_ORIGIN="https://testserver", HTTP_HOST="testserver")
+        middleware.process_view(same_site, None, (), {})
+        self.assertTrue(same_site.csrf_processing_done)
+
+        foreign = factory.post(
+            "/x/", HTTP_ORIGIN="https://evil.example", HTTP_HOST="testserver")
+        middleware.process_view(foreign, None, (), {})
+        self.assertFalse(getattr(foreign, "csrf_processing_done", False))
+
+        no_headers = factory.post("/x/", HTTP_HOST="testserver")
+        middleware.process_view(no_headers, None, (), {})
+        self.assertFalse(getattr(no_headers, "csrf_processing_done", False))
 
     @override_settings(ALLOWED_HOSTS=["internal.svc", "edudatahub.app"])
     def test_proxy_rewritten_host_is_accepted(self):
