@@ -89,6 +89,10 @@ class AccountantPortalTests(TestCase):
         # literal text at the top of the finance sidebar.
         self.assertNotIn("{#", body)
         self.assertNotIn("Role workspace", body)
+        # ONE set of buttons: the finance sections are sidebar rows only. The
+        # horizontal tab strip is the standalone admin page's, not the portal's.
+        self.assertNotIn('class="tab-nav"', body)
+        self.assertNotIn('class="tb active"', body)
 
     def test_private_school_life_pages_open(self):
         for name in ("school_calendar", "teacher_communication",

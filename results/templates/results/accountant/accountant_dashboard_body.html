@@ -52,11 +52,6 @@ body{background:#f0f2f5;}
 .kpi .chips .mid{background:#fef3c7;color:#92400e;}
 .kpi .chips .bad{background:#fee2e2;color:#991b1b;}
 
-/* SINGLE NAVIGATION — the accountant portal renders every finance section
-   as a row in the one portal sidebar, so the horizontal strip is not repeated
-   there. The standalone admin finance page keeps its tab strip. */
-{% if accountant_sidebar %}.tab-nav{display:none;}{% endif %}
-
 /* TABS — single scrollable row so 19 tabs never eat three lines */
 .tab-nav{display:flex;gap:2px;border-bottom:2px solid #dee2e6;margin-bottom:12px;
   flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;position:sticky;z-index:20;
@@ -325,6 +320,10 @@ td.left{text-align:left;}
 
 
 
+{% if not accountant_sidebar %}
+<!-- The standalone admin finance page keeps this strip; the accountant
+     portal lists the same sections as rows of its ONE sidebar, so the
+     strip is not rendered there (two sets of buttons = duplicates). -->
 <!-- ================= TABS ================= -->
 <div class="tab-nav">
   <button class="tb active" data-tab="overview" onclick="showTab('overview',this)">📊 Overview</button>
@@ -348,6 +347,7 @@ td.left{text-align:left;}
   {% if tab_flags.payroll %}<button class="tb" data-tab="payroll" onclick="showTab('payroll',this)">🧑‍💼 Payroll</button>{% endif %}
   {% if tab_flags.reports %}<button class="tb" data-tab="reports" onclick="showTab('reports',this)">📑 Reports</button>{% endif %}
 </div>
+{% endif %}
 
 <!-- ─── TAB: OVERVIEW ─────────────────────────────────────── -->
 <div id="tab-overview" class="tp active">
