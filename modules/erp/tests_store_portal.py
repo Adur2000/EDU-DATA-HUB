@@ -171,6 +171,71 @@ class StoreManagerPortalTests(TestCase):
         self.assertEqual(response["Location"], reverse("dashboard"))
 
 
+class StoreManagerFullAccessTests(TestCase):
+    """The Store Manager is the centre of ERP & Operations.
+
+    Nothing in the school admin's ERP & Operations (stock, assets, procurement,
+    the kitchen and its requisition approvals) may be hidden from them, even
+    when the per-staff permission checkboxes were never ticked.
+    """
+
+    def setUp(self):
+        self.school = School.objects.create(name="Access Academy")
+        _subscription(self.school)
+        self.manager = User.objects.create_user(
+            username="store_no_perms", email="store2@academy.test",
+            password="x", role="staff")
+        self.manager.school = self.school
+        self.manager.save()
+        self.record = StaffRecord.objects.create(
+            school=self.school, user=self.manager, name="No Perms Manager",
+            role="Store Manager")
+        # Deliberately no StaffPermission row at all.
+        self.item = StoreItem.objects.create(
+            school=self.school, name="Beans", category="kitchen",
+            quantity=Decimal("10"), reorder_level=Decimal("5"),
+            unit_value=Decimal("120"), unit="kg")
+        from results.models import StorePurchase
+        StorePurchase.objects.create(
+            school=self.school, item=self.item, quantity=Decimal("40"),
+            unit_cost=Decimal("120"))
+        self.client.force_login(self.manager)
+
+    def test_every_erp_section_is_in_the_sidebar(self):
+        body = self.client.get(reverse("module_erp:store_dashboard")).content.decode()
+        for key in ("erp-assets", "erp-procurement", "erp-inventory",
+                    "erp-kitchen", "erp-kitchen-requisitions",
+                    "erp-kitchen-reports", "erp-overview"):
+            self.assertIn(f'data-ws="{key}"', body, key)
+
+    def test_every_erp_page_opens(self):
+        for section, tab in (("overview", ""), ("assets", "register"),
+                             ("assets", "maintenance"),
+                             ("procurement", "suppliers"),
+                             ("procurement", "purchase-orders"),
+                             ("inventory", "stock-alerts"),
+                             ("kitchen", "today"), ("kitchen", "requisitions"),
+                             ("kitchen", "reports")):
+            with self.subTest(section=section, tab=tab):
+                response = self.client.get(
+                    reverse("module_erp:dashboard"),
+                    {"section": section, "tab": tab})
+                self.assertEqual(response.status_code, 200, f"{section}:{tab}")
+
+    def test_can_approve_a_requisition_through_the_page(self):
+        requisition = KitchenRequisition.objects.create(
+            school=self.school, number="REQ-9100", date=date.today(),
+            meal="lunch", requested_by=self.manager, status="awaiting_approval")
+        KitchenRequisitionLine.objects.create(
+            requisition=requisition, item=self.item, requested_qty=Decimal("5"))
+        response = self.client.post(
+            reverse("module_erp:kitchen_requisition_approve",
+                    args=[requisition.pk]), {})
+        self.assertEqual(response.status_code, 302)
+        requisition.refresh_from_db()
+        self.assertEqual(requisition.status, "ready_to_issue")
+
+
 class StoreOverviewNumbersTests(TestCase):
     """The overview must read the ledgers, not a second copy of the stock."""
 

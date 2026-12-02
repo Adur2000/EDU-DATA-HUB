@@ -771,6 +771,17 @@ def _perm_value(user, field):
         return None
     if user.is_superuser or user.role in ("ceo", "super_admin", "admin"):
         return True
+    # The Store Manager is the centre of ERP & Operations — stock, assets,
+    # procurement and the kitchen, including requisition approval — so those
+    # module flags are always theirs, whatever the per-staff checkboxes say.
+    # Every row is still filtered by their own school.
+    if field in _ERP_FULL_ACCESS_FIELDS:
+        try:
+            from .portal import is_store_manager
+            if is_store_manager(user):
+                return True
+        except Exception:
+            pass
     perm = _perm_record_for(user)
     if perm is None:
         return None
@@ -782,6 +793,9 @@ def has_perm_flag(user, field):
     explicitly granted (or the user is an admin)."""
     return _perm_value(user, field) is True
 
+
+#: ERP & Operations permissions the Store Manager holds by virtue of the role.
+_ERP_FULL_ACCESS_FIELDS = {"can_access_erp", "can_manage_assets"}
 
 #: Permission field -> LOCKABLE_MODULES key used for the Access-Denied
 #: experience a teacher lands on when they deep-link a denied page.

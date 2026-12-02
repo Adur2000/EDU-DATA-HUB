@@ -180,6 +180,18 @@ def erp_gate(view_func):
             )
             return redirect("module_erp:chef_home")
 
+        # The store manager owns the module: stock, assets, procurement, the
+        # kitchen and its approvals, whatever the per-staff checkboxes say.
+        if is_store_manager(request.user):
+            if get_school(request) is None and not is_platform_staff(request.user):
+                messages.error(
+                    request,
+                    "Your account is not linked to a school. Ask the Control "
+                    "Tower to connect it before using ERP & Operations.",
+                )
+                return redirect("module_erp:store_dashboard")
+            return view_func(request, *args, **kwargs)
+
         if (has_perm_flag(request.user, "can_access_erp")
                 or has_perm_flag(request.user, "can_manage_assets")):
             # Every ERP queryset is filtered by the caller's school. An account
@@ -213,6 +225,10 @@ def allowed_sections(user):
     """
     if is_school_chef(user):
         return [s for s in SECTIONS if s["key"] == "kitchen"]
+    # The Store Manager is the centre of ERP & Operations: every section and
+    # sub-tab the school admin sees, kitchen approvals included.
+    if is_store_manager(user):
+        return list(SECTIONS)
     rows = [SECTIONS[0]]
     for section in SECTIONS[1:]:
         if has_perm_flag(user, SECTION_PERM[section["key"]]):
