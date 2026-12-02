@@ -93,6 +93,16 @@ class LoginLandingTests(TestCase):
         self._user("teacher_landing", "teacher")
         self._assert_lands("teacher_landing", "teacher_dashboard")
 
+    def test_school_admin_can_sign_in_with_any_case_or_their_email(self):
+        # People type their name as they write it, or paste their email.
+        # Both must reach the same account when the password is right.
+        self._user("Cynthia", "admin")
+        for identifier in ("cynthia", "CYNTHIA", "  Cynthia  ",
+                           "cynthia@landing.test"):
+            with self.subTest(identifier=identifier):
+                cache.clear()
+                self._assert_lands(identifier, "school_admin_dashboard")
+
     def test_wrong_password_stays_on_the_sign_in_page_with_an_error(self):
         self._user("wrong_pass", "admin")
         response = self._sign_in("wrong_pass", password="not-it")

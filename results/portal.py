@@ -703,16 +703,26 @@ def _store_manager_nav():
     workspace rows to this same sidebar (``portal_workspace``), so the portal
     has one navigation, not two.
     """
-    return _grp([
+    nav = []
+    nav += _grp([
         {"label": "Store Dashboard", "icon": "wallet",
          "url": _r("module_erp:store_dashboard")},
+    ], "Overview")
+    nav += _grp([
+        {"label": "Stock ledger", "icon": "book",
+         "url": _r("store_dashboard")},
+        {"label": "Stock issues", "icon": "upload",
+         "url": _r("store_stock_issues")},
+    ], "Store desk")
+    nav += _grp([
         {"label": "School Calendar", "icon": "calendar",
          "url": _r("school_calendar")},
         {"label": "Communication", "icon": "mail",
          "url": _r("teacher_communication")},
         {"label": "News Centre", "icon": "news",
          "url": _r("module_communication:news_home")},
-    ], "Overview")
+    ], "My school")
+    return nav
 
 
 def _accountant_nav():

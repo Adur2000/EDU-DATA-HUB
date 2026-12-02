@@ -1251,6 +1251,19 @@ def login_view(request):
                 ),
             }, status=429)
 
+        # People sign in with what they remember: their email address, or their
+        # name in any letter case. Resolve that to the stored username before
+        # the password is checked, so a correct password is never refused
+        # because of capitalisation or because an email was typed instead.
+        if username:
+            match = User.objects.filter(username=username).first()
+            if match is None:
+                match = User.objects.filter(username__iexact=username).first()
+            if match is None and "@" in username:
+                match = User.objects.filter(email__iexact=username).first()
+            if match is not None:
+                username = match.username
+
         user = authenticate(request, username=username, password=password)
 
         if user is not None:

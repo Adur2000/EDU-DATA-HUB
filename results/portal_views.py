@@ -130,8 +130,7 @@ def _portal_ctx(user, data, request=None):
         # items carry no `group` keep the flat list.
         "nav_grouped": _grouped_nav(
             nav, getattr(request, "path", None),
-            open_all=(role == "teacher" or is_accountant(user)
-                      or is_store_manager(user))),
+            open_all=(role == "teacher" or is_accountant(user))),
         "portal_role": role,
         "unread": data.get("unread", 0) if isinstance(data, dict) else 0,
         "home_url": home_url,

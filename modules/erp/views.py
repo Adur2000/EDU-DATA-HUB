@@ -927,6 +927,7 @@ def kitchen_requisition_detail(request, pk):
         "approval_limit": kt.APPROVAL_LIMIT,
         "can_approve": req.status in ("awaiting_approval", "changes_requested")
         and kt._can_approve(request.user, req),
+        "can_issue": kt._can_issue(request.user, req),
         "needs_admin": req.total_value > kt.APPROVAL_LIMIT,
         "is_school_admin": kt.is_school_admin(request.user),
         "assigned_approvers": kt.approvers_for(school),

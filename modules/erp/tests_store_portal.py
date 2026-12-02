@@ -82,8 +82,8 @@ class StoreManagerPortalTests(TestCase):
         from results.portal import portal_nav
         labels = [item["label"] for item in portal_nav("staff", self.manager)]
         self.assertEqual(labels, [
-            "Store Dashboard", "School Calendar", "Communication",
-            "News Centre",
+            "Store Dashboard", "Stock ledger", "Stock issues",
+            "School Calendar", "Communication", "News Centre",
         ])
 
     # ── one sidebar ─────────────────────────────────────────────────────

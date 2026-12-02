@@ -714,6 +714,27 @@ def reject_requisition(*, school, user, pk, note=""):
     return req
 
 
+def _can_issue(user, requisition):
+    """Issuing is the store's handover, never the kitchen's own move.
+
+    The person who asked for the ingredients must not also walk them out of
+    the store: the store manager, a school admin, or ERP staff trusted with
+    the store (``can_manage_assets``) hand the stock over.
+    """
+    if is_school_admin(user):
+        return True
+    from results.portal import is_school_chef, is_store_manager
+    if is_school_chef(user):
+        return False
+    if is_store_manager(user):
+        return True
+    try:
+        from results.views import has_perm_flag
+        return has_perm_flag(user, "can_manage_assets")
+    except Exception:
+        return False
+
+
 def issue_requisition(*, school, user, pk):
     """Issue an approved requisition into the kitchen.
 
@@ -723,6 +744,11 @@ def issue_requisition(*, school, user, pk):
     """
     with transaction.atomic():
         req = _requisition_for(school, pk)
+        if not _can_issue(user, req):
+            raise KitchenError(
+                f"Only the store can issue {req.number}. Ask the store manager "
+                "to hand the items over."
+            )
         if req.status == "awaiting_approval":
             raise KitchenError(f"Approve {req.number} before issuing it.")
         if req.status not in ("ready_to_issue",):

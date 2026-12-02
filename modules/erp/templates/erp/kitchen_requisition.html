@@ -175,7 +175,7 @@
           </form>
         {% endif %}
 
-        {% if requisition.status == 'ready_to_issue' %}
+        {% if requisition.status == 'ready_to_issue' and can_issue %}
         <form method="post" action="{% url 'module_erp:kitchen_requisition_issue' requisition.pk %}">
           {% csrf_token %}
           <button type="submit" class="btn btn-primary">Issue from store</button>

@@ -64,13 +64,13 @@
 
 .sd-kpis {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
 }
 
 .sd-kpi {
     position: relative;
-    padding: 13px 15px 12px;
+    padding: 8px 11px 8px;
     background: var(--sd-card);
     border: 1px solid var(--sd-border);
     border-radius: var(--sd-radius);
@@ -92,7 +92,7 @@
 
 .sd-kpi .k-label {
     display: block;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -101,8 +101,8 @@
 
 .sd-kpi .k-value {
     display: block;
-    margin-top: 5px;
-    font-size: 21px;
+    margin-top: 2px;
+    font-size: 16.5px;
     font-weight: 800;
     line-height: 1.15;
     color: var(--sd-text);

@@ -391,15 +391,6 @@ def workspace_groups(request):
     section = (request.GET.get("section") or "").strip()
     tab = (request.GET.get("tab") or "").strip()
 
-    # No overview row here: "Store Dashboard" in the Overview group already
-    # opens this same desk, so a second row would be the same button twice.
-    desk = [
-        {"key": "store-ledger", "label": "Stock ledger", "icon": "📒",
-         "url": reverse("store_dashboard"), "active": False},
-        {"key": "store-issues", "label": "Stock issues", "icon": "📤",
-         "url": reverse("store_stock_issues"), "active": False},
-    ]
-
     erp = []
     for row in SECTIONS:
         perm = SECTION_PERM.get(row["key"])
@@ -423,7 +414,9 @@ def workspace_groups(request):
                 "active": section == row["key"] and tab == key,
             })
 
+    # The store desk rows live in the nav itself (Inventory group); this group
+    # is the ERP console and opens only when the manager is working inside it.
+    in_erp = not on_store_desk and bool(section or tab)
     return [
-        {"label": "Store desk", "items": desk, "open": True},
-        {"label": "ERP & Operations", "items": erp, "open": True},
+        {"label": "ERP & Operations", "items": erp, "open": in_erp},
     ]
