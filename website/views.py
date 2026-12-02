@@ -146,6 +146,14 @@ def home(request):
         "website:home_sections",
         lambda: list(ContactSection.objects.filter(status="published")),
     )
+    # The hero prefers a brand film when the team has uploaded one, then a
+    # product screenshot, then the built-in mock. MediaItem is mime-aware, so
+    # the same library that holds screenshots can hold the video.
+    media = _public_media()
+    hero_video = next(
+        (m for m in media if (m.mime_type or "").startswith("video/")), None)
+    hero_image = next(
+        (m for m in media if not (m.mime_type or "").startswith("video/")), None)
     return render(
         request,
         "website/home.html",
@@ -154,6 +162,8 @@ def home(request):
             testimonials=testimonials,
             faqs=faqs,
             sections=sections,
+            hero_video=hero_video,
+            hero_image=hero_image,
             demo_window=BOOKING_COOLDOWN,
         ),
     )

@@ -91,6 +91,31 @@
 }
 .about-fit li b{color:var(--ink)}
 .about-fit li::before{content:"✓";color:var(--gold);font-weight:900;flex:none}
+
+/* ── Hero: brand film + tour link ─────────────────────────── */
+.hero-tour-link{
+    align-self:center;color:#cfe0f7;text-decoration:none;font-size:.9rem;font-weight:700;
+    border-bottom:1px solid rgba(207,224,247,.45);padding-bottom:2px;
+}
+.hero-tour-link:hover{color:#fff;border-bottom-color:#fff}
+.hero-video{
+    display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#04122c;
+    border-radius:18px;border:1px solid rgba(255,255,255,.35);box-shadow:var(--shadow-l);
+}
+.hero-video-note{margin-top:8px;font-size:.76rem;color:#a9c4e8;font-weight:600;letter-spacing:.02em}
+
+/* ── Who we serve / trust cards ──────────────────────────── */
+.who-card h3,.trust-card h3{font-size:1.05rem;margin-bottom:6px}
+.who-note{
+    display:inline-block;margin-top:10px;font-size:.75rem;font-weight:700;
+    letter-spacing:.02em;color:var(--brand-deep);background:var(--brand-tint);
+    border:1px solid #d7e6fb;border-radius:999px;padding:4px 10px;
+}
+.trust-card .icon-chip{background:linear-gradient(160deg,#eafaf3,#f3fbf8);border-color:#c9ecdd}
+.about-global{
+    margin-top:12px;font-size:.98rem;max-width:58ch;color:var(--brand-deep);font-weight:600;
+    border-left:3px solid var(--gold);padding-left:14px;
+}
 {% endblock %}
 
 {% block content %}
@@ -113,6 +138,7 @@
             <div class="cta-row">
                 <a class="btn btn-gold btn-lg" href="/book-demo/">Book a Demo</a>
                 <a class="btn btn-line-light btn-lg" href="/#platform">Explore the Platform</a>
+                <a class="hero-tour-link" href="/tour/">or take the product tour →</a>
             </div>
             <div class="trust">
                 <span>Web &amp; mobile — no installation</span>
@@ -121,11 +147,24 @@
             </div>
         </div>
 
-        <!-- Live screenshot when the team has uploaded one, otherwise a built-in product mock -->
+        <!-- Brand film first (when the team has uploaded one), then a live
+             screenshot, then the built-in product mock. The film is muted and
+             plays only when the visitor has not asked for reduced motion; the
+             controls are always visible so anyone can pause or replay it. -->
         <div class="hero-shot">
-            {% for m in media|slice:":1" %}
-                <img src="{{ m.file.url }}" alt="{{ m.alt_text|default:m.name }}" width="640">
-            {% empty %}
+            {% if hero_video %}
+                <video class="hero-video" id="heroVideo"
+                       {% if hero_image %}poster="{{ hero_image.file.url }}"{% endif %}
+                       muted loop playsinline preload="metadata" controls
+                       aria-label="{{ hero_video.alt_text|default:'EduData Hub brand film' }}">
+                    <source src="{{ hero_video.file.url }}" type="{{ hero_video.mime_type }}">
+                    Your browser cannot play this video —
+                    <a href="{{ hero_video.file.url }}" style="color:#fff">download it here</a>.
+                </video>
+                <p class="hero-video-note">Muted loop · use the controls to pause</p>
+            {% elif hero_image %}
+                <img src="{{ hero_image.file.url }}" alt="{{ hero_image.alt_text|default:hero_image.name }}" width="640">
+            {% else %}
             <div class="mock" role="img" aria-label="Preview of the EduData Hub dashboard: term metrics, coverage chart and pipeline status">
                 <div class="mock-bar"><i></i><i></i><i></i><span>Control Tower · Term 2</span></div>
                 <div class="mock-body">
@@ -147,10 +186,31 @@
                     </div>
                 </div>
             </div>
-            {% endfor %}
+            {% endif %}
         </div>
     </div>
 </section>
+<script>
+/* Autoplay is a courtesy, never a requirement: the film stays paused for
+   visitors who prefer reduced motion, and the native controls are always there. */
+(function () {
+    var v = document.getElementById('heroVideo');
+    if (!v) return;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    function maybePlay() {
+        if (reduce && reduce.matches) { v.pause(); return; }
+        v.muted = true;
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { /* browser blocked it — controls remain */ });
+    }
+    if (reduce && reduce.addEventListener) {
+        reduce.addEventListener('change', function () {
+            if (reduce.matches) { v.pause(); } else { maybePlay(); }
+        });
+    }
+    if (v.readyState >= 2) { maybePlay(); } else { v.addEventListener('loadeddata', maybePlay, { once: true }); }
+})();
+</script>
 
 <!-- ============================ METRICS ============================ -->
 <section aria-label="Platform facts" style="padding-top:44px;padding-bottom:44px;">
@@ -444,6 +504,66 @@
     </div>
 </section>
 
+<!-- ============================ WHO WE SERVE ============================ -->
+<section class="alt" id="who">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Who we serve</p>
+            <h2>One platform, a portal for every person in the school</h2>
+            <p>Each role signs in to its own workspace, scoped to what that person is
+               allowed to see and do — on the same shared school record.</p>
+        </div>
+        <div class="grid g3 who-grid">
+            <article class="card who-card reveal">
+                <div class="icon-chip">🏛️</div>
+                <h3>Owners &amp; school leadership</h3>
+                <p>Live coverage, results, collections and operations in one leadership
+                   dashboard — and a Control Tower across the schools you run.</p>
+                <span class="who-note">Admin dashboard · Control Tower · analytics</span>
+            </article>
+            <article class="card who-card reveal">
+                <div class="icon-chip">📝</div>
+                <h3>Teachers</h3>
+                <p>Plan from the official curriculum, log the lessons delivered, mark
+                   attendance and enter marks once — from any device.</p>
+                <span class="who-note">Schemes of work · attendance · marks · materials</span>
+            </article>
+            <article class="card who-card reveal">
+                <div class="icon-chip">🎓</div>
+                <h3>Learners</h3>
+                <p>Their timetable, exams, results and report cards in a private student
+                   portal, with the library and school notices in reach.</p>
+                <span class="who-note">Student portal · results · exams · library</span>
+            </article>
+            <article class="card who-card reveal">
+                <div class="icon-chip">👨‍👩‍👧</div>
+                <h3>Parents &amp; guardians</h3>
+                <p>See how their child is doing — results, attendance and fee balance —
+                   and receive the school's communication in one place.</p>
+                <span class="who-note">Parent portal · fees &amp; receipts · messaging</span>
+            </article>
+            <article class="card who-card reveal">
+                <div class="icon-chip">💰</div>
+                <h3>Finance &amp; bursars</h3>
+                <p>Invoices, receipts, statements and balances stay current, with fee
+                   collection and school spending visible in the same workspace.</p>
+                <span class="who-note">Accountant workspace · ERP · reports</span>
+            </article>
+            <article class="card who-card reveal">
+                <div class="icon-chip">🧾</div>
+                <h3>HR, operations &amp; the store</h3>
+                <p>Staff records, payroll runs, permissions, assets, requisitions and the
+                   school store — administered with an audit trail.</p>
+                <span class="who-note">Payroll · HR · store · assets · requisitions</span>
+            </article>
+        </div>
+        <p class="cta-row" style="margin-top:26px">
+            <a class="btn btn-purple" href="/book-demo/">See the portal for your role</a>
+            <a class="btn btn-ghost" href="/tour/">Take the product tour</a>
+        </p>
+    </div>
+</section>
+
 <!-- ============================ EDUSPORT ============================ -->
 <section class="alt" id="edusport">
     <div class="wrap">
@@ -570,6 +690,60 @@
 </section>
 {% endif %}
 
+<!-- ============================ TRUST & SECURITY ============================ -->
+<section id="security">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Trust &amp; security</p>
+            <h2>School data, looked after properly</h2>
+            <p>Every school works in its own workspace, every person sees only what
+               their role allows, and the important actions are recorded.</p>
+        </div>
+        <div class="grid g3 trust-grid">
+            <div class="card trust-card reveal">
+                <div class="icon-chip">🏠</div>
+                <h3>A separate workspace per school</h3>
+                <p>Learners, staff, marks, fees and operations are scoped to the school
+                   they belong to, so one school's records never appear in another's.</p>
+            </div>
+            <div class="card trust-card reveal">
+                <div class="icon-chip">🔐</div>
+                <h3>Permissions per person</h3>
+                <p>The school admin decides which staff can see marks, fees, HR or the
+                   store. Portals are separate by design, not by a hidden menu.</p>
+            </div>
+            <div class="card trust-card reveal">
+                <div class="icon-chip">📜</div>
+                <h3>An activity trail</h3>
+                <p>Sign-ins and key actions are recorded in the activity log, so the
+                   school can see who did what and when.</p>
+            </div>
+            <div class="card trust-card reveal">
+                <div class="icon-chip">🔒</div>
+                <h3>Protected sign-in and forms</h3>
+                <p>Sessions, form submissions and sign-out are protected, with
+                   account-throttling on repeated failed sign-in attempts.</p>
+            </div>
+            <div class="card trust-card reveal">
+                <div class="icon-chip">💻</div>
+                <h3>Nothing to install</h3>
+                <p>Staff and families use the browser or the mobile app. Updates reach
+                   everyone at once — there is no server for the school to maintain.</p>
+            </div>
+            <div class="card trust-card reveal">
+                <div class="icon-chip">🤝</div>
+                <h3>Onboarding with your team</h3>
+                <p>Guided setup, in-product documentation and a named contact while your
+                   school gets started — not a download-and-hope handover.</p>
+            </div>
+        </div>
+        <p class="cta-row" style="margin-top:26px">
+            <a class="btn btn-ghost" href="/privacy/">Read the privacy policy</a>
+            <a class="btn btn-ghost" href="/book-consultation/">Ask us a security question</a>
+        </p>
+    </div>
+</section>
+
 <!-- ============================ ABOUT ============================ -->
 <section class="alt" id="about">
     <div class="wrap">
@@ -581,9 +755,14 @@
                 </div>
                 <p style="color:var(--ink-soft);font-size:1.02rem;max-width:58ch;">
                     EduData Hub brings curriculum planning, academic results and school
-                    operations into one platform — built for private primary, junior and
-                    secondary schools in Kenya and across regions, and for the owners,
-                    heads, administrators and bursars who run them.
+                    operations into one platform — built in Africa for private primary,
+                    junior and secondary schools across the region and beyond, and for the
+                    owners, heads, administrators and bursars who run them.
+                </p>
+                <p class="about-global">
+                    Built in Kenya, designed to travel: one platform for schools in
+                    different countries, different curricula and different languages of
+                    administration — with the same care for every learner.
                 </p>
                 <p style="color:var(--ink-soft);font-size:1.02rem;max-width:58ch;margin-top:14px;">
                     It works with the curriculum your school follows — different curricula

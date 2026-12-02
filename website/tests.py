@@ -796,7 +796,8 @@ class PricingAndNavTests(TestCase):
         # Not Kenya-only anymore …
         self.assertNotIn("Kenyan schools", flat)
         self.assertIn("schools everywhere", flat)
-        self.assertIn("across regions", flat)
+        self.assertIn("across the region and beyond", flat)
+        self.assertIn("Built in Kenya", flat)
         # … different curricula are supported …
         self.assertIn("Different curricula", flat)
         self.assertIn("different curricula are supported", flat)
