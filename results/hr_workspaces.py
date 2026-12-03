@@ -676,7 +676,22 @@ def hr_workspace(request, slug=DEFAULT_SLUG):
     if slug not in NAV_BY_SLUG:
         raise Http404("Unknown HR workspace")
     context = build_workspace(request, slug)
-    partial = request.GET.get("panel") == "1" or request.headers.get("X-HR-Panel") == "1"
+    # A fragment is only ever served to the in-app loader. A URL that merely
+    # carries ?panel=1 — a refresh after an in-app fetch, a bookmark, or a
+    # redirect that preserved the query string — still gets the full designed
+    # shell, otherwise the visitor lands on a bare, unstyled panel.
+    is_fetch = (
+        request.headers.get("X-HR-Panel") == "1"
+        or request.headers.get("X-Requested-With") == "fetch"
+    )
+    if request.GET.get("panel") == "1" and not is_fetch and request.method == "GET":
+        from django.shortcuts import redirect
+
+        query = request.GET.copy()
+        query.pop("panel", None)
+        target = request.path + (f"?{query.urlencode()}" if query else "")
+        return redirect(target)
+    partial = request.GET.get("panel") == "1" and is_fetch
     if request.method == "POST":
         # Workspaces never mutate on the shell endpoint; actions keep their own
         # URLs so CSRF, permissions and redirects stay exactly as before.

@@ -53,14 +53,33 @@ class HRWorkspaceTests(TestCase):
                 self.assertContains(response, 'id="hrWorkspace"')
                 self.assertContains(response, item["label"], html=True)
 
-    def test_panel_request_returns_only_the_workspace_body(self):
+    def test_panel_fetch_returns_only_the_workspace_body(self):
         self.client.force_login(self.admin)
         response = self.client.get(
-            reverse("hr_workspace_slug", args=["payroll-centre"]) + "?panel=1"
+            reverse("hr_workspace_slug", args=["payroll-centre"]) + "?panel=1",
+            HTTP_X_HR_PANEL="1",
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "hrw-panel")
         self.assertNotContains(response, "hrw-side")
+
+    def test_panel_url_without_the_loader_gets_the_full_shell(self):
+        # A refresh, a bookmark or a redirect that kept ?panel=1 used to render
+        # the fragment on its own — headings with no stylesheet. It now goes
+        # back to the designed page.
+        self.client.force_login(self.admin)
+        url = reverse("hr_workspace_slug", args=["payroll-centre"]) + "?panel=1"
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("hr_workspace_slug", args=["payroll-centre"]),
+        )
+
+        page = self.client.get(response["Location"])
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "hrw-side")
+        self.assertContains(page, "stylesheet")
 
     def test_selected_entry_is_marked_active_for_direct_visits(self):
         self.client.force_login(self.admin)
