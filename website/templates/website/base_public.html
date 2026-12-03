@@ -62,11 +62,19 @@
             font-size:.9rem;font-weight:650;white-space:nowrap;
             transition:color .15s ease,background .15s ease;
         }
-        /* One tidy line on desktop: the brand, the links, then the two actions. */
+        /* One tidy line on desktop: brand on the left, links in the middle,
+           the two actions on the right — a grid, so nothing can squeeze or
+           wrap the brand when the links get long. */
         @media (min-width:981px){
-            .site-head .wrap{flex-wrap:nowrap}
-            .site-nav{flex-wrap:nowrap}
-            .cta-row{flex-wrap:nowrap;flex:none}
+            .site-head .wrap{
+                display:grid;grid-template-columns:auto 1fr auto;align-items:center;
+                gap:18px;min-height:74px;flex-wrap:nowrap;
+            }
+            .site-head .brand{flex:none;grid-column:1;grid-row:1}
+            .site-head .brand b{white-space:nowrap}
+            .site-head .site-nav{margin-left:0;justify-content:center;flex-wrap:nowrap;grid-column:2;grid-row:1}
+            .site-head .cta-row{flex-wrap:nowrap;flex:none;justify-self:end;grid-column:3;grid-row:1}
+            .site-head .nav-toggle{display:none}
             .site-nav a{font-size:.875rem;padding:9px 10px}
         }
         .site-nav a::after{
@@ -497,8 +505,7 @@
         <button class="nav-toggle" id="navToggle" type="button"
                 aria-expanded="false" aria-controls="siteNav"
                 aria-label="Open navigation menu">☰</button>
-        {# Six destinations keep the header on one line; About, Contact and the
-           product tour remain in the footer and in the page's own CTAs. #}
+        {# Six destinations keep the header on one line; About, the product tour and contact stay in the footer. #}
         <nav class="site-nav" id="siteNav" aria-label="Main">
             <a href="/#who">Who we serve</a>
             <a href="/#platform">Platform</a>
