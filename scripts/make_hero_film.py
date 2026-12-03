@@ -48,9 +48,13 @@ def build_filter() -> str:
     ]
     parts = []
     for i, move in enumerate(moves):
+        # Lift the exposure and sharpen a touch: the hero sits on a light page
+        # now, so the pictures have to read bright, not cinematic-dark.
         parts.append(
             f"[{i}:v]scale=1920:1080:force_original_aspect_ratio=increase,"
             f"crop=1920:1080,setsar=1,"
+            "eq=brightness=0.045:contrast=1.05:saturation=1.14,"
+            "unsharp=5:5:0.7:5:5:0.0,"
             + move.format(d=SHOT_FRAMES, fps=FPS)
             + ",format=yuv420p[v%d]" % i
         )
