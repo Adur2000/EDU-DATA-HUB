@@ -19,16 +19,19 @@
     content:"";position:absolute;right:-70px;top:-70px;width:260px;height:260px;border-radius:50%;
     background:radial-gradient(circle,rgba(56,211,159,.35),transparent 70%);
 }
-.price-teaser h2{color:#fff;font-size:clamp(1.25rem,2vw,1.65rem);position:relative}
+.price-teaser h2{color:#fff;font-size:clamp(1.05rem,2vw,1.65rem);position:relative}
 .price-teaser p{color:#cfe0f7;margin-top:7px;position:relative;font-size:.92rem;line-height:1.55}
 .price-teaser .cta-row{justify-content:flex-end;position:relative}
 @media (max-width:860px){.price-teaser{grid-template-columns:1fr}.price-teaser .cta-row{justify-content:flex-start}}
 
 /* ── Curriculum Intelligence feature ── */
 .curr-feat{
-    display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,38px);align-items:center;
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,38px);align-items:center;
 }
-@media (max-width:900px){.curr-feat{grid-template-columns:1fr}}
+/* minmax(0,1fr) rather than 1fr: a wide mock panel must shrink with the grid,
+   not push the phone layout sideways. */
+@media (max-width:900px){.curr-feat{grid-template-columns:minmax(0,1fr)}}
+.curr-feat>*{min-width:0}
 .curr-points{display:grid;gap:9px;margin-top:16px}
 .curr-point{
     display:flex;gap:13px;align-items:flex-start;background:rgba(255,255,255,.05);
@@ -41,7 +44,7 @@
     background:linear-gradient(160deg,var(--gold-bright),var(--gold));color:#04301f;font-weight:900;font-size:.85rem;
 }
 .curr-point b{display:block;color:#fff;font-size:.97rem}
-.curr-point small{color:#a9c4e8;font-size:.86rem;line-height:1.5}
+.curr-point small{color:#a9c4e8;font-size:.86rem;line-height:1.45}
 
 /* Curriculum workflow preview (illustrative panel) */
 .curr-panel{
@@ -104,7 +107,7 @@
 .hero-video-note{margin-top:8px;font-size:.76rem;color:#a9c4e8;font-weight:600;letter-spacing:.02em}
 
 /* ── Who we serve / trust cards ──────────────────────────── */
-.who-card h3,.trust-card h3{font-size:.96rem;margin-bottom:5px}
+.who-card h3,.trust-card h3{font-size:.92rem;margin-bottom:4px}
 .who-note{
     display:inline-block;margin-top:8px;font-size:.67rem;font-weight:700;
     letter-spacing:.02em;color:var(--brand-deep);background:var(--brand-tint);
