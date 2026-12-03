@@ -1,0 +1,165 @@
+{% extends "website/base_public.html" %}
+{% load static %}
+
+{% block title %}{{ copy.seo_title }}{% endblock %}
+{% block meta_description %}{{ copy.seo_description }}{% endblock %}
+{% block og_title %}{{ copy.seo_title }}{% endblock %}
+{% block twitter_title %}{{ copy.seo_title }}{% endblock %}
+{% block og_description %}{{ copy.seo_description }}{% endblock %}
+{% block twitter_description %}{{ copy.seo_description }}{% endblock %}
+
+{% block extra_css %}
+/* ── Module pages (shared skeleton) ───────────────────────── */
+.mod-hero{
+    position:relative;overflow:hidden;color:#fff;
+    background:
+        radial-gradient(900px 420px at 82% -10%, rgba(47,134,240,.50), transparent 60%),
+        radial-gradient(700px 380px at 8% 110%, rgba(12,166,120,.28), transparent 62%),
+        linear-gradient(155deg,#061534 0%,#0b2f74 55%,#1157d3 100%);
+    padding:clamp(52px,6vw,84px) 0 clamp(46px,5vw,68px);
+}
+.mod-hero .wrap{max-width:900px}
+.mod-hero h1{font-size:clamp(2.05rem,4vw,3.05rem);line-height:1.08;margin-top:18px;text-wrap:balance}
+.mod-hero p.lead{margin-top:18px;font-size:clamp(1rem,1.3vw,1.1rem);color:#cfe0f7;max-width:62ch}
+.mod-hero .cta-row{margin-top:28px}
+.mod-crumb{
+    font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#a9c4e8;
+}
+.mod-crumb a{color:#a9c4e8;text-decoration:none}
+.mod-crumb a:hover{color:#fff}
+.proof-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:-34px;position:relative;z-index:2}
+.proof{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow-m)}
+.proof b{display:block;font-family:var(--serif);font-size:1.02rem;margin-bottom:6px}
+.proof span{font-size:.9rem;color:var(--ink-soft)}
+.role-card{background:linear-gradient(160deg,#fff,#f7fbff);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;box-shadow:var(--shadow-s)}
+.role-card h3{font-size:1.02rem;margin-bottom:6px}
+.role-card p{color:var(--ink-soft);font-size:.93rem}
+@media (max-width:860px){.proof-row{grid-template-columns:1fr;margin-top:20px}}
+{% endblock %}
+
+{% block content %}
+<main id="main">
+<section class="mod-hero">
+    <div class="wrap">
+        <p class="mod-crumb"><a href="/#platform">Platform</a> · {{ module.name }}</p>
+        <h1>{{ copy.hero_heading }}</h1>
+        <p class="lead">{{ copy.hero_text }}</p>
+        <p class="cta-row">
+            {% for label, href in module.ctas %}
+                <a class="btn {% if forloop.first %}btn-gold{% else %}btn-line-light{% endif %} btn-lg" href="{{ href }}">{{ label }}</a>
+            {% endfor %}
+        </p>
+    </div>
+</section>
+
+<section style="padding-top:0">
+    <div class="wrap">
+        <div class="proof-row">
+            {% for label, text in proof %}
+                <div class="proof reveal"><b>{{ label }}</b><span>{{ text }}</span></div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="alt">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">What it does</p>
+            <h2>Inside {{ module.name }}</h2>
+            <p>Every capability below is part of the product today — the same records the rest of the school works from.</p>
+        </div>
+        <div class="grid g3">
+            {% for item in capabilities %}
+                <div class="card reveal">
+                    <div class="icon-chip">{{ item.icon }}</div>
+                    <h3>{{ item.title }}</h3>
+                    <p>{{ item.body }}</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section>
+    <div class="wrap" style="max-width:900px">
+        <div class="sec-head reveal">
+            <p class="kicker">How it works</p>
+            <h2>From the syllabus to the classroom, in four moves</h2>
+        </div>
+        <div class="steps">
+            {% for step in workflow %}
+                <div class="step reveal">
+                    <div>
+                        <h3>{{ step.title }}</h3>
+                        <p>{{ step.body }}</p>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="alt">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Who uses it</p>
+            <h2>One module, a view for each role</h2>
+        </div>
+        <div class="grid g3">
+            {% for role, text in roles %}
+                <div class="role-card reveal">
+                    <h3>{{ role }}</h3>
+                    <p>{{ text }}</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section>
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Where it connects</p>
+            <h2>{{ module.name }} does not sit on its own</h2>
+            <p>The point of one platform: the work here is the same record other teams already use.</p>
+        </div>
+        <div class="grid g3">
+            {% for link in connections %}
+                <div class="card reveal">
+                    <h3>{{ link.title }}</h3>
+                    <p>{{ link.body }}</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="alt">
+    <div class="wrap" style="max-width:800px">
+        <div class="sec-head center reveal">
+            <p class="kicker">Questions</p>
+            <h2>{{ module.name }} — the details schools ask about</h2>
+        </div>
+        {% for faq in faqs %}
+            <details class="faq reveal">
+                <summary>{{ faq.q }}</summary>
+                <p>{{ faq.a }}</p>
+            </details>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="cta-band">
+    <div class="wrap">
+        <h2>See {{ module.name }} with your own curriculum</h2>
+        <p>Book a demo and we will walk through the documents, calendar and schemes your school actually uses — or start with the full product tour.</p>
+        <div class="cta-row">
+            <a class="btn btn-gold btn-lg" href="/book-demo/">Book a Demo</a>
+            <a class="btn btn-line-light btn-lg" href="/tour/">Take the product tour</a>
+            <a class="btn btn-line-light btn-lg" href="/#solutions">See every module</a>
+        </div>
+    </div>
+</section>
+</main>
+{% endblock %}

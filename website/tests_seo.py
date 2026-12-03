@@ -110,9 +110,11 @@ class RobotsAndSitemapTests(TestCase):
         self.assertIn(f"<loc>{PROD}/</loc>", body)
         for path in PUBLIC_PAGES:
             self.assertIn(f"<loc>{PROD}{path}</loc>", body, path)
-        # Exactly the approved public pages — nothing more, so private routes
-        # and unapproved/thanks content can never enter the sitemap.
-        self.assertEqual(body.count("<loc>"), len(PUBLIC_PAGES))
+        # Exactly the approved public pages (plus one per module page) —
+        # nothing more, so private routes and thanks content never enter it.
+        from website.module_pages import all_modules
+
+        self.assertEqual(body.count("<loc>"), len(PUBLIC_PAGES) + len(all_modules()))
         for excluded in ("/testimonial/thanks/", "/book-demo/thanks/",
                          "/book-consultation/thanks/", "/change-password/"):
             self.assertNotIn(excluded, body)

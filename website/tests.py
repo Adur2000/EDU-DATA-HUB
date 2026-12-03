@@ -928,3 +928,64 @@ class SitePageCMSTests(TestCase):
         self.assertEqual(len(page.draft["hero_text"]), 2000)
         self.assertEqual(len(page.draft["seo_title"]), 70)
         self.assertEqual(len(page.draft["seo_description"]), 200)
+
+
+class ModulePageTests(TestCase):
+    """The per-module pages: real pages, CMS-overridable, crawlable."""
+
+    def test_curriculum_page_renders_full_structure(self):
+        res = self.client.get("/platform/curriculum/")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Your syllabus, turned into a term of teaching")
+        self.assertContains(res, "Inside Curriculum Intelligence")
+        self.assertContains(res, "Schemes of work")
+        self.assertContains(res, "Coverage you can prove")
+        self.assertContains(res, "Who uses it")
+        self.assertContains(res, "Where it connects")
+        self.assertContains(res, "Book a Demo")
+        # Canonical + social card come from the shared base template.
+        self.assertContains(
+            res,
+            '<link rel="canonical" href="https://edudatahub.app/platform/curriculum/">',
+        )
+        self.assertContains(res, 'property="og:image"')
+
+    def test_unknown_module_is_not_found(self):
+        self.assertEqual(self.client.get("/platform/not-a-module/").status_code, 404)
+
+    def test_module_page_is_in_the_sitemap(self):
+        res = self.client.get("/sitemap.xml")
+        self.assertContains(
+            res, "https://edudatahub.app/platform/curriculum/", status_code=200
+        )
+
+    def test_homepage_links_to_the_curriculum_page(self):
+        self.assertContains(self.client.get("/"), 'href="/platform/curriculum/"')
+
+    def test_published_cms_copy_overrides_the_module_hero(self):
+        SitePage.ensure_all()
+        page = SitePage.objects.get(key="module_curriculum")
+        page.content = {
+            "hero_heading": "CMS heading for curriculum",
+            "hero_text": "CMS lead paragraph.",
+            "seo_title": "CMS SEO title",
+            "seo_description": "CMS SEO description.",
+        }
+        page.status = "published"
+        page.save()
+        try:
+            from django.core.cache import cache
+
+            cache.delete("website:published_pages")
+            body = self.client.get("/platform/curriculum/").content.decode()
+            self.assertIn("CMS heading for curriculum", body)
+            self.assertIn("CMS lead paragraph.", body)
+            self.assertIn("CMS SEO title", body)
+            self.assertNotIn("Your syllabus, turned into a term of teaching", body)
+        finally:
+            page.status = "draft"
+            page.content = {}
+            page.save()
+            from django.core.cache import cache
+
+            cache.delete("website:published_pages")

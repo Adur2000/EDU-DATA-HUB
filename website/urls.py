@@ -22,6 +22,9 @@ urlpatterns = [
     path("book-consultation/thanks/", views.consultation_thanks,
          name="consultation_thanks"),
     path("pricing/", views.pricing, name="pricing"),
+    # One page per platform module (curriculum, results, finance, HR, ERP,
+    # EduSport) — same CMS-backed template for every module.
+    path("platform/<slug:slug>/", views.module_page, name="module_page"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
     path("testimonial/", views.submit_testimonial,

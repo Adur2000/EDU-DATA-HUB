@@ -10,8 +10,7 @@
     <link rel="canonical" href="{{ canonical }}">
     <meta property="og:url" content="{{ canonical }}">
     {% endif %}
-    {# Social preview: the card is rendered from the brand logo by
-       scripts/make_social_card.py, and every page gets it by default. #}
+    {# Social preview card — rendered from the brand logo by scripts/make_social_card.py. #}
     <meta property="og:site_name" content="EduData Hub">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{% block og_title %}EduData Hub — School Management Platform{% endblock %}">
@@ -525,7 +524,7 @@
         <nav class="site-nav" id="siteNav" aria-label="Main">
             <a href="/#who">Who we serve</a>
             <a href="/#platform">Platform</a>
-            <a href="/#curriculum">Curriculum</a>
+            <a href="/platform/curriculum/">Curriculum</a>
             <a href="/#solutions">Solutions</a>
             <a href="/#edusport">EduSport</a>
             <a href="/pricing/">Pricing</a>

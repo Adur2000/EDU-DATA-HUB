@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from django.core.cache import cache
 from django.core.mail import mail_admins
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.utils import timezone
@@ -400,6 +401,43 @@ def terms(request):
 
 
 @require_GET
+def module_page(request, slug):
+    """A dedicated page per platform module (``/platform/<slug>/``).
+
+    The built-in copy lives in ``website.module_pages``; a published SitePage
+    with key ``module_<slug>`` overrides the hero and SEO without a deploy.
+    """
+    from . import module_pages as modules_registry
+
+    module = modules_registry.get_module(slug)
+    if module is None:
+        raise Http404("No such module")
+    live = _published_pages().get(f"module_{slug}", {})
+    copy = {
+        "hero_heading": live.get("hero_heading") or module["title"],
+        "hero_text": live.get("hero_text") or module["lead"],
+        "seo_title": live.get("seo_title") or module["seo_title"],
+        "seo_description": live.get("seo_description") or module["seo_description"],
+    }
+    return render(
+        request,
+        "website/module_page.html",
+        _base_context(
+            request,
+            module=module,
+            copy=copy,
+            proof=module["proof"],
+            capabilities=module["capabilities"],
+            workflow=module["workflow"],
+            roles=module["roles"],
+            connections=module["connections"],
+            faqs=module["faqs"],
+            modules=modules_registry.all_modules(),
+        ),
+    )
+
+
+@require_GET
 def pricing(request):
     """Request-a-Quote journey — no published prices. The CEO's plan
     catalog stays private; every school gets a tailored quote."""
@@ -414,8 +452,12 @@ def sitemap_xml(request):
     staff records) must never appear here; they are protected by
     authentication and permissions, not by absence from this list.
     """
+    from . import module_pages as modules_registry
+
     pages = ["/", "/tour/", "/book-demo/", "/book-consultation/",
              "/pricing/", "/privacy/", "/terms/", "/testimonial/"]
+    # Dedicated page per module, in the order the site presents them.
+    pages += [f"/platform/{m['slug']}/" for m in modules_registry.all_modules()]
     now = timezone.now().strftime("%Y-%m-%d")
     body = "\n".join(
         "    <url><loc>%s</loc><lastmod>%s</lastmod>"

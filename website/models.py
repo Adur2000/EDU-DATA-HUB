@@ -410,6 +410,10 @@ class SitePage(models.Model):
     REGISTRY = [
         ("home", "Home", "/"),
         ("tour", "Product tour", "/tour/"),
+        # One entry per module page (/platform/<slug>/). Add the next module by
+        # adding its content in website/module_pages.py and a row here.
+        ("module_curriculum", "Curriculum Intelligence (module page)",
+         "/platform/curriculum/"),
         ("book_demo", "Book a Demo", "/book-demo/"),
         ("book_consultation", "Book a Consultation", "/book-consultation/"),
         ("pricing", "Pricing", "/pricing/"),
