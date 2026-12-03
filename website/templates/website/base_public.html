@@ -10,7 +10,7 @@
     <link rel="canonical" href="{{ canonical }}">
     <meta property="og:url" content="{{ canonical }}">
     {% endif %}
-    {# Social preview card — rendered from the brand logo by scripts/make_social_card.py. #}
+
     <meta property="og:site_name" content="EduData Hub">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{% block og_title %}EduData Hub — School Management Platform{% endblock %}">
@@ -111,8 +111,8 @@
 
         /* ---------- Buttons ---------- */
         .btn{
-            display:inline-block;padding:12px 22px;border-radius:999px;font-weight:700;text-decoration:none;
-            font-size:.95rem;transition:transform .15s ease,box-shadow .15s ease,background .15s ease,color .15s ease;
+            display:inline-block;padding:9px 17px;border-radius:999px;font-weight:700;text-decoration:none;
+            font-size:.88rem;transition:transform .15s ease,box-shadow .15s ease,background .15s ease,color .15s ease;
             text-align:center;border:1.5px solid transparent;
         }
         .btn:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{
@@ -127,7 +127,7 @@
         .btn-gold:hover{box-shadow:0 14px 30px rgba(12,166,120,.45)}
         .btn-line-light{color:#fff;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.06)}
         .btn-line-light:hover{background:rgba(255,255,255,.14);border-color:#fff}
-        .btn-lg{padding:15px 30px;font-size:1rem}
+        .btn-lg{padding:11px 22px;font-size:.94rem}
 
         /* ---------- Hero ---------- */
         .hero{
@@ -136,7 +136,7 @@
                 radial-gradient(900px 420px at 82% -10%, rgba(47,134,240,.50), transparent 60%),
                 radial-gradient(700px 380px at 8% 110%, rgba(12,166,120,.32), transparent 62%),
                 linear-gradient(155deg,#061534 0%,#0b2f74 55%,#1157d3 100%);
-            padding:clamp(56px,7vw,92px) 0 clamp(64px,8vw,104px);
+            padding:clamp(34px,4vw,54px) 0 clamp(30px,3.6vw,46px);
         }
         .hero::before{
             content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
@@ -153,7 +153,7 @@
         }
         .hero .eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold-bright);box-shadow:0 0 12px var(--gold-bright)}
         .hero h1{
-            font-size:clamp(2.3rem,4.6vw,3.55rem);line-height:1.06;margin-top:20px;color:#fff;
+            font-size:clamp(1.85rem,3.2vw,2.55rem);line-height:1.08;margin-top:14px;color:#fff;
             text-wrap:balance;
         }
         .hero h1 em{
@@ -161,11 +161,11 @@
             background:linear-gradient(transparent 66%, rgba(56,211,159,.30) 0);
             padding:0 .06em;
         }
-        .hero p.lead{margin-top:18px;font-size:clamp(1rem,1.35vw,1.13rem);color:#cfe0f7;max-width:56ch}
-        .hero .cta-row{margin-top:30px}
+        .hero p.lead{margin-top:12px;font-size:clamp(.94rem,1.05vw,1rem);line-height:1.6;color:#cfe0f7;max-width:56ch}
+        .hero .cta-row{margin-top:20px}
         .hero .trust{
-            margin-top:22px;display:flex;gap:8px 20px;flex-wrap:wrap;
-            font-size:.82rem;color:#a9c4e8;font-weight:600;letter-spacing:.02em;
+            margin-top:14px;display:flex;gap:6px 16px;flex-wrap:wrap;
+            font-size:.78rem;color:#a9c4e8;font-weight:600;letter-spacing:.02em;
         }
         .hero .trust span{display:inline-flex;align-items:center;gap:7px}
         .hero .trust span::before{content:"✓";color:var(--gold-bright);font-weight:900}
@@ -214,7 +214,7 @@
         .mock-line .bar u{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand-2),var(--gold))}
 
         /* ---------- Sections ---------- */
-        section{padding:clamp(52px,6vw,84px) 0}
+        section{padding:clamp(32px,3.6vw,50px) 0}
         section.alt{background:#fff;border-block:1px solid var(--line-soft)}
         section.dark{
             color:#dce8fa;
@@ -230,9 +230,9 @@
         .kicker::before{content:"";width:26px;height:2px;background:var(--gold);border-radius:2px}
         section.dark .kicker{color:var(--gold-bright)}
         section.dark .kicker::before{background:var(--gold-bright)}
-        .sec-head{max-width:64ch;margin-bottom:34px}
-        .sec-head h2{font-size:clamp(1.7rem,3vw,2.35rem);text-wrap:balance}
-        .sec-head p{color:var(--ink-soft);margin-top:10px;font-size:1.02rem}
+        .sec-head{max-width:64ch;margin-bottom:20px}
+        .sec-head h2{font-size:clamp(1.35rem,2.1vw,1.8rem);text-wrap:balance}
+        .sec-head p{color:var(--ink-soft);margin-top:7px;font-size:.94rem;line-height:1.55}
         section.dark .sec-head p{color:#a9c4e8}
         .sec-head.center{margin-inline:auto;text-align:center}
         .sec-head.center .kicker{justify-content:center}
@@ -240,9 +240,9 @@
         /* ---------- From → to transformations ---------- */
         .xf{display:grid;gap:12px}
         .xf-row{
-            display:grid;grid-template-columns:1fr auto 1.15fr;gap:16px;align-items:center;
+            display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.1fr);gap:12px;align-items:center;
             background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);
-            border-radius:14px;padding:16px 20px;transition:border-color .2s ease,transform .2s ease,background .2s ease;
+            border-radius:12px;padding:11px 16px;transition:border-color .2s ease,transform .2s ease,background .2s ease;
         }
         .xf-row:hover{border-color:rgba(56,211,159,.55);background:rgba(255,255,255,.08);transform:translateX(4px)}
         .xf-row .from{color:#93a9cd;text-decoration:line-through;text-decoration-color:rgba(56,211,159,.6);font-size:.95rem}
@@ -254,22 +254,26 @@
         @media (max-width:640px){.xf-row{grid-template-columns:1fr auto 1fr;gap:10px;padding:13px 14px}.xf-row .to{font-size:1rem}}
 
         /* ---------- Metrics band ---------- */
-        .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+        .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
         .metric{
-            text-align:center;padding:22px 14px;border-radius:var(--r);
+            text-align:center;padding:14px 12px;border-radius:var(--r);
             background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-s);
         }
-        .metric b{display:block;font-family:var(--serif);font-size:clamp(1.9rem,3.4vw,2.7rem);line-height:1;color:var(--brand-deep)}
-        .metric span{display:block;margin-top:8px;font-size:.8rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft)}
+        .metric b{display:block;font-family:var(--serif);            font-size:clamp(1.5rem,2.4vw,2rem);line-height:1;color:var(--brand-deep)}
+        .metric span{display:block;margin-top:5px;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
         @media (max-width:860px){.metrics{grid-template-columns:repeat(2,1fr)}}
 
         /* ---------- Grids & cards ---------- */
-        .grid{display:grid;gap:18px}
+        .grid{display:grid;gap:14px}
         .g3{grid-template-columns:repeat(3,1fr)}
         .g2{grid-template-columns:repeat(2,1fr)}
+        /* Four columns for grids of eight, so the last row is never half empty. */
+        .g4{grid-template-columns:repeat(4,1fr)}
+        @media (max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}}
+        @media (max-width:620px){.g3,.g4{grid-template-columns:1fr}}
         .card{
             position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);
-            padding:24px;box-shadow:var(--shadow-s);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+            padding:17px 18px;box-shadow:var(--shadow-s);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
             overflow:hidden;
         }
         .card::before{
@@ -278,8 +282,8 @@
         }
         .card:hover{transform:translateY(-4px);box-shadow:var(--shadow-m);border-color:#bcd4f2}
         .card:hover::before{opacity:1}
-        .card h3{font-size:1.1rem;margin-bottom:8px}
-        .card p{color:var(--ink-soft);font-size:.94rem}
+        .card h3{font-size:.98rem;margin-bottom:6px}
+        .card p{color:var(--ink-soft);font-size:.88rem;line-height:1.55}
         .card h3 .ic{margin-right:9px}
         .card .explore{
             display:inline-flex;align-items:center;gap:7px;margin-top:14px;font-size:.83rem;font-weight:800;
@@ -288,8 +292,8 @@
         .card .explore span{transition:transform .16s ease}
         .card .explore:hover span{transform:translateX(4px)}
         .icon-chip{
-            width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;
-            font-size:21px;margin-bottom:14px;background:linear-gradient(160deg,var(--brand-tint),#e6f7f0);
+            width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+            font-size:18px;margin-bottom:10px;background:linear-gradient(160deg,var(--brand-tint),#e6f7f0);
             border:1px solid #cfe3fb;
         }
         /* CMS announcements sit in a softer editorial card */
@@ -311,7 +315,7 @@
 
         /* ---------- Steps ---------- */
         .steps{counter-reset:step;display:grid;gap:6px}
-        .step{display:flex;gap:18px;padding:20px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
+        .step{display:flex;gap:14px;padding:13px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
         .step:last-child{border-bottom:0}
         .step::before{
             counter-increment:step;content:counter(step,decimal);
@@ -414,9 +418,9 @@
                 radial-gradient(700px 320px at 15% 0%, rgba(12,166,120,.38), transparent 60%),
                 radial-gradient(700px 320px at 90% 100%, rgba(47,134,240,.5), transparent 60%),
                 linear-gradient(150deg,#071733,#0d3b8f);
-            padding:clamp(56px,6vw,80px) 0;
+            padding:clamp(34px,4vw,54px) 0;
         }
-        .cta-band h2{font-size:clamp(1.7rem,3.2vw,2.5rem);color:#fff;max-width:22ch;margin-inline:auto;text-wrap:balance}
+        .cta-band h2{font-size:clamp(1.4rem,2.2vw,1.85rem);color:#fff;max-width:26ch;margin-inline:auto;text-wrap:balance}
         .cta-band p{margin:14px auto 26px;color:#cfe0f7;max-width:58ch}
         .cta-band .cta-row{justify-content:center}
 
