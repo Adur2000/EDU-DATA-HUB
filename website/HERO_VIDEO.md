@@ -1,12 +1,29 @@
-# Hero brand film — asset requirement
+# Hero brand film
 
-The homepage hero supports a brand film. It is **optional and CMS-driven**: upload
-the film to **Control Tower → Website → Media library** with a `video/*` MIME
-type and it replaces the hero screenshot automatically. The first image in the
-same library becomes its poster; with no video, the hero keeps its existing
-screenshot or built-in product mock.
+The hero is a full-bleed cover film: the picture fills the section and the
+headline, lead and Book a Demo button sit on a dark gradient over it.
 
-Nothing else needs changing in code.
+## What ships today
+
+`website/static/video/hero-film.mp4` — 17 seconds, 1280×720, H.264, no audio,
+2 MB — a slow camera move across three stills (a campus corridor, a lesson in
+progress and a school football match for EduSport), cross-faded. It is
+**illustrative**: the stills are generated images, not footage of any real
+school, and the hero says so in small print. Source stills live in
+`website/static/video/frames/`; rebuild with:
+
+```bash
+.venv/bin/python scripts/make_hero_film.py
+```
+
+The film pauses for visitors who ask for reduced motion, and the round button
+in the bottom-right corner pauses or resumes it.
+
+## Replacing it with your own footage
+
+Uploading a `video/*` file to **Control Tower → Website → Media library**
+replaces the shipped film automatically — no code change. The first image in
+the same library becomes its poster.
 
 ## What the film should be
 

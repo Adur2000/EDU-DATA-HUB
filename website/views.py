@@ -173,8 +173,8 @@ def home(request):
             hero_image=hero_image,
             # The shipped brand film plays in the hero when the media library
             # has no video of its own; a CMS upload always wins.
-            hero_film=static("video/brand-loop.mp4"),
-            hero_film_poster=static("video/brand-loop-poster.jpg"),
+            hero_film=static("video/hero-film.mp4"),
+            hero_film_poster=static("video/hero-film-poster.jpg"),
             demo_window=BOOKING_COOLDOWN,
         ),
     )
