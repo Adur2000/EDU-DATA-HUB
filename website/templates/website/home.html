@@ -3,11 +3,8 @@
 
 {% block title %}{{ site_pages.home.seo_title|default:"EduData Hub — School Management, Curriculum Intelligence & Analytics" }}{% endblock %}
 {% block meta_description %}{{ site_pages.home.seo_description|default:"EduData Hub gives schools curriculum intelligence, academic results and report cards, fees and accounting, attendance, staff management, analytics and EduSport — the full sports & clubs centre — in one secure platform." }}{% endblock %}
-{% block social %}
-<meta property="og:title" content="EduData Hub — School Management Platform">
-<meta property="og:description" content="Curriculum intelligence, results, fees, attendance and analytics for schools — in one platform.">
-<meta property="og:type" content="website">
-{% endblock %}
+{% block og_title %}EduData Hub — School Management, Curriculum Intelligence & Analytics{% endblock %}
+{% block twitter_title %}EduData Hub — School Management, Curriculum Intelligence & Analytics{% endblock %}
 
 {% block extra_css %}
 /* ── Homepage-only components ─────────────────────────────── */

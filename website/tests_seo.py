@@ -47,6 +47,27 @@ class CanonicalDomainTests(TestCase):
             # A stray noindex on a marketing page would de-index it.
             self.assertNotContains(res, "noindex", msg_prefix=f"noindex on {path}")
 
+    def test_public_pages_share_a_preview_card(self):
+        """Shared links must show a picture: og:image + twitter:image, absolute
+        on the production domain, and the card itself must be served."""
+        card = f"{PROD}/static/images/edudatahub-social-card.png"
+        for path in PUBLIC_PAGES:
+            res = self.client.get(path)
+            self.assertContains(
+                res, f'<meta property="og:image" content="{card}">',
+                msg_prefix=f"og:image for {path}",
+            )
+            self.assertContains(
+                res, f'<meta name="twitter:image" content="{card}">',
+                msg_prefix=f"twitter:image for {path}",
+            )
+            self.assertContains(res, 'name="twitter:card" content="summary_large_image"')
+        # The card must ship with the site (collectstatic picks it up), not
+        # 404 on the deploy.
+        from django.contrib.staticfiles import finders
+
+        self.assertIsNotNone(finders.find("images/edudatahub-social-card.png"))
+
     def test_public_pages_have_titles_and_descriptions(self):
         for path in PUBLIC_PAGES:
             res = self.client.get(path)

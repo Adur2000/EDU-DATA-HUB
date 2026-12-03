@@ -13,6 +13,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.core.mail import mail_admins
 from django.shortcuts import redirect, render
+from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -114,6 +115,11 @@ def _base_context(request, **extra):
             # Self-referencing canonical URL (production domain) on every
             # public page — rendered by base_public.html.
             "canonical": _site_url(request, request.path),
+            # Social preview card (og:image / twitter:image). Absolute on the
+            # production domain, so a shared link always shows the picture.
+            "social_image": _site_url(
+                request, static("images/edudatahub-social-card.png")
+            ),
         }
     )
     ctx.update(extra)

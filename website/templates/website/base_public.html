@@ -10,6 +10,22 @@
     <link rel="canonical" href="{{ canonical }}">
     <meta property="og:url" content="{{ canonical }}">
     {% endif %}
+    {# Social preview: the card is rendered from the brand logo by
+       scripts/make_social_card.py, and every page gets it by default. #}
+    <meta property="og:site_name" content="EduData Hub">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{% block og_title %}EduData Hub — School Management Platform{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}Curriculum intelligence, results, fees, attendance and analytics for schools — in one platform.{% endblock %}">
+    <meta property="og:image" content="{{ social_image }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="EduData Hub — your school, finally on one page">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{% block twitter_title %}EduData Hub — School Management Platform{% endblock %}">
+    <meta name="twitter:description" content="{% block twitter_description %}Curriculum intelligence, results, fees, attendance and analytics for schools — in one platform.{% endblock %}">
+    <meta name="twitter:image" content="{{ social_image }}">
+    <meta name="twitter:image:alt" content="EduData Hub — your school, finally on one page">
     {% block social %}{% endblock %}
     <link rel="icon" href="{% static 'images/EduData Hub logo design.png' %}">
     <style>

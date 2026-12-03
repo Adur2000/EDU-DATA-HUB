@@ -49,3 +49,18 @@ Nothing else needs changing in code.
 Use only footage the company owns or has licensed for web use, with model
 releases for every identifiable person. Record the licence and the shoot date in
 the Control Tower media entry's name or a companion note.
+
+---
+
+## Status
+
+The player is implemented and verified: with a `video/*` item in the media
+library the hero renders `<video>` with the school's own poster, visible
+controls, muted looping, a download fallback, and it stays paused for visitors
+who prefer reduced motion. Without a film it falls back to a screenshot, then
+to the built-in product mock.
+
+**No film has been shot yet.** Nothing in this repository invents footage of a
+real school — the beats above are the brief for the shoot. Once the cut exists,
+upload it in Control Tower → Website → Media and it goes live on the next
+request; no code change is needed.
