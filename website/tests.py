@@ -758,9 +758,14 @@ class PricingAndNavTests(TestCase):
     def test_home_nav_links_to_new_sections(self):
         res = self.client.get("/")
         body = res.content.decode()
-        for href in ("/pricing/", "/book-consultation/", "/#curriculum",
-                     "/#solutions", "/#about"):
+        # The header keeps to one line: six destinations, then the actions.
+        for href in ("/#who", "/#platform", "/#curriculum",
+                     "/#solutions", "/#edusport", "/pricing/"):
             self.assertIn(href, body, href)
+        # About and the product tour are still reachable from the page footer.
+        for href in ("/#about", "/tour/", "/book-consultation/"):
+            self.assertIn(href, body, href)
+        self.assertIn('id="contact"', body)
         # The login route and demo CTA remain untouched.
         self.assertIn(reverse("login"), body)
         self.assertIn("/book-demo/", body)

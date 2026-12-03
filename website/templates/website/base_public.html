@@ -58,8 +58,16 @@
         .brand small{display:block;font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft);font-weight:700;line-height:1}
         .site-nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap;align-items:center}
         .site-nav a{
-            position:relative;text-decoration:none;color:var(--ink-soft);padding:9px 13px;border-radius:9px;
-            font-size:.9rem;font-weight:650;transition:color .15s ease,background .15s ease;
+            position:relative;text-decoration:none;color:var(--ink-soft);padding:9px 11px;border-radius:9px;
+            font-size:.9rem;font-weight:650;white-space:nowrap;
+            transition:color .15s ease,background .15s ease;
+        }
+        /* One tidy line on desktop: the brand, the links, then the two actions. */
+        @media (min-width:981px){
+            .site-head .wrap{flex-wrap:nowrap}
+            .site-nav{flex-wrap:nowrap}
+            .cta-row{flex-wrap:nowrap;flex:none}
+            .site-nav a{font-size:.875rem;padding:9px 10px}
         }
         .site-nav a::after{
             content:"";position:absolute;left:13px;right:13px;bottom:5px;height:2px;border-radius:2px;
@@ -458,6 +466,13 @@
             .steps{gap:0}
             .step{gap:14px;padding:16px 0}
         }
+        /* The care widget is a shortcut, never a lid on the content: on phones
+           only the round button shows, so it cannot sit on top of a card. */
+        @media (max-width:640px){
+            #ccPill{display:none!important}
+            #ccFab{width:48px!important;height:48px!important;font-size:22px!important}
+            #ccPanel{width:min(300px,calc(100vw - 24px))!important}
+        }
         @media (max-width:560px){
             .g3,.g2,.fg .choice-list{grid-template-columns:1fr}
             .hero{padding:46px 0 56px}
@@ -482,16 +497,15 @@
         <button class="nav-toggle" id="navToggle" type="button"
                 aria-expanded="false" aria-controls="siteNav"
                 aria-label="Open navigation menu">☰</button>
+        {# Six destinations keep the header on one line; About, Contact and the
+           product tour remain in the footer and in the page's own CTAs. #}
         <nav class="site-nav" id="siteNav" aria-label="Main">
             <a href="/#who">Who we serve</a>
             <a href="/#platform">Platform</a>
-            <a href="/#curriculum">Curriculum Intelligence</a>
+            <a href="/#curriculum">Curriculum</a>
             <a href="/#solutions">Solutions</a>
             <a href="/#edusport">EduSport</a>
             <a href="/pricing/">Pricing</a>
-            <a href="/#about">About</a>
-            <a href="/#contact">Contact</a>
-            <a href="/tour/">Product tour</a>
         </nav>
         <div class="cta-row">
             <a class="btn btn-ghost" href="{% url 'login' %}">Login</a>
@@ -542,6 +556,7 @@
                     <li><a href="/#platform">Platform</a></li>
                     <li><a href="/#curriculum">Curriculum Intelligence</a></li>
                     <li><a href="/#solutions">Solutions</a></li>
+                    <li><a href="/#about">About us</a></li>
                     <li><a href="/tour/">Product tour</a></li>
                     <li><a href="/pricing/">Pricing</a></li>
                     <li><a href="/#testimonials">Testimonials</a></li>
