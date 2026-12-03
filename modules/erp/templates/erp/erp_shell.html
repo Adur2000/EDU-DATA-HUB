@@ -16,4 +16,6 @@
 {% include "erp/_erp_shared_js.html" %}
 {% block erp_scripts %}{% endblock %}
 </script>
+{# Own script tag: including this inside the block above would close it early. #}
+{% include "includes/csrf_sync.html" %}
 {% endblock %}

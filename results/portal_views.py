@@ -128,9 +128,12 @@ def _portal_ctx(user, data, request=None):
         "nav": nav,
         # Grouped sidebar (collapsible <details> in portal_base). Roles whose
         # items carry no `group` keep the flat list.
+        # Short operational sidebars (store desk, kitchen) open every group:
+        # collapsing them leaves a column of empty headings on arrival.
         "nav_grouped": _grouped_nav(
             nav, getattr(request, "path", None),
-            open_all=(role == "teacher" or is_accountant(user))),
+            open_all=(role == "teacher" or is_accountant(user)
+                      or is_store_manager(user) or is_school_chef(user))),
         "portal_role": role,
         "unread": data.get("unread", 0) if isinstance(data, dict) else 0,
         "home_url": home_url,

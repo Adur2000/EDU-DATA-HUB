@@ -38,12 +38,15 @@ ZERO = Decimal("0.00")
 #: Days of history behind the average daily draw (and the cover figure).
 LOOKBACK_DAYS = 30
 
+#: Sidebar icon slugs (rendered as inline SVG by ``nav_icon``), so the ERP
+#: rows share the portal's stroke family instead of mixing emoji in.
 SECTION_ICON = {
-    "assets": "🧰",
-    "procurement": "🛒",
-    "inventory": "📦",
-    "kitchen": "🍲",
-    "people": "🧑‍💼",
+    "overview": "chart",
+    "assets": "library",
+    "procurement": "wallet",
+    "inventory": "factory",
+    "kitchen": "scale",
+    "people": "users",
 }
 
 
@@ -397,19 +400,19 @@ def workspace_groups(request):
         if perm and not has_perm_flag(user, perm):
             continue
         if row["key"] == "overview":
-            erp.append({"key": "erp-overview", "label": "ERP overview", "icon": "📊",
+            erp.append({"key": "erp-overview", "label": "ERP overview", "icon": "chart",
                         "url": section_url("overview"),
                         "active": section in ("", "overview") and not on_store_desk})
             continue
         erp.append({
             "key": f"erp-{row['key']}", "label": row["label"],
-            "icon": SECTION_ICON.get(row["key"], "•"),
+            "icon": SECTION_ICON.get(row["key"], "file"),
             "url": section_url(row["key"]),
             "active": section == row["key"] and not tab,
         })
         for key, label in row["tabs"]:
             erp.append({
-                "key": f"erp-{row['key']}-{key}", "label": label, "icon": "·",
+                "key": f"erp-{row['key']}-{key}", "label": label, "icon": "",
                 "url": section_url(row["key"], key), "sub": True,
                 "active": section == row["key"] and tab == key,
             })

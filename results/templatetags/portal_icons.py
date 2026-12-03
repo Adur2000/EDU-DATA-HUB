@@ -24,6 +24,9 @@ ICONS = {
     # Overview
     "home": '<path d="M3 10.6 12 3l9 7.6"/><path d="M5.5 9.6V21h13V9.6"/>'
             '<path d="M9.8 21v-6h4.4v6"/>',
+    # Store desk — goods leaving the store, not a glyph fallback.
+    "upload": '<path d="M12 16.5V4.2"/><path d="m7.2 8.8 4.8-4.6 4.8 4.6"/>'
+              '<path d="M4.5 15.5v3.3a1.7 1.7 0 0 0 1.7 1.7h11.6a1.7 1.7 0 0 0 1.7-1.7v-3.3"/>',
     "bell": '<path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.6 6.5-2.6 8.5h17.2c0-2-2.6-2-2.6-8.5"/>'
             '<path d="M10.2 20.4a2 2 0 0 0 3.6 0"/>',
     # Academics

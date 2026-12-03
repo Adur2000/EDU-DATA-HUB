@@ -7,8 +7,48 @@
    header, the sign-out controls and the single sidebar, so the module's own
    header bar and section pills are not repeated. The section's sub-tabs stay
    as a compact pill row at the top of the workspace. */
-.portal-content .erp{margin:0;padding:0;background:transparent;font-size:15px}
-.portal-content .erp-wrap{max-width:none;padding:0}
+/* The module's colour tokens resolve from the School Admin shell's --sa-*
+   variables, which the portal does not define. Without them the module's
+   buttons and active tabs rendered white-on-white. Bind them to the portal's
+   own palette so every panel, pill and table matches the rest of the portal. */
+.portal-content .erp{
+  --sa-deep:#0a5b70; --sa-brand:#0e7490; --sa-tint:#e6f4f7;
+  --sa-info:#1d4ed8; --sa-page:transparent; --sa-card:#fff;
+  --sa-border:#e2e8f0; --sa-text:#0f2740; --sa-muted:#64748b;
+  --sa-success:#0f766e; --sa-warning:#b45309; --sa-danger:#b91c1c;
+  --on-brand:#fff;
+  margin:0;padding:0;background:transparent;font-size:14px;
+  min-height:calc(100vh - 190px);display:flex;flex-direction:column;
+}
+.portal-content .erp .erp-wrap{max-width:none;padding:0;width:100%;flex:1 1 auto;display:flex;flex-direction:column;gap:12px}
+/* Every screen inside the portal sits on a card, like the school admin pages. */
+.portal-content .erp .panel{background:var(--sa-card);border:1px solid var(--sa-border);
+  border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(15,39,64,.04);
+  flex:1 1 auto;display:flex;flex-direction:column}
+/* A short screen still fills its card, with the empty state centred rather
+   than a card floating above a screen of grey. */
+.portal-content .erp .panel > .empty-state,
+.portal-content .erp .panel > .empty{
+  flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;text-align:center;color:var(--sa-muted);padding:30px 12px}
+.portal-content .erp .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+  justify-content:space-between;border:0;background:transparent;padding:0 0 14px;margin:0}
+.portal-content .erp .toolbar-title{font-size:16px;font-weight:700;margin:0;color:var(--sa-deep)}
+.portal-content .erp .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.portal-content .erp .filters input[type=text],.portal-content .erp .filters select{
+  height:38px;padding:0 11px;border:1px solid var(--sa-border);border-radius:9px;
+  background:#fff;color:var(--sa-text);font:inherit;font-size:13px;min-width:0}
+.portal-content .erp .btn{min-height:38px;font-size:13px;border-radius:9px;padding:0 14px}
+.portal-content .erp .btn-primary{background:var(--sa-brand);border-color:var(--sa-brand);color:#fff}
+.portal-content .erp .btn-primary:hover{background:var(--sa-deep);border-color:var(--sa-deep)}
+.portal-content .erp .btn-ghost{background:#fff;border-color:var(--sa-border);color:var(--sa-text)}
+.portal-content .erp .erp-subnav{padding:0 0 10px;gap:6px}
+.portal-content .erp .erp-subnav a{min-height:32px;padding:0 12px;font-size:12.5px;
+  background:#fff;border-color:var(--sa-border);color:var(--sa-muted)}
+.portal-content .erp .erp-subnav a.active{background:var(--sa-brand);border-color:var(--sa-brand);color:#fff}
+.portal-content .erp table{width:100%;border-collapse:collapse;font-size:13px}
+.portal-content .erp .empty,.portal-content .erp .table-empty{color:var(--sa-muted)}
+.portal-content .erp .erp-foot{display:none}
 .portal-content .erp-head{display:none}
 .portal-content .erp-nav{display:none}
 .portal-content .erp-subnav{padding:0 0 6px}
@@ -30,4 +70,6 @@
 {% include "erp/_erp_shared_js.html" %}
 {% block erp_scripts %}{% endblock %}
 </script>
+{# Own script tag: including this inside the block above would close it early. #}
+{% include "includes/csrf_sync.html" %}
 {% endblock %}
