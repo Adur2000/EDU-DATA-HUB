@@ -15227,14 +15227,139 @@ def _timetable_docx(school, lessons, title, subtitle, filename, include_teacher)
     return response
 
 
+def _timetable_flat_rows(lessons, include_teacher):
+    """One row per lesson, in timetable order — the shape Excel and CSV want.
+
+    PDF and Word lay the week out as a grid; a spreadsheet is far more useful as
+    a flat list that a bursar can filter, sort and pivot on.
+    """
+    day_order = {name: i for i, name in enumerate(TIMETABLE_DAYS)}
+    rows = []
+    for lesson in lessons:
+        slot = lesson.timeslot
+        row = [
+            slot.day,
+            slot.start_time.strftime("%H:%M"),
+            slot.end_time.strftime("%H:%M"),
+            str(lesson.class_obj),
+            str(lesson.stream or ""),
+            str(lesson.subject),
+        ]
+        if include_teacher:
+            row.append(str(lesson.teacher) if lesson.teacher_id else "")
+        row.append(lesson.room or "")
+        rows.append(row)
+    rows.sort(key=lambda r: (day_order.get(r[0], 99), r[1], r[3], r[4], r[5]))
+    return rows
+
+
+def _timetable_headers(include_teacher):
+    headers = ["Day", "Start", "End", "Class", "Stream", "Subject"]
+    if include_teacher:
+        headers.append("Teacher")
+    headers.append("Room")
+    return headers
+
+
+def _timetable_csv(school, lessons, *, title, subtitle, filename, include_teacher):
+    """A plain CSV of every lesson, ready for Excel or Google Sheets."""
+    import csv
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    # The BOM keeps Excel on Windows from mangling accented names.
+    response.write("\ufeff")
+    writer = csv.writer(response)
+    writer.writerow([title])
+    writer.writerow([subtitle])
+    writer.writerow([])
+    writer.writerow(_timetable_headers(include_teacher))
+    for row in _timetable_flat_rows(lessons, include_teacher):
+        writer.writerow(row)
+    return response
+
+
+def _timetable_xlsx(school, lessons, *, title, subtitle, filename, include_teacher):
+    """A styled .xlsx workbook: title rows, frozen header, filterable table."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    headers = _timetable_headers(include_teacher)
+    rows = _timetable_flat_rows(lessons, include_teacher)
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Timetable"
+
+    sheet.append([title])
+    sheet["A1"].font = Font(bold=True, size=14, color="0F172A")
+    sheet.append([subtitle])
+    sheet["A2"].font = Font(size=9, color="64748B")
+    sheet.append([])
+
+    header_row = sheet.max_row + 1
+    sheet.append(headers)
+    fill = PatternFill("solid", fgColor="1E3C72")
+    for cell in sheet[header_row]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = fill
+        cell.alignment = Alignment(horizontal="center")
+
+    for row in rows:
+        sheet.append(row)
+
+    sheet.freeze_panes = sheet.cell(row=header_row + 1, column=1)
+    if rows:
+        sheet.auto_filter.ref = (
+            f"A{header_row}:{get_column_letter(len(headers))}{sheet.max_row}"
+        )
+
+    # Rough column widths from the longest value in each column.
+    for index, header in enumerate(headers, start=1):
+        longest = max(
+            [len(str(header))] + [len(str(r[index - 1] or "")) for r in rows]
+        )
+        sheet.column_dimensions[get_column_letter(index)].width = min(
+            max(longest + 2, 10), 34
+        )
+
+    buffer = BytesIO()
+    book.save(buffer)
+    buffer.seek(0)
+
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type=(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        ),
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
 def _timetable_export(request, school, lessons, *, title, subtitle,
                       base_filename, include_teacher):
-    """Download the timetable in the format the user picked (PDF or Word)."""
+    """Download the timetable in the format the user picked.
+
+    PDF and Word lay the week out as a grid; Excel and CSV hand back one row per
+    lesson so the same file can be filtered, sorted or pivoted.
+    """
     fmt = (request.GET.get("format") or "pdf").strip().lower()
     if fmt in ("docx", "word", "doc"):
         return _timetable_docx(
             school, lessons, title=title, subtitle=subtitle,
             filename=f"{base_filename}.docx", include_teacher=include_teacher,
+        )
+    if fmt in ("xlsx", "excel", "xls"):
+        return _timetable_xlsx(
+            school, lessons, title=title, subtitle=subtitle,
+            filename=f"{base_filename}.xlsx", include_teacher=include_teacher,
+        )
+    if fmt == "csv":
+        return _timetable_csv(
+            school, lessons, title=title, subtitle=subtitle,
+            filename=f"{base_filename}.csv", include_teacher=include_teacher,
         )
     return _timetable_pdf(
         school, lessons, title=title, subtitle=subtitle,

@@ -116,66 +116,13 @@
     color: var(--sd-muted);
 }
 
-/* ------------------------------------------------------------------ tabs --- */
-
-.sd-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    background: var(--sd-card);
-    border: 1px solid var(--sd-border);
-    border-radius: var(--sd-radius);
-}
-
-.sd-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 9px 13px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--sd-muted);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.sd-tab:hover {
-    background: var(--sd-page);
-    color: var(--sd-text);
-}
-
-.sd-tab.is-active {
-    background: var(--sd-tint);
-    color: var(--sd-brand);
-}
-
-.sd-tab .count {
-    display: inline-block;
-    min-width: 20px;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--sd-page);
-    color: var(--sd-muted);
-    font-size: 11px;
-    font-weight: 700;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-}
-
-.sd-tab.is-active .count {
-    background: var(--sd-card);
-    color: var(--sd-brand);
-}
-
 /* ---------------------------------------------------------------- panels --- */
 
-.sd-panel { display: none; }
-.sd-panel.is-active { display: block; }
+/* The store sections are stacked, not tabbed: the workspace sidebar already
+   carries Inventory, Purchases and the rest, so a second row of buttons here
+   only repeated it. Each panel keeps its own heading and anchor id. */
+.sd-panel { display: block; scroll-margin-top: 18px; }
+.sd-panel + .sd-panel { margin-top: 18px; }
 
 .sd-card {
     background: var(--sd-card);

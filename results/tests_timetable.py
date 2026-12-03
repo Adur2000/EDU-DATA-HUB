@@ -256,6 +256,62 @@ class TimetableExportFormatTests(TestCase):
         self.assertIn("Biology A", text)
         self.assertNotIn("Chemistry B", text)
 
+    def test_class_timetable_excel_export(self):
+        from openpyxl import load_workbook
+
+        response = self.client.get(
+            reverse("download_class_timetable"),
+            {"class": self.class_a.id, "format": "xlsx"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("spreadsheetml", response["Content-Type"])
+        sheet = load_workbook(BytesIO(response.content)).active
+        text = " ".join(
+            str(value or "")
+            for row in sheet.iter_rows(values_only=True)
+            for value in row
+        )
+        self.assertIn("Biology A", text)
+        self.assertNotIn("Chemistry B", text)
+        # A header a bursar can filter on, not just a picture of the grid.
+        headers = [cell for cell in next(
+            sheet.iter_rows(min_row=4, max_row=4, values_only=True))]
+        self.assertEqual(headers[-1], "Room")
+        self.assertIn("Day", headers)
+
+    def test_class_timetable_csv_export(self):
+        import csv
+
+        response = self.client.get(
+            reverse("download_class_timetable"),
+            {"class": self.class_a.id, "format": "csv"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/csv", response["Content-Type"])
+        self.assertIn(".csv", response["Content-Disposition"])
+        # utf-8-sig so Excel on Windows opens the BOM correctly.
+        rows = list(csv.reader(response.content.decode("utf-8-sig").splitlines()))
+        self.assertEqual(rows[0], ["Grade 8A — Weekly Timetable"])
+        self.assertEqual(
+            rows[3],
+            ["Day", "Start", "End", "Class", "Stream", "Subject",
+             "Teacher", "Room"],
+        )
+        self.assertEqual(rows[4][:3], ["Monday", "08:00", "08:40"])
+        self.assertIn("Biology A", rows[4])
+        self.assertNotIn("Chemistry B", response.content.decode("utf-8-sig"))
+
+    def test_teacher_csv_drops_the_teacher_column(self):
+        import csv
+
+        teacher = Teacher.objects.get(full_name="Teacher A")
+        response = self.client.get(
+            reverse("download_teacher_timetable"),
+            {"teacher": teacher.id, "format": "csv"},
+        )
+        rows = list(csv.reader(response.content.decode("utf-8-sig").splitlines()))
+        self.assertNotIn("Teacher", rows[3])
+
     def test_master_and_teacher_support_word(self):
         master = self.client.get(
             reverse("download_master_timetable"), {"format": "word"})

@@ -506,6 +506,8 @@ th {
                 <select name="format" aria-label="Format" class="select-teacher" style="max-width:130px">
                     <option value="pdf">PDF</option>
                     <option value="docx">Word</option>
+                    <option value="xlsx">Excel</option>
+                    <option value="csv">CSV</option>
                 </select>
                 <button type="submit" class="add-btn btn-green">📥 Download my timetable</button>
             </form>
@@ -526,7 +528,7 @@ th {
 <section class="export-panel" aria-label="Download timetables">
     <div class="export-panel-head">
         <h3>📥 Download timetables</h3>
-        <span>Choose who and the file format — PDF for printing, Word to edit.</span>
+        <span>PDF for printing, Word to edit, Excel or CSV for sorting, filtering and your own analysis.</span>
     </div>
     <div class="export-grid">
         <form class="export-card" method="GET" action="{% url 'download_master_timetable' %}">
@@ -536,6 +538,8 @@ th {
                 <select id="master-format" name="format">
                     <option value="pdf">PDF document</option>
                     <option value="docx">Word document</option>
+                    <option value="xlsx">Excel workbook</option>
+                    <option value="csv">CSV file</option>
                 </select>
                 <button type="submit" class="add-btn btn-green">Download</button>
             </div>
@@ -554,6 +558,8 @@ th {
                 <select name="format" aria-label="Format">
                     <option value="pdf">PDF</option>
                     <option value="docx">Word</option>
+                    <option value="xlsx">Excel</option>
+                    <option value="csv">CSV</option>
                 </select>
                 <button type="submit" class="add-btn btn-blue">Download</button>
             </div>
@@ -572,6 +578,8 @@ th {
                 <select name="format" aria-label="Format">
                     <option value="pdf">PDF</option>
                     <option value="docx">Word</option>
+                    <option value="xlsx">Excel</option>
+                    <option value="csv">CSV</option>
                 </select>
                 <button type="submit" class="add-btn btn-blue">Download</button>
             </div>

@@ -3,7 +3,7 @@
 {% block body_class %} school-theme{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/store_dashboard.css' %}?v=20261202-1">
+<link rel="stylesheet" href="{% static 'css/store_dashboard.css' %}?v=20261204-1">
 {% endblock %}
 
 {% block content %}
@@ -76,25 +76,6 @@
     </section>
     {% endif %}
 
-    <!-- ============================= TABS ============================= -->
-    <nav class="sd-tabs" aria-label="Store sections">
-        <button type="button" class="sd-tab is-active" data-sd-tab="inventory" aria-selected="true">
-            Inventory <span class="count">{{ total_items }}</span>
-        </button>
-        <button type="button" class="sd-tab" data-sd-tab="purchases" aria-selected="false">
-            Purchases <span class="count">{{ purchases|length }}</span>
-        </button>
-        <button type="button" class="sd-tab" data-sd-tab="consumption" aria-selected="false">
-            Consumption <span class="count">{{ consumptions|length }}</span>
-        </button>
-        <button type="button" class="sd-tab" data-sd-tab="assets" aria-selected="false">
-            Assets <span class="count">{{ asset_count }}</span>
-        </button>
-        <button type="button" class="sd-tab" data-sd-tab="adjustments" aria-selected="false">
-            Adjustments <span class="count">{{ adjustment_count }}</span>
-        </button>
-    </nav>
-
     <!-- ============================ INVENTORY ============================ -->
     <section class="sd-panel is-active" id="inventory" aria-label="Inventory">
         <div class="sd-card">
@@ -160,7 +141,7 @@
                 <div class="sd-form-foot">
                     <button type="submit" class="sd-btn sd-btn-primary">Save item</button>
                     <button type="button" class="sd-btn sd-btn-quiet" data-sd-form-close="inventoryForm">Cancel</button>
-                    <span class="sd-hint">Add purchases and consumption entries on their tabs to move stock.</span>
+                    <span class="sd-hint">Add purchases and consumption entries in the sections below to move stock.</span>
                 </div>
             </form>
 
@@ -249,7 +230,7 @@
     </section>
 
     <!-- ============================ PURCHASES ============================ -->
-    <section class="sd-panel" id="purchases" aria-label="Purchases">
+    <section class="sd-panel is-active" id="purchases" aria-label="Purchases">
         <div class="sd-card">
             <div class="sd-card-head">
                 <div>
@@ -342,7 +323,7 @@
     </section>
 
     <!-- ============================ CONSUMPTION ============================ -->
-    <section class="sd-panel" id="consumption" aria-label="Consumption">
+    <section class="sd-panel is-active" id="consumption" aria-label="Consumption">
         <div class="sd-card">
             <div class="sd-card-head">
                 <div>
@@ -432,7 +413,7 @@
     </section>
 
     <!-- ============================== ASSETS ============================== -->
-    <section class="sd-panel" id="assets" aria-label="Asset tracking">
+    <section class="sd-panel is-active" id="assets" aria-label="Asset tracking">
         <div class="sd-card">
             <div class="sd-card-head">
                 <div>
@@ -492,7 +473,7 @@
     </section>
 
     <!-- =========================== ADJUSTMENTS =========================== -->
-    <section class="sd-panel" id="adjustments" aria-label="Stock adjustments">
+    <section class="sd-panel is-active" id="adjustments" aria-label="Stock adjustments">
         <div class="sd-card">
             <div class="sd-card-head">
                 <div>
@@ -586,31 +567,14 @@
 (function () {
     "use strict";
 
-    /* ---- tabs ---- */
-    var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-sd-tab]"));
-    var panels = Array.prototype.slice.call(document.querySelectorAll(".sd-panel"));
-
-    function showTab(name) {
-        tabs.forEach(function (tab) {
-            var on = tab.getAttribute("data-sd-tab") === name;
-            tab.classList.toggle("is-active", on);
-            tab.setAttribute("aria-selected", on ? "true" : "false");
-        });
-        panels.forEach(function (panel) {
-            panel.classList.toggle("is-active", panel.id === name);
-        });
-    }
-
-    tabs.forEach(function (tab) {
-        tab.addEventListener("click", function () {
-            showTab(tab.getAttribute("data-sd-tab"));
-        });
-    });
-
-    /* open the tab a redirect (e.g. after saving) asked for */
-    var requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested && document.getElementById(requested)) {
-        showTab(requested);
+    /* ---- sections ---- */
+    /* Every store section is on the page now, so a link that used to open a tab
+       (a redirect after saving, or the sidebar) scrolls to that section. */
+    var requested = new URLSearchParams(window.location.search).get("tab")
+        || (window.location.hash || "").replace("#", "");
+    var target = requested && document.getElementById(requested);
+    if (target) {
+        target.scrollIntoView({ block: "start" });
     }
 
     /* ---- add / cancel forms ---- */
