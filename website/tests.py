@@ -1179,3 +1179,49 @@ class ControlTowerContactMessagesTests(TestCase):
         )
         self.assertEqual(res.status_code, 302)
         self.assertEqual(res["Location"], reverse("website:ct_contact_messages"))
+
+
+class ContactPageNoDetailsTests(TestCase):
+    """The contact page must still read sensibly with an empty directory.
+
+    HelpReachoutSettings is optional, and with nothing filled in the details
+    card used to say "Straight from our office" above an empty list — no email,
+    no phone, no address and no way to tell whether that was a bug.
+    """
+
+    def setUp(self):
+        reach = HelpReachoutSettings.load()
+        for field in (
+            "company_email", "support_email", "emergency_email", "phone_number",
+            "whatsapp_number", "support_hours", "physical_address", "website_url",
+        ):
+            setattr(reach, field, "")
+        reach.save()
+
+    def _clear_cached_directory(self):
+        from results.help_reachout import clear_help_reachout_cache
+
+        clear_help_reachout_cache()
+
+    def test_empty_directory_shows_a_useful_fallback(self):
+        self._clear_cached_directory()
+        res = self.client.get("/contact/")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Reach us another way")
+        self.assertNotContains(res, "Straight from our office")
+        self.assertNotContains(res, "Contact details</h2>")
+        # The routes that still work are offered.
+        self.assertContains(res, "/book-demo/")
+        self.assertContains(res, "/book-consultation/")
+
+    def test_filling_in_the_directory_restores_the_details(self):
+        reach = HelpReachoutSettings.load()
+        reach.support_email = "team@edudatahub.example"
+        reach.phone_number = "+254700000000"
+        reach.save()
+        self._clear_cached_directory()
+        res = self.client.get("/contact/")
+        self.assertContains(res, "Contact details")
+        self.assertContains(res, "team@edudatahub.example")
+        self.assertContains(res, "+254700000000")
+        self.assertNotContains(res, "Reach us another way")

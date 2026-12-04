@@ -114,6 +114,7 @@
             </div>
 
             <aside class="form-card contact-side">
+                {% if help_contact.support_email or help_contact.company_email or help_contact.phone_number or help_contact.whatsapp_number or help_contact.physical_address or help_contact.support_hours %}
                 <h2>Contact details</h2>
                 <p>Straight from our office — no call centre in between.</p>
                 <ul class="contact-list">
@@ -157,6 +158,20 @@
                     </li>
                     {% endif %}
                 </ul>
+                {% else %}
+                {% comment %}
+                No details configured yet: say so plainly and send the visitor
+                to a route that works, instead of an empty Contact details card
+                that promises an office it does not show.
+                {% endcomment %}
+                <h2>Reach us another way</h2>
+                <p>
+                    The message form goes straight to the team that runs
+                    EduData Hub, and we reply to the address you leave there.
+                    If you would rather start with a conversation, pick a route
+                    below.
+                </p>
+                {% endif %}
 
                 <div class="contact-links">
                     <a href="/book-demo/">Book a product demo →</a>
