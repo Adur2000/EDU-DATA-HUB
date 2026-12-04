@@ -381,6 +381,50 @@ class ConsultationRequest(models.Model):
         return f"{self.name} — {self.get_status_display()}"
 
 
+class ContactMessage(models.Model):
+    """A general enquiry sent from the public /contact/ page.
+
+    Deliberately separate from ``DemoRequest`` and ``ConsultationRequest``: a
+    message may be a support question, a billing query or a partnership note,
+    and it carries no booking details to schedule. Nothing here is invented —
+    the visitor's own words are stored as written.
+    """
+
+    TOPIC_CHOICES = [
+        ("sales", "Pricing & school quote"),
+        ("support", "Product support"),
+        ("training", "Training & onboarding"),
+        ("partnership", "Partnerships"),
+        ("other", "Something else"),
+    ]
+
+    name = models.CharField("Full name", max_length=200)
+    email = models.EmailField("Email address")
+    phone = models.CharField("Phone number", max_length=40, blank=True)
+    organization = models.CharField(
+        "School or organization", max_length=255, blank=True
+    )
+    topic = models.CharField(
+        "What is this about?", max_length=30, choices=TOPIC_CHOICES,
+        default="other",
+    )
+    message = models.TextField("Message", max_length=3000)
+    privacy_ack = models.BooleanField(
+        "Privacy policy acknowledged", default=False
+    )
+
+    # Anti-abuse bookkeeping — the same IP cooldown the other public forms use.
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_handled = models.BooleanField("Marked handled", default=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} — {self.get_topic_display()}"
+
+
 class SitePage(models.Model):
     """A page of the public marketing website, editable from the Control
     Tower's Content tab like a mini WordPress.
@@ -417,6 +461,7 @@ class SitePage(models.Model):
         ("book_demo", "Book a Demo", "/book-demo/"),
         ("book_consultation", "Book a Consultation", "/book-consultation/"),
         ("pricing", "Pricing", "/pricing/"),
+        ("contact", "Contact", "/contact/"),
         ("testimonial", "Share a Testimonial", "/testimonial/"),
         ("privacy", "Privacy policy", "/privacy/"),
         ("terms", "Terms of service", "/terms/"),

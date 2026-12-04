@@ -25,6 +25,7 @@ PUBLIC_PAGES = (
     "/terms/",
     "/book-demo/",
     "/book-consultation/",
+    "/contact/",
     "/testimonial/",
 )
 

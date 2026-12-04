@@ -1,0 +1,23 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Message received — EduData Hub{% endblock %}
+{% block meta_description %}Your message has reached the EduData Hub team.{% endblock %}
+
+{% block content %}
+<section style="padding:clamp(36px,5vw,64px) 0">
+    <div class="wrap" style="max-width:620px;margin:0 auto">
+        <div class="form-card" style="text-align:center">
+            <div class="success-badge">✓ Message received</div>
+            <h1 style="font-size:1.4rem;margin-bottom:10px">Thank you — your message is with the team.</h1>
+            <p style="color:var(--ink-soft);margin-bottom:18px">
+                It goes to the people who build and run EduData Hub, and replies
+                come from that same team. No account is needed for this message.
+            </p>
+            <div class="cta-row" style="justify-content:center">
+                <a class="btn btn-ghost" href="/">Back to home</a>
+                <a class="btn btn-purple" href="/tour/">Explore the product tour</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

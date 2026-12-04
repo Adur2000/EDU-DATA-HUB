@@ -21,6 +21,7 @@ from django.urls import reverse
 from results.models import HelpReachoutSettings
 
 from .models import (
+    ContactMessage,
     ContactSection,
     ConsultationRequest,
     DemoRequest,
@@ -989,3 +990,72 @@ class ModulePageTests(TestCase):
             from django.core.cache import cache
 
             cache.delete("website:published_pages")
+
+
+class ContactPageTests(TestCase):
+    """The public /contact/ page: real page, working form, CMS-editable copy.
+
+    The page must exist and be linked (the footer used to be the only place a
+    visitor could find contact details), must store a genuine message, and must
+    refuse spam and half-filled submissions the same way the other forms do.
+    """
+
+    payload = {
+        "name": "Mary Achieng",
+        "email": "mary@lakeside.example",
+        "phone": "+254711000111",
+        "organization": "Lakeside Girls",
+        "topic": "sales",
+        "message": "We would like a quote for 900 students and a migration plan.",
+        "privacy_ack": "on",
+    }
+
+    def test_page_renders_with_form_and_details(self):
+        res = self.client.get("/contact/")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Send us a message")
+        self.assertContains(res, 'action="/contact/"')
+        self.assertContains(res, "Talk to the team behind")
+        # Linked from the footer of every public page, not just reachable by URL.
+        home = self.client.get("/")
+        self.assertContains(home, 'href="/contact/"')
+
+    def test_message_is_stored_and_confirmed(self):
+        res = self.client.post("/contact/", self.payload)
+        self.assertRedirects(res, "/contact/thanks/")
+        msg = ContactMessage.objects.get()
+        self.assertEqual(msg.organization, "Lakeside Girls")
+        self.assertEqual(msg.topic, "sales")
+        self.assertTrue(msg.privacy_ack)
+        thanks = self.client.get("/contact/thanks/")
+        self.assertContains(thanks, "Message received")
+
+    def test_short_message_and_consent_are_required(self):
+        bad = {**self.payload, "message": "hi"}
+        del bad["privacy_ack"]
+        res = self.client.post("/contact/", bad)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(ContactMessage.objects.exists())
+
+    def test_honeypot_blocks_automated_fill(self):
+        self.client.post("/contact/", {**self.payload, "content_ref": "http://spam"})
+        self.assertFalse(ContactMessage.objects.exists())
+
+    @override_settings(ADMINS=[])
+    def test_published_cms_copy_replaces_the_default(self):
+        SitePage.ensure_all()
+        page = SitePage.objects.get(key="contact")
+        page.draft = {
+            "hero_heading": "Contact the EduData Hub team",
+            "hero_text": "Published intro from the Content tab.",
+        }
+        page.status = "published"
+        page.content = dict(page.draft)
+        page.save()
+        res = self.client.get("/contact/")
+        self.assertContains(res, "Contact the EduData Hub team")
+        self.assertContains(res, "Published intro from the Content tab.")
+
+    def test_listed_in_the_sitemap(self):
+        res = self.client.get("/sitemap.xml")
+        self.assertContains(res, "/contact/")

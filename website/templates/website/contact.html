@@ -1,0 +1,170 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}{{ site_pages.contact.seo_title|default:"Contact — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.contact.seo_description|default:"Contact EduData Hub about pricing, a school quote, migration, onboarding or support. Send the team a message or use the phone, WhatsApp and email details here." }}{% endblock %}
+
+{% block extra_css %}
+    /* Contact page: the message form beside the real contact details, and one
+       column on phones so nothing is squeezed. (This block lives inside the
+       base template's <style> element, so it takes raw CSS.) */
+    .contact-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.72fr);
+        gap:16px;align-items:start;margin-top:18px}
+    .contact-grid .form-card{max-width:none;min-width:0}
+    .contact-side h2{font-size:1.02rem;margin-bottom:4px}
+    .contact-side > p{color:var(--ink-soft);font-size:.88rem;line-height:1.5;margin-bottom:4px}
+    .contact-list{list-style:none;display:grid;gap:10px;margin:14px 0 0}
+    .contact-list li{display:flex;gap:9px;align-items:flex-start;font-size:.88rem;line-height:1.45}
+    .contact-list .ic{flex:none;width:26px;height:26px;border-radius:8px;display:flex;
+        align-items:center;justify-content:center;font-size:13px;
+        background:var(--brand-tint);border:1px solid #d7e6fb}
+    .contact-list > li > span:last-child{min-width:0}
+    .contact-list a{color:var(--brand-deep);text-decoration:none;font-weight:650;
+        overflow-wrap:anywhere}
+    .contact-list a:hover{color:var(--brand);text-decoration:underline}
+    .contact-list small{display:block;color:var(--ink-soft);font-size:.76rem}
+    .contact-links{margin-top:16px;padding-top:14px;border-top:1px solid var(--line-soft);
+        display:grid;gap:8px}
+    .contact-links a{font-size:.86rem;font-weight:700;color:var(--brand-deep);text-decoration:none}
+    .contact-links a:hover{color:var(--brand)}
+    @media (max-width:820px){
+        .contact-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+        .contact-side{order:2}
+    }
+{% endblock %}
+
+{% block content %}
+<section style="padding:clamp(30px,4vw,52px) 0">
+    <div class="wrap">
+        <p class="kicker">Contact</p>
+        <h1 style="font-size:clamp(1.55rem,3.4vw,2.5rem);max-width:20ch;margin-top:10px">
+            {% if site_pages.contact.hero_heading %}{{ site_pages.contact.hero_heading }}{% else %}Talk to the team behind <em>EduData Hub</em>.{% endif %}
+        </h1>
+        {% if site_pages.contact.hero_text %}
+        <p class="lead" style="margin-top:10px;max-width:58ch;color:var(--ink-soft)">{{ site_pages.contact.hero_text }}</p>
+        {% else %}
+        <p class="lead" style="margin-top:10px;max-width:58ch;color:var(--ink-soft)">
+            Questions about curriculum, fees, migrating from another system or a
+            school quote — send us a message and it reaches the team that runs
+            the platform. If you would rather talk first, the phone, WhatsApp
+            and email details are on this page too.
+        </p>
+        {% endif %}
+
+        <div class="contact-grid">
+            <div class="form-card">
+                <h2 style="font-size:1.05rem;margin-bottom:6px">Send us a message</h2>
+                <p class="fine" style="margin-bottom:18px">
+                    Fields marked * are required. Nothing here is shared with
+                    anyone outside EduData Hub.
+                </p>
+
+                {% if form.non_field_errors %}
+                <div class="form-err" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <form method="post" action="/contact/" novalidate>
+                    {% csrf_token %}
+                    <input type="text" name="content_ref" id="id_content_ref" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+
+                    <div class="grid g2" style="gap:0 14px">
+                        <div class="fg">
+                            <label for="id_name">Full name *</label>
+                            {{ form.name }}
+                            {% for e in form.name.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                        </div>
+                        <div class="fg">
+                            <label for="id_email">Email address *</label>
+                            {{ form.email }}
+                            {% for e in form.email.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                        </div>
+                        <div class="fg">
+                            <label for="id_phone">Phone number</label>
+                            {{ form.phone }}
+                            {% for e in form.phone.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                        </div>
+                        <div class="fg">
+                            <label for="id_organization">School or organization</label>
+                            {{ form.organization }}
+                            {% for e in form.organization.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="fg">
+                        <label for="id_topic">What is this about? *</label>
+                        {{ form.topic }}
+                        {% for e in form.topic.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+
+                    <div class="fg">
+                        <label for="id_message">How can we help? *</label>
+                        {{ form.message }}
+                        {% for e in form.message.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+
+                    <div class="fg">
+                        <label style="font-weight:500;display:flex;gap:8px;align-items:flex-start">
+                            {{ form.privacy_ack }}
+                            <span>I have read the <a href="/privacy/">privacy policy</a> and consent to EduData Hub replying to this message. *</span>
+                        </label>
+                        {% for e in form.privacy_ack.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+
+                    <button class="btn btn-purple" type="submit" style="width:100%">Send message</button>
+                </form>
+            </div>
+
+            <aside class="form-card contact-side">
+                <h2>Contact details</h2>
+                <p>Straight from our office — no call centre in between.</p>
+                <ul class="contact-list">
+                    {% if help_contact.support_email or help_contact.company_email %}
+                    <li>
+                        <span class="ic" aria-hidden="true">✉️</span>
+                        <span>
+                            <a href="mailto:{{ help_contact.support_email|default:help_contact.company_email }}">{{ help_contact.support_email|default:help_contact.company_email }}</a>
+                            <small>Email the team</small>
+                        </span>
+                    </li>
+                    {% endif %}
+                    {% if help_contact.phone_number %}
+                    <li>
+                        <span class="ic" aria-hidden="true">📱</span>
+                        <span>
+                            <a href="tel:{{ help_contact.phone_number }}">{{ help_contact.phone_number }}</a>
+                            <small>Phone</small>
+                        </span>
+                    </li>
+                    {% endif %}
+                    {% if help_contact.whatsapp_number %}
+                    <li>
+                        <span class="ic" aria-hidden="true">💬</span>
+                        <span>
+                            <a href="https://wa.me/{{ help_contact.whatsapp_number|cut:'+'|cut:' '|cut:'-' }}" target="_blank" rel="noopener">{{ help_contact.whatsapp_number }}</a>
+                            <small>WhatsApp</small>
+                        </span>
+                    </li>
+                    {% endif %}
+                    {% if help_contact.physical_address %}
+                    <li>
+                        <span class="ic" aria-hidden="true">📍</span>
+                        <span>{{ help_contact.physical_address }}<small>Office</small></span>
+                    </li>
+                    {% endif %}
+                    {% if help_contact.support_hours %}
+                    <li>
+                        <span class="ic" aria-hidden="true">🕘</span>
+                        <span>{{ help_contact.support_hours }}<small>Support hours</small></span>
+                    </li>
+                    {% endif %}
+                </ul>
+
+                <div class="contact-links">
+                    <a href="/book-demo/">Book a product demo →</a>
+                    <a href="/book-consultation/">Book a consultation →</a>
+                    <a href="/pricing/">Request a school quote →</a>
+                </div>
+            </aside>
+        </div>
+    </div>
+</section>
+{% endblock %}

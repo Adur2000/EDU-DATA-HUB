@@ -40,6 +40,10 @@ TESTIMONIAL_COOLDOWN = timedelta(minutes=30)
 # same office in one sitting are both accepted, but repeats are not.
 CONSULTATION_COOLDOWN = timedelta(minutes=10)
 
+# One contact message per IP inside this window — the same abuse guard the
+# demo and consultation forms use, so a refresh cannot post twice.
+CONTACT_COOLDOWN = timedelta(minutes=5)
+
 # How long the public pages reuse their CMS lookups (testimonials, FAQs,
 # sections, media, contact details). Keeps every marketing page to zero
 # database queries on a warm cache while Control Tower edits still appear
@@ -268,6 +272,69 @@ def book_demo(request):
     )
 
 
+@require_http_methods(["GET", "POST"])
+def contact(request):
+    """Public contact page: CMS copy, real contact details and a message form.
+
+    The page is editable from Control Tower → Content like every other public
+    page (``site_pages.contact``), and messages are stored as
+    ``ContactMessage`` rows for the team to answer.
+    """
+    from .forms import ContactForm
+    from .models import ContactMessage
+
+    if request.method == "POST":
+        form = ContactForm(request.POST)
+        ip = _client_ip(request)
+        recent = ContactMessage.objects.filter(
+            created_at__gte=timezone.now() - CONTACT_COOLDOWN
+        )
+        if ip and recent.filter(ip_address=ip).exists():
+            form.add_error(
+                None,
+                "You've just sent us a message — it is with the team and "
+                "we'll reply to it. Please don't resend.",
+            )
+        elif form.is_valid():
+            message = form.save(commit=False)
+            message.ip_address = ip
+            message.save()
+
+            if dj_settings_email_configured():
+                try:
+                    mail_admins(
+                        f"New website message — {message.get_topic_display()}",
+                        (
+                            f"{message.name} ({message.email}, "
+                            f"{message.phone or 'no phone'})\n"
+                            f"School: {message.organization or 'not given'}\n\n"
+                            f"{message.message}\n"
+                        ),
+                    )
+                except Exception:  # pragma: no cover - notification only
+                    logger.exception("Contact-message admin email failed")
+
+            return redirect("website:contact_thanks")
+    else:
+        form = ContactForm()
+
+    return render(
+        request,
+        "website/contact.html",
+        _base_context(request, form=form),
+    )
+
+
+@require_GET
+def contact_thanks(request):
+    """Confirmation after a contact message is accepted."""
+    return render(
+        request,
+        "website/contact_thanks.html",
+        _base_context(request),
+    )
+
+
 def dj_settings_email_configured():
     from django.conf import settings
 
@@ -459,7 +526,8 @@ def sitemap_xml(request):
     from . import module_pages as modules_registry
 
     pages = ["/", "/tour/", "/book-demo/", "/book-consultation/",
-             "/pricing/", "/privacy/", "/terms/", "/testimonial/"]
+             "/pricing/", "/contact/", "/privacy/", "/terms/",
+             "/testimonial/"]
     # Dedicated page per module, in the order the site presents them.
     pages += [f"/platform/{m['slug']}/" for m in modules_registry.all_modules()]
     now = timezone.now().strftime("%Y-%m-%d")

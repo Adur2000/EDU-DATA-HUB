@@ -5,7 +5,12 @@ from datetime import date
 
 from django import forms
 
-from .models import ConsultationRequest, DemoRequest, Testimonial
+from .models import (
+    ConsultationRequest,
+    ContactMessage,
+    DemoRequest,
+    Testimonial,
+)
 
 
 class _HoneypotMixin(forms.Form):
@@ -216,5 +221,49 @@ class TestimonialForm(forms.ModelForm):
         if any(scheme in value.lower() for scheme in allowed):
             raise forms.ValidationError(
                 "Testimonials cannot contain links."
+            )
+        return value
+
+
+class ContactForm(_HoneypotMixin, forms.ModelForm):
+    """The public /contact/ enquiry form.
+
+    Same honeypot and server-side validation as the demo and consultation
+    forms; the message must be a real sentence so one-word spam never lands in
+    the inbox.
+    """
+
+    privacy_ack = forms.BooleanField(
+        required=True,
+        label="I have read the privacy policy and consent to being contacted",
+    )
+
+    class Meta:
+        model = ContactMessage
+        fields = [
+            "name", "email", "phone", "organization", "topic", "message",
+            "privacy_ack",
+        ]
+        labels = {
+            "name": "Full name",
+            "email": "Email address",
+            "phone": "Phone number",
+            "organization": "School or organization",
+            "topic": "What is this about?",
+            "message": "How can we help?",
+        }
+        widgets = {"message": forms.Textarea(attrs={"rows": 5})}
+
+    def clean_name(self):
+        value = self.cleaned_data["name"].strip()
+        if len(value) < 2:
+            raise forms.ValidationError("Please enter your name.")
+        return value
+
+    def clean_message(self):
+        value = self.cleaned_data["message"].strip()
+        if len(value) < 10:
+            raise forms.ValidationError(
+                "Please add a little more detail (at least 10 characters)."
             )
         return value
