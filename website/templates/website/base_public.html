@@ -536,7 +536,14 @@
                pushing the row past the screen edge. */
             .btn{padding:8px 15px;font-size:.83rem;white-space:normal}
             .btn-lg{padding:9px 18px;font-size:.86rem}
-            .cta-row .btn{flex:1 1 auto}
+            /* Pills side by side on a phone squeeze their labels into three
+               lines and make 80px-tall ovals; stack them full width instead. */
+            .cta-row{flex-direction:column;align-items:stretch}
+            .cta-row .btn{flex:0 0 auto;width:100%}
+            .cta-row .hero-tour-link{align-self:center}
+            /* …except the header, where Login and Book a Demo belong on one line. */
+            .site-head .cta-row{flex-direction:row;align-items:center}
+            .site-head .cta-row .btn{width:auto;flex:0 0 auto}
             .sec-head .eyebrow{font-size:.64rem;letter-spacing:.09em}
             .site-head .wrap{gap:6px;padding-top:8px;padding-bottom:8px;flex-wrap:nowrap}
             .brand{font-size:.9rem;gap:7px;min-width:0}

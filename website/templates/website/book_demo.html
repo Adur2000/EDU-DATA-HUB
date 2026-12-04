@@ -27,7 +27,7 @@
             <form method="post" action="/book-demo/" novalidate>
                 {% csrf_token %}
                 <input type="text" name="content_ref" id="id_content_ref" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
-                <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+                <div class="grid g2" style="gap:0 14px">
                     <div class="fg">
                         <label for="id_name">Full name *</label>
                         {{ form.name }}
@@ -67,7 +67,7 @@
                     </div>
                 </div>
 
-                <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+                <div class="grid g2" style="gap:0 14px">
                     <div class="fg">
                         <label for="id_demo_format">Preferred demo format</label>
                         {{ form.demo_format }}
