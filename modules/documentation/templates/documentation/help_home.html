@@ -5,127 +5,282 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Help & Documentation · EduData Hub</title>
-  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
-    :root{--navy:var(--brand-blue-dark);--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:#fff;padding:22px 5vw 58px;text-align:center;position:relative}
-    .top h1{margin:0 0 6px;font-size:clamp(24px,4vw,38px)}.top p{margin:0;color:#dbeafe}
-    .back-bar{position:absolute;top:14px;left:16px;display:flex;gap:8px}
-    .back-btn{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.34);color:#fff;border-radius:999px;padding:7px 15px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;transition:background .15s}
-    .back-btn:hover{background:rgba(255,255,255,.26)}
-    .searchbar{max-width:640px;margin:-30px auto 0;padding:0 16px;position:relative;z-index:2}
-    .searchbar form{display:flex;box-shadow:0 10px 30px #16345a22;border-radius:12px;overflow:hidden;background:#fff}
-    .searchbar input{flex:1;border:0;padding:15px 16px;font:inherit;outline:none}
-    .searchbar button{border:0;padding:0 24px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
-    .wrap{max-width:1100px;margin:auto;padding:22px 20px 70px}
-    /* ── Tabs ── */
-    .tabs{display:flex;gap:8px;justify-content:center;margin:22px auto 20px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px;width:max-content;box-shadow:0 6px 18px #16345a10}
-    .tab{border:0;background:transparent;border-radius:999px;padding:9px 26px;font:inherit;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;transition:.15s}
-    .tab:hover{color:var(--ink)}
-    .tab.active{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;box-shadow:0 6px 16px #155eef44}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+  <style>
+    /* ── Help centre ──────────────────────────────────────────────────────
+       Compact, product-style help shell: one quiet header with the search
+       always in reach, a segmented switch between support channels and the
+       guide library, and dense rows instead of tall content-free cards. */
+    :root{
+      --ink:var(--text-primary); --muted:var(--text-secondary);
+      --line:var(--border-default); --bg:var(--surface-page);
+      --blue:var(--brand-blue); --navy:var(--brand-blue-dark);
+      --ok:var(--brand-green-ink, var(--brand-green-dark));
+      --card:#fff;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);
+         font:14px/1.5 Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+         -webkit-font-smoothing:antialiased}
+    a{color:inherit;text-decoration:none}
+    h1,h2{margin:0;letter-spacing:-.01em}
+
+    /* ── Header ── */
+    .topbar{
+      background:var(--card);border-bottom:1px solid var(--line);
+      box-shadow:0 1px 0 rgba(22,52,90,.04);
+      position:sticky;top:0;z-index:20;
+    }
+    .topbar::before{content:"";display:block;height:3px;
+      background:linear-gradient(90deg,var(--navy),var(--blue),var(--brand-green-dark))}
+    .tb-inner{max-width:1120px;margin:auto;padding:12px 20px;
+      display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+    .tb-nav{display:flex;gap:6px;flex:0 0 auto}
+    .icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+      height:34px;min-width:34px;padding:0 11px;border-radius:9px;
+      border:1px solid var(--line);background:#fff;color:var(--muted);
+      font:inherit;font-size:13px;font-weight:600;cursor:pointer;
+      transition:background .15s,border-color .15s,color .15s}
+    .icon-btn:hover{background:#f6f9fe;border-color:#c9d8ee;color:var(--ink)}
+    .tb-title{flex:1 1 260px;min-width:0}
+    .tb-title h1{font-size:19px;font-weight:700;line-height:1.25}
+    .tb-title p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+    .tb-title p b{color:var(--ink);font-weight:600}
+    .search{display:flex;align-items:center;flex:1 1 320px;max-width:400px;
+      background:#fff;border:1px solid var(--line);border-radius:10px;
+      padding:0 4px 0 11px;transition:border-color .15s,box-shadow .15s}
+    .search:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,94,239,.12)}
+    .search span{font-size:13px;color:#9aa9bd}
+    .search input{flex:1;min-width:0;border:0;outline:none;background:transparent;
+      padding:9px 8px;font:inherit;font-size:13.5px}
+    .search button{border:0;border-radius:7px;background:var(--blue);color:#fff;
+      font:inherit;font-size:13px;font-weight:650;padding:7px 13px;cursor:pointer}
+    .search button:hover{background:var(--navy)}
+
+    /* ── Shell ── */
+    .wrap{max-width:1120px;margin:auto;padding:18px 20px 56px}
+    .segmented{display:inline-flex;gap:2px;padding:3px;border-radius:10px;
+      background:#e9eef7;border:1px solid #dfe7f3;margin-bottom:16px}
+    .seg{border:0;background:transparent;border-radius:8px;padding:7px 14px;
+      font:inherit;font-size:13px;font-weight:650;color:#4a5a72;cursor:pointer;
+      display:inline-flex;align-items:center;gap:7px;transition:.15s}
+    .seg:hover{color:var(--ink)}
+    .seg.active{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(18,48,90,.16)}
+    .seg .n{font-size:11px;font-weight:700;color:#6d7f99;background:#eef2f8;
+      border-radius:99px;padding:1px 7px;line-height:16px}
+    .seg.active .n{background:#eaf1ff;color:var(--blue)}
     .pane{display:none}.pane.active{display:block}
-    /* ── Contact cards ── */
-    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:14px}
-    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;box-shadow:0 5px 18px #16345a0c;transition:transform .12s, box-shadow .12s, border-color .12s;display:block}
-    .card:hover{transform:translateY(-2px);box-shadow:0 10px 26px #16345a18}
-    .card.contact{border-color:#dbe4f0;padding:16px}
-    a.card.contact:hover{border-color:var(--blue)}
-    .card .ic{font-size:26px}
-    .card b{display:block;margin-top:6px}
-    .card span{color:var(--muted);font-size:13px}
-    .card.contact .lbl{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#8496ad;margin-top:8px}
-    .card.contact .val{margin-top:2px;font-size:14px;font-weight:600;color:#16345a;word-break:break-word}
-    .card.contact.static{cursor:default}
-    .hint{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:16px 18px;color:var(--muted);font-size:14px;margin-bottom:16px}
-    .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;background:#fff}
+
+    /* ── Section heads ── */
+    .sec-row{display:flex;align-items:baseline;justify-content:space-between;
+      gap:12px;margin:2px 0 10px;flex-wrap:wrap}
+    .sec-row h2{font-size:15px;font-weight:700}
+    .sec-row .muted{font-size:12.5px;color:var(--muted)}
+    .lead{margin:0 0 12px;font-size:13px;color:var(--muted);max-width:70ch}
+
+    /* ── Support channel rows ── */
+    .channels{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+    .channel{display:flex;align-items:center;gap:11px;background:var(--card);
+      border:1px solid var(--line);border-radius:11px;padding:10px 12px;min-height:58px;
+      transition:border-color .15s,box-shadow .15s,transform .15s}
+    .channel:hover{border-color:#bcd2f2;box-shadow:0 4px 14px rgba(22,52,90,.07);transform:translateY(-1px)}
+    .channel .ic{flex:none;width:34px;height:34px;border-radius:9px;
+      display:flex;align-items:center;justify-content:center;font-size:15px;
+      background:var(--brand-blue-light, #eff6ff);border:1px solid #dbe7fb}
+    .channel .txt{min-width:0;flex:1}
+    .channel .txt b{display:block;font-size:12px;font-weight:700;color:var(--ink);
+      text-transform:uppercase;letter-spacing:.05em}
+    .channel .txt span{display:block;font-size:13.5px;color:#33445c;
+      overflow-wrap:anywhere;line-height:1.4}
+    .channel .go{flex:none;color:#9aa9bd;font-size:13px}
+    .channel:hover .go{color:var(--blue)}
+
+    /* ── Fact rows (hours, address) ── */
+    .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin-top:8px}
+    .fact{display:flex;gap:10px;align-items:flex-start;background:#f8fafd;
+      border:1px dashed #d8e3f1;border-radius:11px;padding:10px 12px}
+    .fact .ic{font-size:15px;line-height:1.2}
+    .fact b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#5a6b84}
+    .fact p{margin:1px 0 0;font-size:13.5px;color:#33445c}
+
+    /* ── Guide rows ── */
+    .guides{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+    .guide{display:flex;align-items:center;gap:11px;background:var(--card);
+      border:1px solid var(--line);border-radius:11px;padding:10px 12px;min-height:58px;
+      transition:border-color .15s,box-shadow .15s,transform .15s}
+    .guide:hover{border-color:#bcd2f2;box-shadow:0 4px 14px rgba(22,52,90,.07);transform:translateY(-1px)}
+    .guide .ic{flex:none;width:34px;height:34px;border-radius:9px;
+      display:flex;align-items:center;justify-content:center;font-size:16px;
+      background:#f2f7ff;border:1px solid #e0eaf8}
+    .guide .g-txt{min-width:0;flex:1}
+    .guide b{display:block;font-size:13.5px;font-weight:650;color:var(--ink);line-height:1.35}
+    .guide small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+    .guide .chev{flex:none;color:#a9b7c9;font-size:14px}
+    .guide:hover .chev{color:var(--blue)}
+
+    /* ── Note + empty ── */
+    .note{display:flex;gap:10px;align-items:flex-start;margin-top:14px;
+      background:#fff;border:1px solid var(--line);border-left:3px solid var(--ok);
+      border-radius:10px;padding:11px 14px;font-size:13px;color:#33445c}
+    .note b{color:var(--ink)}
+    .note a{color:var(--blue);font-weight:650}
+    .empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);
+      border-radius:11px;background:#fff;font-size:13.5px}
+    .empty b{color:var(--ink)}
+
+    /* ── Responsive ── */
+    @media (max-width:720px){
+      .tb-inner{padding:10px 14px;gap:10px}
+      .tb-title{order:3;flex-basis:100%}
+      .tb-title h1{font-size:17px}
+      .tb-nav{order:1}
+      .search{order:2;flex-basis:100%;max-width:none}
+      .wrap{padding:14px 14px 44px}
+      .segmented{width:100%;justify-content:space-between}
+      .seg{flex:1;justify-content:center}
+      .channels,.guides,.facts{grid-template-columns:1fr}
+    }
+    @media (prefers-reduced-motion:reduce){
+      *{transition:none !important}
+      .channel:hover,.guide:hover{transform:none}
+    }
   </style>
 </head>
 <body>
-<header class="top">
-  <div class="back-bar">
-    <button type="button" class="back-btn" onclick="eduGoBack('{% url 'school_admin_dashboard' %}')">← Back</button>
-    <a class="back-btn" href="{% url 'school_admin_dashboard' %}">🏠 Home</a>
+<header class="topbar">
+  <div class="tb-inner">
+    <div class="tb-nav">
+      <button type="button" class="icon-btn" title="Back" aria-label="Back"
+              onclick="eduGoBack('{% url 'school_admin_dashboard' %}')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      </button>
+      <a class="icon-btn" href="{% url 'school_admin_dashboard' %}" title="School dashboard">🏠</a>
+    </div>
+    <div class="tb-title">
+      <h1>Help &amp; Documentation</h1>
+      <p>Support channels and guides for {{ request.user.school.name|default:"your school" }} ·
+         <b>{{ total }} guide{{ total|pluralize }}</b> published</p>
+    </div>
+    <form class="search" method="get" action="{% url 'module_documentation:help_search' %}" role="search">
+      <span aria-hidden="true">🔎</span>
+      <input type="search" name="q" placeholder="Search guides…" aria-label="Search guides">
+      <button type="submit">Search</button>
+    </form>
   </div>
-  <h1>👋 How can we help?</h1>
-  <p>Support channels and guides for {{ request.user.school.name|default:"your school" }}'s EduData Hub.</p>
 </header>
 
-<div class="searchbar" id="docSearch">
-  <form method="get" action="{% url 'module_documentation:help_search' %}">
-    <input type="search" name="q" placeholder='Search guides — "attendance", "upload marks", "pay fees"…'>
-    <button>Search</button>
-  </form>
-</div>
-
 <main class="wrap">
-  <div class="tabs" role="tablist">
-    <button class="tab active" id="tab-btn-help" role="tab" aria-controls="pane-help" onclick="eduTab('help')">🆘 Help</button>
-    <button class="tab" id="tab-btn-docs" role="tab" aria-controls="pane-docs" onclick="eduTab('docs')">📚 Documentation</button>
+  <div class="segmented" role="tablist" aria-label="Help sections">
+    <button class="seg active" id="tab-btn-help" role="tab" aria-controls="pane-help"
+            aria-selected="true" onclick="eduTab('help')">🆘 Support</button>
+    <button class="seg" id="tab-btn-docs" role="tab" aria-controls="pane-docs"
+            aria-selected="false" onclick="eduTab('docs')">📚 Guides <span class="n">{{ total }}</span></button>
   </div>
 
-  <!-- ═══════════ TAB 1 — HELP (contact & support) ═══════════ -->
+  <!-- ═══════════ SUPPORT — the Control Tower's contact directory ═══════════ -->
   <section class="pane active" id="pane-help" role="tabpanel" aria-labelledby="tab-btn-help">
     {% if contact_cards %}
-      <div class="hint">
-        <b>{{ contact.company_name|default:"EduData Hub Support" }}</b> — reach us on any channel below.
-        {% if contact.support_hours %}Support hours: <b>{{ contact.support_hours }}</b>.{% endif %}
+      <div class="sec-row">
+        <h2>Talk to us directly</h2>
+        <span class="muted">{{ contact.company_name|default:"EduData Hub" }} support</span>
       </div>
-      <div class="grid">
+      <p class="lead">Every channel below reaches the team that runs EduData Hub. Pick whichever suits you — email keeps a written record, WhatsApp gets a faster reply.</p>
+
+      <div class="channels">
         {% for c in contact_cards %}
           {% if c.href %}
-            <a class="card contact" href="{{ c.href }}"
-               {% if c.external %}target="_blank" rel="noopener noreferrer"{% endif %}>
-              <div class="ic">{{ c.icon }}</div>
-              <div class="lbl">{{ c.label }}</div>
-              <div class="val">{{ c.value }}</div>
+            <a class="channel" href="{{ c.href }}"{% if c.external %} target="_blank" rel="noopener noreferrer"{% endif %}>
+              <span class="ic" aria-hidden="true">{{ c.icon }}</span>
+              <span class="txt"><b>{{ c.label }}</b><span>{{ c.value }}</span></span>
+              <span class="go" aria-hidden="true">↗</span>
             </a>
+          {% elif c.label == "Physical Address" %}
+            {# Address and hours read better as facts than as links — rendered below. #}
+          {% elif c.label == "Support Hours" %}
           {% else %}
-            <div class="card contact static">
-              <div class="ic">{{ c.icon }}</div>
-              <div class="lbl">{{ c.label }}</div>
-              <div class="val">{{ c.value }}</div>
+            <div class="channel">
+              <span class="ic" aria-hidden="true">{{ c.icon }}</span>
+              <span class="txt"><b>{{ c.label }}</b><span>{{ c.value }}</span></span>
             </div>
           {% endif %}
         {% endfor %}
       </div>
+
+      {% if contact.support_hours or contact.physical_address %}
+      <div class="facts">
+        {% if contact.support_hours %}
+        <div class="fact"><span class="ic" aria-hidden="true">🕘</span>
+          <div><b>Support hours</b><p>{{ contact.support_hours }}</p></div></div>
+        {% endif %}
+        {% if contact.physical_address %}
+        <div class="fact"><span class="ic" aria-hidden="true">📍</span>
+          <div><b>Visit us</b><p>{{ contact.physical_address }}</p></div></div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <p class="note">📚 <span>Looking for <b>how-to guides</b> first?
+        <a href="#" onclick="eduTab('docs');return false;">Open the Guides tab</a> — {{ total }}
+        published article{{ total|pluralize }} cover every module in your school.</span></p>
     {% else %}
       <div class="empty">
-        The Control Tower has not published reachout details yet. Check back soon — or open the
-        <b>Documentation</b> tab for guides that already cover this school's modules.
+        <b>No support channels published yet.</b><br>
+        The Control Tower has not filled in the contact directory, so there is no
+        phone or email to show here. Guides are still available in the
+        <a href="#" onclick="eduTab('docs');return false;" style="color:var(--blue);font-weight:650;">Guides tab</a>.
       </div>
     {% endif %}
   </section>
 
-  <!-- ═══════════ TAB 2 — DOCUMENTATION (existing library) ═══════════ -->
+  <!-- ═══════════ GUIDES — the published documentation library ═══════════ -->
   <section class="pane" id="pane-docs" role="tabpanel" aria-labelledby="tab-btn-docs">
     {% if module_cards %}
-      <div class="grid">
+      <div class="sec-row">
+        <h2>Browse guides by module</h2>
+        <span class="muted">{{ module_cards|length }} module{{ module_cards|length|pluralize }} · {{ total }} guide{{ total|pluralize }}</span>
+      </div>
+      <p class="lead">Published by the EduData Hub team and kept in step with the product. Open a module to see its guides.</p>
+      <div class="guides">
         {% for card in module_cards %}
-          <a class="card" href="{% url 'module_documentation:help_module' card.key %}">
-            <div class="ic">{% if card.key == 'students' %}🎒{% elif card.key == 'attendance' %}📋{% elif card.key == 'academics' %}📚{% elif card.key == 'grading' %}🎯{% elif card.key == 'curriculum' %}🧠{% elif card.key == 'finance' %}💰{% elif card.key == 'payroll' %}💼{% elif card.key == 'communication' %}💬{% elif card.key == 'accommodation' %}🛏{% elif card.key == 'discipline' %}⚖️{% elif card.key == 'library' %}📖{% elif card.key == 'health' %}🏥{% elif card.key == 'transport' %}🚌{% elif card.key == 'alumni' %}🎓{% elif card.key == 'sports' %}⚽{% elif card.key == 'boardroom' %}🎥{% elif card.key == 'erp' %}🏭{% elif card.key == 'payments' %}💳{% elif card.key == 'reports' %}📈{% elif card.key == 'settings' %}⚙️{% elif card.key == 'tuition' %}🧾{% elif card.key == 'control_tower' %}🗺{% elif card.key == 'teachers' %}👩‍🏫{% elif card.key == 'parents' %}👨‍👩‍👧{% else %}🚀{% endif %}</div>
-            <b>{{ card.label }}</b>
-            <span>{{ card.count }} article{{ card.count|pluralize }}</span>
+          <a class="guide" href="{% url 'module_documentation:help_module' card.key %}">
+            <span class="ic" aria-hidden="true">{% if card.key == 'students' %}🎒{% elif card.key == 'attendance' %}📋{% elif card.key == 'academics' %}📚{% elif card.key == 'grading' %}🎯{% elif card.key == 'curriculum' %}🧠{% elif card.key == 'finance' %}💰{% elif card.key == 'payroll' %}💼{% elif card.key == 'communication' %}💬{% elif card.key == 'accommodation' %}🛏{% elif card.key == 'discipline' %}⚖️{% elif card.key == 'library' %}📖{% elif card.key == 'health' %}🏥{% elif card.key == 'transport' %}🚌{% elif card.key == 'alumni' %}🎓{% elif card.key == 'sports' %}⚽{% elif card.key == 'boardroom' %}🎥{% elif card.key == 'erp' %}🏭{% elif card.key == 'payments' %}💳{% elif card.key == 'reports' %}📈{% elif card.key == 'settings' %}⚙️{% elif card.key == 'tuition' %}🧾{% elif card.key == 'control_tower' %}🗺{% elif card.key == 'teachers' %}👩‍🏫{% elif card.key == 'parents' %}👨‍👩‍👧{% else %}🚀{% endif %}</span>
+            <span class="g-txt">
+              <b>{{ card.label }}</b>
+              <small>{{ card.count }} guide{{ card.count|pluralize }}</small>
+            </span>
+            <span class="chev" aria-hidden="true">→</span>
           </a>
         {% endfor %}
       </div>
     {% else %}
-      <div class="empty">No documentation has been published yet. The Control Tower publishes guides here — check back soon.</div>
+      <div class="empty">
+        <b>No guides published yet.</b><br>
+        The Control Tower publishes documentation here — check back soon.
+      </div>
     {% endif %}
   </section>
 </main>
 
 <script>
-// Tabs switch in place (no navigation) and the choice is remembered per browser.
+/* Tabs switch in place (no navigation) and the choice is remembered per browser. */
 var EDU_TAB_KEY = 'edudata.help.tab';
 
 function eduTab(name) {
   var isHelp = name !== 'docs';
-  document.getElementById('pane-help').classList.toggle('active', isHelp);
-  document.getElementById('pane-docs').classList.toggle('active', !isHelp);
-  document.getElementById('tab-btn-help').classList.toggle('active', isHelp);
-  document.getElementById('tab-btn-docs').classList.toggle('active', !isHelp);
-  // The search box belongs to the documentation tab only.
-  document.getElementById('docSearch').style.display = isHelp ? 'none' : 'block';
+  var help = document.getElementById('pane-help');
+  var docs = document.getElementById('pane-docs');
+  var helpBtn = document.getElementById('tab-btn-help');
+  var docsBtn = document.getElementById('tab-btn-docs');
+  if (!help || !docs) { return; }
+  help.classList.toggle('active', isHelp);
+  docs.classList.toggle('active', !isHelp);
+  helpBtn.classList.toggle('active', isHelp);
+  docsBtn.classList.toggle('active', !isHelp);
+  helpBtn.setAttribute('aria-selected', isHelp ? 'true' : 'false');
+  docsBtn.setAttribute('aria-selected', isHelp ? 'false' : 'true');
   try { localStorage.setItem(EDU_TAB_KEY, isHelp ? 'help' : 'docs'); } catch (e) {}
 }
 

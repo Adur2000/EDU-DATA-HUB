@@ -8,9 +8,18 @@
   <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
     :root{--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--brand-blue-dark),var(--brand-blue),var(--brand-green-dark));color:#fff;padding:20px 5vw}
-    .top a{color:#fff}
-    .top .pill{border-radius:99px;padding:3px 10px;background:#ffffff26;font-size:12px;margin-left:8px}
+    /* Compact help shell header — same pattern as the help centre home page. */
+    .topbar{background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(22,52,90,.04);position:sticky;top:0;z-index:20}
+    .topbar::before{content:"";display:block;height:3px;background:linear-gradient(90deg,var(--brand-blue-dark),var(--blue),var(--green))}
+    .tb-inner{max-width:1100px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 12px;
+      border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--muted);font:inherit;
+      font-size:13px;font-weight:600;text-decoration:none;transition:background .15s,border-color .15s,color .15s}
+    .icon-btn:hover{background:#f6f9fe;border-color:#c9d8ee;color:var(--ink)}
+    .tb-title{flex:1 1 260px;min-width:0}
+    .tb-title h1{font-size:19px;font-weight:700;line-height:1.3;margin:0}
+    .tb-title p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+    .pill{border-radius:99px;padding:1px 9px;background:#eaf1ff;color:#1f4fa8;font-size:11px;font-weight:700;white-space:nowrap}
     .layout{max-width:1100px;margin:auto;padding:24px 20px 80px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;align-items:start}
     .toc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;position:sticky;top:14px}
     .toc b{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
@@ -24,7 +33,11 @@
     .article pre{background:#0f1b33;color:#dbe7ff;padding:14px;border-radius:10px;overflow:auto}
     .article code{background:#eef2fb;padding:1px 5px;border-radius:5px}
     .article pre code{background:transparent;padding:0}
-    .article table{border-collapse:collapse;width:100%}
+    .article{overflow-wrap:anywhere}
+    /* A markdown table can be wider than a phone: scroll it inside the card
+       instead of pushing the whole page sideways. */
+    .article table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;
+      -webkit-overflow-scrolling:touch}
     .article th,.article td{border:1px solid var(--line);padding:7px 10px;text-align:left}
     .article blockquote{border-left:4px solid var(--blue);margin:0;padding:2px 0 2px 14px;color:var(--muted)}
     .article img{max-width:100%}
@@ -40,9 +53,18 @@
   </style>
 </head>
 <body>
-<header class="top">
-  <a href="{% url 'module_documentation:help_home' %}">← Help & Documentation</a>
-  <h1>{{ article.title }}<span class="pill">{{ module_label }}</span></h1>
+<header class="topbar">
+  <div class="tb-inner">
+    <a class="icon-btn" href="{% url 'module_documentation:help_home' %}" aria-label="Back to Help & Documentation">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Help centre
+    </a>
+    <div class="tb-title">
+      <h1>{{ article.title }}</h1>
+      <p><span class="pill">{{ module_label }}</span> · updated {{ article.updated_at|date:"M j, Y" }} · version {{ article.version }}</p>
+    </div>
+  </div>
 </header>
 <div class="layout">
   <aside class="toc">

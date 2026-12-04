@@ -473,8 +473,23 @@ def help_search(request):
         results = _published_articles().filter(
             Q(title__icontains=query) | Q(content__icontains=query)
         ).order_by("module", "order")[:30]
+
+    # A snippet is prose from the rendered guide, not raw markdown: showing
+    # "## Overview" and "**School Admin**" in a result card reads as a bug.
+    def _snippet(article):
+        from html import unescape
+
+        from django.utils.html import strip_tags
+
+        # Markdown renders to HTML, which escapes “&” — unescape it here so the
+        # template's own escaping does not print "&amp;amp;" in the snippet.
+        text = unescape(strip_tags(render_markdown(article.content or "")))
+        text = " ".join(text.split())
+        return text[:180] + ("…" if len(text) > 180 else "")
+
     return render(request, "documentation/help_search.html", {
-        "query": query, "results": results,
+        "query": query,
+        "results": [{"article": a, "snippet": _snippet(a)} for a in results],
         "module_labels": dict(MODULE_CHOICES),
     })
 

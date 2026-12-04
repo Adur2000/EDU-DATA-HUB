@@ -5,44 +5,105 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Search: {{ query }} · Help & Documentation</title>
-  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
-    :root{--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--brand-blue-dark),var(--brand-blue),var(--brand-green-dark));color:#fff;padding:22px 5vw}
-    .top a{color:#fff}
-    .wrap{max-width:860px;margin:auto;padding:22px 20px 70px}
-    .searchbar{display:flex;box-shadow:0 8px 24px #16345a14;border-radius:12px;overflow:hidden;margin-bottom:18px;background:#fff}
-    .searchbar input{flex:1;border:0;padding:14px;font:inherit;outline:none}
-    .searchbar button{border:0;padding:0 22px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
-    .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:10px}
-    .card b a{text-decoration:none}
-    .pill{border-radius:99px;padding:2px 9px;background:#e8efff;color:#254f9d;font-size:12px;margin-right:6px}
-    .snippet{color:var(--muted);font-size:13px;margin-top:5px}
-    .empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;background:#fff}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+  <style>
+    /* Same compact help shell as the help centre home page. */
+    :root{--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);
+          --bg:var(--surface-page);--blue:var(--brand-blue);--navy:var(--brand-blue-dark);--card:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);
+         font:14px/1.55 Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+         -webkit-font-smoothing:antialiased}
+    a{color:inherit;text-decoration:none}
+    h1{margin:0;letter-spacing:-.01em}
+    .topbar{background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(22,52,90,.04);position:sticky;top:0;z-index:20}
+    .topbar::before{content:"";display:block;height:3px;background:linear-gradient(90deg,var(--navy),var(--blue),var(--brand-green-dark))}
+    .tb-inner{max-width:900px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .tb-nav{display:flex;gap:6px}
+    .icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;
+      min-width:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#fff;
+      color:var(--muted);font:inherit;font-size:13px;font-weight:600;text-decoration:none;
+      transition:background .15s,border-color .15s,color .15s}
+    .icon-btn:hover{background:#f6f9fe;border-color:#c9d8ee;color:var(--ink)}
+    .tb-title{flex:1 1 240px;min-width:0}
+    .tb-title h1{font-size:19px;font-weight:700;line-height:1.25}
+    .tb-title p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+
+    .wrap{max-width:900px;margin:auto;padding:18px 20px 56px}
+    .search{display:flex;align-items:center;background:#fff;border:1px solid var(--line);
+      border-radius:10px;padding:0 4px 0 11px;margin-bottom:14px;
+      transition:border-color .15s,box-shadow .15s}
+    .search:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,94,239,.12)}
+    .search span{font-size:13px;color:#9aa9bd}
+    .search input{flex:1;min-width:0;border:0;outline:none;background:transparent;padding:10px 8px;font:inherit;font-size:13.5px}
+    .search button{border:0;border-radius:7px;background:var(--blue);color:#fff;font:inherit;
+      font-size:13px;font-weight:650;padding:7px 14px;cursor:pointer}
+    .search button:hover{background:var(--navy)}
+
+    .results{display:grid;gap:8px}
+    .result{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px 14px;
+      transition:border-color .15s,box-shadow .15s,transform .15s}
+    .result:hover{border-color:#bcd2f2;box-shadow:0 4px 14px rgba(22,52,90,.07);transform:translateY(-1px)}
+    .result .meta{display:flex;align-items:center;gap:8px;margin-bottom:3px;flex-wrap:wrap}
+    .pill{border-radius:99px;padding:1px 9px;background:#eaf1ff;color:#1f4fa8;font-size:11px;
+      font-weight:700;letter-spacing:.02em}
+    .result b{font-size:13.5px;font-weight:650;line-height:1.35}
+    .result b a:hover{color:var(--blue)}
+    .snippet{color:var(--muted);font-size:12.5px;margin-top:4px;line-height:1.5}
+    .empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);
+      border-radius:11px;background:#fff;font-size:13.5px}
+    .empty b{color:var(--ink)}
+    .empty a{color:var(--blue);font-weight:650}
+    @media(max-width:640px){
+      .tb-inner{padding:10px 14px;gap:10px}
+      .wrap{padding:14px 14px 44px}
+    }
   </style>
 </head>
 <body>
-<header class="top">
-  <a href="{% url 'module_documentation:help_home' %}">← Help & Documentation</a>
-  <h1>Search results</h1>
+<header class="topbar">
+  <div class="tb-inner">
+    <div class="tb-nav">
+      <a class="icon-btn" href="{% url 'module_documentation:help_home' %}" aria-label="Back to Help & Documentation">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        Help centre
+      </a>
+    </div>
+    <div class="tb-title">
+      <h1>Search results</h1>
+      <p>{% if query %}“{{ query }}” — {{ results|length }} match{{ results|length|pluralize }}{% else %}Type a word or phrase to search the published guides{% endif %}</p>
+    </div>
+  </div>
 </header>
+
 <main class="wrap">
-  <form class="searchbar" method="get" action="{% url 'module_documentation:help_search' %}">
-    <input type="search" name="q" value="{{ query }}" placeholder="Search published guides…">
-    <button>Search</button>
+  <form class="search" method="get" action="{% url 'module_documentation:help_search' %}" role="search">
+    <span aria-hidden="true">🔎</span>
+    <input type="search" name="q" value="{{ query }}" placeholder="Search published guides…" aria-label="Search published guides">
+    <button type="submit">Search</button>
   </form>
+
   {% if query %}
-    {% for article in results %}
-      <div class="card">
-        <span class="pill">{{ article.get_module_display }}</span>
-        <b><a href="{% url 'module_documentation:help_article' article.slug %}">{{ article.title }}</a></b>
-        <div class="snippet">{{ article.content|striptags|truncatechars:170 }}</div>
-      </div>
-    {% empty %}
-      <div class="empty">No published guides matched “{{ query }}”. Try a different phrase, or browse by module from the home page.</div>
-    {% endfor %}
+    <div class="results">
+      {% for r in results %}
+        <div class="result">
+          <div class="meta">
+            {% if r.article.get_module_display != r.article.title %}<span class="pill">{{ r.article.get_module_display }}</span>{% endif %}
+            <b><a href="{% url 'module_documentation:help_article' r.article.slug %}">{{ r.article.title }}</a></b>
+          </div>
+          <div class="snippet">{{ r.snippet }}</div>
+        </div>
+      {% empty %}
+        <div class="empty">
+          <b>No published guides matched “{{ query }}”.</b><br>
+          Try a different phrase, or
+          <a href="{% url 'module_documentation:help_home' %}">browse by module</a> from the help centre.
+        </div>
+      {% endfor %}
+    </div>
   {% else %}
-    <div class="empty">Type a search above.</div>
+    <div class="empty">Type a search above to look through every published guide.</div>
   {% endif %}
 </main>
 </body>

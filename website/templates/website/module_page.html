@@ -97,11 +97,12 @@
             <h2>From the syllabus to the classroom, in four moves</h2>
         </div>
         <div class="steps">
-            {% for step in workflow %}
+            {# ``workflow`` is a list of (title, body) pairs, like ``roles`` below. #}
+            {% for step_title, step_body in workflow %}
                 <div class="step reveal">
                     <div>
-                        <h3>{{ step.title }}</h3>
-                        <p>{{ step.body }}</p>
+                        <h3>{{ step_title }}</h3>
+                        <p>{{ step_body }}</p>
                     </div>
                 </div>
             {% endfor %}
@@ -134,10 +135,10 @@
             <p>The point of one platform: the work here is the same record other teams already use.</p>
         </div>
         <div class="grid g3">
-            {% for link in connections %}
+            {% for link_title, link_body in connections %}
                 <div class="card reveal">
-                    <h3>{{ link.title }}</h3>
-                    <p>{{ link.body }}</p>
+                    <h3>{{ link_title }}</h3>
+                    <p>{{ link_body }}</p>
                 </div>
             {% endfor %}
         </div>
@@ -150,10 +151,10 @@
             <p class="kicker">Questions</p>
             <h2>{{ module.name }} — the details schools ask about</h2>
         </div>
-        {% for faq in faqs %}
+        {% for question, answer in faqs %}
             <details class="faq reveal">
-                <summary>{{ faq.q }}</summary>
-                <p>{{ faq.a }}</p>
+                <summary>{{ question }}</summary>
+                <p>{{ answer }}</p>
             </details>
         {% endfor %}
     </div>

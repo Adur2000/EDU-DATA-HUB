@@ -1225,3 +1225,31 @@ class ContactPageNoDetailsTests(TestCase):
         self.assertContains(res, "team@edudatahub.example")
         self.assertContains(res, "+254700000000")
         self.assertNotContains(res, "Reach us another way")
+
+
+class ModulePageContentTests(TestCase):
+    """Every module page must actually print its workflow, roles, links and FAQ.
+
+    Those lists are (title, body) pairs; the template read them as objects, so
+    the steps and questions rendered as empty rows with only the CSS number and
+    the +/- icon showing.
+    """
+
+    def test_curriculum_page_renders_workflow_and_faqs(self):
+        from . import module_pages as modules_registry
+
+        from django.utils.html import escape
+
+        module = modules_registry.get_module("curriculum")
+        res = self.client.get("/platform/curriculum/")
+        self.assertEqual(res.status_code, 200)
+        for title, body in module["workflow"]:
+            self.assertContains(res, escape(title))
+            self.assertContains(res, escape(body[:40]))
+        for question, answer in module["faqs"]:
+            self.assertContains(res, escape(question))
+            self.assertContains(res, escape(answer[:40]))
+        for title, _body in module["connections"]:
+            self.assertContains(res, escape(title))
+        for role, _text in module["roles"]:
+            self.assertContains(res, escape(role))
