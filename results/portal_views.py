@@ -22,6 +22,7 @@ from .models import (
     Invoice,
     ResultPublication,
     Student,
+    User,
 )
 from .portal import (
     _current_term,
@@ -364,17 +365,85 @@ def _private_communication_data(user):
     return school, memberships, notifications, unread
 
 
-@login_required
-def teacher_communication(request):
-    """Private teacher inbox: only this teacher's conversations and notices.
+# ----------------------------------------------------------------------
+# Portal messaging (teacher, staff, parent, student)
+# ----------------------------------------------------------------------
+# Every portal except the school-admin hub has one private inbox. Each user
+# starts a conversation with someone in their own school, replies in it, and
+# sees only their own threads and notices.
+PORTAL_MESSAGING_ROLES = ("teacher", "staff", "parent", "student")
 
-    Deliberately never loads the school-wide conversation list, alert logs or
-    legacy school notification feed used by the admin Communication hub.
+# Who a portal user is allowed to see in the "New message" picker. Parents and
+# students write to the school's adults; teachers and staff may also reach
+# parents and students.
+_SCHOOL_STAFF_ROLES = ("admin", "school_admin", "teacher", "staff")
+_ROLE_LABELS = {
+    "admin": "School Admin",
+    "school_admin": "School Admin",
+    "teacher": "Teacher",
+    "staff": "Staff",
+    "parent": "Parent",
+    "student": "Student",
+}
+_ROLE_GROUPS = {
+    "admin": ("Leadership", 0),
+    "school_admin": ("Leadership", 0),
+    "teacher": ("Teachers", 1),
+    "staff": ("Staff", 2),
+    "parent": ("Parents", 3),
+    "student": ("Students", 4),
+}
+
+
+def _portal_contacts(user):
+    """The people this portal user may start a conversation with.
+
+    Same school only — a portal login never sees another tenant's staff.
     """
-    user = request.user
-    if getattr(user, "role", None) not in ("teacher", "staff"):
-        return redirect(_home_for_role(user))
+    school_id = getattr(user, "school_id", None)
+    if not school_id:
+        return []
+    role = getattr(user, "role", "")
+    allowed = list(_SCHOOL_STAFF_ROLES)
+    if role in ("teacher", "staff"):
+        allowed += ["parent", "student"]
 
+    contacts, seen = [], set()
+    rows = (
+        User.objects.filter(school_id=school_id, role__in=allowed, is_active=True)
+        .exclude(pk=user.pk)
+        .order_by("first_name", "last_name", "username")[:400]
+    )
+    for person in rows:
+        if person.pk in seen:
+            continue
+        seen.add(person.pk)
+        label = (person.get_full_name() or person.username).strip()
+        group, order = _ROLE_GROUPS.get(person.role, ("Other", 9))
+        contacts.append({
+            "value": f"u:{person.pk}",
+            "name": label,
+            "role": _ROLE_LABELS.get(person.role, (person.role or "User").title()),
+            "initial": (label[:1] or "?").upper(),
+            "group": group,
+            "order": order,
+        })
+    contacts.sort(key=lambda c: (c["order"], c["name"].lower()))
+    return contacts
+
+
+def _portal_inbox_redirect(user):
+    """The inbox this user owns, used for guards and after POSTs."""
+    role = getattr(user, "role", "")
+    if role == "parent":
+        return "parent_communication"
+    if role == "student":
+        return "student_communication"
+    return "teacher_communication"
+
+
+def _render_portal_inbox(request, titles):
+    user = request.user
     school, memberships, notifications, unread = _private_communication_data(user)
     ctx = _portal_ctx(user, {"unread": unread, "school": school}, request)
     ctx.update({
@@ -383,10 +452,27 @@ def teacher_communication(request):
         "memberships": memberships,
         "notifications": notifications,
         "unread": unread,
+        "contacts": _portal_contacts(user),
+        "have_school": school is not None,
+    })
+    ctx.update(titles)
+    return render(request, "results/portal/teacher_communication.html", ctx)
+
+
+@login_required
+def teacher_communication(request):
+    """Private teacher/staff inbox: own conversations and own notices.
+
+    Deliberately never loads the school-wide conversation list, alert logs or
+    legacy school notification feed used by the admin Communication hub.
+    """
+    user = request.user
+    if getattr(user, "role", None) not in ("teacher", "staff"):
+        return redirect(_home_for_role(user))
+    return _render_portal_inbox(request, {
         "page_title": "Communication",
         "page_subtitle": "My Messages • My Notifications",
     })
-    return render(request, "results/portal/teacher_communication.html", ctx)
 
 
 @login_required
@@ -395,21 +481,159 @@ def parent_communication(request):
     user = request.user
     if getattr(user, "role", None) != "parent":
         return redirect(_home_for_role(user))
-
-    school, memberships, notifications, unread = _private_communication_data(user)
-    ctx = _portal_ctx(user, {"unread": unread, "school": school}, request)
-    ctx.update({
-        "d": {"school": school},
-        "school": school,
-        "memberships": memberships,
-        "notifications": notifications,
-        "unread": unread,
+    return _render_portal_inbox(request, {
         "page_title": "Notifications",
         "page_subtitle": "My Messages • My Alerts",
         "comm_title": "Notifications & Messages",
         "comm_subtitle": "Your private conversations and alerts — only you can see these.",
     })
-    return render(request, "results/portal/teacher_communication.html", ctx)
+
+
+@login_required
+def student_communication(request):
+    """Private student inbox: own conversations and own notices only."""
+    user = request.user
+    if getattr(user, "role", None) != "student":
+        return redirect(_home_for_role(user))
+    return _render_portal_inbox(request, {
+        "page_title": "Communication",
+        "page_subtitle": "My Messages • My Notices",
+        "comm_title": "Messages",
+        "comm_subtitle": "Talk to your teachers and school office — only you can see these.",
+    })
+
+
+def _portal_thread(request, pk, roles):
+    """Shared body for opening one conversation from a portal."""
+    from django.http import Http404
+    from django.shortcuts import get_object_or_404
+    from django.utils import timezone
+
+    from modules.communication.models import Conversation
+
+    user = request.user
+    conv = get_object_or_404(Conversation, pk=pk)
+    school_id = getattr(user, "school_id", None)
+    # Membership is required: same-school alone is never enough, and a stray
+    # membership row in another tenant is ignored.
+    if not school_id or conv.school_id != school_id or not conv.is_active:
+        raise Http404("Conversation not found")
+    member = conv.members.filter(user=user).first()
+    if member is None:
+        raise Http404("Conversation not found")
+
+    member.last_seen = timezone.now()
+    member.save(update_fields=["last_seen"])
+
+    msgs = list(
+        conv.messages.filter(is_deleted=False)
+        .select_related("sender")
+        .order_by("created_at")
+    )
+    for msg in msgs:
+        msg.mark_read_by(user)
+
+    school = getattr(user, "school", None)
+    unread = 0
+    try:
+        from modules.communication.models import Notification
+        unread = Notification.objects.filter(user=user, is_read=False).count()
+    except Exception:  # noqa: BLE001 — badge only, never break the thread
+        unread = 0
+
+    ctx = _portal_ctx(user, {"unread": unread, "school": school}, request)
+    ctx.update({
+        "d": {"school": school},
+        "school": school,
+        "conv": conv,
+        "portal_messages": msgs,
+        "members": conv.members.select_related("user"),
+        "inbox_url": _portal_inbox_redirect(user),
+        "page_title": conv.title or "Conversation",
+        "page_subtitle": conv.get_conversation_type_display(),
+    })
+    return render(request, "results/portal/portal_conversation.html", ctx)
+
+
+@login_required
+def portal_conversation(request, pk):
+    """Open a conversation inside the portal shell (read + reply)."""
+    user = request.user
+    if getattr(user, "role", "") not in PORTAL_MESSAGING_ROLES:
+        return redirect(_home_for_role(user))
+    return _portal_thread(request, pk, PORTAL_MESSAGING_ROLES)
+
+
+@login_required
+def portal_message_start(request):
+    """Start (or reopen) a private direct conversation with one contact."""
+    from modules.communication.models import (
+        Conversation, ConversationMember, Message,
+    )
+
+    user = request.user
+    if getattr(user, "role", "") not in PORTAL_MESSAGING_ROLES:
+        return redirect(_home_for_role(user))
+    inbox = _portal_inbox_redirect(user)
+    if request.method != "POST":
+        return redirect(inbox)
+
+    target = (request.POST.get("contact") or "").strip()
+    school = getattr(user, "school", None)
+    other = None
+    if school is not None and target.startswith("u:"):
+        other = (
+            User.objects.filter(pk=target[2:], school=school, is_active=True)
+            .exclude(pk=user.pk)
+            .first()
+        )
+    # Never let a portal login open a thread with someone it may not see.
+    allowed_values = {c["value"] for c in _portal_contacts(user)}
+    if other is None or target not in allowed_values:
+        messages.error(request, "Please choose someone from your school.")
+        return redirect(inbox)
+
+    content = (request.POST.get("content") or "").strip()
+    if not content:
+        messages.error(request, "Write a message before sending it.")
+        return redirect(inbox)
+
+    conv = (
+        Conversation.objects.filter(
+            school=school, conversation_type="direct", is_active=True,
+            members__user=user,
+        )
+        .filter(members__user=other)
+        .first()
+    )
+    if conv is None:
+        conv = Conversation.objects.create(
+            school=school,
+            title=f"{user.get_full_name() or user.username} & "
+                  f"{other.get_full_name() or other.username}",
+            conversation_type="direct",
+            created_by=user,
+        )
+        ConversationMember.objects.create(
+            conversation=conv, user=user, is_admin=True)
+        ConversationMember.objects.create(conversation=conv, user=other)
+
+    Message.objects.create(
+        conversation=conv, sender=user, content=content, message_type="text")
+
+    try:
+        from modules.communication.models import Notification
+        Notification.objects.create(
+            school=school, user=other,
+            title=f"💬 New message from {user.get_full_name() or user.username}",
+            body=content[:200],
+            notification_type="info",
+            action_url=reverse("portal_conversation", args=[conv.pk]),
+        )
+    except Exception:  # noqa: BLE001 — the message is already saved
+        pass
+
+    return redirect("portal_conversation", pk=conv.pk)
 
 
 # ----------------------------------------------------------------------

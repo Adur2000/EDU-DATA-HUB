@@ -63,6 +63,14 @@ urlpatterns = [
     path("parent/dashboard/", portal_views.parent_dashboard, name="parent_dashboard"),
     path("parent/communication/", portal_views.parent_communication,
          name="parent_communication"),
+    # Portal messaging: every portal except the school-admin hub can start a
+    # private conversation and reply inside it.
+    path("messaging/start/", portal_views.portal_message_start,
+         name="portal_message_start"),
+    path("messaging/<int:pk>/", portal_views.portal_conversation,
+         name="portal_conversation"),
+    path("student/communication/", portal_views.student_communication,
+         name="student_communication"),
     path("parent/fees/", portal_views.parent_fee_statement, name="parent_fee_statement"),
     path("parent/feedback/", portal_modules.parent_feedback, name="parent_feedback"),
     path("student/dashboard/", portal_views.student_dashboard, name="student_dashboard"),

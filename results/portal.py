@@ -481,7 +481,7 @@ _PORTAL_LAYOUTS = {
             "Library", "Sports & Clubs", "Transport", "Track Bus & ETA",
         )),
         ("Engagement & Community", (
-            "School Events", "Notifications", "Elections",
+            "School Events", "Communication", "Elections",
         )),
         ("System & Support", (
             "My Account",
@@ -1024,7 +1024,7 @@ def portal_nav(role, user=None):
             {"label": "Transport", "icon": "bus", "url": _r("student_dashboard") + "#transport"},
             {"label": "Track Bus & ETA", "icon": "bus", "url": _r("module_transport:approximate_tracking")},
             {"label": "School Events", "icon": "calendar", "url": _r("student_dashboard") + "#events"},
-            {"label": "Notifications", "icon": "bell", "url": _r("notifications")},
+            {"label": "Communication", "icon": "mail", "url": _r("student_communication")},
             {"label": "My Account", "icon": "user", "url": _r("student_dashboard") + "#account"},
         ]
         election_item = _elections_nav_item(user)

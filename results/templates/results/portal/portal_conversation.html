@@ -1,0 +1,91 @@
+{% extends "results/portal/portal_base.html" %}
+
+{% block portal_content %}
+<style>
+  .tc{--ink:#12303A;--muted:#5B7480;--line:#DCE7EA;--teal:#0F766E;--tint:#E1F4F1;
+      color:var(--ink);max-width:860px;}
+  .tc-thread{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 10px 24px -22px rgba(11,58,74,.8);}
+  .tc-thread-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:12px 14px;border-bottom:1px solid var(--line);background:#F8FBFC;}
+  .tc-thread-head .back{border:1px solid var(--line);background:#fff;border-radius:9px;
+    color:#0B5F58;font:inherit;font-size:.72rem;font-weight:800;padding:7px 11px;
+    text-decoration:none;min-height:38px;display:inline-flex;align-items:center;gap:5px;}
+  .tc-thread-head .who{min-width:0;flex:1 1 auto;}
+  .tc-thread-head .who b{display:block;font-size:.9rem;color:#0B3A4A;font-weight:800;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tc-thread-head .who small{font-size:.68rem;color:var(--muted);}
+  .tc-type{font-size:.58rem;text-transform:uppercase;letter-spacing:.06em;font-weight:800;
+    background:var(--tint);color:#0B5F58;border-radius:999px;padding:4px 9px;flex:0 0 auto;}
+  .tc-thread-body{max-height:58vh;min-height:260px;overflow-y:auto;padding:14px;
+    background:#F4F8F9;display:flex;flex-direction:column;gap:8px;}
+  .tc-msg{max-width:78%;padding:9px 12px;border-radius:13px;font-size:.84rem;
+    line-height:1.5;background:#fff;border:1px solid var(--line);overflow-wrap:anywhere;}
+  .tc-msg.mine{align-self:flex-end;background:var(--teal);border-color:var(--teal);color:#fff;}
+  .tc-msg.system{align-self:center;max-width:100%;background:#EDF3F4;border-style:dashed;
+    color:var(--muted);font-size:.72rem;text-align:center;}
+  .tc-msg .meta{display:block;margin-top:4px;font-size:.62rem;opacity:.75;}
+  .tc-msg.mine .meta{text-align:right;}
+  .tc-reply{padding:12px 14px;border-top:1px solid var(--line);background:#fff;}
+  .tc-reply form{display:flex;gap:8px;align-items:flex-end;margin:0;}
+  .tc-reply textarea{flex:1;font:inherit;font-size:.84rem;border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;resize:vertical;min-height:44px;max-height:130px;}
+  .tc-reply textarea:focus{outline:2px solid #BFE6E0;outline-offset:1px;}
+  .tc-reply button{border:0;background:var(--teal);color:#fff;border-radius:10px;
+    font:inherit;font-size:.78rem;font-weight:800;padding:0 18px;height:44px;
+    cursor:pointer;flex:0 0 auto;}
+  .tc-empty{padding:26px 12px;text-align:center;color:var(--muted);font-size:.82rem;}
+  @media(max-width:640px){
+    .tc-msg{max-width:88%;}
+    .tc-thread-body{max-height:none;min-height:220px;}
+    .tc-reply button{padding:0 13px;}
+  }
+</style>
+
+<div class="tc">
+  <section class="tc-thread">
+    <div class="tc-thread-head">
+      <a class="back" href="{% url inbox_url %}">← Inbox</a>
+      <span class="who">
+        <b>{{ conv.title|default:"Direct message" }}</b>
+        <small>
+          {% if members %}{{ members|length }} member{{ members|length|pluralize }}: {% for m in members %}{{ m.user.get_full_name|default:m.user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+        </small>
+      </span>
+      <span class="tc-type">{{ conv.get_conversation_type_display }}</span>
+    </div>
+
+    <div class="tc-thread-body" id="tcThread">
+      {% for m in portal_messages %}
+        {% if m.message_type == 'system' %}
+        <div class="tc-msg system">{{ m.content }}</div>
+        {% else %}
+        <div class="tc-msg{% if m.sender_id == request.user.pk %} mine{% endif %}">
+          {% if m.sender_id != request.user.pk %}<span class="meta">{{ m.sender.get_full_name|default:m.sender.username }}</span>{% endif %}
+          {{ m.content }}
+          <span class="meta">{{ m.created_at|date:"d M Y H:i" }}</span>
+        </div>
+        {% endif %}
+      {% empty %}
+        <p class="tc-empty">No messages yet.</p>
+      {% endfor %}
+    </div>
+
+    <div class="tc-reply">
+      <form method="post" action="{% url 'module_communication:message_send' conv.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'portal_conversation' conv.pk %}">
+        <textarea name="content" rows="2" placeholder="Write a reply…" required
+                  aria-label="Reply"></textarea>
+        <button type="submit">Send</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Land on the newest message.
+  var thread = document.getElementById('tcThread');
+  if (thread) thread.scrollTop = thread.scrollHeight;
+</script>
+{% endblock %}

@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.db.models import Count, Max, Q
 from django.db.models.functions import Coalesce
 from django.views.decorators.http import require_POST
@@ -787,6 +788,13 @@ def message_send(request, pk):
             "sender": msg.sender.get_full_name(),
             "created_at": msg.created_at.strftime("%H:%M"),
         })
+
+    # Portal threads post here too; send them back to the portal page they
+    # came from (same host only) instead of the school-admin chat view.
+    back = request.POST.get("next") or ""
+    if back and url_has_allowed_host_and_scheme(
+            back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(back)
     return redirect("module_communication:conversation_detail", pk=pk)
 
 

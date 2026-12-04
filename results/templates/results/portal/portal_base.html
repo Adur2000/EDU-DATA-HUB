@@ -310,7 +310,7 @@
                     {% if wa_unread %}<span class="badge-count">{{ wa_unread }}</span>{% endif %}
                 </a>
                 {% endif %}
-                <a class="p-bell" href="{% if portal_role == 'teacher' or portal_role == 'staff' %}{% url 'teacher_communication' %}#notifications{% elif portal_role == 'parent' %}{% url 'parent_communication' %}#notifications{% else %}{% url 'notifications' %}{% endif %}" aria-label="Notifications">
+                <a class="p-bell" href="{% if portal_role == 'teacher' or portal_role == 'staff' %}{% url 'teacher_communication' %}#notifications{% elif portal_role == 'parent' %}{% url 'parent_communication' %}#notifications{% elif portal_role == 'student' %}{% url 'student_communication' %}{% else %}{% url 'notifications' %}{% endif %}" aria-label="Notifications">
                     🔔
                     {% if unread %}<span class="badge-count">{{ unread }}</span>{% endif %}
                 </a>
