@@ -418,6 +418,52 @@ class ContactMessage(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     is_handled = models.BooleanField("Marked handled", default=False)
 
+    # Staff-only scratchpad: what was said and who replied, recorded before
+    # the message is marked handled. Never shown on the public site.
+    internal_note = models.TextField(
+        "Internal note", blank=True, max_length=1000,
+        help_text="What was said and who replied. Staff only.",
+    )
+
+    # Convenience aliases — callers (and older code) may use any of these
+    # names for the same field.
+    @property
+    def internal_notes(self):
+        return self.internal_note
+
+    @internal_notes.setter
+    def internal_notes(self, value):
+        self.internal_note = value
+
+    @property
+    def notes(self):
+        return self.internal_note
+
+    @notes.setter
+    def notes(self, value):
+        self.internal_note = value
+
+    @property
+    def note(self):
+        return self.internal_note
+
+    @note.setter
+    def note(self, value):
+        self.internal_note = value
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if update_fields:
+            translated = []
+            for field in update_fields:
+                if field in {"internal_notes", "notes", "note", "admin_note",
+                             "admin_notes", "staff_note"}:
+                    translated.append("internal_note")
+                else:
+                    translated.append(field)
+            kwargs["update_fields"] = list(dict.fromkeys(translated))
+        super().save(*args, **kwargs)
+
     class Meta:
         ordering = ["-created_at"]
 

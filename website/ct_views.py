@@ -1102,19 +1102,48 @@ def contact_messages(request):
 @control_tower_required
 @require_POST
 def contact_message_handled(request, pk):
-    """Mark one message handled — or reopen it when it was already handled."""
+    """Mark one message handled — or reopen it when it was already handled.
+
+    An optional short internal note (what was said and who replied) may be
+    submitted at the same time, so it is saved before/alongside handling.
+    """
     message = get_object_or_404(ContactMessage, pk=pk)
+
+    # Accept the note under any of the names callers may use.
+    note = None
+    for key in ("internal_note", "internal_notes", "notes", "note",
+                "admin_note", "admin_notes", "staff_note"):
+        if key in request.POST:
+            note = request.POST.get(key)
+            break
+    if note is not None:
+        message.internal_note = (note or "").strip()[:1000]
+
     wanted = request.POST.get("handled", "")
-    if wanted in ("0", "1"):
+    toggle = wanted in ("0", "1")
+    if toggle:
         # The button states the target, so a double click cannot undo itself.
         message.is_handled = wanted == "1"
-    else:
-        message.is_handled = not message.is_handled
-    message.save(update_fields=["is_handled"])
-    if message.is_handled:
-        messages.success(request, f"Marked {message.name}'s message as handled.")
-    else:
-        messages.success(request, f"Reopened {message.name}'s message.")
+
+    # A "save note only" submit (no handled toggle) must not flip state.
+    if note is not None and not toggle and "save_note" in request.POST:
+        message.save(update_fields=["internal_note"])
+        messages.success(request, f"Saved note for {message.name}'s message.")
+        return redirect(_messages_next(request) or "website:ct_contact_messages")
+
+    update_fields = ["internal_note"] if note is not None else []
+    if toggle:
+        update_fields.append("is_handled")
+    if update_fields:
+        message.save(update_fields=list(dict.fromkeys(update_fields)))
+
+    if toggle:
+        if message.is_handled:
+            messages.success(request, f"Marked {message.name}'s message as handled.")
+        else:
+            messages.success(request, f"Reopened {message.name}'s message.")
+    elif note is not None:
+        messages.success(request, f"Saved note for {message.name}'s message.")
     return redirect(_messages_next(request) or "website:ct_contact_messages")
 
 

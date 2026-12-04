@@ -89,18 +89,23 @@
 
             <p style="margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;">{{ msg.message }}</p>
 
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--ct-line, #e5e7eb);">
-                <a class="ct-btn" href="mailto:{{ msg.email }}?subject=Re%3A%20your%20message%20to%20EduData%20Hub">✉️ Reply</a>
-                <form method="post" action="{% url 'website:ct_contact_message_handled' msg.pk %}" style="display:inline;margin:0;">
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ct-line, #e5e7eb);">
+                <form method="post" action="{% url 'website:ct_contact_message_handled' msg.pk %}" style="margin:0;">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    {% if msg.is_handled %}
-                    <input type="hidden" name="handled" value="0">
-                    <button class="ct-btn" type="submit">↩ Reopen</button>
-                    {% else %}
-                    <input type="hidden" name="handled" value="1">
-                    <button class="ct-btn gold" type="submit">✓ Mark handled</button>
-                    {% endif %}
+                    <label for="note-{{ msg.pk }}" style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:5px;">Internal note (staff only)</label>
+                    <textarea id="note-{{ msg.pk }}" name="internal_note" class="wm-input" rows="2" style="width:100%;margin-bottom:8px;" placeholder="What was said and who replied…">{{ msg.internal_note }}</textarea>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <a class="ct-btn" href="mailto:{{ msg.email }}?subject=Re%3A%20your%20message%20to%20EduData%20Hub">✉️ Reply</a>
+                        {% if msg.is_handled %}
+                        <input type="hidden" name="handled" value="0">
+                        <button class="ct-btn" type="submit">↩ Reopen</button>
+                        {% else %}
+                        <input type="hidden" name="handled" value="1">
+                        <button class="ct-btn gold" type="submit">✓ Mark handled</button>
+                        {% endif %}
+                        <button class="ct-btn" type="submit" name="save_note" value="1">💾 Save note</button>
+                    </div>
                 </form>
                 {% if msg.ip_address %}<span class="p-sub" style="margin:0 0 0 auto;">IP {{ msg.ip_address }}</span>{% endif %}
             </div>
