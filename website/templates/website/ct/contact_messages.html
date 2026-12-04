@@ -1,0 +1,121 @@
+{% extends "website/ct/wm_base.html" %}
+
+{% block title %}Contact Messages{% endblock %}
+{% block page_title %}Contact Messages{% endblock %}
+{% block page_sub %}Every message sent from the public contact page — read it, answer it, then mark it handled{% endblock %}
+
+{% block wm_content %}
+<!-- ================= SUMMARY STRIP ================= -->
+<section class="wm-kpis" aria-label="Contact message summary" style="margin-bottom:16px;">
+    <div class="wm-kpi" style="--ac:#f5b942;">
+        <div class="row1"><span class="k-label">Open</span><span class="ic-chip">✉️</span></div>
+        <div class="k-value">{{ summary.open }}<small>waiting for a reply</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Handled</span><span class="ic-chip">✅</span></div>
+        <div class="k-value">{{ summary.handled }}<small>answered or closed</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22d3ee;">
+        <div class="row1"><span class="k-label">Received today</span><span class="ic-chip">📥</span></div>
+        <div class="k-value">{{ summary.today }}<small>of {{ all_count }} in total</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#6366f1;">
+        <div class="row1"><span class="k-label">In this view</span><span class="ic-chip">🔎</span></div>
+        <div class="k-value">{{ summary.shown }}<small>matching your filters</small></div>
+    </div>
+</section>
+
+<!-- ================= STATE FILTER PILLS ================= -->
+<nav class="wm-pills" aria-label="Filter by state">
+    {% for code, label, count in state_tabs %}
+    <a href="?state={{ code }}{% if topic %}&topic={{ topic }}{% endif %}{% if q %}&q={{ q }}{% endif %}" class="wm-pill{% if state == code %} active{% endif %}">{{ label }} <span class="n">{{ count }}</span></a>
+    {% endfor %}
+</nav>
+
+<!-- ================= SEARCH TOOLBAR ================= -->
+<form method="get" class="wm-toolbar">
+    <input type="hidden" name="state" value="{{ state }}">
+    <input class="wm-input" type="search" name="q" value="{{ q }}" placeholder="Search name, email, school, phone or message…" style="min-width:280px;">
+    <select class="wm-select" name="topic">
+        <option value="">All topics</option>
+        {% for code, label in topic_choices %}
+        <option value="{{ code }}" {% if topic == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <button class="ct-btn" type="submit">🔎 Search</button>
+    {% if q or topic or state != "open" %}
+    <a class="ct-btn" href="{% url 'website:ct_contact_messages' %}">✕ Clear</a>
+    {% endif %}
+</form>
+
+<!-- ================= MESSAGE LIST ================= -->
+<div class="wm-card">
+    <div class="wm-card-head">
+        <div>
+            <h4>Messages <small style="color:var(--ct-muted);font-weight:600;">— {{ summary.shown }} shown</small></h4>
+            <p class="p-sub" style="margin:2px 0 0;">
+                Newest first; unhandled messages stay at the top. Reply by email,
+                then mark the message handled so the queue reflects what is left.
+            </p>
+        </div>
+    </div>
+
+    <div style="display:grid;gap:12px;">
+        {% for msg in contact_messages %}
+        <article class="wm-card" style="margin:0;{% if msg.is_handled %}opacity:.72;{% endif %}">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between;">
+                <div class="wm-who" style="flex:1 1 320px;min-width:0;">
+                    <span class="wm-avatar">{{ msg.name|first|upper }}</span>
+                    <span class="meta" style="min-width:0;">
+                        <b>{{ msg.name }}</b>
+                        <small style="overflow-wrap:anywhere;">
+                            <a href="mailto:{{ msg.email }}?subject=Re%3A%20your%20message%20to%20EduData%20Hub">{{ msg.email }}</a>{% if msg.phone %} · <a href="tel:{{ msg.phone }}">{{ msg.phone }}</a>{% endif %}
+                        </small>
+                        <small style="color:var(--ct-muted);">
+                            {{ msg.organization|default:"School not given" }} ·
+                            {{ msg.created_at|date:"d M Y, H:i" }}
+                        </small>
+                    </span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <span class="st st-pending">{{ msg.get_topic_display }}</span>
+                    {% if msg.is_handled %}
+                    <span class="st st-converted">Handled</span>
+                    {% else %}
+                    <span class="st st-new">Open</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <p style="margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;">{{ msg.message }}</p>
+
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--ct-line, #e5e7eb);">
+                <a class="ct-btn" href="mailto:{{ msg.email }}?subject=Re%3A%20your%20message%20to%20EduData%20Hub">✉️ Reply</a>
+                <form method="post" action="{% url 'website:ct_contact_message_handled' msg.pk %}" style="display:inline;margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    {% if msg.is_handled %}
+                    <input type="hidden" name="handled" value="0">
+                    <button class="ct-btn" type="submit">↩ Reopen</button>
+                    {% else %}
+                    <input type="hidden" name="handled" value="1">
+                    <button class="ct-btn gold" type="submit">✓ Mark handled</button>
+                    {% endif %}
+                </form>
+                {% if msg.ip_address %}<span class="p-sub" style="margin:0 0 0 auto;">IP {{ msg.ip_address }}</span>{% endif %}
+            </div>
+        </article>
+        {% empty %}
+        <p class="wm-empty">
+            {% if state == "open" %}
+            Nothing waiting — every message has been handled.
+            {% elif state == "handled" %}
+            No handled messages yet.
+            {% else %}
+            No messages yet — <a href="{% url 'website:contact' %}" target="_blank" rel="noopener">the public contact page</a> feeds this inbox.
+            {% endif %}
+        </p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

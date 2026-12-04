@@ -166,6 +166,18 @@ urlpatterns = [
         ct_views.testimonial_decide,
         name="ct_testimonial_decide",
     ),
+    # ── Control Tower: messages from the public contact page ─────────────
+    path(
+        "control-tower/website/messages/",
+        ct_views.contact_messages,
+        name="ct_contact_messages",
+    ),
+    path(
+        "control-tower/website/messages/<int:pk>/handled/",
+        ct_views.contact_message_handled,
+        name="ct_contact_message_handled",
+    ),
+
     path("control-tower/website/media/", ct_views.media_library, name="ct_media"),
     path(
         "control-tower/website/media/upload/",

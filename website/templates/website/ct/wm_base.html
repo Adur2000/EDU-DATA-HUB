@@ -10,10 +10,15 @@
     /* ── Website Management module (scoped extras on top of control_tower.css) ── */
     .wm-tabs {
         margin: 4px 0 18px;
-        display: flex; gap: 4px; flex-wrap: wrap;
+        /* One row that scrolls sideways instead of wrapping: a second row used
+           to spill outside the bar's rounded background and collide with the
+           summary cards below it. */
+        display: flex; gap: 4px; flex-wrap: nowrap;
         background: var(--ct-panel-2, #0d1526);
         border: 1px solid var(--ct-border, #1e2a44);
         border-radius: 12px; padding: 5px; width: fit-content; max-width: 100%;
+        overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
     }
     .wm-tab {
         display: inline-flex; align-items: center; gap: 7px;
@@ -283,6 +288,7 @@
         <a href="{% url 'website:ct_home' %}" class="wm-tab blue{% if nav_section == 'overview' %} active{% endif %}"><span class="ic">🏠</span> Overview</a>
         <a href="{% url 'website:ct_demo_list' %}" class="wm-tab blue{% if nav_section == 'demos' %} active{% endif %}"><span class="ic">🎯</span> Demo Requests{% if nav_badges.demos %} <span class="wm-tab-n">{{ nav_badges.demos }}</span>{% endif %}</a>
         <a href="{% url 'website:ct_consultations' %}" class="wm-tab blue{% if nav_section == 'consultations' %} active{% endif %}"><span class="ic">🗓</span> Consultations{% if nav_badges.consultations %} <span class="wm-tab-n">{{ nav_badges.consultations }}</span>{% endif %}</a>
+        <a href="{% url 'website:ct_contact_messages' %}" class="wm-tab green{% if nav_section == 'messages' %} active{% endif %}"><span class="ic">✉️</span> Messages{% if nav_badges.contact_messages %} <span class="wm-tab-n">{{ nav_badges.contact_messages }}</span>{% endif %}</a>
         <a href="{% url 'website:ct_reports' %}" class="wm-tab gold{% if nav_section == 'reports' %} active{% endif %}"><span class="ic">📊</span> Reports &amp; Funnels</a>
         <a href="{% url 'website:ct_section_list' %}" class="wm-tab green{% if nav_section == 'sections' %} active{% endif %}"><span class="ic">📝</span> Contents</a>
         <a href="{% url 'website:ct_faq' %}" class="wm-tab amber{% if nav_section == 'faqs' %} active{% endif %}"><span class="ic">❓</span> FAQs</a>

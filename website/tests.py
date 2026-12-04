@@ -1089,3 +1089,93 @@ class ContactPageTests(TestCase):
     def test_listed_in_the_sitemap(self):
         res = self.client.get("/sitemap.xml")
         self.assertContains(res, "/contact/")
+
+
+class ControlTowerContactMessagesTests(TestCase):
+    """The Control Tower inbox for messages sent from the public contact page.
+
+    The form saved rows that no screen ever read, so a real enquiry was
+    unanswerable. These tests hold the list, the filters and the handled toggle
+    to that job.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ceo = User.objects.create_user(
+            username="ceo_inbox", password="pw12345!", role="ceo", school=None
+        )
+        cls.school_admin = User.objects.create_user(
+            username="admin_inbox", password="pw12345!", role="admin", school=None
+        )
+        cls.message = ContactMessage.objects.create(
+            name="Mary Achieng",
+            email="mary@lakeside.example",
+            phone="+254711000111",
+            organization="Lakeside Girls",
+            topic="sales",
+            message="We need a quote for 900 learners before January.",
+            privacy_ack=True,
+        )
+
+    def test_gated_like_the_rest_of_the_control_tower(self):
+        res = self.client.get(reverse("website:ct_contact_messages"))
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("/login/", res["Location"])
+        self.client.force_login(self.school_admin)
+        res = self.client.get(reverse("website:ct_contact_messages"))
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(res["Location"], reverse("dashboard"))
+
+    def test_lists_the_message_with_its_details(self):
+        self.client.force_login(self.ceo)
+        res = self.client.get(reverse("website:ct_contact_messages"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Mary Achieng")
+        self.assertContains(res, "mary@lakeside.example")
+        self.assertContains(res, "+254711000111")
+        self.assertContains(res, "Lakeside Girls")
+        self.assertContains(res, "We need a quote for 900 learners")
+        self.assertContains(res, "Pricing &amp; school quote")
+        self.assertContains(res, "Mark handled")
+
+    def test_toggle_marks_handled_and_reopens(self):
+        self.client.force_login(self.ceo)
+        url = reverse("website:ct_contact_message_handled", args=[self.message.pk])
+
+        res = self.client.post(url, {"handled": "1", "next": "/control-tower/website/messages/"})
+        self.assertRedirects(res, "/control-tower/website/messages/")
+        self.message.refresh_from_db()
+        self.assertTrue(self.message.is_handled)
+
+        res = self.client.post(url, {"handled": "0"})
+        self.assertEqual(res.status_code, 302)
+        self.message.refresh_from_db()
+        self.assertFalse(self.message.is_handled)
+
+    def test_open_and_handled_filters_split_the_queue(self):
+        self.client.force_login(self.ceo)
+        handled = ContactMessage.objects.create(
+            name="Handled Sender", email="done@example.com",
+            topic="other", message="Already answered thank you.",
+            privacy_ack=True, is_handled=True,
+        )
+        res = self.client.get(reverse("website:ct_contact_messages"))
+        self.assertContains(res, "Mary Achieng")
+        self.assertNotContains(res, "Handled Sender")
+
+        res = self.client.get(reverse("website:ct_contact_messages"), {"state": "handled"})
+        self.assertContains(res, "Handled Sender")
+        self.assertNotContains(res, "Mary Achieng")
+
+        res = self.client.get(reverse("website:ct_contact_messages"), {"state": "handled"})
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(handled.is_handled)
+
+    def test_next_cannot_redirect_away_from_the_control_tower(self):
+        self.client.force_login(self.ceo)
+        res = self.client.post(
+            reverse("website:ct_contact_message_handled", args=[self.message.pk]),
+            {"handled": "1", "next": "https://evil.example/phish"},
+        )
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(res["Location"], reverse("website:ct_contact_messages"))

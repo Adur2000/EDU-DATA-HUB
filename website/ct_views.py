@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 from results.decorators import control_tower_required
 
 from .models import (
+    ContactMessage,
     ContactSection,
     ConsultationRequest,
     DemoNote,
@@ -114,6 +115,9 @@ def website_home(request):
             "testimonials": kpis["pending_testimonials"],
             "consultations": ConsultationRequest.objects.filter(
                 status="new"
+            ).count(),
+            "contact_messages": ContactMessage.objects.filter(
+                is_handled=False
             ).count(),
         },
         "funnel": [
@@ -1024,6 +1028,94 @@ def testimonial_decide(request, pk):
             f"Testimonial {testimonial.get_status_display().lower()}.",
         )
     return redirect("website:ct_testimonials")
+
+
+# ── Contact messages (the public /contact/ inbox) ───────────────────────
+
+def _messages_next(request):
+    """Where to return after a toggle: the page the button was pressed on.
+
+    Only same-control-tower paths are honoured, so a crafted ``next`` can never
+    bounce a signed-in CEO to another site.
+    """
+    target = (request.POST.get("next") or "").strip()
+    if target.startswith("/control-tower/"):
+        return target
+    return ""
+
+
+@control_tower_required
+def contact_messages(request):
+    """Read and triage the messages sent from the public /contact/ page.
+
+    Without this the form stored enquiries that no screen ever showed.
+    """
+    qs = ContactMessage.objects.all()
+    state = request.GET.get("state", "open")
+    topic = request.GET.get("topic", "")
+    q = request.GET.get("q", "").strip()
+
+    if state == "open":
+        qs = qs.filter(is_handled=False)
+    elif state == "handled":
+        qs = qs.filter(is_handled=True)
+    if topic:
+        qs = qs.filter(topic=topic)
+    if q:
+        qs = qs.filter(
+            Q(name__icontains=q) | Q(email__icontains=q)
+            | Q(organization__icontains=q) | Q(phone__icontains=q)
+            | Q(message__icontains=q)
+        )
+
+    shown = qs.order_by("is_handled", "-created_at")
+    today = timezone.localdate()
+    open_count = ContactMessage.objects.filter(is_handled=False).count()
+    total_all = ContactMessage.objects.count()
+
+    ctx = {
+        "nav_section": "messages",
+        "contact_messages": shown,
+        "state": state,
+        "topic": topic,
+        "q": q,
+        "topic_choices": ContactMessage.TOPIC_CHOICES,
+        "nav_badges": {"contact_messages": open_count},
+        "all_count": total_all,
+        "state_tabs": [
+            ("open", "Open", open_count),
+            ("handled", "Handled", total_all - open_count),
+            ("all", "All", total_all),
+        ],
+        "summary": {
+            "shown": shown.count(),
+            "open": open_count,
+            "handled": total_all - open_count,
+            "today": ContactMessage.objects.filter(
+                created_at__date=today
+            ).count(),
+        },
+    }
+    return render(request, "website/ct/contact_messages.html", ctx)
+
+
+@control_tower_required
+@require_POST
+def contact_message_handled(request, pk):
+    """Mark one message handled — or reopen it when it was already handled."""
+    message = get_object_or_404(ContactMessage, pk=pk)
+    wanted = request.POST.get("handled", "")
+    if wanted in ("0", "1"):
+        # The button states the target, so a double click cannot undo itself.
+        message.is_handled = wanted == "1"
+    else:
+        message.is_handled = not message.is_handled
+    message.save(update_fields=["is_handled"])
+    if message.is_handled:
+        messages.success(request, f"Marked {message.name}'s message as handled.")
+    else:
+        messages.success(request, f"Reopened {message.name}'s message.")
+    return redirect(_messages_next(request) or "website:ct_contact_messages")
 
 
 # ── Media library ────────────────────────────────────────────────────────
