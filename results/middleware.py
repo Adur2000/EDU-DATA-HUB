@@ -343,6 +343,14 @@ class PreviewCookieMiddleware:
 
         embedded = self._is_embedded_preview(request)
         if embedded:
+            # Resolve a token first. CSRF's ``process_response`` reads
+            # ``request.META["CSRF_COOKIE"]`` when NEEDS_UPDATE is set, and on a
+            # page with no form that value was never created — a first-time
+            # visitor opened the preview and the page died with
+            # KeyError: 'CSRF_COOKIE' before the cookie could be re-emitted.
+            from django.middleware.csrf import get_token
+
+            get_token(request)
             # Replace any Lax token the browser already stored.
             request.META["CSRF_COOKIE_NEEDS_UPDATE"] = True
 

@@ -163,8 +163,11 @@ def home(request):
     media = _public_media()
     hero_video = next(
         (m for m in media if (m.mime_type or "").startswith("video/")), None)
-    hero_image = next(
-        (m for m in media if not (m.mime_type or "").startswith("video/")), None)
+    # Screenshots are images only; videos in the library must never be printed
+    # into an <img>. Every image is shown — a first upload used to be dropped by
+    # the gallery's slice, so it never appeared anywhere on the site.
+    screens = [m for m in media if (m.mime_type or "").startswith("image/")]
+    hero_image = screens[0] if screens else None
     return render(
         request,
         "website/home.html",
@@ -175,6 +178,7 @@ def home(request):
             sections=sections,
             hero_video=hero_video,
             hero_image=hero_image,
+            screens=screens,
             # The shipped brand film plays in the hero when the media library
             # has no video of its own; a CMS upload always wins.
             hero_film=static("video/hero-film.mp4"),
@@ -187,7 +191,11 @@ def home(request):
 @require_GET
 def tour(request):
     """Public product tour — curated screenshots only, never live data."""
-    screenshots = _public_media()
+    # Image uploads only — a video plays in the homepage hero, not here.
+    screenshots = [
+        m for m in _public_media()
+        if (m.mime_type or "").startswith("image/")
+    ]
     walkthrough = [
         ("Create your school",
          "Sign up, set term dates from the academic calendar and enrol "

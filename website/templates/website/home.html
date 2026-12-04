@@ -148,7 +148,7 @@
 .hero-play-ico{display:block;letter-spacing:-1px}
 .hero-credit{
     margin-top:16px;font-size:.68rem;letter-spacing:.04em;text-transform:uppercase;
-    color:#7d90a8;font-weight:700;
+    color:#5a6b84;font-weight:700;
 }
 /* One column on small screens: writing first, film directly beneath it. */
 @media (max-width:900px){
@@ -734,16 +734,16 @@
 </section>
 
 <!-- ============================ SCREENS ============================ -->
-{% if media|length > 1 %}
+{% if screens %}
 <section id="screens">
     <div class="wrap">
         <div class="sec-head reveal">
             <p class="kicker">Inside the product</p>
             <h2>See the screens</h2>
-            <p>Curated screenshots from the live system — refreshed by our team.</p>
+            <p>Pictures and screenshots published from the Control Tower — refreshed by our team.</p>
         </div>
         <div class="screens">
-            {% for m in media|slice:"1:" %}
+            {% for m in screens %}
                 <figure class="reveal">
                     <img src="{{ m.file.url }}" alt="{{ m.alt_text|default:m.name }}" loading="lazy" width="420">
                     <figcaption>{{ m.alt_text|default:m.name }}</figcaption>
@@ -859,7 +859,7 @@
     <div class="wrap">
         <div class="price-teaser reveal">
             <div>
-                <p class="kicker" style="color:var(--gold-bright)">Pricing</p>
+                <p class="kicker" style="color:var(--gold-deep)">Pricing</p>
                 <h2>A plan shaped around your school — not a generic price list</h2>
                 <p>Tell us about your learners, the modules you need and the support that fits, and we'll put together a tailored quote. Every school starts with a free trial.</p>
             </div>

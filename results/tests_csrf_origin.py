@@ -143,3 +143,19 @@ class CsrfOriginToleranceTests(TestCase):
             HTTP_ORIGIN="https://edudatahub.app",
             HTTP_X_FORWARDED_HOST="edudatahub.app")
         self.assertEqual(response.status_code, 302)
+
+    @override_settings(ALLOWED_HOSTS=["pv-abc.freebuff.site", "testserver"])
+    def test_preview_page_without_a_form_does_not_crash(self):
+        """A first-time visitor has no csrftoken cookie yet.
+
+        The homepage renders no form, so Django never resolves a token; the
+        preview middleware still asked CSRF to rewrite the cookie and Django
+        raised KeyError('CSRF_COOKIE'), turning every preview homepage into a
+        500 for a visitor arriving without cookies.
+        """
+        client = Client(HTTP_HOST="pv-abc.freebuff.site")
+        res = client.get("/")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("csrftoken", res.cookies)
+        self.assertEqual(res.cookies["csrftoken"]["samesite"], "None")
+        self.assertTrue(res.cookies["csrftoken"]["secure"])

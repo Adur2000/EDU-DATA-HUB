@@ -413,6 +413,36 @@ class CMSTests(TestCase):
         self.assertEqual(item.uploaded_by, self.ceo)
         self.assertIn("Dashboard", self.client.get("/").content.decode())
 
+    def test_uploaded_image_is_featured_on_the_homepage_and_tour(self):
+        """The Control Tower promises uploads are featured — show them.
+
+        A single upload used to be dropped: the gallery only rendered with two
+        or more items and skipped the first one, so the picture never appeared
+        anywhere on the site.
+        """
+        self.client.force_login(self.ceo)
+        self.client.post(
+            reverse("website:ct_media_upload"),
+            {"file": self._png(), "name": "Results dashboard", "alt_text": "Results dashboard"},
+        )
+        item = MediaItem.objects.get()
+        home = self.client.get("/")
+        self.assertContains(home, f'<img src="{item.file.url}"', msg_prefix="homepage")
+        self.assertContains(home, "Results dashboard")
+        self.assertContains(home, "See the screens")
+        tour = self.client.get("/tour/")
+        self.assertContains(tour, f'<img src="{item.file.url}"', msg_prefix="tour")
+
+    def test_video_plays_in_the_hero_and_is_never_an_image(self):
+        MediaItem.objects.create(
+            name="Brand film", mime_type="video/mp4",
+            file="website_media/brand-film.mp4",
+        )
+        res = self.client.get("/")
+        body = res.content.decode()
+        self.assertIn('<source src="/media/website_media/brand-film.mp4"', body)
+        self.assertNotIn('<img src="/media/website_media/brand-film.mp4"', body)
+
     def test_media_upload_rejects_banned_type(self):
         self.client.force_login(self.ceo)
         upload = SimpleUploadedFile(

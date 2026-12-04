@@ -2,7 +2,7 @@
 
 {% block title %}Media Library{% endblock %}
 {% block page_title %}Media Library{% endblock %}
-{% block page_sub %}Images and documents used on the public site — screenshots, logos and product shots{% endblock %}
+{% block page_sub %}Images on the public site. Every image uploaded here appears in the “See the screens” section of the homepage and on the tour page.{% endblock %}
 
 {% block wm_content %}
 <!-- ================= LIBRARY SUMMARY ================= -->
@@ -29,7 +29,7 @@
     <div class="wm-card-head">
         <div>
             <h4>Upload asset</h4>
-            <p class="p-sub" style="margin:2px 0 0;">Alt text keeps the site accessible to screen readers.</p>
+            <p class="p-sub" style="margin:2px 0 0;">Uploads appear on the homepage under “See the screens” as soon as they are saved. Alt text keeps the site accessible to screen readers.</p>
         </div>
     </div>
     <form method="post" action="{% url 'website:ct_media_upload' %}" enctype="multipart/form-data" class="wm-toolbar" style="margin-bottom:0;">
@@ -61,7 +61,7 @@
         </div>
     </div>
     {% empty %}
-    <div class="wm-card"><p class="wm-empty" style="padding:6px;">No media yet — product screenshots uploaded here are featured on the homepage and the tour page.</p></div>
+    <div class="wm-card"><p class="wm-empty" style="padding:6px;">No images yet — anything you upload here is featured in “See the screens” on the homepage and on the tour page.</p></div>
     {% endfor %}
 </div>
 {% endblock %}
