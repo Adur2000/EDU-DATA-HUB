@@ -431,6 +431,20 @@ LOGIN_REDIRECT_URL = '/dashboard/'
 # Without a key we fall back to the console backend (prints to the log).
 # ------------------------------------------------------------------
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "EduData Hub <noreply@edudatahub.app>")
+# Who receives staff notifications from the public forms (contact, demo,
+# consultation, testimonial). Django defaults ADMINS to [], which silently
+# disabled every one of them, so the team address is the default here and
+# DJANGO_ADMINS (comma-separated) overrides it.
+ADMINS = [
+    ("EduData Hub team", address.strip())
+    for address in os.environ.get(
+        "DJANGO_ADMINS", "support@edudatahub.app"
+    ).split(",")
+    if address.strip()
+]
+# Bound the wait on the mail provider: a stalled SMTP/HTTP send must never hold
+# a public submission open. The form views already treat a failure as non-fatal.
+EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", 10)
 if os.environ.get("RESEND_API_KEY"):
     EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
     ANYMAIL = {"RESEND_API_KEY": os.environ["RESEND_API_KEY"]}

@@ -10,6 +10,7 @@ project-wide suite still covers it.
 
 import datetime
 from io import BytesIO
+from unittest.mock import patch
 
 from PIL import Image as PILImage
 
@@ -1059,6 +1060,27 @@ class ContactPageTests(TestCase):
         self.assertTrue(msg.privacy_ack)
         thanks = self.client.get("/contact/thanks/")
         self.assertContains(thanks, "Message received")
+
+    @override_settings(ADMINS=[("Team", "team@example.com")])
+    def test_the_team_is_notified_of_a_new_message(self):
+        with patch("website.views.mail_admins") as notify:
+            res = self.client.post("/contact/", self.payload)
+        self.assertRedirects(res, "/contact/thanks/")
+        self.assertTrue(ContactMessage.objects.exists())
+        notify.assert_called_once()
+        self.assertIn("New website message", notify.call_args.args[0])
+
+    @override_settings(ADMINS=[("Team", "team@example.com")])
+    def test_a_mail_failure_still_accepts_the_message(self):
+        with patch("website.views.mail_admins", side_effect=OSError("smtp down")):
+            res = self.client.post("/contact/", self.payload)
+        self.assertRedirects(res, "/contact/thanks/")
+        self.assertEqual(ContactMessage.objects.count(), 1)
+
+    def test_team_notification_has_a_recipient_by_default(self):
+        from .views import dj_settings_email_configured
+
+        self.assertTrue(dj_settings_email_configured())
 
     def test_short_message_and_consent_are_required(self):
         bad = {**self.payload, "message": "hi"}
