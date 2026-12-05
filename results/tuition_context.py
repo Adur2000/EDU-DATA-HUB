@@ -159,7 +159,9 @@ def _portal_shell(user, school, role):
         # staff still belongs in the tutor workspace rather than the admin one.
         from .tuition_auth import SECTION_FLAGS, allowed_sections, linked_tutor
         tutor = linked_tutor(user, school)
-        granted = allowed_sections(user, school)
+        # allowed_sections() looks the same tutor row up again; only call it
+        # when there is one, otherwise the answer is the full flag set.
+        granted = set(SECTION_FLAGS) if tutor is None else allowed_sections(user, school)
         out["tuition_sections"] = {s: (s in granted) for s in SECTION_FLAGS}
         if tutor is not None:
             out.update({

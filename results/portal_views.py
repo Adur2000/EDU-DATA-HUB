@@ -11,7 +11,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -31,7 +31,7 @@ from .portal import (
     is_store_manager,
     parent_children,
     parent_dashboard_data,
-    portal_nav,
+    request_portal_nav,
     student_dashboard_data,
     teacher_dashboard_data,
 )
@@ -122,7 +122,9 @@ def _portal_ctx(user, data, request=None):
         sidebar_perms = _sidebar_perms(user)
     except Exception:
         sidebar_perms = {}
-    nav = portal_nav(role, user)
+    # Shared with the portal_shell context processor: one nav build per
+    # request instead of two (the student fee/paper badges are not free).
+    nav = request_portal_nav(request, role, user)
     if is_school_chef(user):
         _annotate_chef_nav(nav, request)
     return {
@@ -347,7 +349,11 @@ def _private_communication_data(user):
     school = getattr(user, "school", None)
     memberships, notifications, unread = [], [], 0
     if school is not None:
-        from modules.communication.models import ConversationMember, Notification
+        from modules.communication.models import (
+            ConversationMember,
+            Message,
+            Notification,
+        )
 
         memberships = list(
             ConversationMember.objects.filter(
@@ -356,6 +362,29 @@ def _private_communication_data(user):
                 conversation__is_active=True,
             ).select_related("conversation").order_by("-conversation__created_at")
         )
+        if memberships:
+            # The inbox renders the last message and the unread count of every
+            # row. Batch both onto the objects instead of letting each template
+            # row run its own queries (that was two queries per conversation).
+            from modules.communication.views import _annotate_conversations
+
+            _annotate_conversations([m.conversation for m in memberships])
+            ids = [m.conversation_id for m in memberships]
+            condition = Q()
+            for member in memberships:
+                part = Q(conversation_id=member.conversation_id)
+                if member.last_seen:
+                    part &= Q(created_at__gt=member.last_seen)
+                condition |= part
+            counts = (
+                Message.objects.filter(condition, is_deleted=False)
+                .exclude(sender=user)
+                .values("conversation_id")
+                .annotate(n=Count("id"))
+            )
+            unread_map = {row["conversation_id"]: row["n"] for row in counts}
+            for member in memberships:
+                member.unread_count = unread_map.get(member.conversation_id, 0)
         notifications = list(
             Notification.objects.filter(school=school, user=user)
             .order_by("-created_at")[:50]
@@ -532,6 +561,19 @@ def _portal_thread(request, pk, roles):
     )
     for msg in msgs:
         msg.mark_read_by(user)
+
+    # Opening the thread is exactly where the "new message" notice points, so
+    # that notice is now seen: clear it together with the message badge.
+    try:
+        from modules.communication.models import Notification
+        Notification.objects.filter(
+            user=user, is_read=False,
+            action_url=reverse("portal_conversation", args=[conv.pk]),
+        ).update(is_read=True)
+        from django.core.cache import cache
+        cache.delete(f"comm_unread:{user.pk}")
+    except Exception:  # noqa: BLE001 — a badge must never break the thread
+        pass
 
     school = getattr(user, "school", None)
     unread = 0

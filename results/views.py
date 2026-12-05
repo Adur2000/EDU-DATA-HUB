@@ -9783,21 +9783,25 @@ def academics(request):
     elif not is_control:
         schools = School.objects.none()
 
+    # One annotated query for the whole table. The old loop ran four queries
+    # per school (subjects, teachers, exams, admin) and crashed for any school
+    # whose admin had no `full_name` attribute.
     school_data = []
+    schools = schools.select_related("admin").annotate(
+        n_subjects=Count("subject", distinct=True),
+        n_teachers=Count("teacher", distinct=True),
+        n_exams=Count("exam", distinct=True),
+    )
     for school in schools:
-        total_subjects = Subject.objects.filter(school=school).count()
-        total_teachers = Teacher.objects.filter(school=school).count()
-        total_exams = Exam.objects.filter(school=school).count()
-
-        # ✅ Correct admin name handling
-        # If you’ve added an admin relation in School:
-        admin_name = school.admin.full_name if hasattr(school, "admin") and school.admin else "—"
-
+        admin = school.admin
+        admin_name = (
+            admin.get_full_name() or admin.get_username()
+        ) if admin else "—"
         school_data.append({
             "name": school.name,
-            "subjects": total_subjects,
-            "teachers": total_teachers,
-            "exams": total_exams,
+            "subjects": school.n_subjects,
+            "teachers": school.n_teachers,
+            "exams": school.n_exams,
             "admin": admin_name,
         })
 
@@ -9806,17 +9810,25 @@ def academics(request):
         Subject.objects.all() if is_control else Subject.objects.none()
     )
 
+    from django.db.models import Q
+
+    # Two aggregate columns for the whole ranking instead of two queries per
+    # subject (a Control Tower view with 18 schools paid hundreds of queries).
+    if exam_id:
+        subjects = subjects.annotate(
+            avg_score=Avg("result__marks", filter=Q(result__exam_id=exam_id)),
+            prev_avg=Avg("result__marks", filter=~Q(result__exam_id=exam_id)),
+        )
+    else:
+        subjects = subjects.annotate(
+            avg_score=Avg("result__marks"),
+            prev_avg=Avg("result__marks"),
+        )
+
     subject_data = []
     for subject in subjects:
-        current_results = Result.objects.filter(subject=subject)
-        if exam_id:
-            current_results = current_results.filter(exam_id=exam_id)
-        avg_score = current_results.aggregate(avg=Avg("marks"))["avg"]
-
-        previous_results = Result.objects.filter(subject=subject)
-        if exam_id:
-            previous_results = previous_results.exclude(exam_id=exam_id)
-        prev_avg = previous_results.aggregate(avg=Avg("marks"))["avg"]
+        avg_score = subject.avg_score
+        prev_avg = subject.prev_avg
 
         trend = "—"
         if avg_score is not None and prev_avg is not None:

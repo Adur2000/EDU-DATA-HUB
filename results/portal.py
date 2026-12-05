@@ -756,14 +756,14 @@ def portal_nav(role, user=None):
     # account carries ("staff" today, "teacher" where a staff record was made
     # from a teacher profile). Checked first so no teaching module can leak in.
     if user is not None and is_accountant(user):
-        return _accountant_nav()
+        return _with_communication_badge(_accountant_nav(), user, role)
     # The Store Manager owns the store desk. Checked beside the accountant so
     # no teaching or finance module can leak into their sidebar.
     if user is not None and is_store_manager(user):
-        return _store_manager_nav()
+        return _with_communication_badge(_store_manager_nav(), user, role)
     # The Chef owns the kitchen console, and nothing else in ERP.
     if user is not None and is_school_chef(user):
-        return _chef_nav()
+        return _with_communication_badge(_chef_nav(), user, role)
     _perms = None
     if user is not None:
         try:
@@ -1046,7 +1046,7 @@ def portal_nav(role, user=None):
                 })
         except Exception:
             pass
-    return _items(_arrange_portal_nav(nav, role))
+    return _items(_arrange_portal_nav(_with_communication_badge(nav, user, role), role))
 
 
 def unread_notifications(user):
@@ -1054,6 +1054,103 @@ def unread_notifications(user):
         return user.notifications.filter(is_read=False).count()
     except Exception:
         return 0
+
+
+def unread_communication_count(user):
+    """New private messages + unread notices for the user's Communication row.
+
+    Counts every message posted to one of the user's conversations since they
+    last opened it (ignoring their own messages), plus the unread in-app
+    notifications. Two queries and cached for 30 s, so the sidebar badge never
+    costs a per-conversation lookup on every page render.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return 0
+    from django.core.cache import cache
+
+    key = f"comm_unread:{user.pk}"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    total = 0
+    try:
+        from modules.communication.models import (
+            ConversationMember,
+            Message,
+            Notification,
+        )
+        school_id = getattr(user, "school_id", None)
+        memberships = ConversationMember.objects.filter(
+            user=user, conversation__is_active=True,
+        )
+        if school_id:
+            memberships = memberships.filter(conversation__school_id=school_id)
+        rows = list(memberships.values("conversation_id", "last_seen"))
+        if rows:
+            condition = Q()
+            for row in rows:
+                part = Q(conversation_id=row["conversation_id"])
+                if row["last_seen"]:
+                    part &= Q(created_at__gt=row["last_seen"])
+                condition |= part
+            total += (
+                Message.objects.filter(condition, is_deleted=False)
+                .exclude(sender=user)
+                .count()
+            )
+        total += Notification.objects.filter(user=user, is_read=False).count()
+    except Exception:  # noqa: BLE001 — a badge must never break a page
+        total = 0
+    cache.set(key, total, 30)
+    return total
+
+
+def request_portal_nav(request, role, user):
+    """``portal_nav`` once per request.
+
+    The portal shell context processor and the view both render the sidebar,
+    so the role nav (including the student fee/paper badges) used to be built
+    twice on every portal page. The request is the natural cache scope.
+    """
+    if request is None:
+        return portal_nav(role, user)
+    cached = getattr(request, "_portal_nav_cache", None)
+    if cached is None:
+        cached = portal_nav(role, user)
+        request._portal_nav_cache = cached
+    return cached
+
+
+def _communication_inbox_url(role):
+    if role == "parent":
+        return _r("parent_communication")
+    if role == "student":
+        return _r("student_communication")
+    return _r("teacher_communication")
+
+
+def _with_communication_badge(nav, user, role):
+    """Flag the portal's Communication row with the number of new messages.
+
+    The badge appears as soon as the user lands after login, so nobody has to
+    open the Communication tab to discover a new message or notice.
+    """
+    if not nav or user is None:
+        return nav
+    try:
+        count = unread_communication_count(user)
+    except Exception:  # noqa: BLE001
+        return nav
+    if not count:
+        return nav
+    inbox = (_communication_inbox_url(role) or "").rstrip("/")
+    if not inbox:
+        return nav
+    for item in nav:
+        url = (item.get("url") or "").split("#")[0].rstrip("/")
+        if url == inbox and not item.get("badge"):
+            item["badge"] = f"{count} new"
+    return nav
 
 
 # --------------------------------------------------------------------------

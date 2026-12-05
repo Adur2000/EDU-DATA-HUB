@@ -7,7 +7,11 @@ from .help_reachout import help_reachout_context as _help_reachout_context
 from .utils.permissions import has_access
 from .report_exports import REPORTS
 from .views import _sidebar_perms
-from .portal import portal_nav, unread_notifications
+from .portal import (
+    request_portal_nav,
+    unread_communication_count,
+    unread_notifications,
+)
 from .portal_views import _home_for_role
 
 #: Help & Reachout contact directory (Control Tower maintained, school facing).
@@ -94,7 +98,7 @@ def portal_shell(request):
     user = request.user
     if not user.is_authenticated:
         return {"nav": [], "portal_role": None, "home_url": None, "unread": 0,
-                "shell_base": "base.html"}
+                "unread_comms": 0, "shell_base": "base.html"}
 
     role = getattr(user, "role", "")
     is_portal_role = role in ("teacher", "parent", "student")
@@ -109,10 +113,13 @@ def portal_shell(request):
         unread = unread_notifications(user)
         cache.set(unread_key, unread, 30)
     return {
-        "nav": portal_nav(role, user) if is_portal_role else [],
+        "nav": request_portal_nav(request, role, user) if is_portal_role else [],
         "portal_role": role or None,
         "home_url": home_url,
         "unread": unread,
+        # New private messages + unread notices: drives the Communication
+        # badge on the school-admin sidebar and the portal overview cards.
+        "unread_comms": unread_communication_count(user),
         # Pages with dual block names (content + portal_content) extend this:
         # portal roles get the persistent sidebar shell, admins keep base.html.
         "shell_base": "results/portal/portal_base.html" if is_portal_role else "base.html",

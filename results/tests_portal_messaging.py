@@ -188,6 +188,34 @@ class PortalMessagingTests(TestCase):
         thread = self.client.get(reverse("portal_conversation", args=[group.pk]))
         self.assertContains(thread, "Meeting at 4")
 
+    def test_communication_row_shows_new_messages_from_login(self):
+        """The sidebar badge announces new messages before the inbox is opened.
+
+        A teacher writes to the colleague; on the colleague's dashboard (not
+        the inbox) the Communication row must carry the count, and reading the
+        thread clears it.
+        """
+        from django.core.cache import cache
+
+        self._start(self.teacher, f"u:{self.colleague.pk}", "Urgent note")
+
+        import re
+
+        def sidebar_badge():
+            body = self.client.get(reverse("staff_dashboard")).content.decode()
+            match = re.search(r'class="ps-badge">(\d+) new<', body)
+            return int(match.group(1)) if match else 0
+
+        cache.clear()
+        self.client.force_login(self.colleague)
+        # One unread message + the "new message" notice it raised.
+        self.assertEqual(sidebar_badge(), 2)
+
+        conv = Conversation.objects.get()
+        self.client.get(reverse("portal_conversation", args=[conv.pk]))
+        cache.clear()
+        self.assertEqual(sidebar_badge(), 0)
+
     def test_new_notification_reaches_the_recipient(self):
         self._start(self.teacher, f"u:{self.colleague.pk}", "Check this")
         from modules.communication.models import Notification

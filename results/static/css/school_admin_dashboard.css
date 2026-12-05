@@ -1821,6 +1821,13 @@ body.dark-mode .sidebar{ background:#082B34!important; }
   font-weight:500; }
 .lock-ic{ margin-left:auto; opacity:.85; }
 
+/* Unread communication count on the sidebar row: visible from every page,
+   so a new message or notice never waits inside the inbox to be found. */
+.sidebar-menu li a .nav-badge{ margin-left:auto; flex-shrink:0;
+  background:#dc2626; color:#fff; font-size:10px; font-weight:700;
+  line-height:1.4; padding:1px 6px; border-radius:999px; min-width:18px;
+  text-align:center; }
+
 /* Compact grouped navigation. Group labels organize the links without
    adding numbered headings; rows stay tight so more tools fit on screen. */
 .sidebar-menu{ padding:2px 0 4px!important; }
