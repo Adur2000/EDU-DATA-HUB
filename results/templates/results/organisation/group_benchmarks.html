@@ -1,0 +1,52 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Benchmarks{% endblock %}
+{% block content %}
+<h1>Benchmarks</h1>
+<p class="lede">
+  {{ role_label }} · {{ organisation.name }} · your own schools compared with each other.
+  {% if as_of %}Snapshot values as of {{ as_of|date:"d M Y" }}.{% endif %}
+  No other organisation is ever included.
+</p>
+
+<div class="card">
+  <div class="scroll">
+    <table class="responsive">
+      <thead>
+        <tr>
+          <th>School</th>
+          {% for key, label, direction in metrics %}
+            <th>{{ label }} <span class="muted">({{ direction }} is better)</span></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th>Group median</th>
+          {% for value in median_cells %}
+            <td><strong>{% if value is not None %}{{ value }}{% else %}—{% endif %}</strong></td>
+          {% endfor %}
+        </tr>
+        {% for row in rows %}
+          <tr>
+            <td data-label="School">{{ row.school.name }}</td>
+            {% for cell in row.cells %}
+              <td data-label="{{ cell.label }}">
+                {% if cell.value is not None %}
+                  {{ cell.value }}{% if cell.rank %} <span class="pill">#{{ cell.rank }}</span>{% endif %}
+                {% else %}—{% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">No schools are in your scope yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "results/organisation/_pagination.html" %}
+  <p class="readonly">
+    Ranks are inside your group only. A school with no value for a metric is
+    shown as “—” and left out of that metric's ranking, never treated as zero.
+  </p>
+</div>
+{% endblock %}

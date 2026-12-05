@@ -1,14 +1,21 @@
 from results.models import School
+from results.tenant import resolve_user_school
+from results.tenant import user_school_only
 
 
 def get_school(user):
-    """Resolve the active school for a user.
+    """Resolve the school for a user (delegates to the single resolver).
 
-    School staff: their own school. CEO/superusers (no personal school):
-    fall back to the first school so platform-wide dashboards still show
-    real data instead of empty states.
+    Historical behaviour preserved: ``user.school`` only, and a superuser with
+    no personal school falls back to the first school so legacy platform-wide
+    dashboards keep showing data instead of empty states.
     """
-    school = getattr(user, "school", None)
-    if school is None and getattr(user, "is_superuser", False):
-        school = School.objects.first()
-    return school
+    return resolve_user_school(
+        user,
+        include_profile_links=False,
+        superuser_none=False,
+        superuser_fallback=True,
+    )
+
+
+__all__ = ["get_school", "resolve_user_school", "user_school_only", "School"]

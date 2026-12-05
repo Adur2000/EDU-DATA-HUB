@@ -67,6 +67,22 @@ def _filters_qs(request, start_d, end_d, school=None, user=None):
     role = request.GET.get("role", "").strip()
     if role:
         qs = qs.filter(actor_role=role)
+    # Release 2 (spec §8.7): organisation, school, user, action and outcome.
+    organisation = request.GET.get("organisation", "").strip()
+    if organisation.isdigit():
+        qs = qs.filter(organisation_id=int(organisation))
+    school_ref = request.GET.get("school", "").strip()
+    if school_ref.isdigit():
+        qs = qs.filter(school_id=int(school_ref))
+    user_ref = request.GET.get("user", "").strip()
+    if user_ref.isdigit():
+        qs = qs.filter(user_id=int(user_ref))
+    outcome = request.GET.get("outcome", "").strip()
+    if outcome:
+        qs = qs.filter(outcome=outcome)
+    action_type = request.GET.get("action_type", "").strip()
+    if action_type:
+        qs = qs.filter(action_type=action_type)
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(
@@ -203,8 +219,11 @@ def audit_overview(request):
                     .values("user_id").distinct().count(),
     }
 
+    from .models import Organisation
+
     schools = School.objects.all().order_by("name")
     return render(request, "results/audit/overview.html", {
+        "organisations": Organisation.objects.order_by("name"),
         "kpis": kpis,
         "school_rows": school_rows,
         "module_rows": module_rows,
@@ -212,6 +231,9 @@ def audit_overview(request):
         "start": start_d.isoformat(), "end": end_d.isoformat(),
         "f_module": request.GET.get("module", ""),
         "f_role": request.GET.get("role", ""),
+        "f_organisation": request.GET.get("organisation", ""),
+        "f_school": request.GET.get("school", ""),
+        "f_outcome": request.GET.get("outcome", ""),
         "f_q": request.GET.get("q", ""),
         "roles": [c[0] for c in getattr(User, "ROLES", [])] or
                  ["admin", "teacher", "student", "parent"],

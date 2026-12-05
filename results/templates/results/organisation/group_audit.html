@@ -1,0 +1,73 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Audit · {{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>Audit — {{ organisation.name }}</h1>
+<p class="lede">
+  Only this organisation's activity, and only for members whose role includes
+  audit visibility. Records are append-only: no group user can edit or delete
+  them.
+</p>
+
+<div class="card">
+  <form method="get" class="grid2">
+    <div class="field">
+      <label for="q">Search action or user</label>
+      <input id="q" name="q" value="{{ f_q }}">
+    </div>
+    <div class="field">
+      <label for="module">Module</label>
+      <select id="module" name="module">
+        <option value="">All modules</option>
+        {% for module in modules %}<option value="{{ module }}" {% if module == f_module %}selected{% endif %}>{{ module }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="role">Actor role</label>
+      <input id="role" name="role" value="{{ f_role }}" placeholder="e.g. director">
+    </div>
+    <div class="field">
+      <label for="outcome">Outcome</label>
+      <select id="outcome" name="outcome">
+        <option value="">Any</option>
+        <option value="success" {% if f_outcome == 'success' %}selected{% endif %}>Success</option>
+        <option value="denied" {% if f_outcome == 'denied' %}selected{% endif %}>Denied</option>
+        <option value="failed" {% if f_outcome == 'failed' %}selected{% endif %}>Failed</option>
+      </select>
+    </div>
+    <div class="field" style="grid-column:1/-1">
+      <button class="btn primary" type="submit">Filter</button>
+      <a class="btn" href="{% url 'group_audit' %}">Clear</a>
+      <span class="muted" style="margin-left:10px">{{ total }} record{{ total|pluralize }}</span>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>When</th><th>User</th><th>Role</th><th>School</th>
+               <th>Module</th><th>Action</th><th>Outcome</th></tr></thead>
+    <tbody>
+    {% for log in logs %}
+      <tr>
+        <td class="muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+        <td>{{ log.user.username|default:"system" }}</td>
+        <td>{{ log.actor_role|default:"—" }}</td>
+        <td>{{ log.school.name|default:"—" }}</td>
+        <td>{{ log.module|default:"—" }}</td>
+        <td>{{ log.action }}</td>
+        <td><span class="pill {% if log.outcome == 'success' %}ok{% else %}off{% endif %}">{{ log.outcome }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted">No records match.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if logs.has_other_pages %}
+    <p class="readonly">
+      {% if logs.has_previous %}<a class="btn small" href="?page={{ logs.previous_page_number }}">Newer</a>{% endif %}
+      Page {{ logs.number }} of {{ logs.paginator.num_pages }}
+      {% if logs.has_next %}<a class="btn small" href="?page={{ logs.next_page_number }}">Older</a>{% endif %}
+    </p>
+  {% endif %}
+</div>
+{% endblock %}

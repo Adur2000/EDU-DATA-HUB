@@ -1,0 +1,105 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}{{ template.name }}{% endblock %}
+{% block content %}
+<h1>{{ template.name }}</h1>
+<p class="lede">
+  {{ template.get_kind_display }} · {{ kind_meta.summary }}
+  {% if template.source_school %}· captured from {{ template.source_school.name }}{% endif %}
+</p>
+
+<div class="card">
+  <div class="toolbar">
+    <strong>Preview for</strong>
+    {% for school in schools %}
+      <a class="btn small {% if selected and school.pk == selected.pk %}primary{% endif %}"
+         href="?school={{ school.pk }}">{{ school.name }}
+        {% if overrides|length and school.pk in overrides %}<span class="pill warn">override</span>{% endif %}
+      </a>
+    {% endfor %}
+  </div>
+  {% if selected %}
+    <div class="stats">
+      <div class="stat"><span class="n">{{ counts.new }}</span><span class="l">New rows</span></div>
+      <div class="stat"><span class="n">{{ counts.changed }}</span><span class="l">Changed rows</span></div>
+      <div class="stat"><span class="n">{{ counts.same }}</span><span class="l">Unchanged</span></div>
+      <div class="stat"><span class="n">{{ counts.removed }}</span><span class="l">Removed</span></div>
+    </div>
+    {% if counts.missing %}
+      <p class="pill off">{{ counts.missing }} row(s) target a class that does not exist in {{ selected.name }}; the push will stop and change nothing.</p>
+    {% endif %}
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Section</th><th>Row</th><th>Current</th><th>Incoming</th><th>Change</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="muted">{{ row.section }}</td>
+              <td>{{ row.label }}</td>
+              <td>{{ row.current }}</td>
+              <td>{{ row.incoming }}</td>
+              <td class="diff-{{ row.change }}">{{ row.change }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="muted">This template has no rows to compare.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="readonly">
+      Nothing is written by looking at this page. The diff above is read from
+      {{ selected.name }}'s own records.
+    </p>
+  {% else %}
+    <p class="muted">This organisation has no schools yet.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Push to schools</h2>
+  <form method="post">
+    {% csrf_token %}
+    <div class="checklist">
+      {% for school in schools %}
+        <label>
+          <input type="checkbox" name="school_ids" value="{{ school.pk }}"
+                 {% if selected and school.pk == selected.pk %}checked{% endif %}>
+          {{ school.name }}
+          {% if school.pk in overrides %}<span class="pill warn">has its own version — skipped unless you confirm overwrite</span>{% endif %}
+        </label>
+      {% endfor %}
+    </div>
+    <div class="field" style="margin-top:12px">
+      <label><input type="checkbox" name="confirm" value="yes" required>
+        I have reviewed the diff and want to write these values into the selected schools.</label>
+    </div>
+    <div class="field">
+      <label><input type="checkbox" name="overwrite" value="yes">
+        Also overwrite a school's own customised version.</label>
+    </div>
+    <button class="btn primary" type="submit">Push template</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Push log for this template</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>When</th><th>School</th><th>Result</th><th>Detail</th><th>By</th></tr></thead>
+      <tbody>
+        {% for push in recent %}
+          <tr>
+            <td class="muted">{{ push.created_at|date:"d M Y H:i" }}</td>
+            <td>{{ push.school.name }}</td>
+            <td><span class="pill {% if push.result == 'applied' %}ok{% elif push.result == 'failed' %}off{% else %}warn{% endif %}">{{ push.get_result_display }}</span></td>
+            <td class="muted">{{ push.summary }}</td>
+            <td>{{ push.pushed_by.username|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">No pushes for this template yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="readonly"><a href="{% url 'group_template_list' %}">← All templates</a></p>
+</div>
+{% endblock %}

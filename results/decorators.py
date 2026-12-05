@@ -39,7 +39,16 @@ def subscription_required(view_func):
         if request.user.is_superuser:
             return view_func(request, *args, **kwargs)
 
-        school = getattr(request.user, "school", None)
+        # A group member has no ``user.school`` of their own; the resolver
+        # returns the school they switched into (validated on every request).
+        # With no school selected they are on the group overview, which is a
+        # legitimate page and must not be bounced to /no-school/.
+        from . import tenant as _tenant
+
+        context = _tenant.acting_context(request)
+        if context.is_group and context.school is None:
+            return view_func(request, *args, **kwargs)
+        school = context.school or getattr(request.user, "school", None)
 
         if not school:
             return redirect("no_school")

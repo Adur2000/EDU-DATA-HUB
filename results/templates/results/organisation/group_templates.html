@@ -1,0 +1,103 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Group templates{% endblock %}
+{% block content %}
+<h1>Group templates</h1>
+<p class="lede">
+  {{ role_label }} · {{ organisation.name }} · capture a configuration once, preview
+  the difference, then push it to the schools you choose.
+</p>
+
+<div class="card">
+  <h2 style="margin-top:0">Capture a template from a school</h2>
+  <form method="post">
+    {% csrf_token %}
+    <div class="grid2">
+      <div class="field">
+        <label for="kind">Type</label>
+        <select id="kind" name="kind" required>
+          {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="name">Template name</label>
+        <input id="name" name="name" required maxlength="160" placeholder="e.g. 2026 Term 1 fee schedule">
+      </div>
+      <div class="field">
+        <label for="source_school">Source school</label>
+        <select id="source_school" name="source_school">
+          <option value="">— none (paste a payload instead) —</option>
+          {% for school in schools %}<option value="{{ school.pk }}">{{ school.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="description">Description (optional)</label>
+        <input id="description" name="description" maxlength="255">
+      </div>
+    </div>
+    <div class="field">
+      <label for="payload">Payload JSON (only when no source school is chosen)</label>
+      <textarea id="payload" name="payload" rows="6" placeholder='{"rows": []} or {"rules": []}'></textarea>
+    </div>
+    <button class="btn primary" type="submit">Save template</button>
+    <p class="readonly">
+      Capturing reads the school's current configuration. It changes nothing in
+      any school; the push happens on the next screen, after the diff and the
+      confirmation tick.
+    </p>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Templates</h2>
+  <div class="scroll">
+    <table class="responsive">
+      <thead><tr><th>Name</th><th>Type</th><th>Source</th><th>Rows</th><th>Pushes</th><th>Updated</th><th></th></tr></thead>
+      <tbody>
+        {% for template in templates %}
+          <tr>
+            <td data-label="Name">{{ template.name }}</td>
+            <td data-label="Type">{{ template.get_kind_display }}</td>
+            <td data-label="Source" class="muted">{% if template.source_school %}{{ template.source_school.name }}{% else %}Payload{% endif %}</td>
+            <td data-label="Rows">
+              {% if template.kind == "fee_structure" %}{{ template.payload.rows|length }}
+              {% elif template.kind == "grading_scale" %}{{ template.payload.rules|length }}
+              {% elif template.kind == "academic_calendar" %}{{ template.payload.weeks|length }}
+              {% else %}settings{% endif %}
+            </td>
+            <td data-label="Pushes">{{ template.push_count }}</td>
+            <td data-label="Updated" class="muted">{{ template.updated_at|date:"d M Y H:i" }}</td>
+            <td data-label="Preview"><a class="btn small" href="{% url 'group_template_preview' template.pk %}">Preview &amp; push</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">No templates yet. Capture one from a school above.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Recent pushes</h2>
+  <div class="scroll">
+    <table class="responsive">
+      <thead><tr><th>When</th><th>Template</th><th>School</th><th>Result</th><th>Detail</th><th>By</th></tr></thead>
+      <tbody>
+        {% for push in recent_pushes %}
+          <tr>
+            <td data-label="When" class="muted">{{ push.created_at|date:"d M Y H:i" }}</td>
+            <td data-label="Template">{{ push.template.name }}</td>
+            <td data-label="School">{{ push.school.name }}</td>
+            <td data-label="Result">
+              <span class="pill {% if push.result == 'applied' %}ok{% elif push.result == 'failed' %}off{% elif push.result == 'skipped' %}warn{% endif %}">{{ push.get_result_display }}</span>
+            </td>
+            <td data-label="Detail" class="muted">{{ push.summary }}</td>
+            <td data-label="By">{{ push.pushed_by.username|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">Nothing has been pushed yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

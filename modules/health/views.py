@@ -28,18 +28,14 @@ from .models import (
 
 
 def get_school(request):
-    """The requester's *tenant* school, or None for Control Tower.
+    """The requester's tenant school (delegates to results.tenant).
 
-    An account attached to a school is always pinned to that school, even if
-    it carries a Control-Tower-sounding role: only accounts with no school at
-    all (the real Control Tower) may read across tenants.
+    A school-linked account is always pinned to its own school; only an
+    account with no school may read across tenants.
     """
-    school = getattr(request.user, "school", None)
-    if school is not None:
-        return school
-    if getattr(request.user, "is_superuser", False) or request.user.role in ("super_admin", "ceo"):
-        return None
-    return None
+    from results.tenant import user_school_only
+
+    return user_school_only(request.user)
 
 
 def _scoped_student(pk, school):
@@ -526,10 +522,14 @@ def medication_restock(request, pk):
 @login_required
 @subscription_required
 def consent_add(request):
-    school = get_school(request)
     if request.method == "POST":
+        from results.tenant import resolve_request_school
+
+        # Never trust a browser-supplied school id: school users are pinned
+        # to their own school, and only Control Tower may name one.
+        school = resolve_request_school(request, request.POST.get("school_id"))
         ConsentForm.objects.create(
-            school=school or School.objects.get(pk=request.POST.get("school_id")),
+            school=school,
             student=_scoped_student(request.POST.get("student_id"), school),
             form_type=request.POST.get("form_type"),
             date_signed=request.POST.get("date_signed"),
@@ -557,10 +557,12 @@ def consent_delete(request, pk):
 @login_required
 @subscription_required
 def wellness_add(request):
-    school = get_school(request)
     if request.method == "POST":
+        from results.tenant import resolve_request_school
+
+        school = resolve_request_school(request, request.POST.get("school_id"))
         WellnessCheckIn.objects.create(
-            school=school or School.objects.get(pk=request.POST.get("school_id")),
+            school=school,
             student=_scoped_student(request.POST.get("student_id"), school),
             date=request.POST.get("date") or timezone.now().date(),
             mood=request.POST.get("mood", "okay"),
@@ -600,10 +602,12 @@ def wellness_review(request, pk):
 @login_required
 @subscription_required
 def appointment_add(request):
-    school = get_school(request)
     if request.method == "POST":
+        from results.tenant import resolve_request_school
+
+        school = resolve_request_school(request, request.POST.get("school_id"))
         CounselorAppointment.objects.create(
-            school=school or School.objects.get(pk=request.POST.get("school_id")),
+            school=school,
             student=_scoped_student(request.POST.get("student_id"), school),
             counselor=request.user,
             appointment_datetime=request.POST.get("appointment_datetime"),

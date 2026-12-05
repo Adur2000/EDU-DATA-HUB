@@ -1,0 +1,46 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Access review · {{ review.label }}{% endblock %}
+{% block content %}
+<h1>Access review — {{ review.label }}</h1>
+<p class="lede">
+  Every quarter the Director confirms who still needs group access. Each
+  decision is written to the audit log; revoking removes group access only and
+  leaves the person's school records and other memberships untouched.
+  {% if review.status == 'completed' %}<strong>This review is complete.</strong>{% endif %}
+</p>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Member</th><th>Role</th><th>Scope</th><th>Last login</th>
+               <th>Decision</th><th></th></tr></thead>
+    <tbody>
+    {% for item, membership in items %}
+      <tr>
+        <td><strong>{{ membership.user.username }}</strong><br>
+            <span class="muted">{{ membership.user.get_full_name }}</span></td>
+        <td>{{ membership.get_role_display }}</td>
+        <td>{{ membership.get_school_scope_display }}</td>
+        <td class="muted">{{ membership.user.last_login|date:"Y-m-d H:i"|default:"never" }}</td>
+        <td>
+          {% if item.decision == 'keep' %}<span class="pill ok">Keep</span>
+          {% elif item.decision == 'revoke' %}<span class="pill off">Revoke</span>
+          {% else %}<span class="pill warn">Not reviewed</span>{% endif %}
+          {% if item.decided_at %}<div class="muted" style="font-size:.72rem">{{ item.decided_at|date:"Y-m-d" }}</div>{% endif %}
+        </td>
+        <td>
+          {% if review.status == 'open' %}
+            <form class="inline" method="post" action="{% url 'access_review_decide' review.pk item.pk %}">
+              {% csrf_token %}
+              <button class="btn small" name="decision" value="keep">Keep</button>
+              <button class="btn small danger" name="decision" value="revoke">Revoke</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No members to review.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

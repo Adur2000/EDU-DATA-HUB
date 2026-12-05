@@ -171,7 +171,10 @@ MIDDLEWARE = [
     # with the "session was refreshed" page. Must run before the CSRF check.
     'results.middleware.CsrfOriginToleranceMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Single validated school/organisation context (results/tenant.py).
+    # Must run after authentication and before anything that reads a tenant.
+    'results.middleware.OrganisationContextMiddleware',  # required
     # Per-request cache for the signed-in school's feature/plan row: the
     # sidebar, module locks, Elections and tuition checks all ask for it.
     'results.middleware.FeatureAccessCacheMiddleware',
@@ -266,7 +269,16 @@ else:
             'NAME': BASE_DIR / 'db.sqlite3',
             # WAL lets readers and the audit-log writer proceed concurrently
             # instead of every write briefly blocking all reads.
-            'OPTIONS': {
+            #
+            # Test runs use Django's in-memory shared-cache database, where WAL
+            # is unsupported and IMMEDIATE can block schema creation; keep the
+            # driver defaults there so the suite starts reliably.
+            # A reusable test database can be requested explicitly (used to
+            # build the schema once and run suites with --keepdb):
+            #   DJANGO_TEST_DB=/tmp/test-edu.sqlite3 manage.py test --keepdb
+            'TEST': ({'NAME': os.environ['DJANGO_TEST_DB']}
+                     if os.environ.get('DJANGO_TEST_DB') else {}),
+            'OPTIONS': {} if 'test' in sys.argv else {
                 'init_command': (
                     'PRAGMA journal_mode=WAL;'
                     'PRAGMA synchronous=NORMAL;'

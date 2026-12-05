@@ -1,0 +1,58 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}{{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>{{ organisation.name }}</h1>
+<p class="lede">
+  {{ role_label }} · {{ scope_mode }} · Group overview is read-only.
+</p>
+
+{% if not features_enabled %}
+  <div class="card" style="border-color:#fda29b">
+    <strong>Group features are currently disabled for this organisation.</strong>
+    <p class="muted" style="margin:8px 0 0;font-size:.88rem">
+      The Control Tower has switched this organisation off. Your schools keep working normally;
+      group screens and school switching are unavailable until it is switched back on.
+    </p>
+  </div>
+{% else %}
+  <div class="stats">
+    <div class="stat"><span class="n">{{ rows|length }}</span><span class="l">Schools</span></div>
+    <div class="stat"><span class="n">{{ totals.students }}</span><span class="l">Students</span></div>
+    <div class="stat"><span class="n">{{ totals.teachers }}</span><span class="l">Teachers</span></div>
+    <div class="stat"><span class="n">{{ totals.staff }}</span><span class="l">Staff records</span></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Schools</h2>
+    <table>
+      <thead><tr><th>School</th><th>Students</th><th>Teachers</th><th>Plan</th><th>Modules</th><th>Last activity</th><th></th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.school.name }}</td>
+            <td>{{ row.students }}</td>
+            <td>{{ row.teachers }}</td>
+            <td>{{ row.plan }}{% if not row.subscription_valid %} <span class="pill warn">Expired</span>{% endif %}</td>
+            <td>{{ row.modules_enabled }}</td>
+            <td class="muted">{% if row.last_activity %}{{ row.last_activity|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+            <td>
+              <form class="inline" method="post" action="{% url 'group_switch_school' row.school.pk %}">
+                {% csrf_token %}
+                <button class="btn small" type="submit">Open</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">No schools are in your scope.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="readonly">
+      Nightly snapshot values{% if as_of %}, as of {{ as_of|date:"d M Y" }}{% endif %}. Counts only — no percentages are shown
+      {% if missing_snapshots %}<br><strong>{{ missing_snapshots }} school{{ missing_snapshots|pluralize }}
+        {% if missing_snapshots == 1 %}has{% else %}have{% endif %} no snapshot yet</strong>{% endif %}
+      because a school may not have complete attendance, results or fee data for the period.
+    </p>
+  </div>
+{% endif %}
+{% endblock %}

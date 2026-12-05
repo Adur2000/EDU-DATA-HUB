@@ -1,0 +1,29 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}New organisation{% endblock %}
+{% block content %}
+<h1>New organisation</h1>
+<p class="lede">Only the Control Tower creates organisations. A school stays standalone until it is attached to one.</p>
+
+<div class="card">
+  <form method="post" action="{% url 'organisation_create' %}">
+    {% csrf_token %}
+    <div class="grid2">
+      <div class="field"><label for="name">Name</label><input id="name" name="name" required maxlength="255" placeholder="Janeiro Junior Education Group"></div>
+      <div class="field"><label for="reference">Reference</label><input id="reference" name="reference" required maxlength="40" placeholder="JJEG-001"></div>
+      <div class="field">
+        <label for="org_type">Type</label>
+        <select id="org_type" name="org_type">
+          {% for value, label in org_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="registration_number">Registration number</label><input id="registration_number" name="registration_number" maxlength="80"></div>
+      <div class="field"><label for="contact_email">Contact email</label><input id="contact_email" name="contact_email" type="email"></div>
+      <div class="field"><label for="contact_phone">Contact phone</label><input id="contact_phone" name="contact_phone" maxlength="40"></div>
+    </div>
+    <div class="field"><label for="address">Address</label><textarea id="address" name="address" rows="2"></textarea></div>
+    <div class="field"><label for="plan_name">Plan (optional)</label><input id="plan_name" name="plan_name" maxlength="120"></div>
+    <button class="btn primary" type="submit">Create organisation</button>
+    <a class="btn" href="{% url 'organisation_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

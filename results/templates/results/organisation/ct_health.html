@@ -1,0 +1,56 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Health · {{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>{{ organisation.name }} — group health</h1>
+<p class="lede">
+  Control Tower · {{ health.members }} active member{{ health.members|pluralize }} ·
+  checked {{ as_of|date:"d M Y H:i" }}
+</p>
+
+<div class="stats">
+  <div class="stat"><span class="n">{{ rows|length }}</span><span class="l">Schools</span></div>
+  <div class="stat"><span class="n">{{ health.stale_count }}</span><span class="l">Stale snapshots</span></div>
+  <div class="stat">
+    <span class="n">{{ health.members }}</span><span class="l">Group members</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="scroll">
+    <table class="responsive">
+      <thead>
+        <tr><th>School</th><th>Last snapshot</th><th>Data freshness</th>
+            <th>Last admin login</th><th>Last activity</th>
+            <th>Pending approvals</th><th>Failed jobs (24h)</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td data-label="School">{{ row.school.name }}</td>
+            <td data-label="Last snapshot">{% if row.snapshot_date %}{{ row.snapshot_date|date:"d M Y" }}{% else %}Never{% endif %}</td>
+            <td data-label="Freshness">
+              {% if row.stale %}<span class="pill warn">Stale</span>
+              {% else %}<span class="pill ok">Current</span>{% endif %}
+            </td>
+            <td data-label="Last admin login" class="muted">{% if row.last_login %}{{ row.last_login|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+            <td data-label="Last activity" class="muted">{% if row.last_activity %}{{ row.last_activity|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+            <td data-label="Pending approvals">
+              {% if row.pending_approvals %}<span class="pill warn">{{ row.pending_approvals }}</span>{% else %}0{% endif %}
+            </td>
+            <td data-label="Failed jobs">
+              {% if row.failed_jobs %}<span class="pill off">{{ row.failed_jobs }}</span>{% else %}0{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">No schools are attached to this organisation.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="readonly">
+    A snapshot older than two days is marked stale. Failed jobs count error
+    audit entries plus failed email and SMS sends in the last day.
+    <a href="{% url 'organisation_detail' organisation.pk %}">← Organisation</a>
+  </p>
+</div>
+{% endblock %}

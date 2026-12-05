@@ -1,0 +1,21 @@
+<div class="banner">
+  <span>
+    Organisation <strong>{{ organisation.name }}</strong>
+    · role <strong>{{ role_label }}</strong>
+    {% if request.acting_context.school %}
+      · school <strong>{{ request.acting_context.school.name }}</strong>
+    {% endif %}
+  </span>
+  {% if request.acting_context.school %}
+    <span class="pill {% if request.acting_context.can_write %}ok{% else %}warn{% endif %}">
+      {% if request.acting_context.can_write %}write access{% else %}read-only in this school{% endif %}
+    </span>
+  {% endif %}
+  <span class="spacer"></span>
+  {% if request.acting_context.school %}
+    <form method="post" action="{% url 'group_exit_school' %}">
+      {% csrf_token %}
+      <button class="btn small" type="submit">Back to group overview</button>
+    </form>
+  {% endif %}
+</div>

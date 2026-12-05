@@ -1,0 +1,39 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Group access · {{ school.name }}{% endblock %}
+{% block content %}
+<h1>Group access to {{ school.name }}</h1>
+<p class="lede">
+  Everyone from the owning school group who entered this school, when, and what
+  they did. This page is for the school's own administrator (and Control Tower).
+  It is read-only and cannot be edited.
+</p>
+<div class="card">
+  <table>
+    <thead><tr><th>When</th><th>Group member</th><th>Organisation</th>
+               <th>Role</th><th>Action</th><th>Outcome</th><th>IP</th></tr></thead>
+    <tbody>
+    {% for log in logs %}
+      <tr>
+        <td class="muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+        <td>{{ log.user.username|default:"—" }}</td>
+        <td>{{ log.organisation.name|default:"—" }}</td>
+        <td>{{ log.actor_role|default:"—" }}</td>
+        <td>{{ log.action }}</td>
+        <td><span class="pill {% if log.outcome == 'success' %}ok{% else %}off{% endif %}">{{ log.outcome }}</span></td>
+        <td class="muted">{{ log.ip_address|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted">No group access recorded for this school.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="readonly">{{ total }} record{{ total|pluralize }}.</p>
+  {% if logs.has_other_pages %}
+    <p class="readonly">
+      {% if logs.has_previous %}<a class="btn small" href="?page={{ logs.previous_page_number }}">Newer</a>{% endif %}
+      Page {{ logs.number }} of {{ logs.paginator.num_pages }}
+      {% if logs.has_next %}<a class="btn small" href="?page={{ logs.next_page_number }}">Older</a>{% endif %}
+    </p>
+  {% endif %}
+</div>
+{% endblock %}

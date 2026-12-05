@@ -1,0 +1,110 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Board pack{% endblock %}
+{% block content %}
+<h1>Board pack</h1>
+<p class="lede">
+  {{ role_label }} · {{ organisation.name }} ·
+  {% if as_of %}figures as of {{ as_of|date:"d M Y" }}{% else %}no snapshot has been written yet{% endif %}
+  · generated {{ pack.generated_at|date:"d M Y H:i" }} by {{ pack.generated_by }}
+</p>
+
+<div class="toolbar">
+  <a class="btn primary" href="?format=pdf{% if as_of %}&amp;as_of={{ as_of|date:'Y-m-d' }}{% endif %}">Download PDF</a>
+  <a class="btn" href="?format=xlsx{% if as_of %}&amp;as_of={{ as_of|date:'Y-m-d' }}{% endif %}">Download Excel</a>
+  <form method="get" class="inline">
+    <label for="as_of" class="muted" style="font-size:.8rem">As of</label>
+    <input id="as_of" type="date" name="as_of" value="{% if as_of %}{{ as_of|date:'Y-m-d' }}{% endif %}">
+    <button class="btn small" type="submit">Apply</button>
+  </form>
+</div>
+
+{% if pack.missing %}
+  <div class="card">
+    <strong>{{ pack.missing|length }} school{{ pack.missing|length|pluralize }} without a snapshot:</strong>
+    <span class="muted">{{ pack.missing|join:", " }}</span>
+    <p class="readonly">
+      Those schools contribute nothing to the totals below and are shown as “—”,
+      never as zero. Run <code>manage.py snapshot_school_kpis</code> to fill them.
+    </p>
+  </div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat"><span class="n">{{ totals.students }}</span><span class="l">Learners</span></div>
+  <div class="stat"><span class="n">{{ totals.fees_collected|floatformat:2 }}</span><span class="l">Fees collected</span></div>
+  <div class="stat"><span class="n">{{ totals.fees_outstanding|floatformat:2 }}</span><span class="l">Outstanding</span></div>
+  <div class="stat"><span class="n">{% if totals.collection_rate is not None %}{{ totals.collection_rate }}%{% else %}—{% endif %}</span><span class="l">Collection rate</span></div>
+  <div class="stat"><span class="n">{% if totals.attendance_rate is not None %}{{ totals.attendance_rate }}%{% else %}—{% endif %}</span><span class="l">Attendance</span></div>
+  <div class="stat"><span class="n">{{ totals.payroll_net|floatformat:2 }}</span><span class="l">Payroll (latest month)</span></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Consolidated by school</h2>
+  <div class="scroll">
+    <table class="responsive">
+      <thead>
+        <tr>
+          <th>School</th><th>As of</th><th>Learners</th><th>Staff</th>
+          <th>Billed</th><th>Collected</th><th>Outstanding</th>
+          <th>Attendance</th><th>Mean score</th><th>Payroll net</th><th>Kitchen budget</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td data-label="School">{{ row.school.name }}</td>
+            <td data-label="As of" class="muted">{% if row.as_of %}{{ row.as_of|date:"d M Y" }}{% else %}—{% endif %}</td>
+            <td data-label="Learners">{{ row.students|default_if_none:"—" }}</td>
+            <td data-label="Staff">{{ row.staff|default_if_none:"—" }}</td>
+            <td data-label="Billed">{{ row.fees_billed|floatformat:2 }}</td>
+            <td data-label="Collected">{{ row.fees_collected|floatformat:2 }}</td>
+            <td data-label="Outstanding">{{ row.fees_outstanding|floatformat:2 }}</td>
+            <td data-label="Attendance">{% if row.attendance_rate is not None %}{{ row.attendance_rate }}%{% else %}—{% endif %}</td>
+            <td data-label="Mean score">{% if row.mean_score is not None %}{{ row.mean_score }}{% else %}—{% endif %}</td>
+            <td data-label="Payroll net">{{ row.payroll_net|floatformat:2 }}</td>
+            <td data-label="Kitchen budget">{{ row.catering_budget|floatformat:2 }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="11" class="muted">No schools are in your scope.</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>Group total</th><th></th>
+          <th>{{ totals.students }}</th><th>{{ totals.staff }}</th>
+          <th>{{ totals.fees_billed|floatformat:2 }}</th>
+          <th>{{ totals.fees_collected|floatformat:2 }}</th>
+          <th>{{ totals.fees_outstanding|floatformat:2 }}</th>
+          <th>{% if totals.attendance_rate is not None %}{{ totals.attendance_rate }}%{% else %}—{% endif %}</th>
+          <th>{% if totals.mean_score is not None %}{{ totals.mean_score }}{% else %}—{% endif %}</th>
+          <th>{{ totals.payroll_net|floatformat:2 }}</th>
+          <th>{{ totals.catering_budget|floatformat:2 }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <p class="readonly">
+    Money and counts add up across the schools shown. Attendance and mean score
+    are the mean of the schools that reported a value.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">How each figure is defined</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Metric</th><th>Period</th><th>Source</th><th>Formula</th></tr></thead>
+      <tbody>
+        {% for definition in pack.metric_definitions %}
+          <tr>
+            <td>{{ definition.label }}</td>
+            <td class="muted">{{ definition.period }}</td>
+            <td class="muted">{{ definition.source }}</td>
+            <td class="muted">{{ definition.formula }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

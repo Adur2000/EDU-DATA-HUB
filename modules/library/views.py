@@ -74,11 +74,22 @@ def scoped(queryset, school):
 
 
 def school_or_404(request):
+    """The caller's school, or a validated explicit id for Control Tower only.
+
+    A school-linked account is pinned to its own school before this fallback
+    is reached, so the explicit id can never cross a tenant boundary.
+    """
     school = school_for(request)
     if school:
         return school
-    if request.user.is_superuser:
-        return get_object_or_404(School, pk=request.POST.get("school_id"))
+    from results.tenant import is_control_tower, resolve_request_school
+
+    if is_control_tower(request.user):
+        try:
+            return resolve_request_school(
+                request, request.POST.get("school_id"))
+        except Exception:
+            return None
     return None
 
 

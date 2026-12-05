@@ -1,0 +1,64 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}{{ school.name }}{% endblock %}
+{% block content %}
+<div class="banner">
+  <span>Managing <strong>{{ school.name }}</strong> as <strong>{{ role_label }}</strong> · read-only</span>
+  <span class="spacer" style="flex:1"></span>
+  <form method="post" action="{% url 'group_exit_school' %}">
+    {% csrf_token %}
+    <button class="btn small" type="submit">Back to group overview</button>
+  </form>
+</div>
+
+<h1>{{ school.name }}</h1>
+<p class="lede">{{ organisation.name }} · {{ school.code|default:"No code" }} · read-only school view</p>
+
+<div class="stats">
+  <div class="stat"><span class="n">{{ row.students }}</span><span class="l">Students</span></div>
+  <div class="stat"><span class="n">{{ row.teachers }}</span><span class="l">Teachers</span></div>
+  <div class="stat"><span class="n">{{ row.staff }}</span><span class="l">Staff records</span></div>
+  <div class="stat"><span class="n">{{ row.modules_enabled }}</span><span class="l">Modules enabled</span></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Subscription</h2>
+  <p style="margin:0;font-size:.9rem">
+    {{ row.plan }}
+    {% if row.subscription_valid %}
+      <span class="pill ok">Active</span>
+      {% if row.days_left is not None %}<span class="muted">· {{ row.days_left }} day{{ row.days_left|pluralize }} left</span>{% endif %}
+    {% else %}
+      <span class="pill warn">Not active</span>
+    {% endif %}
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Modules enabled for this school</h2>
+  {% if modules %}
+    <p style="margin:0;display:flex;gap:8px;flex-wrap:wrap">
+      {% for module in modules %}<span class="pill">{{ module }}</span>{% endfor %}
+    </p>
+  {% else %}
+    <p class="muted" style="margin:0;font-size:.88rem">No module flags found for this school.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">What you can do here</h2>
+  <p class="muted" style="margin:0;font-size:.88rem">
+    This view is read-only. Group members can review a school's position but cannot change
+    its records, payroll, fees or settings. Every switch is recorded in the audit trail with the
+    actor, organisation, school and time.
+  </p>
+  {% if live_mode %}
+    <p class="readonly">Reconciled against live data at {{ as_of|default:'' }}{% if not as_of %}now{% endif %}.</p>
+  {% elif as_of %}
+    <p class="readonly">Stored snapshot as of {{ as_of|date:"d M Y" }}.
+      <a href="?live=1">Reconcile with live data</a>.</p>
+  {% else %}
+    <p class="readonly">No snapshot yet — showing live data.
+      <a href="?live=1">Refresh</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

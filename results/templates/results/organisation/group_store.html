@@ -1,0 +1,58 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Store{% endblock %}
+{% block content %}
+<h1>Store &amp; procurement</h1>
+<p class="lede">
+  {{ role_label }} · {{ organisation.name }} · live stock figures as of {{ as_of|date:"d M Y H:i" }}.
+</p>
+
+<div class="stats">
+  <div class="stat"><span class="n">{{ totals.items }}</span><span class="l">Stock lines</span></div>
+  <div class="stat"><span class="n">{{ totals.stock_value|floatformat:2 }}</span><span class="l">Stock value</span></div>
+  <div class="stat"><span class="n">{{ totals.kitchen_value|floatformat:2 }}</span><span class="l">Kitchen stock value</span></div>
+  <div class="stat"><span class="n">{{ totals.low_stock }}</span><span class="l">Low-stock alerts</span></div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <strong>Per school</strong>
+    <span class="pill">{{ rows|length }} in scope</span>
+    {% if not can_manage %}<span class="pill warn">Read-only for your role</span>{% endif %}
+  </div>
+  <div class="scroll">
+    <table class="responsive">
+      <thead>
+        <tr><th>School</th><th>Stock lines</th><th>Stock value</th>
+            <th>Kitchen stock</th><th>Low stock</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td data-label="School">{{ row.school.name }}</td>
+            <td data-label="Stock lines">{{ row.items }}</td>
+            <td data-label="Stock value">{{ row.stock_value|floatformat:2 }}</td>
+            <td data-label="Kitchen stock">{{ row.kitchen_value|floatformat:2 }}</td>
+            <td data-label="Low stock">
+              {% if row.low_stock %}<span class="pill warn">{{ row.low_stock }}</span>
+              {% else %}<span class="pill ok">None</span>{% endif %}
+            </td>
+            <td data-label="Open">
+              <form class="inline" method="post" action="{% url 'group_switch_school' row.school.pk %}">
+                {% csrf_token %}
+                <button class="btn small" type="submit">Open store</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">No schools are in your scope yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "results/organisation/_pagination.html" %}
+  <p class="readonly">
+    Values are read from each school's own stock records — nothing is copied.
+    Opening a school uses your group role; a read-only role cannot change stock.
+  </p>
+</div>
+{% endblock %}

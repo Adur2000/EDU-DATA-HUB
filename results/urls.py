@@ -1,6 +1,6 @@
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
-from . import views
+from . import organisation_views, views
 from django.conf import settings
 from django.conf.urls.static import static
 from .analytics import (
@@ -628,6 +628,75 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("portal/forgot-password/sent/", password_reset_views.PortalPasswordResetDoneView.as_view(), name="password_reset_done"),
     path("portal/reset-password/<uidb64>/<token>/", password_reset_views.PortalPasswordResetConfirmView.as_view(), name="password_reset_confirm"),
     path("portal/reset-password/done/", password_reset_views.PortalPasswordResetCompleteView.as_view(), name="password_reset_complete"),
+
+    # ── ORGANISATIONS (SCHOOL GROUPS) — RELEASE 1 ────────────────────────
+    # Control Tower: create organisations, attach/detach schools, members,
+    # per-organisation kill switch.
+    path("control-tower/organisations/", organisation_views.organisation_list,
+         name="organisation_list"),
+    path("control-tower/organisations/new/", organisation_views.organisation_create,
+         name="organisation_create"),
+    path("control-tower/organisations/<int:pk>/", organisation_views.organisation_detail,
+         name="organisation_detail"),
+    path("control-tower/organisations/<int:pk>/attach/",
+         organisation_views.organisation_attach_school, name="organisation_attach_school"),
+    path("control-tower/organisations/<int:pk>/detach/<int:school_id>/",
+         organisation_views.organisation_detach_school, name="organisation_detach_school"),
+    path("control-tower/organisations/<int:pk>/features/",
+         organisation_views.organisation_toggle_features, name="organisation_toggle_features"),
+    path("control-tower/organisations/<int:pk>/members/add/",
+         organisation_views.organisation_member_add, name="organisation_member_add"),
+
+    # Group members: read-only overview, switched school, POST-only actions.
+    path("group/", organisation_views.group_overview, name="group_overview"),
+    path("group/school/<int:school_id>/", organisation_views.group_school_overview,
+         name="group_school_overview"),
+    path("group/switch/<int:school_id>/", organisation_views.group_switch_school,
+         name="group_switch_school"),
+    path("group/exit/", organisation_views.group_exit_school, name="group_exit_school"),
+
+    # Release 2: members, consolidated HR/finance, approvals, transparency.
+    path("control-tower/organisations/<int:pk>/members/",
+         organisation_views.organisation_members, name="organisation_members"),
+    path("control-tower/organisations/<int:pk>/members/<int:membership_id>/update/",
+         organisation_views.organisation_member_manage,
+         name="organisation_member_manage"),
+    path("control-tower/organisations/<int:pk>/members/<int:membership_id>/activity/",
+         organisation_views.organisation_member_activity,
+         name="organisation_member_activity"),
+    path("control-tower/organisations/<int:pk>/policy/",
+         organisation_views.organisation_policy_update,
+         name="organisation_policy_update"),
+    path("group/hr/", organisation_views.group_hr, name="group_hr"),
+    path("group/finance/", organisation_views.group_finance, name="group_finance"),
+    path("group/approvals/", organisation_views.group_approvals,
+         name="group_approvals"),
+    path("group/approvals/<int:approval_id>/decide/",
+         organisation_views.group_approval_decide, name="group_approval_decide"),
+    path("group/access-review/", organisation_views.group_access_review,
+         name="group_access_review"),
+    path("group/access-review/<int:review_id>/<int:item_id>/decide/",
+         organisation_views.access_review_decide, name="access_review_decide"),
+    path("group/audit/", organisation_views.group_audit, name="group_audit"),
+    path("school/group-access/", organisation_views.school_group_access,
+         name="school_group_access"),
+    # Release 3 (Gate 4): group dashboards, templates, board pack, benchmarks.
+    path("group/academics/", organisation_views.group_academics,
+         name="group_academics"),
+    path("group/store/", organisation_views.group_store, name="group_store"),
+    path("group/catering/", organisation_views.group_catering,
+         name="group_catering"),
+    path("group/templates/", organisation_views.group_template_list,
+         name="group_template_list"),
+    path("group/templates/<int:template_id>/",
+         organisation_views.group_template_preview,
+         name="group_template_preview"),
+    path("group/board-pack/", organisation_views.group_board_pack,
+         name="group_board_pack"),
+    path("group/benchmarks/", organisation_views.group_benchmarks,
+         name="group_benchmarks"),
+    path("control-tower/organisations/<int:pk>/health/",
+         organisation_views.organisation_health, name="organisation_health"),
 ]
 # NOTE: media is served exclusively by srms.urls.protected_media (access-
 # controlled); the old open "+ static(MEDIA_URL, …)" append is gone.

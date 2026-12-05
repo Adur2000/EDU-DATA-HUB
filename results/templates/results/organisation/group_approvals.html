@@ -1,0 +1,68 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Approvals · {{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>Two-person approvals</h1>
+<p class="lede">
+  Sensitive actions wait for a second person. The approver is always recorded
+  and can never be the person who requested the action.
+</p>
+
+<div class="card">
+  <h2 style="margin-top:0">Pending</h2>
+  <table>
+    <thead><tr><th>Requested</th><th>Action</th><th>Detail</th>
+               <th>School</th><th>Requested by</th><th>Decision</th></tr></thead>
+    <tbody>
+    {% for approval in pending %}
+      <tr>
+        <td class="muted">{{ approval.requested_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ approval.get_action_display }}</td>
+        <td>{{ approval.summary }}</td>
+        <td>{{ approval.school.name|default:"—" }}</td>
+        <td>{{ approval.requested_by.username|default:"—" }}</td>
+        <td>
+          {% if can_approve %}
+            {% if approval.requested_by_id == request.user.pk %}
+              <span class="pill warn">your request — needs someone else</span>
+            {% else %}
+              <form class="inline" method="post" action="{% url 'group_approval_decide' approval.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="note" value="">
+                <button class="btn small primary" name="decision" value="approve">Approve</button>
+                <button class="btn small danger" name="decision" value="reject">Reject</button>
+              </form>
+            {% endif %}
+          {% else %}
+            <span class="muted">awaiting an approver</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">Nothing pending.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Recent decisions</h2>
+  <table>
+    <thead><tr><th>Requested</th><th>Action</th><th>Detail</th><th>Status</th>
+               <th>Decided by</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for approval in recent %}
+      <tr>
+        <td class="muted">{{ approval.requested_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ approval.get_action_display }}</td>
+        <td>{{ approval.summary }}</td>
+        <td><span class="pill {% if approval.status == 'approved' or approval.status == 'executed' %}ok{% elif approval.status == 'rejected' %}off{% else %}warn{% endif %}">{{ approval.get_status_display }}</span></td>
+        <td>{{ approval.decided_by.username|default:"—" }}</td>
+        <td class="muted">{{ approval.decision_note|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No decisions yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

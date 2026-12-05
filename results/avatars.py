@@ -20,15 +20,25 @@ MIME_BY_SUFFIX = {
 
 
 def avatar_field(user):
-    """The first populated ImageField for ``user``, or ``None``."""
+    """The first populated ImageField for ``user``, or ``None``.
+
+    A picture can be saved from the account form (``User.image``), the legacy
+    profile row (``UserProfile.image``), or the staff/teacher record the person
+    was created through (``StaffRecord.photo`` / ``Teacher.photo``). The header
+    used to read only the first two, so a school admin or staff member whose
+    photo lived on their staff record showed a blank avatar even though the
+    picture was stored. Every source is checked, in that order.
+    """
     if not user:
         return None
-    candidates = [getattr(user, "image", None)]
-    try:
-        candidates.append(getattr(getattr(user, "userprofile"), "image", None))
-    except Exception:
-        pass
-    for field in candidates:
+    sources = ((None, "image"), ("userprofile", "image"),
+               ("staff_record", "photo"), ("teacher", "photo"))
+    for relation, attribute in sources:
+        try:
+            owner = user if relation is None else getattr(user, relation, None)
+            field = getattr(owner, attribute, None) if owner else None
+        except Exception:
+            field = None
         if not field:
             continue
         try:

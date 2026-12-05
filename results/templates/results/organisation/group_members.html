@@ -1,0 +1,111 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Members · {{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>{{ organisation.name }} — members</h1>
+<p class="lede">
+  Role presets are bundles of existing school permissions. Nobody can grant a
+  role or capability they do not hold, change their own role, or appoint a
+  Group Director (the CEO does that in Control Tower).
+</p>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Member</th><th>Role</th><th>Scope</th><th>Status</th>
+          <th>Last login</th><th>Manage</th></tr>
+    </thead>
+    <tbody>
+    {% for m in memberships %}
+      <tr>
+        <td>
+          <strong>{{ m.user.get_full_name|default:m.user.username }}</strong><br>
+          <span class="muted">{{ m.user.username }}</span>
+        </td>
+        <td>
+          <form method="post" action="{% url 'organisation_member_manage' organisation.pk m.pk %}">
+            {% csrf_token %}
+            <select name="role" style="padding:6px;border:1px solid #e4e7ec;border-radius:6px">
+              {% for value, label in roles %}
+                <option value="{{ value }}" {% if value == m.role %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+              {% if m.role == 'director' %}<option value="director" selected>Group Director</option>{% endif %}
+            </select>
+            <select name="school_scope" style="padding:6px;border:1px solid #e4e7ec;border-radius:6px">
+              {% for value, label in scope_modes %}
+                <option value="{{ value }}" {% if value == m.school_scope %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn small" type="submit">Save</button>
+          </form>
+          {% if m.role == 'custom' %}
+            <div class="readonly">
+              {% for cap in capabilities %}
+                <label style="display:block;font-size:.75rem">
+                  <input type="checkbox" form="caps-{{ m.pk }}" name="capabilities"
+                         value="{{ cap }}" {% if cap in m.custom_capabilities %}checked{% endif %}>
+                  {{ cap }}
+                </label>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </td>
+        <td>
+          {{ m.get_school_scope_display }}
+          {% if m.school_scope == 'selected' %}
+            <div class="muted" style="font-size:.75rem">
+              {% for scope in m.school_scopes.all %}{{ scope.school.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            </div>
+          {% endif %}
+        </td>
+        <td><span class="pill {% if m.status == 'active' %}ok{% elif m.status == 'revoked' %}off{% else %}warn{% endif %}">{{ m.get_status_display }}</span></td>
+        <td class="muted">{{ m.user.last_login|date:"Y-m-d H:i"|default:"never" }}</td>
+        <td>
+          <form class="inline" method="post" action="{% url 'organisation_member_manage' organisation.pk m.pk %}">
+            {% csrf_token %}
+            {% if m.status == 'active' %}
+              <button class="btn small" name="action" value="suspend">Suspend</button>
+              <button class="btn small danger" name="action" value="revoke">Revoke</button>
+            {% else %}
+              <button class="btn small" name="action" value="activate">Reactivate</button>
+            {% endif %}
+          </form>
+          <a class="btn small" href="{% url 'organisation_member_activity' organisation.pk m.pk %}">Activity</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No members yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Add or invite an existing account</h2>
+  <p class="readonly">
+    Accounts are provisioned in the normal school/user screens; this links an
+    existing login to the group. Passwords are never shown or set here.
+  </p>
+  <form method="post" action="{% url 'organisation_member_add' organisation.pk %}">
+    {% csrf_token %}
+    <div class="grid2">
+      <div class="field">
+        <label for="username">Username or email</label>
+        <input id="username" name="username" required>
+      </div>
+      <div class="field">
+        <label for="role">Role preset</label>
+        <select id="role" name="role">
+          {% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="school_scope">School scope</label>
+      <select id="school_scope" name="school_scope">
+        {% for value, label in scope_modes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn primary" type="submit">Add member</button>
+  </form>
+</div>
+{% endblock %}

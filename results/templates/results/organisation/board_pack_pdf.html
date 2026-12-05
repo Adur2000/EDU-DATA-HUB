@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ organisation.name }} — Board pack</title>
+<style>
+  @page { size: A4 landscape; margin: 14mm 12mm; }
+  body { font-family: Helvetica, Arial, sans-serif; color: #152238; font-size: 9pt; }
+  h1 { font-size: 16pt; margin: 0 0 2pt 0; }
+  .sub { color: #667085; font-size: 8.5pt; margin-bottom: 10pt; }
+  .stamp { border: 1pt solid #c7d7fe; background: #eef4ff; padding: 6pt 8pt; font-size: 8.5pt; margin-bottom: 10pt; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }
+  th, td { border-bottom: 0.5pt solid #e4e7ec; padding: 4pt 5pt; text-align: left; font-size: 8pt; }
+  th { background: #f7f8fa; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.3pt; color: #667085; }
+  tr.total td, tr.total th { font-weight: bold; background: #f2f4f7; }
+  h2 { font-size: 10pt; margin: 10pt 0 4pt 0; }
+  .note { color: #667085; font-size: 7.5pt; }
+  .right { text-align: right; }
+</style>
+</head>
+<body>
+  <h1>{{ organisation.name }} — Board pack</h1>
+  <p class="sub">Consolidated academics, finance, attendance, HR, payroll and catering.</p>
+  <div class="stamp">
+    <strong>As of:</strong> {% if as_of %}{{ as_of|date:"d M Y" }}{% else %}no snapshot available{% endif %}
+    &nbsp;·&nbsp; <strong>Generated:</strong> {{ generated_at|date:"d M Y H:i" }}
+    &nbsp;·&nbsp; <strong>By:</strong> {{ generated_by }}
+    &nbsp;·&nbsp; <strong>Schools:</strong> {{ school_count }}
+  </div>
+
+  <h2>Group summary</h2>
+  <table>
+    <thead><tr><th>Metric</th><th class="right">Group total</th><th>Period</th></tr></thead>
+    <tbody>
+      {% for definition in metric_definitions %}
+        <tr>
+          <td>{{ definition.label }}</td>
+          <td class="right">
+            {% for key, value in totals.items %}
+              {% if key == definition.key %}
+                {% if value is not None %}{{ value }}{% else %}—{% endif %}
+              {% endif %}
+            {% endfor %}
+          </td>
+          <td class="note">{{ definition.period }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>By school</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>School</th><th>As of</th>
+        {% for definition in metric_definitions %}<th class="right">{{ definition.label }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.school.name }}</td>
+          <td>{% if row.as_of %}{{ row.as_of|date:"d M Y" }}{% else %}—{% endif %}</td>
+          {% for definition in metric_definitions %}
+            <td class="right">
+              {% for key, value in row.metrics.items %}
+                {% if key == definition.key %}
+                  {% if value is not None %}{{ value }}{% else %}—{% endif %}
+                {% endif %}
+              {% endfor %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      <tr class="total">
+        <td>Group total</td><td></td>
+        {% for definition in metric_definitions %}
+          <td class="right">
+            {% for key, value in totals.items %}
+              {% if key == definition.key %}
+                {% if value is not None %}{{ value }}{% else %}—{% endif %}
+              {% endif %}
+            {% endfor %}
+          </td>
+        {% endfor %}
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Ratios</h2>
+  <table>
+    <thead><tr><th>School</th><th class="right">Fee collection %</th>
+      <th class="right">Payroll per learner</th><th class="right">Kitchen budget per learner</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.school.name }}</td>
+          <td class="right">{% if row.collection_rate is not None %}{{ row.collection_rate }}%{% else %}—{% endif %}</td>
+          <td class="right">{% if row.payroll_per_student is not None %}{{ row.payroll_per_student }}{% else %}—{% endif %}</td>
+          <td class="right">{% if row.catering_per_student is not None %}{{ row.catering_per_student }}{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if missing %}
+    <p class="note">No snapshot yet for: {{ missing|join:", " }}. Those schools are excluded from totals, not counted as zero.</p>
+  {% endif %}
+  <p class="note">Money and counts add up across schools; rates and averages are the mean of schools reporting a value.
+    Figures are read from the stored nightly snapshots so this document never scans live school tables.</p>
+</body>
+</html>

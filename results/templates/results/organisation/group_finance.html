@@ -1,0 +1,47 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Group finance · {{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>Finance across {{ organisation.name }}</h1>
+<p class="lede">
+  Consolidated figures are read from the nightly KPI snapshots, never from a
+  live scan of every school. Seeing consolidated finance does not grant
+  payment authority: releases still use each school's existing approvals.
+  {% if as_of %}<strong>As of {{ as_of }}</strong>.{% endif %}
+</p>
+
+<div class="stats" style="margin-bottom:16px">
+  <div class="stat"><span class="n">{{ totals.fees_billed }}</span><span class="l">Billed</span></div>
+  <div class="stat"><span class="n">{{ totals.fees_collected }}</span><span class="l">Collected</span></div>
+  <div class="stat"><span class="n">{{ totals.fees_outstanding }}</span><span class="l">Outstanding</span></div>
+  <div class="stat"><span class="n">{{ totals.payroll_net }}</span><span class="l">Payroll (latest month)</span></div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>School</th><th>Billed</th><th>Collected</th>
+               <th>Outstanding</th><th>Collection rate</th><th>Snapshot</th><th></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><strong>{{ row.school.name }}</strong></td>
+        <td>{{ row.fees_billed|default:"—" }}</td>
+        <td>{{ row.fees_collected|default:"—" }}</td>
+        <td>{{ row.fees_outstanding|default:"—" }}</td>
+        <td>{% if row.collection_rate is not None %}{{ row.collection_rate }}%{% else %}—{% endif %}</td>
+        <td class="muted">{% if row.as_of %}{{ row.as_of }}{% else %}no snapshot{% endif %}</td>
+        <td><a class="btn small" href="{% url 'group_school_overview' row.school.pk %}">Open school</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted">No schools in your scope.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if page_obj.has_other_pages %}
+    <p class="readonly">
+      {% if page_obj.has_previous %}<a class="btn small" href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+      Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      {% if page_obj.has_next %}<a class="btn small" href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    </p>
+  {% endif %}
+</div>
+{% endblock %}

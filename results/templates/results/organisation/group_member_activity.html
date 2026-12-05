@@ -1,0 +1,36 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Activity · {{ membership.user.username }}{% endblock %}
+{% block content %}
+<h1>{{ membership.user.username }} — activity</h1>
+<p class="lede">
+  {{ membership.get_role_display }} · {{ membership.get_school_scope_display }}
+  · {{ total }} recorded action{{ total|pluralize }} in {{ organisation.name }}.
+</p>
+<div class="card">
+  <table>
+    <thead><tr><th>When</th><th>School</th><th>Module</th><th>Action</th>
+               <th>Outcome</th><th>IP</th></tr></thead>
+    <tbody>
+    {% for log in logs %}
+      <tr>
+        <td class="muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+        <td>{{ log.school.name|default:"—" }}</td>
+        <td>{{ log.module|default:"—" }}</td>
+        <td>{{ log.action }}</td>
+        <td><span class="pill {% if log.outcome == 'success' %}ok{% else %}off{% endif %}">{{ log.outcome }}</span></td>
+        <td class="muted">{{ log.ip_address|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No recorded activity yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if logs.has_other_pages %}
+    <p class="readonly">
+      {% if logs.has_previous %}<a class="btn small" href="?page={{ logs.previous_page_number }}">Newer</a>{% endif %}
+      Page {{ logs.number }} of {{ logs.paginator.num_pages }}
+      {% if logs.has_next %}<a class="btn small" href="?page={{ logs.next_page_number }}">Older</a>{% endif %}
+    </p>
+  {% endif %}
+</div>
+{% endblock %}

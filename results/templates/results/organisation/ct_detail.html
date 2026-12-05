@@ -1,0 +1,150 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}{{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>{{ organisation.name }}</h1>
+<p class="lede">
+  {{ organisation.get_org_type_display }} · {{ organisation.reference }} ·
+  <span class="pill {% if organisation.status == 'active' %}ok{% else %}off{% endif %}">{{ organisation.get_status_display }}</span>
+</p>
+
+<div class="card">
+  <h2 style="margin-top:0">Members and approvals</h2>
+  <p class="muted" style="font-size:.875rem;margin:0 0 10px">
+    Manage role presets and school scope, or configure which actions need a
+    second approver.
+  </p>
+  <a class="btn primary" href="{% url 'organisation_members' organisation.pk %}">Manage members</a>
+  <a class="btn" href="{% url 'organisation_health' organisation.pk %}">Group health</a>
+  <form method="post" action="{% url 'organisation_policy_update' organisation.pk %}" style="margin-top:14px">
+    {% csrf_token %}
+    <strong style="font-size:.85rem">Two-person approvals</strong>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 12px">
+      {% for value, label in approval_actions %}
+        <label style="font-size:.8rem">
+          <input type="checkbox" name="actions" value="{{ value }}"
+                 {% if value in enabled_actions %}checked{% endif %}> {{ label }}
+        </label>
+      {% endfor %}
+    </div>
+    <div class="field" style="max-width:260px">
+      <label for="threshold">Fee waiver threshold (0 = every waiver)</label>
+      <input id="threshold" name="fee_waiver_threshold" type="number" step="0.01"
+             value="{{ policy.fee_waiver_threshold }}">
+    </div>
+    <button class="btn" type="submit">Save approval policy</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Group features</h2>
+  <p class="muted" style="font-size:.875rem;margin:0 0 10px">
+    The kill switch disables every group route for this organisation immediately. Schools are never affected.
+    Current state: {% if organisation.group_features_enabled %}<span class="pill ok">Enabled</span>{% else %}<span class="pill off">Disabled</span>{% endif %}
+  </p>
+  <form class="inline" method="post" action="{% url 'organisation_toggle_features' organisation.pk %}">
+    {% csrf_token %}
+    <button class="btn {% if organisation.group_features_enabled %}danger{% else %}primary{% endif %}" type="submit">
+      {% if organisation.group_features_enabled %}Disable group features{% else %}Enable group features{% endif %}
+    </button>
+  </form>
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="n">{{ totals.students }}</span><span class="l">Students</span></div>
+  <div class="stat"><span class="n">{{ totals.teachers }}</span><span class="l">Teachers</span></div>
+  <div class="stat"><span class="n">{{ totals.staff }}</span><span class="l">Staff records</span></div>
+  <div class="stat"><span class="n">{{ rows|length }}</span><span class="l">Schools</span></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Schools in this organisation</h2>
+  <table>
+    <thead><tr><th>School</th><th>Students</th><th>Teachers</th><th>Plan</th><th>Modules</th><th>Last activity</th><th></th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.school.name }} <span class="muted">({{ row.school.code|default:"—" }})</span></td>
+          <td>{{ row.students }}</td>
+          <td>{{ row.teachers }}</td>
+          <td>{{ row.plan }}{% if not row.subscription_valid %} <span class="pill warn">Expired</span>{% endif %}</td>
+          <td>{{ row.modules_enabled }}</td>
+          <td class="muted">{% if row.last_activity %}{{ row.last_activity|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+          <td>
+            <form class="inline" method="post" action="{% url 'organisation_detach_school' organisation.pk row.school.pk %}">
+              {% csrf_token %}
+              <button class="btn small danger" type="submit">Detach</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="muted">No schools attached yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="readonly">Live figures as of {{ as_of|date:"d M Y H:i" }}. A school can belong to one active organisation at a time.</p>
+
+  {% if attachable %}
+    <form method="post" action="{% url 'organisation_attach_school' organisation.pk %}" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+      {% csrf_token %}
+      <div class="field" style="margin:0;min-width:280px">
+        <label for="school_id">Attach an existing school</label>
+        <select id="school_id" name="school_id" required>
+          {% for school in attachable %}<option value="{{ school.pk }}">{{ school.name }}{% if school.organisation %} — currently {{ school.organisation.name }}{% endif %}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn primary" type="submit">Attach</button>
+    </form>
+  {% else %}
+    <p class="muted" style="font-size:.85rem">Every school is already attached to an organisation.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Members</h2>
+  <table>
+    <thead><tr><th>User</th><th>Role</th><th>Scope</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for membership in members %}
+        <tr>
+          <td>{{ membership.user.username }} <span class="muted">{{ membership.user.email }}</span></td>
+          <td>{{ membership.get_role_display }}</td>
+          <td>
+            {{ membership.get_school_scope_display }}
+            {% if membership.school_scope == 'selected' %}
+              <span class="muted">({% for scope in membership.school_scopes.all %}{{ scope.school.name }}{% if not forloop.last %}, {% endif %}{% empty %}none selected{% endfor %})</span>
+            {% endif %}
+          </td>
+          <td><span class="pill {% if membership.status == 'active' %}ok{% elif membership.status == 'invited' %}warn{% else %}off{% endif %}">{{ membership.get_status_display }}</span></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="muted">No members yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <form method="post" action="{% url 'organisation_member_add' organisation.pk %}" style="margin-top:16px">
+    {% csrf_token %}
+    <div class="grid2">
+      <div class="field"><label for="username">Existing account (username)</label><input id="username" name="username" required placeholder="jane.director"></div>
+      <div class="field">
+        <label for="role">Role</label>
+        <select id="role" name="role">{% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+      </div>
+      <div class="field">
+        <label for="school_scope">School scope</label>
+        <select id="school_scope" name="school_scope">{% for value, label in scope_modes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+      </div>
+    </div>
+    <p class="readonly" style="margin:0 0 10px">Selected scope: tick schools below. “All schools” ignores the ticks.</p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px">
+      {% for school in in_scope_schools %}
+        <label style="font-size:.85rem"><input type="checkbox" name="school_ids" value="{{ school.pk }}"> {{ school.name }}</label>
+      {% empty %}
+        <span class="muted" style="font-size:.85rem">Attach a school first.</span>
+      {% endfor %}
+    </div>
+    <button class="btn primary" type="submit">Save member</button>
+  </form>
+  <p class="readonly">Group roles are read-only in this release. A person keeps one account; their school-level permissions are unchanged.</p>
+</div>
+{% endblock %}

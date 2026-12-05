@@ -54,7 +54,10 @@ from .tuition_exams import (
 # ─── identity (resolved server-side, never from a querystring) ───────────────
 
 def _school(user):
-    return getattr(user, "school", None)
+    """Delegates to the single tenant resolver (user.school semantics)."""
+    from .tenant import user_school_only
+
+    return user_school_only(user)
 
 
 def _tutor_identity(request):

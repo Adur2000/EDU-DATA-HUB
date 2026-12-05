@@ -367,3 +367,68 @@ class PreviewCookieMiddleware:
                 response.cookies[name]["samesite"] = "None"
                 response.cookies[name]["secure"] = True
         return response
+
+
+class OrganisationContextMiddleware:
+    """Attach the validated acting context to every request (spec §5.2–5.3).
+
+    Sets ``request.active_school`` and ``request.acting_context`` from the
+    single resolver in :mod:`results.tenant`. The session's chosen school is
+    re-validated here on every request (membership, organisation status and
+    kill switch, school attachment, scope); an invalid selection is cleared
+    rather than trusted.
+
+    The context is memoised for the request, so this adds at most one
+    membership query per request and none for standalone users without a
+    session selection.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    SAFE_METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
+
+    def __call__(self, request):
+        from . import tenant
+
+        token = tenant.bind_request(request)
+        try:
+            user = getattr(request, "user", None)
+            if user is not None and getattr(user, "is_authenticated", False):
+                context = tenant.acting_context(request)
+                request.active_school = context.school
+                request.acting_context = context
+            else:
+                from .tenant import ActingContext
+
+                request.active_school = None
+                request.acting_context = ActingContext()
+
+            # Systemic write gate (spec §8.1, §8.3, §8.4): a group member may
+            # only POST to a module they hold the capability for. This closes
+            # every legacy screen/API/export at once, instead of trusting each
+            # view to remember a guard.
+            if request.method not in self.SAFE_METHODS:
+                context = request.acting_context
+                if context.is_group and not tenant.is_group_self_service(
+                        request.path):
+                    # Resolve the mounted URL name, so the gate maps the real
+                    # finance/HR/store/kitchen writes rather than guessing
+                    # from a short path prefix. Only group POSTs pay for this.
+                    from django.urls import Resolver404, resolve
+
+                    try:
+                        url_name = resolve(request.path).url_name
+                    except Resolver404:
+                        url_name = None
+                    required = tenant.required_write_capability(
+                        request.path, url_name)
+                    if not context.allows(required):
+                        from django.core.exceptions import PermissionDenied
+
+                        raise PermissionDenied(
+                            "Your group role cannot change this school's data. "
+                            "Ask the Group Director for the matching role.")
+            return self.get_response(request)
+        finally:
+            tenant.reset_request(token)

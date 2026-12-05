@@ -145,6 +145,22 @@ class School(models.Model):
         related_name="schools"
     )
 
+    # Optional management layer (school group / education organisation).
+    # NULL is the default and means a standalone school, which keeps every
+    # existing behaviour byte-identical. A school can belong to at most one
+    # organisation (a single FK); only an ACTIVE organisation is honoured by
+    # the resolver, so suspending the organisation detaches its schools
+    # without rewriting a single row.
+    organisation = models.ForeignKey(
+        "Organisation",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="schools",
+        db_index=True,
+        help_text="Management organisation this school belongs to (optional).",
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )
@@ -1364,6 +1380,11 @@ def create_teacher_permission(sender, instance, created, **kwargs):
 class AuditLog(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     school = models.ForeignKey(School, on_delete=models.CASCADE, null=True)
+    # Group dimension for the same trail (NULL for standalone actions).
+    organisation = models.ForeignKey(
+        "Organisation", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="audit_logs", db_index=True,
+    )
 
     action = models.CharField(max_length=255)
     action_type = models.CharField(max_length=50, null=True, blank=True)
@@ -1385,6 +1406,10 @@ class AuditLog(models.Model):
     actor_role = models.CharField(max_length=20, blank=True, default="", db_index=True)
     url_name = models.CharField(max_length=100, blank=True, default="")
 
+    #: success | denied | failed — lets Control Tower and directors filter
+    #: attempted-but-refused actions, not just completed ones.
+    outcome = models.CharField(max_length=10, default="success", db_index=True)
+
     class Meta:
         indexes = [
             models.Index(fields=["school", "-timestamp"],
@@ -1392,6 +1417,18 @@ class AuditLog(models.Model):
             models.Index(fields=["user", "-timestamp"],
                          name="auditlog_user_ts_idx"),
         ]
+
+    def delete(self, *args, **kwargs):
+        """Audit records are append-only (spec §8.7).
+
+        No view or template exposes deletion; this makes it impossible for
+        accidental ORM code (or a future support tool) to erase the trail.
+        Retention must be handled by an explicit, privileged data policy, not
+        by row deletion.
+        """
+        from django.core.exceptions import PermissionDenied
+
+        raise PermissionDenied("Audit records are append-only.")
 
 
 # =========================================================
@@ -6081,3 +6118,499 @@ class OfferBenefit(models.Model):
         today = _tz.localdate()
         return (self.state == "active" and self.starts_on <= today
                 and (self.ends_on is None or self.ends_on >= today))
+
+
+# =========================================================
+# ORGANISATIONS (SCHOOL GROUPS)
+# =========================================================
+# Additive management layer above the school tenant. Nothing here replaces
+# School, SchoolAdmin, TeacherPermission or any per-school model: an
+# organisation only decides *which schools a person may act on* and with
+# which capability. A standalone school keeps organisation = NULL.
+# =========================================================
+class Organisation(models.Model):
+    """A school group / education organisation.
+
+    Only the Control Tower creates these and attaches schools (spec §3.6).
+    ``group_features_enabled=False`` is a per-organisation kill switch: the
+    resolver ignores memberships for a disabled organisation, so group routes
+    stop working immediately while every school keeps operating normally.
+    """
+
+    ORG_TYPES = [
+        ("school_group", "School group"),
+        ("education_company", "Education company"),
+        ("faith_network", "Faith / diocese network"),
+        ("ngo", "NGO / foundation"),
+        ("other", "Other"),
+    ]
+    STATUSES = [
+        ("active", "Active"),
+        ("suspended", "Suspended"),
+        ("expired", "Expired"),
+        ("closed", "Closed"),
+    ]
+
+    name = models.CharField(max_length=255)
+    reference = models.CharField(
+        max_length=40, unique=True,
+        help_text="Short unique reference, e.g. JJEG-001.",
+    )
+    org_type = models.CharField(
+        max_length=24, choices=ORG_TYPES, default="school_group")
+    status = models.CharField(
+        max_length=12, choices=STATUSES, default="active", db_index=True)
+
+    contact_email = models.EmailField(blank=True, default="")
+    contact_phone = models.CharField(max_length=40, blank=True, default="")
+    address = models.TextField(blank=True, default="")
+    registration_number = models.CharField(max_length=80, blank=True, default="")
+
+    # Plan fields stay deliberately light in Release 1; a full group
+    # subscription model arrives with Release 2/3 once approvals land.
+    plan_name = models.CharField(max_length=120, blank=True, default="")
+    plan_expires_on = models.DateField(null=True, blank=True)
+
+    #: Per-organisation feature flag / kill switch.
+    group_features_enabled = models.BooleanField(default=True)
+
+    settings_json = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="organisations_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [models.Index(fields=["status", "name"], name="org_status_name_idx")]
+
+    def __str__(self):
+        return f"{self.name} ({self.reference})"
+
+    @property
+    def is_active(self):
+        return self.status == "active"
+
+    @property
+    def features_enabled(self):
+        return bool(self.is_active and self.group_features_enabled)
+
+
+class OrganisationMembership(models.Model):
+    """A user's role inside one organisation (one User, several schools).
+
+    School-level membership and permission models are reused untouched: this
+    row only grants a *management* capability over the organisation's schools.
+    """
+
+    ROLES = [
+        ("director", "Group Director"),
+        ("finance", "Group Finance Officer"),
+        ("hr", "Group HR Manager"),
+        ("registrar", "Group Registrar"),
+        ("school_admin", "Full delegated admin"),
+        ("custom", "Custom bundle"),
+        ("member", "Group Member"),
+    ]
+    STATUSES = [
+        ("invited", "Invited"),
+        ("active", "Active"),
+        ("suspended", "Suspended"),
+        ("revoked", "Revoked"),
+    ]
+    SCOPE_MODES = [
+        ("all", "All schools in the organisation"),
+        ("selected", "Selected schools only"),
+    ]
+
+    organisation = models.ForeignKey(
+        Organisation, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="organisation_memberships",
+    )
+    role = models.CharField(max_length=16, choices=ROLES, default="member")
+    status = models.CharField(
+        max_length=10, choices=STATUSES, default="active", db_index=True)
+    school_scope = models.CharField(
+        max_length=10, choices=SCOPE_MODES, default="all")
+
+    #: Only for ``role="custom``: the capability bundle the Director defined.
+    #: Never trusted on input — validated as a subset of the granter's own
+    #: capabilities by :func:`results.tenant.capabilities_for`.
+    custom_capabilities = models.JSONField(default=list, blank=True)
+
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="organisation_invites_sent",
+    )
+    joined_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["organisation__name", "user__username"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organisation", "user"],
+                name="unique_organisation_membership",
+            ),
+        ]
+        indexes = [models.Index(fields=["user", "status"], name="org_member_user_idx")]
+
+    def __str__(self):
+        return f"{self.user} · {self.organisation} · {self.get_role_display()}"
+
+    @property
+    def is_active(self):
+        return self.status == "active"
+
+    def school_ids(self):
+        """Schools this membership may act on (scope applied, DB-side)."""
+        org_schools = self.organisation.schools.all()
+        if self.school_scope == "all":
+            return set(org_schools.values_list("id", flat=True))
+        return set(
+            self.school_scopes.filter(school__organisation_id=self.organisation_id)
+            .values_list("school_id", flat=True)
+        )
+
+
+class OrganisationMembershipSchool(models.Model):
+    """Explicit school scope for a membership limited to selected schools."""
+
+    membership = models.ForeignKey(
+        OrganisationMembership, on_delete=models.CASCADE,
+        related_name="school_scopes",
+    )
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="organisation_memberships")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["membership", "school"],
+                name="unique_membership_school_scope",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.membership_id} → {self.school_id}"
+
+
+class SchoolKpiSnapshot(models.Model):
+    """One school's KPI values for one day, with provenance.
+
+    Release 1 only stores the shape; group screens compute live values and
+    label them ``as_of``. Release 3 fills these rows so benchmarks and board
+    packs never scan live tables.
+    """
+
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="kpi_snapshots")
+    date = models.DateField(db_index=True)
+    metrics = models.JSONField(default=dict, blank=True)
+    computed_at = models.DateTimeField(auto_now=True)
+    source_version = models.CharField(max_length=32, default="v1")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "date"], name="unique_school_kpi_day"
+            ),
+        ]
+        ordering = ["-date"]
+
+    def __str__(self):
+        return f"KPIs {self.school_id} @ {self.date}"
+
+
+class OrganisationPolicy(models.Model):
+    """Per-organisation governance settings (spec §8.5, §8.6).
+
+    ``two_person_actions`` stores the actions that need a second approver.
+    An empty list means "use the platform defaults"
+    (:data:`results.approvals.DEFAULT_TWO_PERSON_ACTIONS`), so a new
+    organisation is protected from day one without any setup.
+    """
+
+    organisation = models.OneToOneField(
+        Organisation, on_delete=models.CASCADE, related_name="policy")
+    two_person_actions = models.JSONField(default=list, blank=True)
+    #: Waivers at or above this amount need a second approver (0 = every waiver).
+    fee_waiver_threshold = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0)
+
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="organisation_policies_updated",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Policy · {self.organisation_id}"
+
+    def enabled_two_person_actions(self):
+        from .approvals import DEFAULT_TWO_PERSON_ACTIONS
+
+        if not self.two_person_actions:
+            return set(DEFAULT_TWO_PERSON_ACTIONS)
+        return set(self.two_person_actions)
+
+
+class ApprovalRequest(models.Model):
+    """A second-approval request for a sensitive action (spec §8.5).
+
+    The approver must differ from the requester; both identities, the decision
+    and the time are stored. ``object_model``/``object_id`` point at the row
+    the action will change, so the inbox can explain exactly what is pending.
+    """
+
+    ACTIONS = [
+        ("payroll_close", "Close / finalise a payroll run"),
+        ("payroll_mark_paid", "Mark a payslip paid"),
+        ("staff_bank_change", "Change a staff bank account"),
+        ("financial_delete", "Delete a financial record"),
+        ("role_grant", "Grant or remove an admin role"),
+        ("fee_waiver", "Fee waiver above the threshold"),
+    ]
+    STATUSES = [
+        ("pending", "Pending"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("executed", "Executed"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    organisation = models.ForeignKey(
+        Organisation, on_delete=models.CASCADE, related_name="approvals")
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="approvals")
+
+    action = models.CharField(max_length=32, choices=ACTIONS)
+    object_model = models.CharField(max_length=60, blank=True, default="")
+    object_id = models.CharField(max_length=50, blank=True, default="")
+    summary = models.CharField(max_length=255, blank=True, default="")
+    payload = models.JSONField(default=dict, blank=True)
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        related_name="approvals_requested")
+    requested_at = models.DateTimeField(auto_now_add=True)
+
+    status = models.CharField(
+        max_length=10, choices=STATUSES, default="pending", db_index=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="approvals_decided")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=255, blank=True, default="")
+    executed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-requested_at", "-id"]
+        indexes = [
+            models.Index(fields=["organisation", "status"],
+                         name="approval_org_status_idx"),
+            models.Index(fields=["object_model", "object_id"],
+                         name="approval_object_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_action_display()} · {self.status}"
+
+
+class AccessReview(models.Model):
+    """A quarterly review of who still needs group access (spec §8.6)."""
+
+    STATUSES = [("open", "Open"), ("completed", "Completed")]
+
+    organisation = models.ForeignKey(
+        Organisation, on_delete=models.CASCADE, related_name="access_reviews")
+    period_start = models.DateField()
+    period_end = models.DateField()
+    label = models.CharField(max_length=40, blank=True, default="")
+    status = models.CharField(max_length=10, choices=STATUSES, default="open")
+    notes = models.TextField(blank=True, default="")
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="access_reviews_created")
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-period_start"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organisation", "period_start"],
+                name="unique_access_review_period",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Access review {self.label or self.period_start} · {self.organisation_id}"
+
+    def is_complete(self):
+        return not self.items.filter(decision="").exists()
+
+
+class AccessReviewItem(models.Model):
+    """One member's keep/revoke decision inside an access review."""
+
+    DECISIONS = [("", "Not reviewed"), ("keep", "Keep"), ("revoke", "Revoke")]
+
+    review = models.ForeignKey(
+        AccessReview, on_delete=models.CASCADE, related_name="items")
+    membership = models.ForeignKey(
+        OrganisationMembership, on_delete=models.CASCADE,
+        related_name="access_review_items")
+    decision = models.CharField(max_length=6, choices=DECISIONS, default="",
+                                blank=True)
+    note = models.CharField(max_length=255, blank=True, default="")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="access_review_decisions")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["membership__user__username"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["review", "membership"],
+                name="unique_access_review_item",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.membership_id} · {self.decision or 'pending'}"
+
+
+# =====================================================================
+# Release 3 (Gate 4): group templates, push log and school overrides
+# =====================================================================
+class GroupTemplate(models.Model):
+    """A group-owned template pushed down to the group's own schools.
+
+    One row per (organisation, kind, name). ``payload`` is the versioned,
+    human-readable definition the push adapters read; the adapters write into
+    the school's *existing* models (FeeStructure, GradingSystem,
+    AcademicCalendar), never a parallel copy. ``source_school`` records which
+    school a template was captured from, for provenance only.
+    """
+
+    KINDS = [
+        ("fee_structure", "Fee structure"),
+        ("grading_scale", "Grading scale"),
+        ("academic_calendar", "Academic calendar"),
+        ("report_card", "Report card template"),
+    ]
+    STATUSES = [("draft", "Draft"), ("published", "Published")]
+
+    organisation = models.ForeignKey(
+        Organisation, on_delete=models.CASCADE, related_name="group_templates")
+    kind = models.CharField(max_length=24, choices=KINDS, db_index=True)
+    name = models.CharField(max_length=160)
+    description = models.TextField(blank=True, default="")
+    payload = models.JSONField(default=dict, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=10, choices=STATUSES, default="published")
+
+    source_school = models.ForeignKey(
+        School, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="group_templates_sourced")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="group_templates_created")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["kind", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organisation", "kind", "name"],
+                name="unique_group_template_name",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} · {self.name}"
+
+
+class GroupTemplatePush(models.Model):
+    """The log of what was pushed where (spec §9).
+
+    A preview writes a ``preview`` row too, so the audit trail shows what a
+    Director looked at as well as what they applied. ``details`` holds the
+    per-row diff result so a failed or skipped school is explainable later.
+    """
+
+    MODES = [("preview", "Preview"), ("apply", "Apply")]
+    RESULTS = [
+        ("previewed", "Previewed"),
+        ("applied", "Applied"),
+        ("skipped", "Skipped (school override)"),
+        ("failed", "Failed"),
+    ]
+
+    template = models.ForeignKey(
+        GroupTemplate, on_delete=models.CASCADE, related_name="pushes")
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="group_template_pushes")
+    mode = models.CharField(max_length=8, choices=MODES, default="apply")
+    result = models.CharField(max_length=10, choices=RESULTS, default="applied")
+    summary = models.CharField(max_length=255, blank=True, default="")
+    details = models.JSONField(default=dict, blank=True)
+    pushed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="group_template_pushes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["template", "school"],
+                         name="group_push_template_school_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.template_id} → {self.school_id} ({self.result})"
+
+
+class SchoolTemplateOverride(models.Model):
+    """A school's own version of a group template (spec §9).
+
+    Existence of this row means the school has customised that kind, so a
+    later push refuses to overwrite it unless the Director explicitly confirms
+    the overwrite. For ``report_card`` the payload *is* the school's settings;
+    for the other kinds the school's data lives in its own models and this row
+    is the "locally customised" marker plus a snapshot of the pushed payload.
+    """
+
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="template_overrides")
+    kind = models.CharField(max_length=24, choices=GroupTemplate.KINDS)
+    payload = models.JSONField(default=dict, blank=True)
+    note = models.CharField(max_length=255, blank=True, default="")
+    source_template = models.ForeignKey(
+        GroupTemplate, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="overrides")
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="template_overrides_updated")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["school__name", "kind"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "kind"], name="unique_school_template_override"),
+        ]
+
+    def __str__(self):
+        return f"{self.school_id} · {self.kind} (school override)"

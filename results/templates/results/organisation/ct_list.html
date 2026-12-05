@@ -1,0 +1,32 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Organisations{% endblock %}
+{% block content %}
+<h1>Organisations</h1>
+<p class="lede">School groups managed from the Control Tower. Each organisation is a management layer: its schools keep their own identity, data and users.</p>
+<p><a class="btn primary" href="{% url 'organisation_create' %}">New organisation</a></p>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Reference</th><th>Type</th><th>Status</th><th>Schools</th><th>Members</th><th>Group features</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for org in organisations %}
+        <tr>
+          <td><a href="{% url 'organisation_detail' org.pk %}">{{ org.name }}</a></td>
+          <td class="muted">{{ org.reference }}</td>
+          <td>{{ org.get_org_type_display }}</td>
+          <td><span class="pill {% if org.status == 'active' %}ok{% elif org.status == 'suspended' %}warn{% else %}off{% endif %}">{{ org.get_status_display }}</span></td>
+          <td>{{ org.school_count }}</td>
+          <td>{{ org.member_count }}</td>
+          <td>{% if org.group_features_enabled %}<span class="pill ok">Enabled</span>{% else %}<span class="pill off">Kill switch on</span>{% endif %}</td>
+          <td><a class="btn small" href="{% url 'organisation_detail' org.pk %}">Manage</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="muted">No organisations yet. Create the first group to attach schools to it.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="readonly">Figures read live at {{ as_of|date:"d M Y H:i" }}.</p>
+</div>
+{% endblock %}

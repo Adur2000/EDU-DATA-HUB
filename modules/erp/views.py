@@ -112,15 +112,10 @@ PO_STATUS_PILL = {
 
 
 def get_school(request):
-    """The requester's tenant school, or None for Control Tower.
+    """The requester's tenant school (delegates to results.tenant)."""
+    from results.tenant import user_school_only
 
-    A school-linked account is always pinned to its own school; only an
-    account without a school may read across tenants.
-    """
-    school = getattr(request.user, "school", None)
-    if school is not None:
-        return school
-    return None
+    return user_school_only(request.user)
 
 
 def section_url(section, tab=None, extra=""):
@@ -671,10 +666,13 @@ def maintenance_qs(school):
 
 @erp_gate
 def supplier_add(request):
-    school = get_school(request)
     if request.method == "POST":
+        from results.tenant import resolve_request_school
+
+        # Never trust a browser-supplied school id (see results/tenant.py).
+        school = resolve_request_school(request, request.POST.get("school_id"))
         Supplier.objects.create(
-            school=school or School.objects.get(pk=request.POST.get("school_id")),
+            school=school,
             name=request.POST.get("name"),
             contact_person=request.POST.get("contact_person", ""),
             phone=request.POST.get("phone", ""),
@@ -721,10 +719,11 @@ def supplier_delete(request, pk):
 
 @erp_gate
 def po_add(request):
-    school = get_school(request)
     if request.method == "POST":
+        from results.tenant import resolve_request_school
+
         supplier_id = request.POST.get("supplier_id")
-        s = school or School.objects.get(pk=request.POST.get("school_id"))
+        s = resolve_request_school(request, request.POST.get("school_id"))
         po = PurchaseOrder.objects.create(
             school=s,
             supplier=(school_object(Supplier, request, supplier_id)

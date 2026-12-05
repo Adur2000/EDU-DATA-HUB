@@ -1,0 +1,59 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Kitchen{% endblock %}
+{% block content %}
+<h1>Kitchen &amp; catering</h1>
+<p class="lede">
+  {{ role_label }} · {{ organisation.name }} · meals, requisitions and food spend
+  across the group. Live figures as of {{ as_of|date:"d M Y H:i" }}.
+</p>
+
+<div class="stats">
+  <div class="stat"><span class="n">{{ totals.served_30d }}</span><span class="l">Meals served (30 days)</span></div>
+  <div class="stat"><span class="n">{{ totals.open_requisitions }}</span><span class="l">Open requisitions</span></div>
+  <div class="stat"><span class="n">{{ totals.waste_value_30d|floatformat:2 }}</span><span class="l">Waste value (30 days)</span></div>
+  <div class="stat"><span class="n">{{ totals.budget_amount|floatformat:2 }}</span><span class="l">Kitchen budgets</span></div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <strong>Per school</strong>
+    {% if not can_manage %}<span class="pill warn">Read-only for your role</span>{% endif %}
+  </div>
+  <div class="scroll">
+    <table class="responsive">
+      <thead>
+        <tr><th>School</th><th>Meals served (30d)</th><th>Open requisitions</th>
+            <th>Waste value (30d)</th><th>Budget</th><th>Period</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td data-label="School">{{ row.school.name }}</td>
+            <td data-label="Meals served">{{ row.served_30d }}</td>
+            <td data-label="Open requisitions">
+              {% if row.open_requisitions %}<span class="pill warn">{{ row.open_requisitions }}</span>
+              {% else %}<span class="pill ok">None</span>{% endif %}
+            </td>
+            <td data-label="Waste value">{{ row.waste_value_30d|floatformat:2 }}</td>
+            <td data-label="Budget">{% if row.budget_amount is not None %}{{ row.budget_amount|floatformat:2 }}{% else %}—{% endif %}</td>
+            <td data-label="Period" class="muted">{{ row.budget_period }}</td>
+            <td data-label="Open">
+              <form class="inline" method="post" action="{% url 'group_switch_school' row.school.pk %}">
+                {% csrf_token %}
+                <button class="btn small" type="submit">Open kitchen</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">No schools are in your scope yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "results/organisation/_pagination.html" %}
+  <p class="readonly">
+    Meals and waste cover the last 30 days; the budget is each school's latest
+    recorded term budget. Nothing is aggregated into another school's figures.
+  </p>
+</div>
+{% endblock %}

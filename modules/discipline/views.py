@@ -48,12 +48,17 @@ User = get_user_model()
 
 
 def _user_school(user):
-    if getattr(user, "school", None) is not None:
-        return user.school
-    admin = getattr(user, "schooladmin", None)
-    if admin is not None and admin.school_id is not None:
-        return admin.school
-    return None
+    """Delegates to the single tenant resolver.
+
+    Historical order preserved: the direct school FK first, then the school
+    admin profile.
+    """
+    from results.tenant import resolve_user_school, user_school_only
+
+    school = user_school_only(user)
+    if school is not None:
+        return school
+    return resolve_user_school(user, include_student=False, superuser_none=False)
 
 
 def discipline_required(view_func):

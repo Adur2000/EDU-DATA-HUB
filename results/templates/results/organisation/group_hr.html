@@ -1,0 +1,42 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Group HR · {{ organisation.name }}{% endblock %}
+{% block content %}
+<h1>HR across {{ organisation.name }}</h1>
+<p class="lede">
+  Staff and payroll figures come from the existing HR &amp; Payroll Centre, one
+  row per school. Open a school to use the real HR screens in that school's
+  context.
+  {% if as_of %}<strong>As of {{ as_of }}</strong>.{% endif %}
+</p>
+
+<div class="card">
+  {% include "results/organisation/_banner.html" %}
+  <table>
+    <thead><tr><th>School</th><th>Staff records</th><th>Active contracts</th>
+               <th>Payroll (latest month, net)</th><th>Paid payslips</th>
+               <th>Pending advances</th><th></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><strong>{{ row.school.name }}</strong></td>
+        <td>{{ row.staff_live }}</td>
+        <td>{{ row.contracts_active }}</td>
+        <td>{{ row.payroll_net|default:"—" }}</td>
+        <td>{{ row.payroll_paid|default:"—" }}</td>
+        <td>{{ row.pending_advances }}{% if row.pending_advance_total %} · {{ row.pending_advance_total }}{% endif %}</td>
+        <td><a class="btn small" href="{% url 'group_school_overview' row.school.pk %}">Open school</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted">No schools in your scope.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if page_obj.has_other_pages %}
+    <p class="readonly">
+      {% if page_obj.has_previous %}<a class="btn small" href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+      Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      {% if page_obj.has_next %}<a class="btn small" href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    </p>
+  {% endif %}
+</div>
+{% endblock %}

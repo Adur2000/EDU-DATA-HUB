@@ -40,15 +40,10 @@ from .whatsapp_views import (  # noqa: F401
 
 
 def get_school(request):
-    """The requester's tenant school, or None for Control Tower.
+    """The requester's tenant school (delegates to results.tenant)."""
+    from results.tenant import user_school_only
 
-    A school-linked account is always pinned to its own school; only an
-    account without a school may read across tenants.
-    """
-    school = getattr(request.user, "school", None)
-    if school is not None:
-        return school
-    return None
+    return user_school_only(request.user)
 
 
 # ─── RECIPIENTS (school users + staff + Control Tower) ──────────────────────

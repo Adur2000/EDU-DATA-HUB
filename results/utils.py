@@ -41,18 +41,15 @@ def points_from_level(level):
 
 
 def get_school(user):
+    """School for SchoolAdmin/Teacher accounts.
+
+    Delegates to the single resolver with this helper's historical semantics
+    (no student profile, no direct ``user.school`` fallback for superusers).
     """
-    Return the school linked to the current user.
-    Works for SchoolAdmin and Teacher accounts.
-    """
-    try:
-        if hasattr(user, "schooladmin"):
-            return user.schooladmin.school
-        elif hasattr(user, "teacher"):
-            return user.teacher.school
-    except Exception:
-        return None
-    return None
+    from results.tenant import resolve_user_school
+
+    return resolve_user_school(
+        user, include_student=False, superuser_none=False)
 
 
 def check_school_access(user):

@@ -1,0 +1,25 @@
+{% if user.is_authenticated and request.acting_context.is_group and request.acting_context.school %}
+  {# Visible on every existing school screen while a group member is inside a
+     school (spec §9): the school, the organisation, the role and the way out. #}
+  <div role="status" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+              background:#eef4ff;border-bottom:1px solid #c7d7fe;color:#1e3a8a;
+              padding:10px 18px;font-size:.86rem;line-height:1.35">
+    <span>
+      Managing <strong>{{ request.acting_context.school.name }}</strong>
+      as <strong>{{ request.acting_context.membership.get_role_display }}</strong>
+      · {{ request.acting_context.organisation.name }}
+      {% if not request.acting_context.can_write %}
+        <span style="background:#fef0c7;color:#92400e;border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:600">read-only</span>
+      {% endif %}
+    </span>
+    <span style="flex:1"></span>
+    <a href="{% url 'group_overview' %}" style="color:#1e3a8a;font-weight:600">Group overview</a>
+    <form method="post" action="{% url 'group_exit_school' %}" style="margin:0">
+      {% csrf_token %}
+      <button type="submit" style="border:1px solid #c7d7fe;background:#fff;color:#1e3a8a;
+              border-radius:8px;padding:6px 12px;font-size:.8rem;font-weight:600;cursor:pointer">
+        Leave this school
+      </button>
+    </form>
+  </div>
+{% endif %}

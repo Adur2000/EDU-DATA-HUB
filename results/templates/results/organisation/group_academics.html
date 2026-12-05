@@ -1,0 +1,59 @@
+{% extends "results/organisation/base.html" %}
+{% block title %}Academics{% endblock %}
+{% block content %}
+<h1>Academics</h1>
+<p class="lede">
+  {{ role_label }} · {{ organisation.name }} · each school's own figures, side by side.
+  {% if as_of %}Snapshot values as of {{ as_of|date:"d M Y" }}.{% endif %}
+</p>
+
+<div class="stats">
+  <div class="stat"><span class="n">{{ totals.students }}</span><span class="l">Learners</span></div>
+  <div class="stat"><span class="n">{{ totals.teachers }}</span><span class="l">Teachers</span></div>
+  <div class="stat">
+    <span class="n">{% if totals.mean_score is not None %}{{ totals.mean_score }}{% else %}—{% endif %}</span>
+    <span class="l">Mean score (avg of schools)</span>
+  </div>
+  <div class="stat">
+    <span class="n">{% if totals.attendance_rate is not None %}{{ totals.attendance_rate }}%{% else %}—{% endif %}</span>
+    <span class="l">Attendance (30 days)</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="scroll">
+    <table class="responsive">
+      <thead>
+        <tr><th>School</th><th>Learners</th><th>Teachers</th><th>Mean score</th>
+            <th>Attendance</th><th>Results</th><th>As of</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td data-label="School">{{ row.school.name }}</td>
+            <td data-label="Learners">{{ row.students|default_if_none:"—" }}</td>
+            <td data-label="Teachers">{{ row.teachers|default_if_none:"—" }}</td>
+            <td data-label="Mean score">{% if row.mean_score is not None %}{{ row.mean_score }}{% else %}—{% endif %}</td>
+            <td data-label="Attendance">{% if row.attendance_rate is not None %}{{ row.attendance_rate }}%{% else %}No registers{% endif %}</td>
+            <td data-label="Results">{{ row.results_recorded }}</td>
+            <td data-label="As of" class="muted">{% if row.as_of %}{{ row.as_of|date:"d M Y" }}{% else %}No snapshot{% endif %}</td>
+            <td data-label="Open">
+              <form class="inline" method="post" action="{% url 'group_switch_school' row.school.pk %}">
+                {% csrf_token %}
+                <button class="btn small" type="submit">Open school</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="muted">No schools are in your scope yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "results/organisation/_pagination.html" %}
+  <p class="readonly">
+    Averages are the mean of the schools that reported a value; a school with no
+    registers or results is shown as “—” and never counted as zero.
+  </p>
+</div>
+{% endblock %}

@@ -828,6 +828,36 @@ _PERM_FIELD_TO_LOCK = {
 }
 
 
+_GROUP_PERM_CAPABILITIES = {
+    "can_manage_hr": "manage_hr",
+    "can_manage_staff": "manage_hr",
+    "can_manage_teachers": "manage_hr",
+    "can_manage_fees": "manage_finance",
+    "can_manage_accounts": "manage_finance",
+    "can_manage_tuition": "manage_finance",
+    "can_manage_assets": "manage_finance",
+}
+
+
+def _group_perm_allows(request, field):
+    """A validated group context can satisfy a school permission (spec §8.3–8.4).
+
+    The membership's preset decides: HR/Finance reach exactly their module's
+    legacy screens in the school they switched to, and nothing else. A group
+    context without the matching capability falls through to the normal
+    denial, so no new path is opened for anyone else.
+    """
+    from . import tenant
+
+    try:
+        ctx = tenant.acting_context(request)
+    except Exception:
+        return False
+    if not ctx.is_group or ctx.school is None:
+        return False
+    return ctx.allows(_GROUP_PERM_CAPABILITIES.get(field, tenant.CAP_WRITE_SCHOOL))
+
+
 def require_perm(field):
     """Enforce a TeacherPermission/StaffPermission for non-admin users.
 
@@ -839,7 +869,18 @@ def require_perm(field):
     def decorator(view_func):
         @functools.wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            if _perm_value(request.user, field) is not True:
+            if _perm_value(request.user, field) is not True and not         _group_perm_allows(request, field):
+                # A group member deep-linking the wrong module is refused
+                # outright (403). Redirecting them to /login/ or a dashboard
+                # would look like a broken session, not a permissions wall.
+                from . import tenant as _tenant
+
+                if _tenant.acting_context(request).is_group:
+                    from django.core.exceptions import PermissionDenied
+
+                    raise PermissionDenied(
+                        "Your group role does not include this module. "
+                        "Ask the Group Director for the matching role.")
                 if getattr(request.user, "role", None) == "teacher" and lock_key:
                     try:
                         url = reverse("module_locked", kwargs={"key": lock_key})
@@ -1140,49 +1181,15 @@ def ceo_school_control(request, school_id=None):
 
 
 def get_school(user):
+    """The user's school — delegates to the single resolver.
 
-    if not user or not user.is_authenticated:
-        return None
+    Kept as a module-level name because 120+ call sites import it from here.
+    ``include_student=False`` preserves this helper's historical behaviour
+    exactly (student portal accounts resolved to None here).
+    """
+    from .tenant import resolve_user_school
 
-    # superadmin sees everything
-    if user.is_superuser:
-        return None
-
-    # ----------------------------
-    # 1. SCHOOL ADMIN
-    # ----------------------------
-    try:
-        if getattr(user, "schooladmin", None):
-            return user.schooladmin.school
-    except Exception:
-        pass
-
-    # ----------------------------
-    # 2. TEACHER
-    # ----------------------------
-    try:
-        if getattr(user, "teacher", None):
-            return user.teacher.school
-    except Exception:
-        pass
-
-    # ----------------------------
-    # 3. STUDENT
-    # ----------------------------
-    try:
-        if getattr(user, "student", None):
-            return user.student.school
-    except Exception:
-        pass
-
-    # ----------------------------
-    # 4. DIRECT USER SCHOOL (Cynthia case fix)
-    # ----------------------------
-    school = getattr(user, "school", None)
-    if school:
-        return school
-
-    return None
+    return resolve_user_school(user, include_student=False)
 # ---------------- SUBJECT HEADERS ----------------
 SUBJECT_HEADERS = ["ENG", "KIS", "MAT", "INTSCI", "PRETECH", "CRE", "SST"]
 
@@ -2145,11 +2152,16 @@ from django.db.models import Prefetch
 @login_required
 @require_perm("can_manage_teachers")
 def teacher_list(request):
+    # A group Director / HR member reaches this screen after switching into a
+    # school; the resolver supplies that school instead of ``user.school``.
+    from . import tenant as _tenant
 
-    if not hasattr(request.user, "role") or request.user.role != "admin":
-        return redirect("home")
-
-    school = request.user.school
+    _ctx = _tenant.acting_context(request)
+    if not _ctx.is_group and getattr(request.user, "role", None) != "admin":
+        return redirect("dashboard")
+    school = _ctx.school if _ctx.is_group else get_school(request.user)
+    if school is None:
+        return redirect("dashboard")
 
     teachers = Teacher.objects.filter(
         school=school
@@ -2164,17 +2176,16 @@ def edit_teacher(request, id):
 
     user = request.user
 
-    # SAFE SCHOOL FETCH
-    school = None
+    # SAFE SCHOOL FETCH (the switched group school wins over ``user.school``)
+    from . import tenant as _tenant
 
-    if hasattr(user, "school") and user.school:
-        school = user.school
+    school = _tenant.active_school(request) or getattr(user, "school", None)
 
-    elif hasattr(user, "schooladmin") and user.schooladmin:
+    if school is None and hasattr(user, "schooladmin") and user.schooladmin:
         school = user.schooladmin.school
 
-    else:
-        return redirect("home")  # or show error page
+    if school is None:
+        return redirect("dashboard")  # or show error page
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
@@ -2311,49 +2322,15 @@ from .models import SchoolSubscription
 
 
 def get_school(user):
+    """The user's school — delegates to the single resolver.
 
-    if not user or not user.is_authenticated:
-        return None
+    Kept as a module-level name because 120+ call sites import it from here.
+    ``include_student=False`` preserves this helper's historical behaviour
+    exactly (student portal accounts resolved to None here).
+    """
+    from .tenant import resolve_user_school
 
-    # superadmin sees everything
-    if user.is_superuser:
-        return None
-
-    # ----------------------------
-    # 1. SCHOOL ADMIN
-    # ----------------------------
-    try:
-        if getattr(user, "schooladmin", None):
-            return user.schooladmin.school
-    except Exception:
-        pass
-
-    # ----------------------------
-    # 2. TEACHER
-    # ----------------------------
-    try:
-        if getattr(user, "teacher", None):
-            return user.teacher.school
-    except Exception:
-        pass
-
-    # ----------------------------
-    # 3. STUDENT
-    # ----------------------------
-    try:
-        if getattr(user, "student", None):
-            return user.student.school
-    except Exception:
-        pass
-
-    # ----------------------------
-    # 4. DIRECT USER SCHOOL (Cynthia case fix)
-    # ----------------------------
-    school = getattr(user, "school", None)
-    if school:
-        return school
-
-    return None
+    return resolve_user_school(user, include_student=False)
 
 def school_terms(school):
     """Terms selectable for a school: its own terms plus global ones.
@@ -2374,11 +2351,16 @@ from django.db.models import Prefetch
 @login_required
 @require_perm("can_manage_teachers")
 def teacher_list(request):
+    # A group Director / HR member reaches this screen after switching into a
+    # school; the resolver supplies that school instead of ``user.school``.
+    from . import tenant as _tenant
 
-    if not hasattr(request.user, "role") or request.user.role != "admin":
-        return redirect("home")
-
-    school = request.user.school
+    _ctx = _tenant.acting_context(request)
+    if not _ctx.is_group and getattr(request.user, "role", None) != "admin":
+        return redirect("dashboard")
+    school = _ctx.school if _ctx.is_group else get_school(request.user)
+    if school is None:
+        return redirect("dashboard")
 
     teachers = Teacher.objects.filter(
         school=school
@@ -2430,7 +2412,11 @@ def add_teacher(request, school_id=None):
 
     # Resolve the tenant before binding the form so department choices are
     # scoped to this school (and never leak another tenant's departments).
-    initial_school = getattr(request.user, "school", None)
+    # A group member's validated switched school comes first.
+    from . import tenant as _tenant
+
+    initial_school = (_tenant.active_school(request)
+                      or getattr(request.user, "school", None))
     if initial_school is None:
         sa = SchoolAdmin.objects.filter(user=request.user).first()
         if sa:
@@ -2457,7 +2443,7 @@ def add_teacher(request, school_id=None):
                 teacher = form.save(commit=False)
 
                 # ---- school resolution (tenant isolation) ----
-                school = getattr(request.user, "school", None)
+                school = initial_school or getattr(request.user, "school", None)
                 if school is None:
                     sa = SchoolAdmin.objects.filter(user=request.user).first()
                     if sa:
@@ -2570,31 +2556,32 @@ def edit_teacher(request, id):
 
     user = request.user
 
-    # SAFE SCHOOL FETCH
-    school = None
+    # SAFE SCHOOL FETCH: a group member's validated switched school wins.
+    from . import tenant as _tenant
 
-    if hasattr(user, "school") and user.school:
-        school = user.school
+    school = _tenant.active_school(request)
 
-    elif hasattr(user, "schooladmin") and user.schooladmin:
-        school = user.schooladmin.school
-
-    elif (str(getattr(user, "role", "")).lower() == "ceo"
-          or user.is_superuser):
-        # CEO / Control Tower accounts have no tenant school of their own;
-        # edit within the teacher's current school instead of erroring.
-        teacher = get_object_or_404(Teacher, pk=id)
-        school = teacher.school
-        form = TeacherForm(
-            request.POST or None, request.FILES or None, instance=teacher,
-            include_task=True, school=school,
-        )
-        classes = SchoolClass.objects.filter(school=school)
-        subjects = Subject.objects.filter(school=school)
-        return _save_teacher_edits(request, teacher, school, form, classes, subjects)
-
-    else:
-        return redirect("/teachers-and-staff/?tab=teachers")
+    if school is None:
+        if hasattr(user, "school") and user.school:
+            school = user.school
+        elif hasattr(user, "schooladmin") and user.schooladmin:
+            school = user.schooladmin.school
+        elif (str(getattr(user, "role", "")).lower() == "ceo"
+              or user.is_superuser):
+            # CEO / Control Tower accounts have no tenant school of their own;
+            # edit within the teacher's current school instead of erroring.
+            teacher = get_object_or_404(Teacher, pk=id)
+            school = teacher.school
+            form = TeacherForm(
+                request.POST or None, request.FILES or None, instance=teacher,
+                include_task=True, school=school,
+            )
+            classes = SchoolClass.objects.filter(school=school)
+            subjects = Subject.objects.filter(school=school)
+            return _save_teacher_edits(
+                request, teacher, school, form, classes, subjects)
+        else:
+            return redirect("/teachers-and-staff/?tab=teachers")
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
@@ -2693,7 +2680,9 @@ def _save_teacher_edits(request, teacher, school, form, classes, subjects):
 @login_required
 def delete_teacher(request, teacher_id):
     user = request.user
-    school = getattr(user, "school", None)
+    from . import tenant as _tenant
+
+    school = _tenant.active_school(request) or getattr(user, "school", None)
     if school is None and hasattr(user, "schooladmin") and user.schooladmin:
         school = user.schooladmin.school
 
@@ -3946,6 +3935,38 @@ def dashboard(request):
 
     user = request.user
 
+    # A group member's "home" is the group, or the school they switched into.
+    # A Director / full delegated admin gets the real School Admin dashboard
+    # for that school (spec §9: reuse the existing dashboard, don't rebuild
+    # it); a read-only member gets the group overview.
+    from . import tenant as _tenant
+
+    _group_ctx = _tenant.acting_context(request)
+    if _group_ctx.is_group:
+        if _group_ctx.school is None:
+            return redirect("group_overview")
+        if _group_ctx.allows(_tenant.CAP_WRITE_SCHOOL):
+            return school_admin_dashboard(request)
+        # Read-only member: the School Admin dashboard itself is forbidden.
+        # The generic /dashboard/ sends them to the portal their role owns
+        # instead of showing a permissions wall for the home link.
+        _url_name = getattr(request.resolver_match, "url_name", "")
+        if _url_name == "school_admin_dashboard":
+            from django.core.exceptions import PermissionDenied
+
+            raise PermissionDenied(
+                "Your group role can view this school but not its admin "
+                "dashboard.")
+        _portal = {
+            "finance": "accountant_dashboard",
+            "hr": "hr_dashboard",
+            "store": "store_dashboard",
+            "catering": "group_catering",
+        }.get(_group_ctx.role)
+        if _portal:
+            return redirect(_portal)
+        return redirect("group_overview")
+
     # Teachers and non-teaching staff have a dedicated portal. Send them there
     # instead of rendering the legacy results dashboard at /dashboard/.
     _role = getattr(user, "role", None)
@@ -4568,7 +4589,7 @@ def teacher_dashboard(request):
     # CHECK ROLE SAFELY
     # =========================
     if not hasattr(user, "role") or user.role != "teacher":
-        return redirect("home")
+        return redirect("dashboard")
 
     # =========================
     # GET TEACHER + SCHOOL (SAFE SOURCE OF TRUTH)
@@ -4711,9 +4732,7 @@ def mark_attendance(request):
 
         if request.user.role == "teacher":
             return redirect("teacher_dashboard")
-        elif request.user.role == "admin":
-            return redirect("dashboard")
-        return redirect("home")
+        return redirect("dashboard")
 
     # Build weekly attendance lookup
     attendance_lookup = {}
@@ -5478,7 +5497,19 @@ def export_results_pdf(request):
 
 @login_required
 def school_admin_dashboard(request):
-    school = request.user.school
+    # Group Director / full delegated admin use THIS existing dashboard while
+    # switched into a school (spec §9, "reuse the school admin dashboard").
+    # The resolver validates the school; everyone else keeps the old path.
+    from . import tenant as _tenant
+
+    _ctx = _tenant.acting_context(request)
+    if _ctx.is_group and not _ctx.allows(_tenant.CAP_WRITE_SCHOOL):
+        from django.core.exceptions import PermissionDenied
+
+        raise PermissionDenied(
+            "Your group role can view this school but not its admin dashboard."
+        )
+    school = _tenant.active_school(request) or request.user.school
 
     # Standalone tuition centres run inside the Tuition Room — the full
     # School Admin Dashboard is not part of their product (spec §11).
@@ -5500,9 +5531,11 @@ def school_admin_dashboard(request):
     report_streams = Stream.objects.filter(school=school).order_by("name")
 
     # Build weekdays (Monday–Friday of current week)
+    import datetime as _dt
+
     today = date.today()
-    start_of_week = today - datetime.timedelta(days=today.weekday())  # Monday
-    week_days = [start_of_week + datetime.timedelta(days=i) for i in range(5)]
+    start_of_week = today - _dt.timedelta(days=today.weekday())  # Monday
+    week_days = [start_of_week + _dt.timedelta(days=i) for i in range(5)]
 
     # Build attendance lookup for weekly overview.
     # One window query for the whole school instead of one query per learner:
@@ -15545,10 +15578,23 @@ def generate_invoice_number():
 
 @login_required
 def store_dashboard(request):
+    from . import tenant as _tenant
 
-    school = getattr(request.user, "school", None) or get_school(request.user)
-    can_store = has_access(request.user, "store", "view")
-    is_store_admin = _can_manage_store(request.user)
+    _ctx = _tenant.acting_context(request)
+    _group_store = bool(
+        _ctx.is_group
+        and (_ctx.allows(_tenant.CAP_VIEW_STORE)
+             or _ctx.allows(_tenant.CAP_MANAGE_STORE)))
+    if _ctx.is_group and not _group_store:
+        from django.core.exceptions import PermissionDenied
+
+        raise PermissionDenied("Your group role does not include the store.")
+
+    school = (getattr(request.user, "school", None)
+              or get_school(request.user) or _tenant.active_school(request))
+    can_store = _group_store or has_access(request.user, "store", "view")
+    is_store_admin = (_ctx.allows(_tenant.CAP_MANAGE_STORE)
+                      if _ctx.is_group else _can_manage_store(request.user))
 
     # ================= ITEMS =================
     items = list(StoreItem.objects.filter(school=school).order_by("name"))
@@ -16886,6 +16932,16 @@ def hr_set_payroll_number(request, staff_id):
 @require_perm("can_manage_hr")
 def hr_dashboard(request):
     import calendar as cal
+
+    from . import tenant as _tenant
+
+    _ctx = _tenant.acting_context(request)
+    if _ctx.is_group and not (
+            _ctx.allows(_tenant.CAP_VIEW_HR)
+            or _ctx.allows(_tenant.CAP_MANAGE_HR)):
+        from django.core.exceptions import PermissionDenied
+
+        raise PermissionDenied("Your group role does not include HR.")
     school = get_school(request.user)
 
     # Counts first (on the full querysets), then the tables are capped so a
@@ -17668,6 +17724,21 @@ def payroll_run_close(request, pk):
             run.save(update_fields=["is_closed"])
             messages.success(request, f'Payroll run "{run.name}" re-opened.')
         else:
+            from . import approvals
+
+            pending = approvals.gate(
+                request, "payroll_close", school=school, obj=run,
+                summary=f"Close payroll run {run.name}",
+                payload={"run_id": run.pk},
+            )
+            if pending is not None:
+                messages.info(
+                    request,
+                    "Closing this payroll run needs a second approver. The "
+                    "request is in the group approvals inbox; the run stays "
+                    "open until then.",
+                )
+                return redirect("payroll_runs")
             result = hr_payroll.finalise_run(run, user=request.user)
             messages.success(
                 request,
@@ -18048,6 +18119,21 @@ def mark_payroll_paid(request, pk):
             "before changing its payment status.",
         )
         return redirect("payroll_runs")
+    from . import approvals
+
+    pending = approvals.gate(
+        request, "payroll_mark_paid", school=school, obj=pr,
+        summary=f"Mark payslip paid: {pr.user} {pr.month}/{pr.year}",
+        payload={"record_id": pr.pk, "net_salary": str(pr.net_salary)},
+    )
+    if pending is not None:
+        messages.info(
+            request,
+            "This payslip needs a second approver. The request is in the "
+            "group approvals inbox; the payslip is unchanged until then.",
+        )
+        return redirect("payroll_runs")
+
     hr_payroll.mark_record_paid(pr)
     messages.success(
         request,
@@ -18461,10 +18547,14 @@ def teachers_and_staff(request):
     """
     from .models import StaffRecord, sync_teachers_to_staff
 
-    if request.user.role != "admin" and not request.user.is_superuser:
-        return redirect("home")
+    from . import tenant as _tenant
 
-    school = get_school(request.user)
+    _ctx = _tenant.acting_context(request)
+    if not _ctx.is_group and request.user.role != "admin" \
+            and not request.user.is_superuser:
+        return redirect("dashboard")
+
+    school = _ctx.school if _ctx.is_group else get_school(request.user)
 
     # Handle the Add-Staff modal POST exactly as staff_management does,
     # plus optional login credentials (username + password) for the new
@@ -19059,10 +19149,26 @@ def accountant_dashboard(request):
     # Central finance hub: any money permission grants access; the tabs
     # themselves stay permission-gated below so each user only sees what
     # the school admin allowed (data privacy).
+    # A Group Finance member uses this same portal across authorised schools.
+    from . import tenant as _tenant
+
+    _ctx = _tenant.acting_context(request)
+    _group_finance = bool(
+        _ctx.is_group
+        and (_ctx.allows(_tenant.CAP_VIEW_FINANCE)
+             or _ctx.allows(_tenant.CAP_MANAGE_FINANCE)))
+
     _sp0 = _sidebar_perms(request.user)
-    if not (request.user.is_superuser
+    if not (_group_finance
+            or request.user.is_superuser
             or getattr(request.user, "role", None) in ("ceo", "admin")
             or _sp0.get("accountant") or _sp0.get("fees") or _sp0.get("accounting")):
+        if _ctx.is_group:
+            from django.core.exceptions import PermissionDenied
+
+            raise PermissionDenied(
+                "Your group role does not include finance. "
+                "Ask the Group Director for the matching role.")
         messages.error(
             request,
             "You do not have permission to access this page. "
@@ -19073,7 +19179,7 @@ def accountant_dashboard(request):
         return redirect("login")
 
     # ---- Resolve school (staff are linked via StaffRecord email) ----
-    school = getattr(request.user, "school", None)
+    school = _tenant.active_school(request) or getattr(request.user, "school", None)
     if school is None:
         rec = StaffRecord.objects.filter(email__iexact=request.user.email).first()
         if rec is not None:
@@ -19094,6 +19200,11 @@ def accountant_dashboard(request):
 
     # ---------------- PER-TAB PERMISSION FLAGS ----------------
     sp = _sidebar_perms(request.user)
+    if _group_finance:
+        # Finance capabilities unlock the finance tabs only. Payroll stays
+        # closed: seeing consolidated money must not release HR actions.
+        sp = {key: True for key, _field in _PERM_FIELDS}
+        sp["hr"] = False
 
     def _any(*flags):
         return any(flags)

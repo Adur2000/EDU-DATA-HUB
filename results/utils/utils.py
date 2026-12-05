@@ -76,42 +76,14 @@ def points_from_level(level):
 # GET SCHOOL
 # =========================================================
 def get_school(user):
+    """Delegates to the single resolver (results/tenant.py).
 
-    if not user or not user.is_authenticated:
-        return None
+    Historical semantics preserved: superusers resolve to None and student
+    portal accounts were not resolved by this helper.
+    """
+    from results.tenant import resolve_user_school
 
-    # CEO / SUPERUSER
-    if user.is_superuser:
-        return None
-
-    # SCHOOL ADMIN
-    try:
-        if getattr(user, "schooladmin", None):
-            return user.schooladmin.school
-    except Exception:
-        pass
-
-    # TEACHER
-    try:
-        if getattr(user, "teacher", None):
-            return user.teacher.school
-    except Exception:
-        pass
-
-    # STUDENT
-    try:
-        if getattr(user, "student", None):
-            return user.student.school
-    except Exception:
-        pass
-
-    # DIRECT SCHOOL FIELD
-    school = getattr(user, "school", None)
-
-    if school:
-        return school
-
-    return None
+    return resolve_user_school(user, include_student=False)
 
 
 # =========================================================
