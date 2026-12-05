@@ -1391,6 +1391,11 @@ class AuditLog(models.Model):
                          name="auditlog_school_ts_idx"),
             models.Index(fields=["user", "-timestamp"],
                          name="auditlog_user_ts_idx"),
+            # Control Tower's cross-school feed is "latest N rows" with no
+            # school filter. Without this index SQLite scanned the whole
+            # (keep-forever) table and sorted it to return 12 rows — 18 ms on
+            # 26k rows, growing linearly with history.
+            models.Index(fields=["-timestamp"], name="auditlog_ts_idx"),
         ]
 
 

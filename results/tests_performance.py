@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
-    Teacher, TuitionAttendanceRecord, TuitionRoomAssessment,
+    AuditLog, Teacher, TuitionAttendanceRecord, TuitionRoomAssessment,
     TuitionRoomPayment, TuitionRoomSession, TuitionRoomStudent,
 )
 from .tests_tuition_security import TuitionBase
@@ -70,6 +70,40 @@ class AssetBudgetTests(TuitionBase):
         self.assertIsNotNone(tag, "dashboard does not load the chart library")
         self.assertIn("defer", tag.group(0),
                       "chart library loads synchronously and blocks page parsing")
+
+
+class AuditFeedIndexTests(TuitionBase):
+    """The dashboard activity feed must cost O(rows shown), not O(table size).
+
+    AuditLog is keep-forever and gains a row per page view, so its "latest 8"
+    query has to be answered by an index. Filtering it through the actor's
+    school (a join) silently dropped the (school, -timestamp) index and made
+    every dashboard load scan the whole table and sort it.
+    """
+
+    def test_activity_feed_uses_the_per_school_timestamp_index(self):
+        if connection.vendor != "sqlite":
+            self.skipTest("query-plan assertion is SQLite-specific")
+        AuditLog.objects.bulk_create([
+            AuditLog(user=self.admin_a, school=self.school_a,
+                     action=f"bulk-view-{index}", action_type="view")
+            for index in range(400)
+        ])
+        self.client.force_login(self.admin_a)
+        with CaptureQueriesContext(connection) as ctx:
+            self.client.get(reverse("school_admin_dashboard"))
+        plans = []
+        for query in ctx.captured_queries:
+            if "results_auditlog" not in query["sql"] or "SELECT" not in query["sql"]:
+                continue
+            with connection.cursor() as cursor:
+                cursor.execute("EXPLAIN QUERY PLAN " + query["sql"])
+                plans.extend(row[3] for row in cursor.fetchall())
+        self.assertTrue(
+            any("auditlog_school_ts_idx" in plan for plan in plans),
+            "dashboard audit feed no longer uses the (school, -timestamp) "
+            f"index: {plans}",
+        )
 
 
 class PerformanceBudgetTests(TuitionBase):

@@ -327,3 +327,93 @@ With `REDIS_URL` set, all workers share the warm cache.
   implemented for the school dashboard.
 * Real-host LCP/CLS/INP were not measured (Phase 7); local numbers are not
   production TTFB.
+
+## Real preview measurements and the audit-feed fix (Dec 2026)
+
+Earlier phases counted queries. This pass measured the running preview instead —
+real sockets, real sessions, real asset downloads — to find what actually costs
+the load. Reproduce it with `scripts/load_probe.py` against a live preview:
+
+```bash
+DJANGO_DEBUG=1 DJANGO_SECRET_KEY=insecure-preview-key-do-not-use-in-production \
+  .venv/bin/python scripts/load_probe.py --port 3000
+```
+
+### What was measured, and what it ruled out
+
+| Suspect | Measurement | Verdict |
+|---|---|---|
+| Per-request audit **writes** | 1 `AuditLog` INSERT + 1 `ActiveSession` UPDATE per page load; **0.37–0.54 ms** per INSERT (WAL, `synchronous=NORMAL`) | Not a bottleneck |
+| Cold **template compilation** | Cold compile of the 85 KB dashboard template **12.7 ms**, `students.html` 1.0 ms; cached loader saves **0–11 ms** warm (register +11, Control Tower +8) | Not a bottleneck |
+| **Splash** timing | Rendered inline, no request; shown only on in-app navigation after a 350 ms delay; on a page load it hides at `DOMContentLoaded` | Not on the critical path |
+| **Asset payload** | Dashboard 363 KB raw / **115 KB gzipped** over 9 requests; Chart.js alone 200 KB raw / 68 KB gz (cacheable for a year); all CSS ≈ 35 KB gz | Acceptable; Chart.js is the largest single asset but not what delays TTFB |
+| **Per-request SQL** | Dashboard: 26 statements, **27.0 ms**, of which **24 ms was one query** | **The bottleneck** |
+
+### The bottleneck: the recent-activity feed scanned the whole audit table
+
+`AuditLog` keeps every row forever and gains one per page view (26,812 rows in
+this checkout). The school dashboard's "Recent Activity" card filtered it
+through the actor's school:
+
+```python
+AuditLog.objects.filter(user__school=school).order_by("-timestamp")[:8]
+```
+
+That join makes the existing `(school, timestamp DESC)` index unusable. SQLite
+drove from the school's users, searched `user_id`, then built a **temp B-tree
+over every row** to return 8 records: 18–24 ms per dashboard load, growing with
+the audit history. Control Tower's cross-school feed had the same shape — no
+index on `timestamp` alone, so `ORDER BY timestamp DESC LIMIT 12` scanned and
+sorted the full table (18 ms).
+
+Fixes (`results/migrations/0108_auditlog_auditlog_ts_idx.py`):
+
+1. The school feed now filters the audit row's own column —
+   `filter(school=school)` — so `auditlog_school_ts_idx` answers "latest 8"
+   directly. Rows whose school differs from the actor's *current* school now
+   appear under the row's school, which is also the more correct tenant
+   scoping (9 legacy rows with a null school drop out of the feed).
+2. `AuditLog.Meta` gained `auditlog_ts_idx` on `(-timestamp)` for the global
+   Control Tower feed and the date-ranged audit pages.
+
+`results/tests_performance.AuditFeedIndexTests` asserts the query plan keeps
+using the per-school index, so the join filter cannot come back unnoticed.
+
+### Before / after (same preview, warm, 6 runs, DEBUG=1)
+
+| Page | TTFB before | TTFB after | p90 before → after |
+|---|---|---|---|
+| School admin dashboard | 92 ms | **50 ms** | 118 → 57 ms |
+| Control Tower | 58 ms | **42 ms** | 59 → 43 ms |
+| Analytics | 43 ms | 40 ms | 50 → 41 ms |
+| Admissions overview | 38 ms | 38 ms | 39 → 40 ms |
+| Student register | 25 ms | 26 ms | 27 → 27 ms |
+| Payroll Centre | 26 ms | 24 ms | 26 → 25 ms |
+
+Dashboard SQL fell from **27.0 ms to 4.0 ms** per request; the 24 ms statement
+is gone and no audit query appears in the top statements on either dashboard.
+
+### Under concurrency (the number users actually feel)
+
+Load is CPU-bound (Python render + query work), so threads inside one process
+serialise: 8 simultaneous dashboard loads used to take as long as 8 sequential
+ones.
+
+| Scenario | Before | After |
+|---|---|---|
+| Dashboard, serial | 10.9 req/s, p50 92 ms | **24.3 req/s, p50 42 ms** |
+| Dashboard, 8 clients | 9.6 req/s, p50 737 ms, p95 1171 ms | **16.9 req/s, p50 500 ms, p95 563 ms** |
+| Student register, serial | 34.3 req/s, p50 29 ms | 42.0 req/s, p50 24 ms |
+| Student register, 8 clients | 26.8 req/s, p50 271 ms | 34.4 req/s, p50 216 ms |
+
+### Still open
+
+* What remains on the dashboard is mostly template render (~34 ms of Python for
+  a 157 KB page, 53.5 KB of it inline `<script>` that cannot be cached). That is
+  the next structural win, together with real multi-process workers
+  (`WEB_CONCURRENCY`) — the preview runs a single process, so 8 concurrent
+  staff still share one CPU.
+* Chart.js (68 KB gz) still ships on three dashboards; it is cached after the
+  first visit but is the largest first-load asset.
+* These are local preview numbers. Real-host LCP/CLS/INP remain unmeasured
+  (Phase 7).
