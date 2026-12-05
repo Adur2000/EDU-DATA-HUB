@@ -177,22 +177,6 @@ urlpatterns = [
         ct_views.contact_message_handled,
         name="ct_contact_message_handled",
     ),
-    # Aliases for saving an internal note without changing handled state.
-    path(
-        "control-tower/website/messages/<int:pk>/note/",
-        ct_views.contact_message_handled,
-        name="ct_contact_message_note",
-    ),
-    path(
-        "control-tower/website/messages/<int:pk>/internal-note/",
-        ct_views.contact_message_handled,
-        name="ct_contact_message_internal_note",
-    ),
-    path(
-        "control-tower/website/messages/<int:pk>/notes/",
-        ct_views.contact_message_handled,
-        name="ct_contact_message_notes",
-    ),
 
     path("control-tower/website/media/", ct_views.media_library, name="ct_media"),
     path(

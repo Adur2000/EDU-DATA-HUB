@@ -1104,45 +1104,37 @@ def contact_messages(request):
 def contact_message_handled(request, pk):
     """Mark one message handled — or reopen it when it was already handled.
 
-    An optional short internal note (what was said and who replied) may be
-    submitted at the same time, so it is saved before/alongside handling.
+    The staff-only internal note (what was said and who replied) is saved at
+    the same time, or on its own via the "Save note" button.
     """
     message = get_object_or_404(ContactMessage, pk=pk)
 
-    # Accept the note under any of the names callers may use.
-    note = None
-    for key in ("internal_note", "internal_notes", "notes", "note",
-                "admin_note", "admin_notes", "staff_note"):
-        if key in request.POST:
-            note = request.POST.get(key)
-            break
-    if note is not None:
+    note = request.POST.get("internal_note")
+    save_note = note is not None
+    note_only = "save_note" in request.POST
+    if save_note:
         message.internal_note = (note or "").strip()[:1000]
 
     wanted = request.POST.get("handled", "")
-    toggle = wanted in ("0", "1")
+    toggle = wanted in ("0", "1") and not note_only
     if toggle:
         # The button states the target, so a double click cannot undo itself.
         message.is_handled = wanted == "1"
 
-    # A "save note only" submit (no handled toggle) must not flip state.
-    if note is not None and not toggle and "save_note" in request.POST:
-        message.save(update_fields=["internal_note"])
-        messages.success(request, f"Saved note for {message.name}'s message.")
-        return redirect(_messages_next(request) or "website:ct_contact_messages")
-
-    update_fields = ["internal_note"] if note is not None else []
+    update_fields = []
+    if save_note:
+        update_fields.append("internal_note")
     if toggle:
         update_fields.append("is_handled")
     if update_fields:
-        message.save(update_fields=list(dict.fromkeys(update_fields)))
+        message.save(update_fields=update_fields)
 
     if toggle:
         if message.is_handled:
             messages.success(request, f"Marked {message.name}'s message as handled.")
         else:
             messages.success(request, f"Reopened {message.name}'s message.")
-    elif note is not None:
+    elif save_note:
         messages.success(request, f"Saved note for {message.name}'s message.")
     return redirect(_messages_next(request) or "website:ct_contact_messages")
 
