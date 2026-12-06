@@ -1,6 +1,8 @@
 """Core results-app tests."""
 
+import os
 from datetime import date, timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -275,25 +277,30 @@ class StudentReportCardTests(TestCase):
 
 
 class DemoModeTests(TestCase):
-    """The login page must offer Demo mode, and Demo mode must log into a
-    pre-filled demo school so a visitor never sees a blank page."""
+    """The login page offers Demo mode where the deployment enables it, and
+    Demo mode then logs into a pre-filled demo school so a visitor never sees
+    a blank page. Outside demo mode the route is closed (see
+    ``results.tests_privacy.DemoModeTests``), so these enable it explicitly."""
 
+    @mock.patch.dict(os.environ, {"DJANGO_ENABLE_DEMO_LOGIN": "1"})
     def test_login_page_offers_demo_mode(self):
         resp = self.client.get("/login/")
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
         self.assertIn("Demo mode", body)
-        self.assertIn("Proceed to my account", body)
+        self.assertIn("Open Demo mode", body)
         self.assertIn(reverse("demo_login"), body)
 
+    @mock.patch.dict(os.environ, {"DJANGO_ENABLE_DEMO_LOGIN": "1"})
     def test_demo_login_logs_into_demo_account(self):
         resp = self.client.get(reverse("demo_login"))
         self.assertEqual(resp.status_code, 302)
         self.assertIn(reverse("school_admin_dashboard"), resp.url)
-        # Follow the redirect: the demo school admin dashboard renders with data
+        # Follow the redirect: the demo school admin dashboard renders with
+        # data. The session stays valid only while demo mode is on, because
+        # the backend refuses the demo account otherwise.
         page = self.client.get(resp.url)
-        self.assertEqual(page.status_code, 200)
-        # And the visitor is now signed in as the demo user
+        self.assertEqual(page.status_code, 200, page.get("Location"))
         session_user = self.client.session.get("_auth_user_id")
         self.assertIsNotNone(session_user)
         from results.models import User as U

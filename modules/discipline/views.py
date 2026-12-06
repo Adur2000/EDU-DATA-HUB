@@ -23,6 +23,7 @@ from functools import wraps
 from xhtml2pdf import pisa
 
 from results.models import AuditLog, Student
+from results.tenant import is_control_tower
 from results.views import require_perm
 from .forms import (
     BehaviorCategoryForm,
@@ -396,7 +397,9 @@ def interventions(request):
     return render(
         request,
         "discipline/interventions.html",
-        {"plans": plans, "form": InterventionPlanForm(school=school),
+        {"plans": plans,
+         "form": InterventionPlanForm(
+             school=school, allow_all=is_control_tower(request.user)),
          "staff": User.objects.filter(
              Q(school=school) | Q(schooladmin__school=school)
          ).distinct(),
@@ -411,7 +414,9 @@ def intervention_add(request):
         if not _is_admin(request.user):
             messages.error(request, "Only school admins can create intervention plans.")
             return redirect("module_discipline:interventions")
-        form = InterventionPlanForm(request.POST, school=school)
+        form = InterventionPlanForm(
+            request.POST, school=school,
+            allow_all=is_control_tower(request.user))
         if form.is_valid():
             plan = form.save(commit=False)
             plan.school = school

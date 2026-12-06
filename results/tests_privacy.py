@@ -115,6 +115,13 @@ class DemoModeTests(TestCase):
             response = self.client.get("/login/")
         self.assertNotContains(response, 'href="/demo-login/"')
 
+    def test_portal_login_also_refuses_the_demo_password(self):
+        """The published demo credentials must not work on /portal-login/."""
+        with mock.patch.dict(os.environ, {"DJANGO_ENABLE_DEMO_LOGIN": ""}):
+            self.client.post("/portal-login/", {"username": "demo",
+                                                "password": "test-pass-123"})
+        self.assertNotIn("_auth_user_id", self.client.session)
+
 
 class MediaOwnershipTests(TestCase):
     """Sensitive uploads follow the tenant resolver, not the raw user FK."""
@@ -173,6 +180,41 @@ class RecipientScopeTests(TestCase):
         assignees = set(form.fields["assigned_to"].queryset)
         self.assertIn(self.colleague, assignees)
         self.assertNotIn(self.foreign, assignees)
+
+    def test_pickers_include_accounts_linked_only_by_profile(self):
+        """A teacher whose school lives on Teacher, not User.school, is offered."""
+        from modules.discipline.forms import InterventionPlanForm
+        from results.forms import MessageForm
+
+        account = make_user("profile-teacher", role="teacher")
+        Teacher.objects.create(
+            school=self.school_a, full_name="Profile Teacher", user=account)
+
+        self.assertIn(account, set(MessageForm(
+            school=self.school_a).fields["recipient"].queryset))
+        self.assertIn(account, set(InterventionPlanForm(
+            school=self.school_a).fields["assigned_to"].queryset))
+
+    def test_intervention_form_offers_everyone_to_control_tower(self):
+        from modules.discipline.forms import InterventionPlanForm
+
+        inactive = make_user("retired", school=self.school_a, role="teacher")
+        inactive.is_active = False
+        inactive.save(update_fields=["is_active"])
+        form = InterventionPlanForm(school=None, allow_all=True)
+        assignees = set(form.fields["assigned_to"].queryset)
+        self.assertIn(self.colleague, assignees)
+        self.assertIn(self.foreign, assignees)
+        self.assertNotIn(inactive, assignees)
+
+    def test_intervention_form_without_a_school_offers_nobody(self):
+        from modules.discipline.forms import InterventionPlanForm
+
+        self.assertEqual(
+            InterventionPlanForm(school=None)
+            .fields["assigned_to"].queryset.count(),
+            0,
+        )
 
     def test_compose_page_does_not_render_another_schools_people(self):
         self.client.force_login(self.admin)

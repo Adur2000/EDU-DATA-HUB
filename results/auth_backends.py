@@ -23,7 +23,25 @@ from django.contrib.auth.backends import ModelBackend
 UserModel = get_user_model()
 
 
-class TolerantUsernameBackend(ModelBackend):
+class DemoAwareBackend(ModelBackend):
+    """``ModelBackend`` that refuses the published demo account when demo
+    mode is off.
+
+    The guard lives in ``user_can_authenticate`` so it applies to every login
+    surface built on this backend — the main sign-in view, the portal login
+    page and the Django admin — instead of only the view that happened to
+    filter the typed username.
+    """
+
+    def user_can_authenticate(self, user):
+        from .demo_views import demo_account_blocked
+
+        if demo_account_blocked(user):
+            return False
+        return super().user_can_authenticate(user)
+
+
+class TolerantUsernameBackend(DemoAwareBackend):
     """Case-insensitive username / email sign-in with password verification."""
 
     def authenticate(self, request, username=None, password=None, **kwargs):

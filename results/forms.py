@@ -781,15 +781,18 @@ class MessageForm(forms.ModelForm):
         The picker used to be the model's default (every account in the
         platform), so a school admin's "new message" form listed other
         schools' students and parents — whose usernames are their phone
-        numbers. Only Control Tower may address every account; without a
-        resolvable school nobody is offered.
+        numbers. A Control Tower caller who has no school selected may
+        address every account; otherwise nobody outside the school is offered.
         """
         super().__init__(*args, **kwargs)
-        recipients = User.objects.filter(is_active=True)
         if school is not None:
-            recipients = recipients.filter(school=school)
-        elif not allow_all:
-            recipients = recipients.none()
+            from .tenant import school_users
+
+            recipients = school_users(school)
+        elif allow_all:
+            recipients = User.objects.filter(is_active=True)
+        else:
+            recipients = User.objects.none()
         self.fields["recipient"].queryset = recipients.order_by(
             "first_name", "username")
 

@@ -456,10 +456,12 @@ AUTH_USER_MODEL = 'results.User'
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
 
-# Stock backend first (admin/teacher username logins), portal backend second
+# Exact username backend first (admin/teacher logins), portal backend second
 # (CODE:STUDENT-ID student logins, CODE:PHONE parent logins).
 AUTHENTICATION_BACKENDS = [
-    'django.contrib.auth.backends.ModelBackend',
+    # Exact username lookup, with the published demo account refused
+    # everywhere demo mode is off.
+    'results.auth_backends.DemoAwareBackend',
     'results.portal.PortalBackend',
     # Case-insensitive username + email fallback: phone keyboards capitalise
     # the first letter, which used to reject a correct password.

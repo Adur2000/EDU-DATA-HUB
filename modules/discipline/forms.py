@@ -115,25 +115,33 @@ class InterventionPlanForm(forms.ModelForm):
             "outcome": forms.Textarea(attrs={**_attrs(), "rows": 2}),
         }
 
-    def __init__(self, *args, school=None, **kwargs):
+    def __init__(self, *args, school=None, allow_all=False, **kwargs):
+        """Scope the student and assignee pickers to one school.
+
+        The assignee picker used to be the model default (every account on
+        the platform), exposing other schools' staff, students and parents —
+        whose usernames are their phone numbers. It now follows exactly the
+        same rule as the student picker: a resolved school wins, a Control
+        Tower caller with no school may assign any active account, and
+        anybody else without a school is offered nobody.
+        """
         super().__init__(*args, **kwargs)
         if school is not None:
             self.fields["student"].queryset = Student.objects.filter(
                 school=school
             ).order_by("name")
-            # The assignee picker used to be the model default (every account
-            # on the platform), exposing other schools' staff, students and
-            # parents — whose usernames are their phone numbers.
-            from django.contrib.auth import get_user_model
 
-            self.fields["assigned_to"].queryset = (
-                get_user_model().objects
-                .filter(school=school, is_active=True)
-                .order_by("first_name", "username")
-            )
+        from django.contrib.auth import get_user_model
+        from results.tenant import school_users
+
+        if school is not None:
+            assignees = school_users(school)
+        elif allow_all:
+            assignees = get_user_model().objects.filter(is_active=True)
         else:
-            self.fields["assigned_to"].queryset = (
-                self.fields["assigned_to"].queryset.none())
+            assignees = get_user_model().objects.none()
+        self.fields["assigned_to"].queryset = assignees.order_by(
+            "first_name", "username")
 
 
 class ProbationRecordForm(forms.ModelForm):

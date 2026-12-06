@@ -32,16 +32,19 @@ def demo_login_enabled():
     return bool(getattr(settings, "DEBUG", False))
 
 
-def demo_credentials_blocked(username):
-    """True when ``username`` is the demo account and demo mode is off.
+def demo_account_blocked(user):
+    """True when ``user`` is the published demo account and demo mode is off.
 
     The demo account exists in databases seeded for demos, and its password is
     public. A production deployment that still has that row must not accept
-    the published credentials, so the sign-in path refuses them outright.
+    the published credentials on *any* sign-in surface (main login, portal
+    login, admin), so the authentication backends refuse the account itself
+    rather than each view filtering the typed username.
     """
-    if demo_login_enabled():
+    if user is None or demo_login_enabled():
         return False
-    return (username or "").strip().lower() == DEMO_USERNAME
+    username = getattr(user, "username", "") or ""
+    return username.strip().lower() == DEMO_USERNAME
 
 
 def demo_login(request):
@@ -49,5 +52,9 @@ def demo_login(request):
     if not demo_login_enabled():
         raise Http404("Demo mode is not available.")
     user, school = ensure_demo_data()
-    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    # The session records this path; Django only restores a session whose
+    # backend is in AUTHENTICATION_BACKENDS. The stock ModelBackend is no
+    # longer listed (DemoAwareBackend replaces it), so use the configured
+    # exact-username backend.
+    login(request, user, backend=settings.AUTHENTICATION_BACKENDS[0])
     return redirect("school_admin_dashboard")

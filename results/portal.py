@@ -26,11 +26,11 @@ import datetime
 import re
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.backends import ModelBackend
 from django.db.models import Avg, Count, Q, Sum
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
+from .auth_backends import DemoAwareBackend
 from .models import (
     Attendance,
     DisciplineRecord,
@@ -197,8 +197,8 @@ def _real_fee_summary(school, students):
 # 1. Authentication
 # --------------------------------------------------------------------------
 
-class PortalBackend(ModelBackend):
-    """School-code portal login on top of the stock username backend.
+class PortalBackend(DemoAwareBackend):
+    """School-code portal login on top of the demo-aware username backend.
 
     * ``CODE:STUDENT-ID`` + password == the student ID -> student portal
     * ``CODE:PHONE``     + password == the phone number -> parent portal

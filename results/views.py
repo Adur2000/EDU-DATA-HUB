@@ -1276,15 +1276,10 @@ def login_view(request):
             if match is not None:
                 username = match.username
 
-        # The demo account's password is published in this repository. A
-        # deployment that is not running demo mode must not accept it, even
-        # if an old demo row survived in the database.
-        from .demo_views import demo_credentials_blocked
-
-        if demo_credentials_blocked(username):
-            user = None
-        else:
-            user = authenticate(request, username=username, password=password)
+        # The demo account is refused by the authentication backend itself,
+        # so every sign-in surface (this page, the portal login and the admin)
+        # applies the same rule.
+        user = authenticate(request, username=username, password=password)
 
         if user is not None:
             login_throttle.clear(request, username)
@@ -1461,7 +1456,10 @@ def register_view(request):
                         "is_active": True,
                     },
                 )
-            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            # The stock ModelBackend is no longer in AUTHENTICATION_BACKENDS
+            # (its demo-aware replacement is), and Django refuses to restore a
+            # session whose backend path is not listed. Use the configured one.
+            login(request, user, backend=settings.AUTHENTICATION_BACKENDS[0])
             messages.success(
                 request,
                 f"Welcome to EduData Hub, {user.first_name or user.username}! "
@@ -7414,8 +7412,10 @@ def apply_off_duty(request):
         messages.error(request, "Only teaching staff can apply for off duty.")
         return redirect("dashboard")
 
+    # Missing permission row means no permission: TeacherPermission defaults
+    # every flag to False, so granting by default would widen access.
     perm = getattr(teacher, "teacherpermission", None)
-    if not getattr(perm, "can_apply_off_duty", True) and request.user.role != "admin":
+    if not getattr(perm, "can_apply_off_duty", False) and request.user.role != "admin":
         messages.error(request, "You do not have access to apply off duty.")
         return redirect("dashboard")
 
@@ -7869,10 +7869,9 @@ def subscription_expired(request):
     expired school raised TemplateDoesNotExist, turning the renewal funnel
     into a 500.
     """
-    user = getattr(request, "user", None)
-    school = (getattr(request, "active_school", None)
-              or getattr(user, "school", None)
-              or getattr(getattr(user, "schooladmin", None), "school", None))
+    from . import tenant
+
+    school = tenant.active_school(request)
     response = render(request, "results/subscription_expired.html",
                       {"school": school})
     response["Cache-Control"] = "no-store"

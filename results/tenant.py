@@ -372,6 +372,28 @@ def resolve_user_school(
     return None
 
 
+def school_users(school, *, active_only=True):
+    """Accounts belonging to ``school``, following every profile link.
+
+    ``User.school`` is not the only link: a school admin's school can live on
+    ``SchoolAdmin``, a teacher's on ``Teacher`` and a student's on ``Student``.
+    Picker querysets built from the raw FK silently dropped those accounts.
+    """
+    from django.contrib.auth import get_user_model
+
+    if school is None:
+        return get_user_model().objects.none()
+    users = get_user_model().objects.filter(
+        Q(school=school)
+        | Q(schooladmin__school=school)
+        | Q(teacher__school=school)
+        | Q(student_profile__school=school)
+    ).distinct()
+    if active_only:
+        users = users.filter(is_active=True)
+    return users
+
+
 def user_school_only(user):
     """``user.school`` and nothing else (health / ERP / messaging semantics)."""
     return resolve_user_school(
