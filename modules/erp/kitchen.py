@@ -24,6 +24,8 @@ from results.models import (
     Student,
     Term,
 )
+
+from .headcount import dining_headcount
 from results.store_services import (
     StockError,
     item_available,
@@ -431,16 +433,24 @@ def log_meals(*, school, date, meal, students, staff, boarders, notes="", user=N
 
 
 def plan_menu(*, school, date, meal, dish, students, staff, boarders, user=None):
+    """Plan one dish, defaulting the diner counts to the live headcount.
+
+    A chef should not have to retype boarders and staff every morning: when a
+    count is left blank the day's register/roster figure is used, so the
+    portions the store is asked for match the people actually in school.
+    """
     dish = (dish or "").strip()
     if not dish:
         raise KitchenError("Enter the dish the kitchen will cook.")
+    counts = dining_headcount(school, date)
     entry, _created = KitchenMenu.objects.update_or_create(
         school=school, date=date, meal=meal,
         defaults={
             "dish": dish[:200],
-            "expected_students": to_int(students),
-            "expected_staff": to_int(staff),
-            "boarders": to_int(boarders),
+            "expected_students": to_int(students) or counts["day_scholars"],
+            "expected_staff": (to_int(staff)
+                               or counts["teachers"] + counts["support_staff"]),
+            "boarders": to_int(boarders) or counts["boarders"],
             "created_by": user,
         },
     )
@@ -516,7 +526,12 @@ def create_requisition(*, school, user, date, meal, note="", menu=None, lines=No
             continue
         rows.append((item_id, quantity, line_note))
     if not rows and menu is not None and menu.recipe_id:
-        portions = menu.expected_portions or menu.recipe.base_portions
+        # The menu's own counts first; when nobody typed them, the live
+        # headcount (boarders, day scholars, teachers, support staff) — never
+        # a bare recipe base that ignores who is in school.
+        portions = (menu.expected_portions
+                    or dining_headcount(school, date)["total"]
+                    or menu.recipe.base_portions)
         for line in menu.recipe.ingredients.select_related("item"):
             rows.append((line.item_id, line.quantity_for(portions), ""))
     if not rows:
@@ -990,32 +1005,33 @@ def dish_readiness(school, menus):
 def tomorrow_forecast(school, day=None):
     """Tomorrow's lunch, estimated from live school data (not a guess).
 
-    Boarders and staff come from tomorrow's plan; day scholars from today's
-    register, the only attendance figure that exists yet. The card labels the
-    total as an estimate so nobody reads it as a register.
+    Every diner group comes from the school's own records via
+    ``headcount.dining_headcount``: boarders and day scholars are split by
+    ``Student.student_type`` with today's registers overlaid once they are
+    marked, teachers come from today's teacher attendance (else the roster) and
+    support staff from the staff register. The menu's planned counts are shown
+    beside that estimate so a chef can see what still needs adjusting; they are
+    never the source of the number.
     """
     day = day or timezone.localdate()
     tomorrow = day + timedelta(days=1)
     menus = today_menu(school, tomorrow)
     lunch = [m for m in menus if m.meal == "lunch"]
     source = lunch or menus
-    boarders = sum(m.boarders for m in source)
-    staff = sum(m.expected_staff for m in source)
     planned = sum(m.expected_portions for m in source)
-    present = Attendance.objects.filter(
-        student__school=school, date=day, status="Present").count() if school else 0
-    enrolled = Student.objects.filter(school=school).count() if school else 0
-    portions = boarders + present + staff
+    counts = dining_headcount(school, day)
+    portions = counts["total"] or planned
     cost = today_cost(school, day)
     per_head = cost["per_person"]
     return {
         "date": tomorrow,
-        "boarders": boarders,
-        "present": present,
-        "enrolled": enrolled,
-        "staff": staff,
+        # Headline groups (and the register/roster provenance flags).
+        **counts,
+        # Kept for callers/templates that used the old shape.
+        "present": counts["day_scholars"],
+        "enrolled": counts["enrolled_day_scholars"],
         "planned": planned,
-        "portions": portions or planned,
+        "portions": portions,
         "value": (portions * per_head).quantize(Decimal("0.01")),
         "value_display": money(portions * per_head) if portions else "—",
         "has_menu": bool(source),

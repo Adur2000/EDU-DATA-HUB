@@ -343,9 +343,10 @@
         </div>
         <span class="pill grey">Estimate</span>
       </div>
-      <div class="kt-fc-row"><span>Boarders</span><strong>{{ forecast.boarders }}</strong></div>
-      <div class="kt-fc-row"><span>Day scholars present today</span><strong>{{ forecast.present }} <small>of {{ forecast.enrolled }}</small></strong></div>
-      <div class="kt-fc-row"><span>Staff on duty</span><strong>{{ forecast.staff }}</strong></div>
+      <div class="kt-fc-row"><span>Boarders {% if forecast.boarders_from_register %}<small>present today</small>{% else %}<small>enrolled</small>{% endif %}</span><strong>{{ forecast.boarders }}</strong></div>
+      <div class="kt-fc-row"><span>Day scholars {% if forecast.day_scholars_from_register %}<small>present today</small>{% else %}<small>enrolled</small>{% endif %}</span><strong>{{ forecast.day_scholars }}{% if forecast.day_scholars_from_register %} <small>of {{ forecast.enrolled_day_scholars }}</small>{% endif %}</strong></div>
+      <div class="kt-fc-row"><span>Teachers {% if forecast.teachers_from_register %}<small>on duty today</small>{% else %}<small>on the roster</small>{% endif %}</span><strong>{{ forecast.teachers }}</strong></div>
+      <div class="kt-fc-row"><span>Support staff <small>on the staff register</small></span><strong>{{ forecast.support_staff }}</strong></div>
       <div class="kt-fc-total">
         <div class="kt-fc-label">Forecast lunch</div>
         <div class="kt-fc-big">{{ forecast.portions }}</div>

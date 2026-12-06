@@ -403,9 +403,14 @@ class KitchenMenu(models.Model):
 
     @property
     def expected_portions(self):
-        if self.boarders:
-            return self.boarders
-        return self.expected_students + self.expected_staff
+        """Every diner this dish covers — never boarders instead of them.
+
+        The old shortcut returned the boarders count alone whenever it was
+        set, silently dropping day scholars and staff from the quantities the
+        store was asked to issue.
+        """
+        return (self.expected_students or 0) + (self.expected_staff or 0) \
+            + (self.boarders or 0)
 
     @property
     def has_recipe(self):
