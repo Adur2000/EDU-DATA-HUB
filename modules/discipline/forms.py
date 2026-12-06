@@ -1,7 +1,9 @@
 """Discipline module forms."""
 from django import forms
+from django.contrib.auth import get_user_model
 
 from results.models import Student
+from results.tenant import school_users
 from .models import (
     BehaviorCategory,
     BehaviorRecord,
@@ -9,6 +11,8 @@ from .models import (
     InterventionPlan,
     ProbationRecord,
 )
+
+User = get_user_model()
 
 
 def _attrs(extra=""):
@@ -120,26 +124,21 @@ class InterventionPlanForm(forms.ModelForm):
 
         The assignee picker used to be the model default (every account on
         the platform), exposing other schools' staff, students and parents —
-        whose usernames are their phone numbers. It now follows exactly the
-        same rule as the student picker: a resolved school wins, a Control
-        Tower caller with no school may assign any active account, and
-        anybody else without a school is offered nobody.
+        whose usernames are their phone numbers. It follows exactly the same
+        rule as ``MessageForm``'s recipient picker: a resolved school wins,
+        a Control Tower caller with no school may assign any active account,
+        and anybody else without a school is offered nobody.
         """
         super().__init__(*args, **kwargs)
         if school is not None:
             self.fields["student"].queryset = Student.objects.filter(
                 school=school
             ).order_by("name")
-
-        from django.contrib.auth import get_user_model
-        from results.tenant import school_users
-
-        if school is not None:
             assignees = school_users(school)
         elif allow_all:
-            assignees = get_user_model().objects.filter(is_active=True)
+            assignees = User.objects.filter(is_active=True)
         else:
-            assignees = get_user_model().objects.none()
+            assignees = User.objects.none()
         self.fields["assigned_to"].queryset = assignees.order_by(
             "first_name", "username")
 

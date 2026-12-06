@@ -10,7 +10,6 @@ import io
 import logging
 
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import HttpResponse
@@ -45,7 +44,6 @@ from .models import (
 from . import services
 
 logger = logging.getLogger(__name__)
-User = get_user_model()
 
 
 def _user_school(user):
@@ -400,9 +398,6 @@ def interventions(request):
         {"plans": plans,
          "form": InterventionPlanForm(
              school=school, allow_all=is_control_tower(request.user)),
-         "staff": User.objects.filter(
-             Q(school=school) | Q(schooladmin__school=school)
-         ).distinct(),
          "is_admin": _is_admin(request.user)},
     )
 

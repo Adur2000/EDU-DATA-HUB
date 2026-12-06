@@ -207,6 +207,21 @@ class RecipientScopeTests(TestCase):
         self.assertIn(self.foreign, assignees)
         self.assertNotIn(inactive, assignees)
 
+    def test_resolved_school_beats_control_tower_allow_all(self):
+        """Both pickers prefer the school, so a CT home school never widens."""
+        from modules.discipline.forms import InterventionPlanForm
+        from results.forms import MessageForm
+
+        assignees = InterventionPlanForm(
+            school=self.school_a, allow_all=True
+        ).fields["assigned_to"].queryset
+        recipients = MessageForm(
+            school=self.school_a, allow_all=True
+        ).fields["recipient"].queryset
+        for queryset in (assignees, recipients):
+            self.assertIn(self.colleague, queryset)
+            self.assertNotIn(self.foreign, queryset)
+
     def test_intervention_form_without_a_school_offers_nobody(self):
         from modules.discipline.forms import InterventionPlanForm
 
