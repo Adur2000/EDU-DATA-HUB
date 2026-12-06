@@ -105,6 +105,11 @@
                             <div class="r-desc">Runs one school's dashboard</div>
                         </label>
                         <label class="role-card">
+                            <input type="radio" name="role" value="group_admin">
+                            <div class="r-ic">🏫🏫</div><div class="r-name">Group Admin</div>
+                            <div class="r-desc">Multi-campus group console</div>
+                        </label>
+                        <label class="role-card">
                             <input type="radio" name="role" value="teacher">
                             <div class="r-ic">👩‍🏫</div><div class="r-name">Teacher</div>
                             <div class="r-desc">Marks, classes, results</div>
@@ -153,6 +158,15 @@
                         <option value="">— No school —</option>
                         {% for s in schools %}<option value="{{ s.id }}" {% if form.school.value|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
                     </select>
+                </div>
+
+                <div class="f-row">
+                    <label>🏫🏫 School group (required for Group Admin)</label>
+                    <select name="school_group" class="ct-select">
+                        <option value="">— Not a group account —</option>
+                        {% for g in groups %}<option value="{{ g.id }}" {% if form.school_group.value|stringformat:"s" == g.id|stringformat:"s" %}selected{% endif %}>{{ g.name }} ({{ g.code }})</option>{% endfor %}
+                    </select>
+                    <div class="help">A Group Admin belongs to the whole group, not one school — they land in the Group Console. No group yet? Create one under <b>School Groups</b>.</div>
                 </div>
 
                 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">

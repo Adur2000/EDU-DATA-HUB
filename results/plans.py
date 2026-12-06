@@ -9,6 +9,7 @@ student/teacher caps in the add-forms, module visibility in the sidebar and
 expiry via the existing @subscription_required decorator.
 """
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.db.models import BooleanField
 
@@ -67,6 +68,36 @@ DEFAULT_PLANS = [
         description="Everything unlocked: all modules, unlimited capacity and "
                     "a dedicated manager.",
         modules=CORE_MODULES + EXTENDED_MODULES),
+    # ---- School-group products (multi-campus customers) -------------
+    # `max_schools` is the seat allowance: it decides how many schools the
+    # group may run, and results.groups refuses to add one more.
+    dict(
+        plan_type="group_starter", name="Group Starter", price=45000,
+        billing_cycle="term", trial_days=14, max_students=600,
+        max_teachers=50, max_schools=3, support_level="basic", sort_order=8,
+        audience="group",
+        description="Up to 3 schools on one account: core academics, fees, "
+                    "communication, library and transport.",
+        modules=CORE_MODULES + ["communication", "library", "transport",
+                                "health"]),
+    dict(
+        plan_type="group_growth", name="Group Growth", price=120000,
+        billing_cycle="term", trial_days=0, max_students=1200,
+        max_teachers=150, max_schools=10, support_level="priority",
+        sort_order=9, audience="group",
+        description="Up to 10 schools with finance, HR, accounting, analytics "
+                    "and priority support across the group.",
+        modules=CORE_MODULES + ["communication", "library", "transport",
+                                "health", "accounting", "hr", "assets",
+                                "sports", "alumni"]),
+    dict(
+        plan_type="group_enterprise", name="Group Enterprise", price=350000,
+        billing_cycle="yearly", trial_days=0, max_students=0,
+        max_teachers=0, max_schools=0, support_level="dedicated",
+        sort_order=10, audience="group",
+        description="Unlimited schools, every module, unlimited capacity and "
+                    "a dedicated group manager.",
+        modules=CORE_MODULES + EXTENDED_MODULES),
     # Tuition Management-only products. These plans deliberately include only
     # the tuition module; a tuition-only tenant must never receive the full
     # school platform just because it paid for the tuition room.
@@ -105,9 +136,17 @@ def seed_default_plans():
 
 
 def plan_for_school(school):
-    """Return (SubscriptionPlan|None, SchoolSubscription|None) for a school."""
+    """Return (SubscriptionPlan|None, SchoolSubscription|None) for a school.
+
+    A grouped school is sold through its group, so the group's plan is the
+    truth for display and capacity even before the cascade has written the
+    school's own subscription row.
+    """
     sub = SchoolSubscription.objects.filter(school=school) \
         .select_related("plan").first()
+    group = getattr(school, "group", None)
+    if group is not None and group.plan_id:
+        return group.plan, sub
     if sub is None:
         return None, None
     if sub.plan is not None:
@@ -129,6 +168,16 @@ def validate_plan_for_school(plan, school):
     """
     expected = expected_audience_for_school(school)
     actual = getattr(plan, "audience", "school") or "school"
+    if expected == "school" and actual == "group":
+        # A group plan is sold to the group and cascaded to its members, so it
+        # may only reach a school that actually belongs to a group.
+        if not getattr(school, "group_id", None):
+            raise ValueError(
+                "This is a School Group plan. Add the school to a group first "
+                "(Control Tower → School Groups), or choose a single-school "
+                "plan."
+            )
+        return
     if actual != expected:
         if expected == "tuition":
             raise ValueError(
@@ -218,7 +267,9 @@ def apply_plan_to_school(plan, school, start_date=None, end_date=None,
     school.save(update_fields=["subscription_plan", "subscription_expiry"])
 
     billing, _ = SchoolBillingConfig.objects.get_or_create(school=school)
-    billing.subscription_fee = plan.price
+    # A grouped school is paid for once, by its group — never billed the group
+    # price a second time on its own account.
+    billing.subscription_fee = Decimal("0") if school.group_id else plan.price
     billing.trial_days = plan.trial_days
     billing.max_students = plan.max_students
     billing.is_active = True

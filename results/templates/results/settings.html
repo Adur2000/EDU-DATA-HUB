@@ -164,7 +164,7 @@
                 {% elif p.plan_type == 'trial' %}<span class="p-tag default">TRIAL</span>
                 {% elif p.plan_type == 'enterprise' %}<span class="p-tag">FLAGSHIP</span>{% endif %}
                 <div class="plan-audience{% if p.audience == 'tuition' %} tuition{% endif %}">
-                    {% if p.audience == 'tuition' %}🎓 Tuition only{% else %}🏫 Full school{% endif %}
+                    {% if p.audience == 'tuition' %}🎓 Tuition only{% elif p.audience == 'group' %}🏫🏫 School group{% else %}🏫 Full school{% endif %}
                 </div>
                 <div class="p-name">{{ p.name }}</div>
                 <div class="p-price"><small>KES</small> {{ p.price|floatformat:0 }}</div>
@@ -175,8 +175,9 @@
                     <li>🎓 <b>{{ p.get_tuition_tier_display }}</b> tuition package</li>
                     <li>🏫 <b>Tuition room only</b> · no full-school modules</li>
                     {% else %}
-                    <li>👨‍🎓 <b>{{ p.students_display }}</b> students</li>
-                    <li>👩‍🏫 <b>{{ p.teachers_display }}</b> teachers</li>
+                    <li>🏫🏫 <b>{{ p.schools_display }}</b> school{{ p.max_schools|pluralize }}</li>
+                    <li>👨‍🎓 <b>{{ p.students_display }}</b> students per school</li>
+                    <li>👩‍🏫 <b>{{ p.teachers_display }}</b> teachers per school</li>
                     <li>🧩 <b>{{ p.modules|length }}</b> modules</li>
                     {% endif %}
                     <li>👥 <b>{{ p.active_subscribers }}</b> active customer{{ p.active_subscribers|pluralize }}</li>
@@ -281,6 +282,7 @@
                         <tr><td>Product</td>{% for p in all_plans %}<td>{{ p.get_audience_display }}</td>{% endfor %}</tr>
                         <tr><td>Price (KES)</td>{% for p in all_plans %}<td>{{ p.price|floatformat:0 }}</td>{% endfor %}</tr>
                         <tr><td>Billing cycle</td>{% for p in all_plans %}<td>{{ p.get_billing_cycle_display }}</td>{% endfor %}</tr>
+                        <tr><td>Schools</td>{% for p in all_plans %}<td>{{ p.schools_display }}</td>{% endfor %}</tr>
                         <tr><td>Students</td>{% for p in all_plans %}<td>{{ p.students_display }}</td>{% endfor %}</tr>
                         <tr><td>Teachers</td>{% for p in all_plans %}<td>{{ p.teachers_display }}</td>{% endfor %}</tr>
                         <tr><td>Modules</td>{% for p in all_plans %}<td>{{ p.modules|length }}</td>{% endfor %}</tr>
@@ -294,6 +296,31 @@
 
     <!-- ════════════════ TAB: SCHOOL ASSIGNMENTS ════════════════ -->
     <div class="ct-pane{% if active_tab == 'schools' %} active{% endif %}" id="pane-schools">
+        <div class="ct-panel" style="margin-bottom:16px;">
+            <h3>🏫🏫 School Groups (multi-campus)</h3>
+            <p class="p-sub">A group is billed once and unlocks all of its schools together. Add or remove campuses, record the group payment and change its plan on the group page.</p>
+            <div class="ct-tbl-wrap">
+                <table class="ct-table ct-tbl">
+                    <thead><tr><th>Group</th><th>Plan</th><th>Schools allowed</th><th>Schools</th><th>Status</th><th>Paid to</th><th></th></tr></thead>
+                    <tbody>
+                    {% for g in school_groups %}
+                        <tr>
+                            <td><b style="color:#fff;">{{ g.name }}</b><div style="font-size:11px;color:#8ea0bd;">{{ g.code }}</div></td>
+                            <td>{{ g.plan.name|default:"—" }}</td>
+                            <td>{{ g.plan.schools_display|default:"—" }}</td>
+                            <td>{{ g.schools_count }}</td>
+                            <td>{{ g.get_status_display }}</td>
+                            <td>{{ g.end_date|date:"d M Y"|default:"—" }}</td>
+                            <td><a class="ct-btn gold" href="{% url 'ct_group_detail' g.id %}">Manage</a></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="7" style="text-align:center;color:#8ea0bd;">No school groups yet — create one under <a href="{% url 'ct_groups' %}" style="color:#f5b942;">School Groups</a>.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <div class="ct-panel">
             <h3>🏫 School Plan Assignments</h3>
             <p class="p-sub">Assign a plan and it is applied instantly: subscription dates, billing, student/teacher caps and module visibility.</p>
@@ -941,6 +968,9 @@
         </div>
         <div class="f-row"><label>Max Students (0 = unlimited)</label><input name="max_students" class="mini-input" value="0"></div>
         <div class="f-row"><label>Max Teachers (0 = unlimited)</label><input name="max_teachers" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Schools allowed (0 = unlimited)</label><input name="max_schools" class="mini-input" value="0">
+          <div class="p-sub" style="margin-top:3px;">School-group plans only: the campus allowance this plan buys.</div>
+        </div>
         <div class="f-row"><label>Trial Days</label><input name="trial_days" class="mini-input" value="0"></div>
         <div class="f-row"><label>Support Level</label>
           <select name="support_level" class="mini-select">
@@ -1009,6 +1039,7 @@
         </div>
         <div class="f-row"><label>Max Students</label><input name="max_students" class="mini-input" value="{{ p.max_students }}"></div>
         <div class="f-row"><label>Max Teachers</label><input name="max_teachers" class="mini-input" value="{{ p.max_teachers }}"></div>
+        <div class="f-row"><label>Schools allowed (0 = unlimited)</label><input name="max_schools" class="mini-input" value="{{ p.max_schools }}"></div>
         <div class="f-row"><label>Trial Days</label><input name="trial_days" class="mini-input" value="{{ p.trial_days }}"></div>
         <div class="f-row"><label>Support Level</label>
           <select name="support_level" class="mini-select">

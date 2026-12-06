@@ -1,0 +1,115 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ group.name }} — Group Console</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261206">
+<style>
+  .gc-wrap{padding:24px;max-width:1280px;margin:0 auto;}
+  .gc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px;}
+  .gc-head h1{margin:0;color:#fff;font-size:24px;}
+  .gc-head p{margin:4px 0 0;color:#8ea0bd;font-size:13px;}
+  .card{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:18px;margin-bottom:16px;}
+  .card h3{margin:0 0 10px;color:#fff;font-size:15px;}
+  .mini{font-size:11.5px;color:#8ea0bd;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;margin-left:8px;}
+  .pill.active{background:#064e3b;color:#6ee7b7;}
+  .pill.trial{background:#1e3a8a;color:#bfdbfe;}
+  .pill.suspended{background:#7f1d1d;color:#fecaca;}
+  .pill.expired{background:#3f3f46;color:#d4d4d8;}
+  .on{color:#34d399;font-weight:800;}
+  .off{color:#64748b;}
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start;}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr;}}
+</style>
+  {% include "partials/app_splash_styles.html" %}
+</head>
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+
+<main class="gc-wrap">
+    <div class="gc-head">
+        <div>
+            <h1>{{ group.name }} <span class="pill {{ group.effective_status }}">{{ group.get_status_display }}</span></h1>
+            <p>{{ group.code }} · {{ group.get_group_type_display }}
+               {% if group.plan %} · {{ group.plan.name }}{% endif %}
+               {% if group.end_date %} · paid to {{ group.end_date|date:"d M Y" }}{% endif %}</p>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="ct-btn ghost">Logout</button>
+        </form>
+    </div>
+
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi"><div class="k-label">Schools</div><div class="k-value">{{ kpis.schools }} <span style="font-size:14px;color:#8ea0bd;">of {{ kpis.seat_limit_display }}</span></div></div>
+        <div class="ct-kpi green"><div class="k-label">Students</div><div class="k-value">{{ kpis.students }}</div></div>
+        <div class="ct-kpi"><div class="k-label">Teachers</div><div class="k-value">{{ kpis.teachers }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Days Left</div><div class="k-value">{{ kpis.days_left }}</div></div>
+    </div>
+
+    <div class="grid2">
+        <div class="card">
+            <h3>🏫 Your schools</h3>
+            <div class="ct-tbl-wrap">
+                <table class="ct-table ct-tbl">
+                    <thead><tr><th>School</th><th>Students</th><th>Teachers</th><th>Modules on</th></tr></thead>
+                    <tbody>
+                    {% for row in school_rows %}
+                        <tr>
+                            <td><b style="color:#fff;">{{ row.school.name }}</b><div class="mini">{{ row.school.code }}</div></td>
+                            <td>{{ row.students }}</td>
+                            <td>{{ row.teachers }}</td>
+                            <td>{{ row.modules_on }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" style="color:#8ea0bd;text-align:center;">No schools are linked to this group yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="mini" style="margin-top:10px;">Seats left on your plan: {{ kpis.seats_left }}. Ask EduData Hub to add a campus or change the plan.</p>
+        </div>
+
+        <div class="card">
+            <h3>🧩 Module access</h3>
+            <div class="ct-tbl-wrap">
+                <table class="ct-table ct-tbl">
+                    <thead><tr><th>Module</th><th>Your plan</th><th>Schools on</th></tr></thead>
+                    <tbody>
+                    {% for row in module_rows %}
+                        <tr>
+                            <td>{{ row.label }}</td>
+                            <td>{% if row.in_plan %}<span class="on">✓</span>{% else %}<span class="off">—</span>{% endif %}</td>
+                            <td>{{ row.schools_on }}/{{ row.schools_total }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>👥 Group members</h3>
+        <div class="ct-tbl-wrap">
+            <table class="ct-table ct-tbl">
+                <thead><tr><th>Login</th><th>Email</th><th>Role</th></tr></thead>
+                <tbody>
+                {% for m in members %}
+                    <tr><td>{{ m.username }}</td><td>{{ m.email|default:"—" }}</td><td>{{ m.get_role_display }}</td></tr>
+                {% empty %}
+                    <tr><td colspan="3" style="color:#8ea0bd;text-align:center;">No members yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+{% include "partials/app_speed.html" %}
+</body>
+</html>

@@ -1,0 +1,255 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ group.name }} — School Group</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261206">
+<style>
+  .gd-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:16px;align-items:start;}
+  .f-row{margin-bottom:12px;}
+  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .ct-input,.ct-select,textarea.ct-input{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+  .ct-input:focus,.ct-select:focus{outline:none;border-color:#f5b942;}
+  .card{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:18px;margin-bottom:16px;}
+  .card h3{margin:0 0 4px;color:#fff;font-size:15px;}
+  .card .p-sub{margin:0 0 14px;font-size:12px;color:#8ea0bd;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
+  .pill.active{background:#064e3b;color:#6ee7b7;}
+  .pill.trial{background:#1e3a8a;color:#bfdbfe;}
+  .pill.suspended{background:#7f1d1d;color:#fecaca;}
+  .pill.expired{background:#3f3f46;color:#d4d4d8;}
+  .on{color:#34d399;font-weight:800;}
+  .off{color:#64748b;}
+  .mini{font-size:11.5px;color:#8ea0bd;}
+  .warn{background:#3f1d1d;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px;}
+  @media(max-width:900px){.gd-grid{grid-template-columns:1fr;}}
+</style>
+  {% include "partials/app_splash_styles.html" %}
+</head>
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="groups" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>{{ group.name }} <span class="pill {{ group.effective_status }}" style="vertical-align:middle;">{{ group.get_status_display }}</span></h1>
+            <p class="sub">{{ group.code }} · {{ group.get_group_type_display }}
+                {% if group.plan %} · {{ group.plan.name }}{% else %} · no plan yet{% endif %}
+                {% if group.end_date %} · runs to {{ group.end_date|date:"d M Y" }}{% endif %}</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="light" fallback="/ceo/groups/" %}
+            <a class="ct-btn ghost" href="{% url 'ct_groups' %}">← All Groups</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}<div class="ct-msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+    {% endif %}
+
+    {% if not group_plans %}
+    <div class="warn">No School Group plan exists yet. Create one in
+        <a href="{% url 'settings' %}?tab=plans" style="color:#fecaca;text-decoration:underline;">System Settings → Subscription Plans</a>
+        (product: School group) — until then a group cannot be activated.</div>
+    {% endif %}
+
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi"><div class="k-label">Schools / Allowed</div><div class="k-value">{{ kpis.schools }} <span style="font-size:14px;color:#8ea0bd;">of {{ kpis.seat_limit_display }}</span></div></div>
+        <div class="ct-kpi green"><div class="k-label">Students</div><div class="k-value">{{ kpis.students }}</div></div>
+        <div class="ct-kpi"><div class="k-label">Teachers</div><div class="k-value">{{ kpis.teachers }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Days Left</div><div class="k-value">{{ kpis.days_left }}</div></div>
+    </div>
+
+    <div class="gd-grid">
+        <!-- LEFT: plan/payment, schools, people -->
+        <div>
+            <div class="card">
+                <h3>💳 Plan &amp; payment</h3>
+                <p class="p-sub">Recording a payment activates the plan for <b>every school</b> in this group at once — modules, capacity and expiry included.</p>
+                {% if group.capacity_reached %}
+                <div class="warn">The seat allowance is full ({{ kpis.schools }} of {{ kpis.seat_limit_display }}). Choose a larger plan to add another campus.</div>
+                {% endif %}
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="assign_plan">
+                    <div class="f-row"><label>Group plan *</label>
+                        <select name="plan_id" class="ct-select" required>
+                            {% for p in group_plans %}
+                            <option value="{{ p.id }}" {% if group.plan_id == p.id %}selected{% endif %}>
+                                {{ p.name }} — {{ p.schools_display }} school{{ p.max_schools|pluralize }} · KES {{ p.price|floatformat:0 }}/{{ p.get_billing_cycle_display|lower }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div class="f-row"><label>Paid from</label><input type="date" name="start_date" class="ct-input" value="{{ group.start_date|date:'Y-m-d' }}"></div>
+                        <div class="f-row"><label>Paid until (blank = one cycle)</label><input type="date" name="end_date" class="ct-input" value="{{ group.end_date|date:'Y-m-d' }}"></div>
+                        <div class="f-row"><label>Amount paid (KES)</label><input name="amount_paid" class="ct-input" inputmode="decimal" placeholder="e.g. 45000"></div>
+                        <div class="f-row"><label>Payment reference</label><input name="payment_reference" class="ct-input" placeholder="M-Pesa / bank ref" value="{{ group.last_payment_reference }}"></div>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;">
+                        <button type="submit" class="ct-btn gold">💳 Activate &amp; unlock all schools</button>
+                    </div>
+                </form>
+                {% if group.last_payment_date %}
+                <p class="mini" style="margin:10px 0 0;">Last payment: KES {{ group.last_payment_amount|default:"—"|floatformat:0 }}
+                    · ref {{ group.last_payment_reference|default:"—" }}
+                    · {{ group.last_payment_date|date:"d M Y" }}</p>
+                {% endif %}
+            </div>
+
+            <div class="card">
+                <h3>🏫 Schools in this group</h3>
+                <p class="p-sub">{{ kpis.schools }} school{{ kpis.schools|pluralize }} · {{ kpis.seats_left }} seat{{ kpis.seats_left|pluralize }} left on this plan.</p>
+                <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_school">
+                    <div class="f-row" style="flex:1;min-width:220px;margin:0;">
+                        <label>Add an existing school</label>
+                        <select name="school_id" class="ct-select" required>
+                            <option value="">Choose school…</option>
+                            {% for s in available_schools %}
+                            <option value="{{ s.id }}">{{ s.name }}{% if s.group_id %} (in {{ s.group.name }}){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="ct-btn gold">➕ Add to group</button>
+                </form>
+                {% if kpis.capacity_reached %}
+                <p class="mini">Seat limit reached — upgrade the plan above to add more campuses.</p>
+                {% endif %}
+                <div class="ct-tbl-wrap">
+                    <table class="ct-table ct-tbl">
+                        <thead><tr><th>School</th><th>Students</th><th>Teachers</th><th>Modules on</th><th></th></tr></thead>
+                        <tbody>
+                        {% for row in school_rows %}
+                            <tr>
+                                <td><b style="color:#fff;">{{ row.school.name }}</b><div class="mini">{{ row.school.code }}</div></td>
+                                <td>{{ row.students }}</td>
+                                <td>{{ row.teachers }}</td>
+                                <td>{{ row.modules_on }}</td>
+                                <td>
+                                    <form method="post" style="margin:0;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="remove_school">
+                                        <input type="hidden" name="school_id" value="{{ row.school.id }}">
+                                        <button type="submit" class="ct-btn ghost" style="font-size:11.5px;">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" style="color:#8ea0bd;text-align:center;">No schools yet — add the first campus above.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>👥 Group members</h3>
+                <p class="p-sub">Group admins sign in and land in the Group Console for this group only.</p>
+                <div class="ct-tbl-wrap">
+                    <table class="ct-table ct-tbl">
+                        <thead><tr><th>Login</th><th>Email</th><th>Role</th></tr></thead>
+                        <tbody>
+                        {% for m in members %}
+                            <tr><td>{{ m.username }}</td><td>{{ m.email|default:"—" }}</td><td>{{ m.get_role_display }}</td></tr>
+                        {% empty %}
+                            <tr><td colspan="3" style="color:#8ea0bd;text-align:center;">No group logins yet.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <details style="margin-top:12px;">
+                    <summary style="cursor:pointer;color:#f5b942;font-weight:700;font-size:13px;">➕ Create a Group Admin login</summary>
+                    <form method="post" style="margin-top:12px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_member">
+                        {% if member_form.errors %}
+                        <div class="warn">
+                            {% for field, errs in member_form.errors.items %}{% for e in errs %}{{ e }}<br>{% endfor %}{% endfor %}
+                        </div>
+                        {% endif %}
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                            <div class="f-row"><label>Username *</label>{{ member_form.username }}</div>
+                            <div class="f-row"><label>Full name</label>{{ member_form.full_name }}</div>
+                            <div class="f-row"><label>Email *</label>{{ member_form.email }}</div>
+                            <div class="f-row"><label>Phone</label>{{ member_form.phone }}</div>
+                            <div class="f-row"><label>Password *</label>{{ member_form.password1 }}</div>
+                            <div class="f-row"><label>Confirm password *</label>{{ member_form.password2 }}</div>
+                        </div>
+                        <div style="display:flex;justify-content:flex-end;">
+                            <button type="submit" class="ct-btn gold">Create group login</button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+        </div>
+
+        <!-- RIGHT: profile, unlocks, status -->
+        <div>
+            <div class="card">
+                <h3>🛡️ What the plan unlocks</h3>
+                <p class="p-sub">Plan preset versus the live matrix across this group's schools.</p>
+                <div class="ct-tbl-wrap">
+                    <table class="ct-table ct-tbl">
+                        <thead><tr><th>Module</th><th>In plan</th><th>Schools on</th></tr></thead>
+                        <tbody>
+                        {% for row in module_rows %}
+                            <tr>
+                                <td>{{ row.label }}</td>
+                                <td>{% if row.in_plan %}<span class="on">✓</span>{% else %}<span class="off">—</span>{% endif %}</td>
+                                <td>{{ row.schools_on }}/{{ row.schools_total }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>✏️ Group details</h3>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update">
+                    <div class="f-row"><label>Name</label><input name="name" class="ct-input" value="{{ group.name }}" required></div>
+                    <div class="f-row"><label>Type</label>
+                        <select name="group_type" class="ct-select">
+                            {% for value, label in group_types %}<option value="{{ value }}" {% if group.group_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="f-row"><label>Director</label>
+                        <select name="director" class="ct-select">
+                            <option value="">— None —</option>
+                            {% for d in directors %}<option value="{{ d.id }}" {% if group.director_id == d.id %}selected{% endif %}>{{ d.username }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="f-row"><label>Email</label><input name="email" type="email" class="ct-input" value="{{ group.email|default:'' }}"></div>
+                    <div class="f-row"><label>Phone</label><input name="phone" class="ct-input" value="{{ group.phone|default:'' }}"></div>
+                    <div class="f-row"><label>Address / notes</label><textarea name="address" class="ct-input" rows="2">{{ group.address|default:'' }}</textarea></div>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:12px;">
+                        <input type="checkbox" name="auto_renew" {% if group.auto_renew %}checked{% endif %}> Auto-renew at expiry
+                    </label>
+                    <button type="submit" class="ct-btn gold" style="width:100%;">Save details</button>
+                </form>
+                <form method="post" style="margin-top:10px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="toggle_status">
+                    <button type="submit" class="ct-btn ghost" style="width:100%;">
+                        {% if group.status == 'suspended' %}▶ Resume group{% else %}⏸ Suspend group{% endif %}
+                    </button>
+                </form>
+                <p class="mini" style="margin-top:10px;">Suspending stops the group's next activation; existing school access is not deleted.</p>
+            </div>
+        </div>
+    </div>
+</main>
+{% include "partials/app_speed.html" %}
+</body>
+</html>

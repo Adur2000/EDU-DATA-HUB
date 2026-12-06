@@ -44,6 +44,10 @@ def _home_for_role_live(user):
         # Control Tower staff must never land on a school dashboard — that is
         # a cross-tenant exposure, not just a wrong link.
         return "ceo_dashboard"
+    # A group director/office login belongs to a multi-campus account, so its
+    # home is the Group Console — never a single school's dashboard.
+    if role == "group_admin":
+        return "group_console"
     # Tuition identities resolve BEFORE the school role ladder. This helper is
     # what the shared shell's home link, portal_login and the news redirect
     # use, so it has to agree with login_view — otherwise a tuition tutor's

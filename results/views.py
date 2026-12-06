@@ -7,7 +7,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth import login, logout, authenticate
-from .models import User
+from .models import User, SchoolGroup
 from .report_cards import build_report_card_context
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.contrib import messages
@@ -9196,11 +9196,30 @@ def add_school(request):
                 school.code = f"SCH{seq:04d}"
                 school.save(update_fields=["code"])
 
+            # Multi-campus: a school created inside a group belongs to the
+            # group's account, so the group's plan (and its school allowance)
+            # decide what this school gets — never a second, separate plan.
+            from . import groups as _group_engine
+            group = SchoolGroup.objects.filter(
+                pk=request.POST.get("group_id") or 0).first()
+            if group is not None:
+                try:
+                    _group_engine.attach_school(group, school)
+                except _group_engine.GroupPlanError as exc:
+                    messages.error(request, str(exc))
+                    school.delete()
+                    return redirect("add_school")
+
             # Auto-provision: trial subscription + billing + module access
             from .plans import apply_plan_to_school
             plan_id = request.POST.get("plan_id")
-            plan = (SubscriptionPlan.objects.filter(
-                id=plan_id, audience="school").first() if plan_id else None)
+            plan = None
+            if group is not None and group.plan is not None and group.is_valid():
+                # Already unlocked by the group's paid plan above.
+                plan = group.plan
+            elif group is None:
+                plan = (SubscriptionPlan.objects.filter(
+                    id=plan_id, audience="school").first() if plan_id else None)
             if plan is None:
                 plan = SubscriptionPlan.objects.filter(
                     plan_type="trial", audience="school").first()
@@ -9241,7 +9260,10 @@ def add_school(request):
         form = SchoolForm()
 
     return render(request, "results/add_school.html", {
-        "form": form, "plans": plans, "total_schools": total_schools})
+        "form": form, "plans": plans, "total_schools": total_schools,
+        "groups": SchoolGroup.objects.select_related("plan").order_by("name"),
+        "active": "add_school",
+    })
 
 
 
@@ -9439,7 +9461,326 @@ def add_user(request):
         "role_stats": role_stats,
         "staff_roles": StaffRecord.ROLE_CHOICES,
         "module_task_options": task_options(),
+        "groups": SchoolGroup.objects.order_by("name"),
     })
+
+
+# =========================================================
+# SCHOOL GROUPS (multi-campus customers)
+# =========================================================
+# A group of schools is one commercial account: it owns the plan, the paid
+# period and the school allowance, and results.groups cascades that plan to
+# every member school. These screens are the Control Tower side of it; the
+# group's own director gets the read-only Group Console below.
+def _can_manage_groups(user):
+    return bool(
+        getattr(user, "is_superuser", False)
+        or getattr(user, "role", "") in ("ceo", "super_admin"))
+
+
+def _group_audit(request, group, action, details, action_type="update"):
+    AuditLog.objects.create(
+        user=request.user, school=None, action=action, action_type=action_type,
+        module="billing", model_name="SchoolGroup", object_id=str(group.pk),
+        action_details=details, ip_address=request.META.get("REMOTE_ADDR"))
+    SystemEvent.objects.create(
+        school=None, user=request.user, event_type="update",
+        message=action, model_name="SchoolGroup",
+        description=details, ip_address=request.META.get("REMOTE_ADDR"))
+
+
+@login_required
+def ct_groups(request):
+    """Control Tower → School Groups: every multi-campus account, plus the
+    create form. A group is where a group plan and its school allowance live."""
+    from . import groups as group_engine
+    from .plans import seed_default_plans
+
+    if not _can_manage_groups(request.user):
+        return redirect("dashboard")
+
+    seed_default_plans()
+
+    if request.method == "POST":
+        name = (request.POST.get("name") or "").strip()
+        group_type = (request.POST.get("group_type") or "chain").strip()
+        if group_type not in dict(SchoolGroup.GROUP_TYPES):
+            group_type = "chain"
+        director = User.objects.filter(
+            pk=request.POST.get("director") or 0).first()
+
+        if not name:
+            messages.error(request, "A group name is required.")
+            return redirect("ct_groups")
+        if SchoolGroup.objects.filter(name__iexact=name).exists():
+            messages.error(
+                request, f"A group called '{name}' already exists.")
+            return redirect("ct_groups")
+
+        group = SchoolGroup.objects.create(
+            name=name, group_type=group_type, director=director,
+            email=(request.POST.get("email") or "").strip() or None,
+            phone=(request.POST.get("phone") or "").strip() or None,
+            address=(request.POST.get("address") or "").strip() or None,
+            notes=(request.POST.get("notes") or "").strip(),
+        )
+        if director is not None and director.school_group_id is None:
+            director.school_group = group
+            director.save(update_fields=["school_group"])
+
+        plan = SubscriptionPlan.objects.filter(
+            pk=request.POST.get("plan_id") or 0, is_active=True,
+            audience="group").first()
+        if plan is not None:
+            try:
+                group_engine.apply_plan_to_group(
+                    plan, group, updated_by=request.user)
+            except group_engine.GroupPlanError as exc:
+                messages.error(request, str(exc))
+            else:
+                _group_audit(
+                    request, group, f"Group plan activated: {plan.name}",
+                    f"{plan.name} · schools<={plan.schools_display} · "
+                    f"{group.start_date} to {group.end_date}", "plan_assign")
+
+        _group_audit(
+            request, group, "Created school group",
+            f"{group.name} ({group.code}) · {group.get_group_type_display()}",
+            "create")
+        messages.success(
+            request,
+            f"School group '{group.name}' created — code {group.code}. "
+            "Add its schools and assign the group plan below.")
+        return redirect("ct_group_detail", group_id=group.pk)
+
+    group_rows = []
+    for group in (SchoolGroup.objects
+                  .select_related("plan", "director")
+                  .annotate(schools_count=Count("schools"))
+                  .order_by("name")):
+        group_rows.append({
+            "group": group,
+            "students": Student.objects.filter(school__group=group).count(),
+            "teachers": Teacher.objects.filter(school__group=group).count(),
+        })
+
+    return render(request, "results/ct_groups.html", {
+        "group_rows": group_rows,
+        "group_count": len(group_rows),
+        "total_grouped_schools": School.objects.filter(
+            group__isnull=False).count(),
+        "group_plans": group_engine.group_plan_choices(),
+        "group_types": SchoolGroup.GROUP_TYPES,
+        "directors": User.objects.filter(
+            role="group_admin", school_group__isnull=True).order_by("username"),
+        "active": "groups",
+    })
+
+
+@login_required
+def ct_group_detail(request, group_id):
+    """One group: plan/payment, schools, seats, member logins and unlocks."""
+    from . import groups as group_engine
+
+    if not _can_manage_groups(request.user):
+        return redirect("dashboard")
+
+    group = get_object_or_404(
+        SchoolGroup.objects.select_related("plan", "director"), pk=group_id)
+    member_form = None
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+
+        # ---- group profile ---------------------------------------
+        if action == "update":
+            name = (request.POST.get("name") or "").strip()
+            if not name:
+                messages.error(request, "A group name is required.")
+            elif SchoolGroup.objects.filter(name__iexact=name).exclude(
+                    pk=group.pk).exists():
+                messages.error(request, f"'{name}' is already another group.")
+            else:
+                group.name = name
+                group_type = (request.POST.get("group_type")
+                              or group.group_type)
+                if group_type in dict(SchoolGroup.GROUP_TYPES):
+                    group.group_type = group_type
+                group.director = User.objects.filter(
+                    pk=request.POST.get("director") or 0).first()
+                group.email = (request.POST.get("email") or "").strip() or None
+                group.phone = (request.POST.get("phone") or "").strip() or None
+                group.address = (request.POST.get("address") or "").strip() or None
+                group.notes = (request.POST.get("notes") or "").strip()
+                group.auto_renew = request.POST.get("auto_renew") == "on"
+                group.save()
+                if group.director is not None and not group.director.school_group_id:
+                    group.director.school_group = group
+                    group.director.save(update_fields=["school_group"])
+                _group_audit(request, group, "Updated school group",
+                             f"{group.name} ({group.code})")
+                messages.success(request, "Group details saved.")
+            return redirect("ct_group_detail", group_id=group.pk)
+
+        # ---- payment → plan activation (unlocks every school) ----
+        if action == "assign_plan":
+            plan = SubscriptionPlan.objects.filter(
+                pk=request.POST.get("plan_id") or 0, is_active=True).first()
+            start = request.POST.get("start_date") or None
+            end = request.POST.get("end_date") or None
+            amount = None
+            raw_amount = (request.POST.get("amount_paid") or "").strip()
+            if raw_amount:
+                try:
+                    from decimal import Decimal as _Decimal
+                    amount = _Decimal(raw_amount)
+                except Exception:
+                    messages.error(request, "Amount paid must be a number.")
+                    return redirect("ct_group_detail", group_id=group.pk)
+            from django.utils.dateparse import parse_date
+            try:
+                group_engine.apply_plan_to_group(
+                    plan, group,
+                    start_date=parse_date(start) if start else None,
+                    end_date=parse_date(end) if end else None,
+                    updated_by=request.user, amount_paid=amount,
+                    payment_reference=(request.POST.get("payment_reference")
+                                       or "").strip())
+            except group_engine.GroupPlanError as exc:
+                messages.error(request, str(exc))
+            else:
+                _group_audit(
+                    request, group, f"Group plan activated: {plan.name}",
+                    f"{plan.name} · {group.start_date} to {group.end_date} · "
+                    f"paid={amount or 0} ref="
+                    f"{group.last_payment_reference or '—'} · "
+                    f"unlocked {group.schools.count()} school(s)", "plan_assign")
+                messages.success(
+                    request,
+                    f"{plan.name} activated for {group.name}: "
+                    f"{group.schools.count()} school(s) unlocked until "
+                    f"{group.end_date:%d %b %Y}.")
+            return redirect("ct_group_detail", group_id=group.pk)
+
+        # ---- suspend / resume ------------------------------------
+        if action == "toggle_status":
+            group.status = "suspended" if group.status != "suspended" else (
+                "active" if group.plan else "trial")
+            group.save(update_fields=["status"])
+            _group_audit(request, group, f"Group {group.get_status_display()}",
+                         f"Status set to {group.get_status_display()}")
+            messages.success(
+                request, f"Group is now {group.get_status_display().lower()}.")
+            return redirect("ct_group_detail", group_id=group.pk)
+
+        # ---- membership -----------------------------------------
+        if action in ("add_school", "remove_school"):
+            school = School.objects.filter(
+                pk=request.POST.get("school_id") or 0).first()
+            if school is None:
+                messages.error(request, "Choose a school first.")
+            elif action == "add_school":
+                if school.group_id and school.group_id != group.pk:
+                    messages.error(
+                        request,
+                        f"{school.name} already belongs to "
+                        f"{school.group.name}. Remove it there first.")
+                else:
+                    try:
+                        group_engine.attach_school(group, school)
+                    except group_engine.GroupPlanError as exc:
+                        messages.error(request, str(exc))
+                    else:
+                        _group_audit(
+                            request, group, "School added to group",
+                            f"{school.name} → {group.name}", "create")
+                        messages.success(
+                            request,
+                            f"{school.name} added to {group.name}"
+                            + (" and unlocked by its plan."
+                               if group.plan and group.is_valid()
+                               else ". Assign the group plan to unlock it."))
+            else:
+                group_engine.detach_school(group, school)
+                _group_audit(request, group, "School removed from group",
+                             f"{school.name} × {group.name}", "delete")
+                messages.success(
+                    request, f"{school.name} removed from {group.name}.")
+            return redirect("ct_group_detail", group_id=group.pk)
+
+        # ---- group member login (director / group office) --------
+        if action == "add_member":
+            from .forms import CustomUserCreationForm
+            data = request.POST.copy()
+            data["role"] = "group_admin"
+            data["school"] = ""
+            data["school_group"] = str(group.pk)
+            member_form = CustomUserCreationForm(data)
+            if member_form.is_valid():
+                member = member_form.save()
+                _group_audit(
+                    request, group, "Added group member",
+                    f"Login: {member.username} (group admin)", "create")
+                messages.success(
+                    request,
+                    f"{member.username} can sign in and lands in the "
+                    f"{group.name} console.")
+                return redirect("ct_group_detail", group_id=group.pk)
+            messages.error(
+                request, "Could not create that login — check the fields "
+                         "below.")
+        else:
+            return redirect("ct_group_detail", group_id=group.pk)
+
+    if member_form is None:
+        from .forms import CustomUserCreationForm
+        member_form = CustomUserCreationForm(
+            initial={"role": "group_admin", "school_group": group.pk})
+
+    return render(request, "results/ct_group_detail.html", {
+        "group": group,
+        "kpis": group_engine.group_kpis(group),
+        "school_rows": group_engine.group_school_rows(group),
+        "module_rows": group_engine.module_unlock_rows(group),
+        "group_plans": group_engine.group_plan_choices(),
+        "all_plans_count": SubscriptionPlan.objects.filter(
+            is_active=True, audience="school").count(),
+        "available_schools": group_engine.schools_available_for_group(group),
+        "members": User.objects.filter(
+            Q(school_group=group) | Q(directed_school_groups=group))
+        .distinct().order_by("username"),
+        "directors": User.objects.filter(role="group_admin").order_by(
+            "username"),
+        "group_types": SchoolGroup.GROUP_TYPES,
+        "member_form": member_form,
+        "active": "groups",
+    })
+
+
+@login_required
+def group_console(request):
+    """The group director's own console: its schools, plan, seats and the
+    modules the group's payment has unlocked. Read-only — billing and
+    provisioning stay in the Control Tower."""
+    from . import groups as group_engine
+
+    group = getattr(request.user, "school_group", None)
+    if group is None:
+        group = SchoolGroup.objects.filter(director=request.user).first()
+    if group is None:
+        messages.error(request, "This account is not linked to a school group.")
+        return redirect("dashboard")
+
+    return render(request, "results/group_console.html", {
+        "group": group,
+        "kpis": group_engine.group_kpis(group),
+        "school_rows": group_engine.group_school_rows(group),
+        "module_rows": group_engine.module_unlock_rows(group),
+        "members": User.objects.filter(
+            Q(school_group=group) | Q(directed_school_groups=group))
+        .distinct().order_by("role", "username"),
+    })
+
 
 @login_required
 @control_tower_required
@@ -10751,14 +11092,16 @@ def settings(request):
             try:
                 new_students = int(request.POST.get("max_students") or 0)
                 new_teachers = int(request.POST.get("max_teachers") or 0)
+                new_schools = int(request.POST.get("max_schools") or 0)
                 new_trial = int(request.POST.get("trial_days") or 0)
                 new_sort = int(request.POST.get("sort_order") or 0)
-                if min(new_students, new_teachers, new_trial, new_sort) < 0:
+                if min(new_students, new_teachers, new_schools,
+                       new_trial, new_sort) < 0:
                     raise ValueError
             except Exception:
                 return _plan_fail(
-                    "Capacity, trial days and sort order must be whole "
-                    "numbers (0 = unlimited).")
+                    "Capacity, schools allowed, trial days and sort order "
+                    "must be whole numbers (0 = unlimited).")
             new_modules = (request.POST.getlist("modules")
                            or (list(plan.modules) if plan.pk else []))
             if audience == "tuition" and "tuition" not in new_modules:
@@ -10797,7 +11140,21 @@ def settings(request):
             removed_modules = ([m for m in plan.modules if m not in new_modules]
                                if plan.pk else [])
 
+            # Groups already running more schools than the new allowance can
+            # never add another campus until the plan is raised again.
+            over_seats = []
+            if plan.pk and audience == "group" and new_schools:
+                from .models import SchoolGroup as _SG
+                for _g in _SG.objects.filter(plan=plan):
+                    if _g.schools.count() > new_schools:
+                        over_seats.append(_g.name)
+
             warnings = []
+            if over_seats:
+                warnings.append(
+                    f"{len(over_seats)} group(s) already have more than "
+                    f"{new_schools} schools and could not add another "
+                    "campus. Existing schools keep access. Proceed?")
             if over_cap:
                 warnings.append(
                     f"{len(over_cap)} schools currently exceed this new "
@@ -10823,6 +11180,7 @@ def settings(request):
                 plan.trial_days = new_trial
                 plan.max_students = new_students
                 plan.max_teachers = new_teachers
+                plan.max_schools = new_schools
                 plan.support_level = request.POST.get("support_level") or "basic"
                 plan.pdf_enabled = "pdf_enabled" in request.POST
                 plan.excel_enabled = "excel_enabled" in request.POST
@@ -10845,6 +11203,7 @@ def settings(request):
                     f"audience={audience}; tuition_tier={tuition_tier}; "
                     f"price={new_price} cycle={new_cycle}; "
                     f"students<={new_students}; teachers<={new_teachers}; "
+                    f"schools<={new_schools}; "
                     f"modules={len(new_modules)}; "
                     f"warnings={' | '.join(warnings) if warnings else 'none'}; "
                     f"risk_acknowledged={acked}; synced_schools={synced}"),
@@ -11054,6 +11413,7 @@ def settings(request):
     )
     plans = [p for p in all_plans if p.is_active]
     school_plans = [p for p in all_plans if (p.audience or "school") == "school"]
+    group_plans = [p for p in all_plans if p.audience == "group"]
     tuition_plans = [p for p in all_plans if p.audience == "tuition"]
     plan_groups = [
         {
@@ -11062,11 +11422,21 @@ def settings(request):
             "plans": school_plans,
         },
         {
+            "key": "group", "icon": "🏫🏫",
+            "label": "School group plans (multi-campus)",
+            "sub": "One account for a chain or campus cluster — the plan's school allowance decides how many schools the group may run.",
+            "plans": group_plans,
+        },
+        {
             "key": "tuition", "icon": "🎓", "label": "Tuition Management only",
             "sub": "Standalone tuition centres — the tuition room only, with a product entitlement that activates automatically on payment.",
             "plans": tuition_plans,
         },
     ]
+    school_groups = list(
+        SchoolGroup.objects.select_related("plan", "director")
+        .annotate(schools_count=Count("schools"))
+        .order_by("name"))
     schools = School.objects.all().order_by("name")
     from .models import TuitionEntitlement as _TuitionEntitlement
     from modules.edusport.entitlements import FEATURES as _ES_FEATURES
@@ -11224,6 +11594,8 @@ def settings(request):
         "plans": plans,
         "all_plans": all_plans,
         "school_plans": school_plans,
+        "group_plans": group_plans,
+        "school_groups": school_groups,
         "tuition_plans": tuition_plans,
         "plan_groups": plan_groups,
         "plan_audiences": SubscriptionPlan.AUDIENCES,
@@ -16350,15 +16722,6 @@ def data_import_template(request, data_type):
     )
     resp["Content-Disposition"] = f'attachment; filename="template_{data_type}.xlsx"'
     return resp
-
-
-@login_required
-def user_accounts(request):
-    users = User.objects.filter(school=request.user.school)
-
-    return render(request, "results/user_accounts.html", {
-        "users": users
-    })
 
 
 from django.db.models import Count

@@ -145,12 +145,163 @@ class School(models.Model):
         related_name="schools"
     )
 
+    # The multi-campus / chain grouping. NULL means the school is a standalone
+    # customer billed on its own; a group owns ONE plan (and one payment) that
+    # covers every member school (see results.groups).
+    group = models.ForeignKey(
+        "SchoolGroup",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="schools",
+        db_index=True,
+        help_text="Control-Tower-managed. A grouped school is billed and unlocked by its group plan.",
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )
 
     def __str__(self):
         return self.name
+
+
+class SchoolGroup(models.Model):
+    """A group of schools (chain / franchise / campus cluster) sold as ONE
+    account.
+
+    The group is the billing and entitlement boundary for multi-campus
+    customers: it holds the plan, the paid period and the seat allowance
+    (``SubscriptionPlan.max_schools``). When the group pays, the plan is
+    cascaded to every member school's ``SchoolSubscription`` and
+    ``SchoolFeatureAccess`` — so the modules unlock for all of them at once
+    without touching a single school by hand.
+
+    Only the Control Tower creates or edits groups; a group administrator has
+    a read-only console for their own group.
+    """
+
+    GROUP_TYPES = [
+        ("chain", "School chain"),
+        ("franchise", "Franchise network"),
+        ("cluster", "Campus cluster"),
+        ("network", "Academy network"),
+        ("other", "Other"),
+    ]
+
+    STATUSES = [
+        ("trial", "Free Trial"),
+        ("active", "Active"),
+        ("suspended", "Suspended"),
+        ("expired", "Expired"),
+    ]
+
+    name = models.CharField(max_length=255)
+
+    # Short unique identifier, e.g. "GRP0001" (generated on create).
+    code = models.CharField(max_length=20, unique=True, null=True, blank=True)
+
+    group_type = models.CharField(
+        max_length=20, choices=GROUP_TYPES, default="chain", db_index=True)
+
+    # The group director / CEO of the group. This login sees the Group Console
+    # (its own schools, plan, seats and module unlocks) and nothing else.
+    director = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="directed_school_groups",
+        help_text="Group administrator login for the Group Console.")
+
+    email = models.EmailField(null=True, blank=True)
+    phone = models.CharField(max_length=30, null=True, blank=True)
+    address = models.TextField(null=True, blank=True)
+    notes = models.TextField(blank=True, default="")
+
+    plan = models.ForeignKey(
+        "SubscriptionPlan", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="groups",
+        help_text="One plan covers every school in the group.")
+    status = models.CharField(
+        max_length=20, choices=STATUSES, default="trial", db_index=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    auto_renew = models.BooleanField(default=False)
+
+    # The most recent group payment, kept next to the plan so the console can
+    # show "paid KES x · ref y on z" without opening the invoice tables.
+    last_payment_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True)
+    last_payment_reference = models.CharField(max_length=120, blank=True, default="")
+    last_payment_date = models.DateField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [models.Index(fields=["status", "end_date"])]
+
+    def __str__(self):
+        return f"{self.name} ({self.code or 'no code'})"
+
+    @staticmethod
+    def generate_code():
+        """Next free GRP#### code (never reuses a deleted group's number)."""
+        used = set(
+            SchoolGroup.objects.exclude(code__isnull=True)
+            .values_list("code", flat=True))
+        seq = 1
+        while f"GRP{seq:04d}" in used:
+            seq += 1
+        return f"GRP{seq:04d}"
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = self.generate_code()
+        super().save(*args, **kwargs)
+
+    # ---- plan / seat truth -------------------------------------------
+    def seat_limit(self):
+        """How many schools this group's plan allows (0/NULL = unlimited)."""
+        return getattr(self.plan, "max_schools", 0) or 0
+
+    def seat_limit_display(self):
+        return "Unlimited" if not self.seat_limit() else str(self.seat_limit())
+
+    def schools_used(self):
+        return self.schools.count()
+
+    def seats_left(self):
+        limit = self.seat_limit()
+        return None if not limit else max(limit - self.schools_used(), 0)
+
+    def seats_left_display(self):
+        left = self.seats_left()
+        return "Unlimited" if left is None else str(left)
+
+    def capacity_reached(self):
+        left = self.seats_left()
+        return left is not None and left == 0
+
+    def is_valid(self):
+        """True while the paid/trial period covers today."""
+        if self.status not in ("trial", "active"):
+            return False
+        if not self.end_date:
+            return False
+        return self.end_date >= date.today()
+
+    def days_left(self):
+        if not self.end_date:
+            return 0
+        return max((self.end_date - date.today()).days, 0)
+
+    def effective_status(self):
+        """Status as a customer experiences it right now."""
+        if self.status == "suspended":
+            return "suspended"
+        if self.end_date and self.end_date < date.today():
+            return "expired"
+        return self.status
 
 
 # =========================================================
@@ -767,6 +918,7 @@ class User(AbstractUser):
     ROLES = [
         ("ceo", "CEO"),
         ("super_admin", "Super Admin"),
+        ("group_admin", "Group Admin"),
         ("admin", "School Admin"),
         ("teacher", "Teacher"),
         ("staff", "Staff"),
@@ -776,6 +928,12 @@ class User(AbstractUser):
 
     role = models.CharField(max_length=20, choices=ROLES, default="teacher")
     school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True)
+    # Multi-campus membership: a group director / group staff login belongs to
+    # a SchoolGroup instead of one school, and lands in the Group Console.
+    school_group = models.ForeignKey(
+        "SchoolGroup", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="members", db_index=True,
+        help_text="Set for group administrators and group-level staff.")
     last_activity = models.DateTimeField(null=True, blank=True)
     image = models.ImageField(upload_to="profile_pics/", null=True, blank=True)
 
@@ -1749,6 +1907,7 @@ class SubscriptionPlan(models.Model):
 
     AUDIENCES = [
         ("school", "Full school"),
+        ("group", "School group (multi-school)"),
         ("tuition", "Tuition Management only"),
     ]
     TUITION_TIERS = [
@@ -1773,6 +1932,11 @@ class SubscriptionPlan(models.Model):
     trial_days = models.IntegerField(default=14)
     max_students = models.IntegerField(default=0, help_text="0 = unlimited")
     max_teachers = models.IntegerField(default=0, help_text="0 = unlimited")
+    # How many schools one customer may run on this plan. It is the plan
+    # determinant for multi-campus groups (results.groups enforces it when a
+    # school is added to a group) and it is 0 = unlimited for single schools.
+    max_schools = models.IntegerField(
+        default=0, help_text="0 = unlimited; schools a group may run on this plan")
     support_level = models.CharField(
         max_length=20, choices=SUPPORT_LEVELS, default="basic")
     pdf_enabled = models.BooleanField(default=True)
@@ -1795,6 +1959,10 @@ class SubscriptionPlan(models.Model):
     @property
     def teachers_display(self):
         return "Unlimited" if not self.max_teachers else f"{self.max_teachers:,}"
+
+    @property
+    def schools_display(self):
+        return "Unlimited" if not self.max_schools else f"{self.max_schools:,}"
 
 
 class SchoolSubscription(models.Model):
@@ -1833,6 +2001,7 @@ class SchoolSubscription(models.Model):
 class UserProfile(models.Model):
     ROLE_CHOICES = [
         ("ceo", "CEO"),
+        ("group_admin", "Group Admin"),
         ("admin", "School Admin"),
         ("teacher", "Teacher"),
         ("student", "Student"),

@@ -227,6 +227,12 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("ceo/activate/<int:school_id>/", views.activate_school, name="activate_school"),
     path("ceo/logout-all/<int:school_id>/", views.force_logout_all, name="force_logout_all"),
     path("ceo/school/add/", views.add_school, name="add_school"),
+    # Control Tower — school groups (multi-campus customers). A group owns one
+    # plan and one payment; its schools are unlocked together.
+    path("ceo/groups/", views.ct_groups, name="ct_groups"),
+    path("ceo/groups/<int:group_id>/", views.ct_group_detail,
+         name="ct_group_detail"),
+    path("group/", views.group_console, name="group_console"),
     path("ceo/school/<int:school_id>/features/", views.school_feature_access, name="school_feature_access"),
     path("ceo/school-control/", views.ceo_school_control, name="ceo_school_control"),
     path("ceo/school-control/<int:school_id>/", views.ceo_school_control, name="ceo_school_control"),

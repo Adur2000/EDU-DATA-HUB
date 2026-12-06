@@ -1,0 +1,151 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Groups — Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261206">
+<style>
+  .sg-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-top:16px;}
+  .sg-form{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:22px;}
+  .f-row{margin-bottom:14px;}
+  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .ct-input,.ct-select{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+  .ct-input:focus,.ct-select:focus{outline:none;border-color:#f5b942;}
+  .tip{background:#15223c;border:1px solid #1e2a44;border-radius:12px;padding:14px;font-size:12px;color:#aab8d0;line-height:1.6;}
+  .g-name{font-weight:800;color:#fff;}
+  .g-code{font-size:11px;color:#8ea0bd;letter-spacing:.5px;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
+  .pill.active{background:#064e3b;color:#6ee7b7;}
+  .pill.trial{background:#1e3a8a;color:#bfdbfe;}
+  .pill.suspended{background:#7f1d1d;color:#fecaca;}
+  .pill.expired{background:#3f3f46;color:#d4d4d8;}
+  .seat-bar{height:6px;background:#1e2a44;border-radius:6px;overflow:hidden;margin-top:6px;}
+  .seat-bar span{display:block;height:100%;background:#f5b942;}
+  @media(max-width:900px){.sg-grid{grid-template-columns:1fr;}}
+</style>
+  {% include "partials/app_splash_styles.html" %}
+</head>
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="groups" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>🏫🏫 School Groups</h1>
+            <p class="sub">One account, many campuses — a group owns the plan, the payment and the school allowance</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="light" fallback="/ceo/groups/" %}
+            <a class="ct-btn ghost" href="{% url 'schools' %}">🏫 All Schools</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}<div class="ct-msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+    {% endif %}
+
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi"><div class="k-label">School Groups</div><div class="k-value">{{ group_count }}</div></div>
+        <div class="ct-kpi green"><div class="k-label">Grouped Schools</div><div class="k-value">{{ total_grouped_schools }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Group Plans</div><div class="k-value">{{ group_plans|length }}</div></div>
+    </div>
+
+    <div class="sg-grid">
+        <!-- CREATE -->
+        <div class="ct-panel">
+            <h3 style="margin:0 0 4px;color:#fff;">➕ Create a school group</h3>
+            <p class="p-sub" style="margin:0 0 14px;">Name the group, then add its schools on the next screen. The group plan decides how many schools it may run.</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="f-row"><label>Group name *</label>
+                    <input name="name" class="ct-input" required placeholder="e.g. Riverside Academy Group"></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="f-row"><label>Type</label>
+                        <select name="group_type" class="ct-select">
+                            {% for value, label in group_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="f-row"><label>Group plan</label>
+                        <select name="plan_id" class="ct-select">
+                            <option value="">— No plan yet —</option>
+                            {% for p in group_plans %}
+                            <option value="{{ p.id }}">{{ p.name }} — {{ p.schools_display }} school{{ p.max_schools|pluralize }}, KES {{ p.price|floatformat:0 }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="f-row"><label>Group director (existing login)</label>
+                    <select name="director" class="ct-select">
+                        <option value="">— Not assigned yet —</option>
+                        {% for d in directors %}<option value="{{ d.id }}">{{ d.username }}{% if d.email %} · {{ d.email }}{% endif %}</option>{% endfor %}
+                    </select>
+                    <div class="p-sub" style="margin-top:4px;">No Group Admin login yet? Create one in Add User → Group Admin.</div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="f-row"><label>Group email</label><input name="email" type="email" class="ct-input"></div>
+                    <div class="f-row"><label>Group phone</label><input name="phone" class="ct-input"></div>
+                </div>
+                <div class="f-row"><label>Address / notes</label><textarea name="address" class="ct-input" rows="2"></textarea></div>
+                <div style="display:flex;justify-content:flex-end;">
+                    <button type="submit" class="ct-btn gold">Create group</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="tip">
+            <b style="color:#f5b942;">⚡ How group billing works</b><br>
+            1. A group gets <b style="color:#fff;">one plan</b> from the group catalogue.<br>
+            2. The plan's <b style="color:#fff;">school allowance</b> is the hard cap on campuses.<br>
+            3. When the group pays, the plan cascades to <b style="color:#fff;">every member school</b> — modules, limits and expiry change together.<br>
+            4. A new school added to a live group is <b style="color:#fff;">unlocked immediately</b>.<br>
+            5. Group logins land in the <b style="color:#fff;">Group Console</b>, never one school's dashboard.
+        </div>
+    </div>
+
+    <div class="ct-panel" style="margin-top:16px;">
+        <h3>📇 Every group</h3>
+        <div class="ct-tbl-wrap">
+            <table class="ct-table ct-tbl">
+                <thead>
+                    <tr>
+                        <th>Group</th><th>Type</th><th>Plan</th><th>Schools</th>
+                        <th>Students</th><th>Status</th><th>Renews</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for row in group_rows %}
+                    <tr>
+                        <td>
+                            <div class="g-name">{{ row.group.name }}</div>
+                            <div class="g-code">{{ row.group.code }}</div>
+                        </td>
+                        <td>{{ row.group.get_group_type_display }}</td>
+                        <td>{% if row.group.plan %}{{ row.group.plan.name }}<div class="g-code">{{ row.group.plan.schools_display }} schools allowed</div>{% else %}<span style="color:#8ea0bd;">No plan</span>{% endif %}</td>
+                        <td>
+                            {{ row.group.schools_count }}
+                            {% if row.group.seat_limit %}
+                            <div class="seat-bar"><span style="width:{% widthratio row.group.schools_count row.group.seat_limit 100 %}%"></span></div>
+                            {% endif %}
+                        </td>
+                        <td>{{ row.students }}</td>
+                        <td><span class="pill {{ row.group.effective_status }}">{{ row.group.get_status_display }}</span></td>
+                        <td>{{ row.group.end_date|date:"d M Y"|default:"—" }}</td>
+                        <td><a class="ct-btn gold" href="{% url 'ct_group_detail' row.group.id %}">Manage →</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8" style="text-align:center;color:#8ea0bd;">No school groups yet — create the first one on the left.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+{% include "partials/app_speed.html" %}
+</body>
+</html>

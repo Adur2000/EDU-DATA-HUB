@@ -4,7 +4,7 @@ from django.contrib.auth.hashers import make_password
 from .models import (
     Result, SchoolFeatureAccess, Subject, Student, Exam,
     Teacher, TeacherPermission, SchoolClass, Stream, TimeSlot,
-    Election, Candidate, UserProfile, School,
+    Election, Candidate, UserProfile, School, SchoolGroup,
     Fee, Message, LearningMaterial, Term,
     SubscriptionPlan, TuitionEntitlement, StaffRecord, StaffPermission,
     StaffDepartment,
@@ -28,6 +28,13 @@ class CustomUserCreationForm(UserCreationForm):
     school = forms.ModelChoiceField(
         queryset=School.objects.all(),
         required=False
+    )
+    # Multi-campus accounts belong to a group of schools, not one school.
+    school_group = forms.ModelChoiceField(
+        queryset=SchoolGroup.objects.order_by("name"),
+        required=False,
+        label="School group",
+        help_text="Required for a Group Admin — they land in the group console.",
     )
     full_name = forms.CharField(
         max_length=255, required=False,
@@ -60,6 +67,11 @@ class CustomUserCreationForm(UserCreationForm):
         if role in ("teacher", "staff") and not cleaned.get("school"):
             raise forms.ValidationError(
                 "Select a school for a teacher or support-staff account.")
+        if role == "group_admin":
+            if not cleaned.get("school_group"):
+                raise forms.ValidationError(
+                    "Select the school group this Group Admin manages.")
+            cleaned["school"] = None
         return cleaned
 
     class Meta:
@@ -77,6 +89,8 @@ class CustomUserCreationForm(UserCreationForm):
         user.role = role.lower() if role else "student"
         # Same for the school link: the permission system reads user.school.
         user.school = self.cleaned_data.get("school")
+        # A group admin/staff login is scoped to the group, never one school.
+        user.school_group = self.cleaned_data.get("school_group")
 
         if role == "School Admin":
             user.is_staff = True

@@ -117,6 +117,16 @@
                 {% endif %}
 
                 <div class="f-row"><label>School Name *</label>{{ form.name }}</div>
+                <div class="f-row">
+                    <label>School group (multi-campus)</label>
+                    <select name="group_id" class="ct-select">
+                        <option value="">— Standalone school (own plan) —</option>
+                        {% for g in groups %}
+                        <option value="{{ g.id }}">{{ g.name }} — {% if g.plan %}{{ g.plan.name }} · {{ g.schools_used }}/{{ g.seat_limit_display }} schools{% else %}no plan yet{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="p-sub" style="margin-top:4px;">Inside a group this school is billed and unlocked by the group's plan. Leave blank for a standalone customer.</div>
+                </div>
                 <div class="f-row"><label>Institution Logo</label>{{ form.logo }}
                     <img id="asLogoPreview" src="" alt="" style="display:none;height:54px;max-width:150px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;margin-top:8px;">
                     <div class="p-sub" style="margin-top:4px;">Optional — PNG, JPG/JPEG or WebP, max 2 MB. Appears on the school's branding and on its tuition certificates.</div>
