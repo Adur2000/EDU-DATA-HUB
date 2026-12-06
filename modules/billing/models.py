@@ -52,9 +52,15 @@ class LedgerEntry(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # A movement belongs to exactly one billing subject: a single school, or a
+    # school group (multi-campus customers are billed once, as a group).
     school = models.ForeignKey(
-        "results.School", on_delete=models.PROTECT, related_name="ledger_entries",
-        db_index=True,
+        "results.School", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="ledger_entries", db_index=True,
+    )
+    group = models.ForeignKey(
+        "results.SchoolGroup", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="ledger_entries", db_index=True,
     )
     account = models.CharField(max_length=32, choices=ACCOUNTS)
     debit_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -93,8 +99,9 @@ class LedgerEntry(models.Model):
 
     # ---- double-entry factory ---------------------------------------------
     @classmethod
-    def create_double_entry(cls, *, school, debit_account, credit_account, amount,
-                            reference_type, reference_id, method="", transaction_id="",
+    def create_double_entry(cls, *, debit_account, credit_account, amount,
+                            reference_type, reference_id, school=None, group=None,
+                            method="", transaction_id="",
                             description="", currency="KES", created_by=None):
         """Atomically create the debit and credit sides of one movement.
 
@@ -111,9 +118,12 @@ class LedgerEntry(models.Model):
             raise ValueError("Double-entry amount must be positive.")
         if debit_account == credit_account:
             raise ValueError("Debit and credit accounts must differ.")
+        if school is None and group is None:
+            raise ValueError("A ledger entry needs a school or a school group.")
 
         base = dict(
-            school=school, currency=currency, reference_type=reference_type,
+            school=school, group=group, currency=currency,
+            reference_type=reference_type,
             reference_id=str(reference_id or ""), payment_method=method or "",
             transaction_id=transaction_id or "", description=description or "",
             created_by=created_by,
@@ -161,9 +171,15 @@ class PaymentAttempt(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Exactly one of school / group is set: group payments are attempts on a
+    # SchoolGroup invoice, school payments keep their existing shape.
     school = models.ForeignKey(
-        "results.School", on_delete=models.PROTECT, related_name="payment_attempts",
-        db_index=True,
+        "results.School", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="payment_attempts", db_index=True,
+    )
+    group = models.ForeignKey(
+        "results.SchoolGroup", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="payment_attempts", db_index=True,
     )
     invoice = models.ForeignKey(
         "SubscriptionInvoice", on_delete=models.SET_NULL, null=True, blank=True,
@@ -196,7 +212,8 @@ class PaymentAttempt(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.school_id} {self.payment_method} {self.amount} {self.status}"
+        subject = self.school_id or (f"group:{self.group_id}" if self.group_id else "?")
+        return f"{subject} {self.payment_method} {self.amount} {self.status}"
 
 
 class PaymentProviderConfig(models.Model):
@@ -263,9 +280,15 @@ class SubscriptionInvoice(models.Model):
 
     invoice_number = models.CharField(max_length=32, unique=True)
     payment_reference = models.CharField(max_length=64, unique=True, db_index=True)
+    # Exactly one billing subject: one school, or one school group whose single
+    # payment covers every campus in it.
     school = models.ForeignKey(
-        "results.School", on_delete=models.PROTECT, related_name="subscription_invoices",
-        db_index=True,
+        "results.School", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="subscription_invoices", db_index=True,
+    )
+    group = models.ForeignKey(
+        "results.SchoolGroup", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="subscription_invoices", db_index=True,
     )
     plan = models.ForeignKey(
         "results.SubscriptionPlan", on_delete=models.SET_NULL, null=True, blank=True,
@@ -286,7 +309,17 @@ class SubscriptionInvoice(models.Model):
         indexes = [models.Index(fields=["school", "-issued_at"])]
 
     def __str__(self):
-        return f"{self.invoice_number} — {self.school_id} ({self.status})"
+        subject = self.school_id or (f"group:{self.group_id}" if self.group_id else "?")
+        return f"{self.invoice_number} — {subject} ({self.status})"
+
+    @property
+    def billing_name(self):
+        """Who this invoice is for — a school or a multi-campus group."""
+        if self.school_id:
+            return self.school.name
+        if self.group_id:
+            return self.group.name
+        return "—"
 
     # ---- factories ---------------------------------------------------------
     @classmethod
@@ -299,6 +332,51 @@ class SubscriptionInvoice(models.Model):
         )
         seq = int(last.rsplit("-", 1)[1]) + 1 if last else 1
         return f"{prefix}{seq:05d}"
+
+    @classmethod
+    def create_for_group(cls, *, group, plan, amount=None, currency="KES",
+                         cycle=None, due_days=7, description=""):
+        """Invoice a whole school group for one plan.
+
+        Its reference (``GRP-…``) is what the group director quotes on an
+        M-Pesa paybill or a bank transfer, so a provider callback resolves the
+        group in one lookup and activates every campus.
+        """
+        cycle = cycle or plan.billing_cycle
+        cycle = {"term": "per_term", "quarterly": "per_term"}.get(cycle, cycle)
+        amount = amount if amount is not None else plan.price
+        from decimal import Decimal as D
+        amount = D(str(amount)).quantize(D("0.01"))
+        from django.db import IntegrityError
+        for attempt in range(5):
+            reference = f"GRP-{group.pk}-{plan.pk}-{int(timezone.now().timestamp() * 1000)}"
+            try:
+                with transaction.atomic():
+                    return cls.objects.create(
+                        invoice_number=cls._next_number(),
+                        payment_reference=reference,
+                        school=None,
+                        group=group,
+                        plan=plan,
+                        amount=amount,
+                        currency=currency,
+                        billing_cycle=cycle,
+                        status="sent",
+                        due_at=timezone.now() + timedelta(days=due_days),
+                        description=description or (
+                            f"{plan.name} plan — {group.name} "
+                            f"({plan.schools_display} schools)"),
+                        line_items=[{
+                            "label": f"{plan.name} — {group.name}",
+                            "qty": 1,
+                            "unit_amount": str(amount),
+                            "total": str(amount),
+                        }],
+                    )
+            except IntegrityError:
+                if attempt == 4:
+                    raise
+                continue
 
     @classmethod
     def create_for(cls, *, school, plan, amount=None, currency="KES", cycle=None,
@@ -386,10 +464,20 @@ class PendingActivation(models.Model):
 
 
 class PlanActivationLog(models.Model):
-    """Immutable audit trail of every automated plan activation."""
+    """Immutable audit trail of every automated plan activation.
+
+    A group payment writes ONE row with ``group`` set and ``school`` empty:
+    the money covered every campus in the group, so recording it once per
+    school would multiply the amount that was actually paid.
+    """
 
     school = models.ForeignKey(
-        "results.School", on_delete=models.PROTECT, related_name="activation_logs",
+        "results.School", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="activation_logs",
+    )
+    group = models.ForeignKey(
+        "results.SchoolGroup", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="activation_logs",
     )
     plan = models.ForeignKey(
         "results.SubscriptionPlan", on_delete=models.SET_NULL, null=True,
@@ -417,8 +505,17 @@ class PlanActivationLog(models.Model):
     class Meta:
         ordering = ["-activated_at"]
 
+    @property
+    def billing_name(self):
+        if self.school_id:
+            return self.school.name
+        if self.group_id:
+            return f"{self.group.name} (group)"
+        return "—"
+
     def __str__(self):
-        return f"{self.school_id} → {self.plan} ({self.activated_at:%Y-%m-%d})"
+        subject = self.school_id or (f"group:{self.group_id}" if self.group_id else "?")
+        return f"{subject} → {self.plan} ({self.activated_at:%Y-%m-%d})"
 
 
 class UpgradeDowngrade(models.Model):

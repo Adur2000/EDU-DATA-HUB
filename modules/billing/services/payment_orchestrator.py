@@ -45,7 +45,13 @@ class PaymentOrchestrator:
         """Start a collection for an invoice. Returns a unified dict:
 
         ``{success, message, attempt_id, provider_reference}``
+
+        ``school`` may be ``None`` for a group invoice: the billing subject is
+        then the invoice's group, and the attempts/ledger rows are booked
+        against it rather than against an arbitrary campus.
         """
+        group = invoice.group
+        school = school or invoice.school
         amount = Decimal(str(invoice.amount))
         if amount <= 0:
             return {"success": False, "message": "Invoice amount is zero — nothing to collect.",
@@ -56,7 +62,7 @@ class PaymentOrchestrator:
         ).hexdigest()[:60]
 
         attempt = PaymentAttempt.objects.create(
-            school=school, invoice=invoice, amount=amount,
+            school=school, group=group, invoice=invoice, amount=amount,
             currency=invoice.currency or "KES",
             payment_method=method or "mpesa_stk",
             status="initiated",
@@ -203,18 +209,30 @@ class PaymentOrchestrator:
         }.get(method, "adjustment")
 
         transaction_id = neutral.get("transaction_id") or attempt.provider_reference
-        LedgerEntry.create_double_entry(
-            school=attempt.school,
-            debit_account=cash_account,
-            credit_account="revenue",
-            amount=attempt.amount,
-            reference_type="subscription",
-            reference_id=str(invoice.pk) if invoice else str(attempt.pk),
-            method=method,
-            transaction_id=transaction_id,
-            description=f"Subscription payment — {invoice.invoice_number if invoice else attempt.pk}",
-            currency=attempt.currency,
-        )
+        # One billing subject per movement: the group when this was a group
+        # invoice, otherwise the school. An attempt with no subject at all
+        # (an unmatched manual payment) is queued for review below instead of
+        # booking revenue against nothing.
+        has_subject = bool(attempt.school_id or attempt.group_id)
+        if has_subject:
+            LedgerEntry.create_double_entry(
+                school=attempt.school,
+                group=attempt.group if attempt.school_id is None else None,
+                debit_account=cash_account,
+                credit_account="revenue",
+                amount=attempt.amount,
+                reference_type="subscription",
+                reference_id=str(invoice.pk) if invoice else str(attempt.pk),
+                method=method,
+                transaction_id=transaction_id,
+                description=(f"Subscription payment — "
+                             f"{invoice.invoice_number if invoice else attempt.pk}"),
+                currency=attempt.currency,
+            )
+        else:
+            logger.warning(
+                "Attempt %s has no school or group — revenue not booked",
+                attempt.pk)
 
         if invoice is not None:
             invoice.status = "paid"
@@ -233,7 +251,16 @@ class PaymentOrchestrator:
             "currency": attempt.currency,
             "transaction_id": transaction_id,
         })
-        if detection.get("school") and detection.get("plan"):
+        if detection.get("group") and detection.get("plan"):
+            # A group payment covers every campus: one activation cascades the
+            # plan to all member schools.
+            PlanActivator.activate_group(
+                group=detection["group"], plan=detection["plan"],
+                invoice=detection.get("invoice") or invoice,
+                payment_attempt=attempt, amount_paid=attempt.amount,
+                payment_method=method,
+            )
+        elif detection.get("school") and detection.get("plan"):
             PlanActivator.activate(
                 school=detection["school"], plan=detection["plan"],
                 invoice=detection.get("invoice") or invoice,

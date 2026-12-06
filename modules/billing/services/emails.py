@@ -57,6 +57,7 @@ def render_invoice_pdf(activation_log):
     html = render_to_string("billing/invoice_pdf.html", {
         "log": activation_log,
         "school": school,
+        "group": activation_log.group,
         "plan": plan,
         "invoice": invoice,
         "attempt": attempt,
@@ -85,11 +86,22 @@ def render_confirmation_email(log):
     from django.conf import settings
     from django.template.loader import render_to_string
 
-    admin = getattr(log.school, "admin", None)
-    to_email = getattr(admin, "email", "") or _c(log.school, "email")
+    group = log.group
+    if log.school_id is None and group is not None:
+        # A group payment confirms to the group, not to one campus.
+        director = getattr(group, "director", None)
+        admin = director
+        to_email = getattr(director, "email", "") or _c(group, "email")
+        recipient_name = (
+            getattr(director, "get_full_name", lambda: "")() or group.name)
+    else:
+        admin = getattr(log.school, "admin", None)
+        to_email = getattr(admin, "email", "") or _c(log.school, "email")
+        recipient_name = (
+            getattr(admin, "get_full_name", lambda: "")() or log.school.name)
     if not to_email:
-        logger.info("No admin email for school %s — confirmation skipped",
-                    log.school_id)
+        logger.info("No billing email for %s — confirmation skipped",
+                    log.billing_name)
         return None
 
     contact = _contact()
@@ -99,7 +111,7 @@ def render_confirmation_email(log):
         days_left = max(0, (log.new_expiry - timezone.now()).days)
 
     html = render_to_string("billing/emails/payment_confirmation.html", {
-        "school": log.school, "plan": log.plan, "log": log,
+        "school": log.school, "group": group, "plan": log.plan, "log": log,
         "invoice": log.invoice, "attempt": log.payment_attempt,
         "contact": contact, "days_left": days_left,
         "method_label": _method_label(log.payment_method),
@@ -118,8 +130,9 @@ def render_confirmation_email(log):
         "school": None,  # platform-level send; flag check skipped
         "sender": None,
         "to_email": to_email,
-        "to_name": getattr(admin, "get_full_name", lambda: "")() or log.school.name,
-        "subject": f"Payment Confirmed — Your {log.plan.name} Plan is Now Active",
+        "to_name": recipient_name,
+        "subject": (f"Payment Confirmed — {log.billing_name}: "
+                    f"{log.plan.name} is Now Active"),
         "body": html,
         "is_html": True,
         "source": "payment",
@@ -170,7 +183,7 @@ def render_control_tower_email(log):
         "school": None, "sender": None,
         "to_email": ct_email,
         "to_name": "EdudataHub Control Tower",
-        "subject": (f"New payment received from {log.school.name} for "
+        "subject": (f"New payment received from {log.billing_name} for "
                     f"{log.plan.name} — KES {log.amount_paid}"),
         "body": html, "is_html": True, "source": "payment",
         "idempotency_key": f"billing-ct-alert-{log.pk}",

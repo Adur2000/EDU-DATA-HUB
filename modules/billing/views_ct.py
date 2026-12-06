@@ -97,7 +97,7 @@ def revenue_dashboard(request):
     ]
 
     recent_activations = PlanActivationLog.objects.select_related(
-        "school", "plan").order_by("-activated_at")[:6]
+        "school", "group", "plan").order_by("-activated_at")[:6]
     pending_count = PendingActivation.objects.filter(status="pending").count()
 
     return render(request, "billing/revenue_dashboard.html", {
@@ -263,7 +263,8 @@ def activation_log(request):
         return redirect("dashboard")
 
     rows = PlanActivationLog.objects.select_related(
-        "school", "plan", "previous_plan", "invoice", "payment_attempt",
+        "school", "group", "plan", "previous_plan", "invoice",
+        "payment_attempt",
     ).order_by("-activated_at")
     if request.GET.get("all") != "1":
         rows = rows[:PAGE_SIZE]

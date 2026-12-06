@@ -46,21 +46,24 @@ class PlanDetector:
         reference = (payment_payload.get("payment_reference") or "").strip()
         if reference:
             invoice = (
-                SubscriptionInvoice.objects.select_related("school", "plan")
+                SubscriptionInvoice.objects
+                .select_related("school", "group", "plan")
                 .filter(payment_reference=reference).first()
             )
             if invoice and invoice.plan and invoice.status != "void":
                 return {
                     "school": invoice.school,
+                    "group": invoice.group,
                     "plan": invoice.plan,
                     "invoice": invoice,
                     "confidence": "high",
                     "reason": f"invoice {invoice.invoice_number} matched by payment_reference",
                 }
             if invoice and not invoice.plan:
-                # Invoice without a plan — still trusted for the school.
+                # Invoice without a plan — still trusted for its subject.
                 return {
-                    "school": invoice.school, "plan": None, "invoice": invoice,
+                    "school": invoice.school, "group": invoice.group,
+                    "plan": None, "invoice": invoice,
                     "confidence": "medium",
                     "reason": "invoice matched but has no plan attached",
                 }
@@ -79,14 +82,14 @@ class PlanDetector:
             # default); multi-currency setups add a currency field to plans.
             if len(matches) == 1:
                 return {
-                    "school": None, "plan": matches[0], "invoice": None,
-                    "confidence": "medium",
+                    "school": None, "group": None, "plan": matches[0],
+                    "invoice": None, "confidence": "medium",
                     "reason": f"unique active plan priced at {amount} {currency}",
                 }
             if len(matches) > 1:
                 return {
-                    "school": None, "plan": None, "invoice": None,
-                    "confidence": "ambiguous",
+                    "school": None, "group": None, "plan": None,
+                    "invoice": None, "confidence": "ambiguous",
                     "reason": f"{len(matches)} active plans share price {amount} {currency} — pick one in Pending Activations",
                 }
 
@@ -98,21 +101,22 @@ class PlanDetector:
             # double-settle a paid one (paid ones hit Layer 1 by reference).
             inv_qs = SubscriptionInvoice.objects.filter(
                 amount=amount, status__in=("sent", "overdue"),
-                plan__isnull=False, school__isnull=False,
-            )
+                plan__isnull=False,
+            ).exclude(school__isnull=True, group__isnull=True)
             inv_count = inv_qs.count()
             if inv_count == 1:
-                inv = inv_qs.select_related("school", "plan").get()
+                inv = inv_qs.select_related("school", "group", "plan").get()
                 return {
-                    "school": inv.school, "plan": inv.plan, "invoice": inv,
+                    "school": inv.school, "group": inv.group,
+                    "plan": inv.plan, "invoice": inv,
                     "confidence": "medium",
                     "reason": (f"unpaid invoice {inv.invoice_number} matched "
                                f"by amount {amount} {currency}"),
                 }
             if inv_count > 1:
                 return {
-                    "school": None, "plan": None, "invoice": None,
-                    "confidence": "ambiguous",
+                    "school": None, "group": None, "plan": None,
+                    "invoice": None, "confidence": "ambiguous",
                     "reason": (f"{inv_count} unpaid invoices share amount "
                                f"{amount} {currency} — pick one in Pending "
                                "Activations"),
@@ -131,12 +135,13 @@ class PlanDetector:
             else:
                 reason = "No active plans exist to match this payment."
             return {
-                "school": None, "plan": None, "invoice": None,
-                "confidence": "none", "reason": reason,
+                "school": None, "group": None, "plan": None,
+                "invoice": None, "confidence": "none", "reason": reason,
             }
 
-        return {"school": None, "plan": None, "invoice": None,
-                "confidence": "none", "reason": "payload carried no usable reference or amount"}
+        return {"school": None, "group": None, "plan": None, "invoice": None,
+                "confidence": "none",
+                "reason": "payload carried no usable reference or amount"}
 
     # -------------------------------------------------------- manual queue
     @classmethod

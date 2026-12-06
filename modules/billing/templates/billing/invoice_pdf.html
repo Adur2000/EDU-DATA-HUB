@@ -29,9 +29,9 @@
     <tr>
       <td>
         <strong>Billed to</strong><br/>
-        {{ school.name }}<br/>
-        {% if school.address %}{{ school.address }}<br/>{% endif %}
-        {% if school.email %}{{ school.email }}{% endif %}
+        {{ log.billing_name }}<br/>
+        {% if school.address %}{{ school.address }}<br/>{% elif group.address %}{{ group.address }}<br/>{% endif %}
+        {% if school.email %}{{ school.email }}{% elif group.email %}{{ group.email }}{% endif %}
       </td>
       <td class="right">
         <strong>{% if invoice %}Invoice {{ invoice.invoice_number }}{% else %}Payment Receipt{% endif %}</strong><br/>

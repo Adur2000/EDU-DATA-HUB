@@ -105,6 +105,51 @@
             </div>
 
             <div class="card">
+                <h3>🧾 Invoices &amp; automatic collection</h3>
+                <p class="p-sub">Invoice the group once. When that reference is paid by M-Pesa or bank transfer, the callback activates the plan and unlocks every school here — no manual activation.</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_invoice">
+                    <div class="f-row"><label>Invoice for plan *</label>
+                        <select name="invoice_plan" class="ct-select" required>
+                            {% for p in group_plans %}
+                            <option value="{{ p.id }}" {% if group.plan_id == p.id %}selected{% endif %}>
+                                {{ p.name }} — {{ p.schools_display }} schools · KES {{ p.price|floatformat:0 }}/{{ p.get_billing_cycle_display|lower }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div class="f-row"><label>Amount (blank = plan price)</label><input name="invoice_amount" class="ct-input" inputmode="decimal" placeholder="e.g. 45000"></div>
+                        <div class="f-row"><label>M-Pesa phone (optional)</label><input name="phone" class="ct-input" placeholder="07xx xxx xxx"></div>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+                        <button type="submit" class="ct-btn gold">🧾 Issue invoice &amp; collect</button>
+                    </div>
+                    <p class="mini" style="margin:8px 0 0;">Without a phone an invoice is issued with a payment reference only — a paybill or bank payment quoting it is matched automatically.</p>
+                </form>
+                {% if group_invoices %}
+                <div class="ct-tbl-wrap" style="margin-top:12px;">
+                    <table class="ct-table ct-tbl">
+                        <thead><tr><th>Invoice</th><th>Plan</th><th>Amount</th><th>Status</th><th>Issued</th><th>Reference</th></tr></thead>
+                        <tbody>
+                        {% for inv in group_invoices %}
+                            <tr>
+                                <td>{{ inv.invoice_number }}</td>
+                                <td>{{ inv.plan.name|default:"—" }}</td>
+                                <td>KES {{ inv.amount|floatformat:0 }}</td>
+                                <td>{{ inv.get_status_display }}</td>
+                                <td>{{ inv.issued_at|date:"d M Y" }}</td>
+                                <td><code style="font-size:11px;color:#f5b942;">{{ inv.payment_reference }}</code></td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="card">
                 <h3>🏫 Schools in this group</h3>
                 <p class="p-sub">{{ kpis.schools }} school{{ kpis.schools|pluralize }} · {{ kpis.seats_left }} seat{{ kpis.seats_left|pluralize }} left on this plan.</p>
                 <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">

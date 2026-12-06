@@ -15,7 +15,7 @@
                 {% for row in rows %}
                 <tr>
                     <td>{{ row.activated_at|date:"d M Y H:i" }}</td>
-                    <td><b>{{ row.school.name }}</b></td>
+                    <td><b>{{ row.billing_name }}</b></td>
                     <td>{{ row.plan.name|default:"—" }}</td>
                     <td>{{ row.previous_plan.name|default:"—" }}</td>
                     <td><b>KES {{ row.amount_paid }}</b></td>

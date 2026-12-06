@@ -47,7 +47,7 @@
                 <tbody>
                     {% for log in recent_activations %}
                     <tr>
-                        <td><b>{{ log.school.name }}</b></td>
+                        <td><b>{{ log.billing_name }}</b></td>
                         <td>{{ log.plan.name }}</td>
                         <td>KES {{ log.amount_paid }}</td>
                         <td>{{ log.new_expiry|date:"d M Y" }}</td>

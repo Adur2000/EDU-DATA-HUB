@@ -61,6 +61,36 @@ immediately; they are ordinary catalogue rows and can be edited or disabled:
 Prices must stay unique across active plans because the payment detector
 matches by amount.
 
+## Group subscription payments
+
+A group is billed like a school, but the invoice is issued against the group:
+
+1. **Issue it** on the group page → *Invoices & automatic collection*.
+   `SubscriptionInvoice.create_for_group()` writes an invoice whose
+   `payment_reference` starts `GRP-…` and whose `school` is empty.
+   Optionally enter a phone number and the same page sends the M-Pesa STK push.
+2. **The customer pays** by STK prompt, paybill (quoting the reference) or bank
+   transfer. The Daraja/KCB callback reaches
+   `PaymentOrchestrator.handle_callback`, which resolves the attempt by
+   `provider_reference` exactly as it does for a school.
+3. **Settlement**: one cash→revenue double-entry is booked against the group
+   (`LedgerEntry.group`, `school` empty), the invoice is marked paid, and
+   `PlanDetector` resolves the invoice reference to the **group**.
+4. **Activation**: `PlanActivator.activate_group()` validates the plan audience
+   and campus allowance, then calls `apply_plan_to_group()`, which cascades the
+   plan to every member school's subscription and module matrix in one
+   transaction. One `PlanActivationLog` row records the payment (school empty,
+   group set), each campus gets an in-app notification, and the group director
+   receives the confirmation email + PDF invoice.
+
+Renewals extend from the group's current expiry, duplicate callbacks are
+idempotent, and a payment that would push the group past its plan's
+`max_schools` is refused before any campus is changed. Unmatched attempts still
+land in Control Tower → Pending Activations.
+
+The manual *Plan & payment* form on the group page remains as an operational
+override (bank slip recorded by hand); the normal path is the invoice above.
+
 ## Checks
 
 `results/tests_groups.py` covers the plan/audience guardrail, the payment

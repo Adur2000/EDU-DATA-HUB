@@ -166,6 +166,97 @@ class PlanActivator:
         logger.info("Activated %s for school %s until %s", plan, school.pk, end_date)
         return log
 
+    # --------------------------------------------------------- group plans
+    @classmethod
+    def activate_group(cls, group, plan, invoice=None, payment_attempt=None,
+                       activated_by="system", amount_paid=None,
+                       payment_method="", start_from_today=False):
+        """Activate/renew a multi-campus group's plan from one payment.
+
+        The group is the billing subject: ``results.groups.apply_plan_to_group``
+        cascades the plan to every member school (subscription dates, capacity
+        and the module matrix) inside this transaction, so a paid group invoice
+        unlocks all its campuses without anybody pressing Activate.
+
+        Returns the single ``PlanActivationLog`` row for the group.
+        """
+        from results.groups import apply_plan_to_group, validate_plan_for_group
+        from results.models import AuditLog, Notification
+
+        validate_plan_for_group(plan, group)
+        # Every campus must still fit the plan's per-school caps; refusing the
+        # whole payment leaves nothing half-activated.
+        for member in group.schools.all():
+            cls._validate_capacity(member, plan)
+
+        with transaction.atomic():
+            group = type(group).objects.select_for_update().get(pk=group.pk)
+            previous_plan = group.plan
+            previous_expiry = group.end_date
+
+            today = date.today()
+            days = CYCLE_DAYS.get(plan.billing_cycle, 120)
+            still_active = bool(
+                not start_from_today and previous_expiry
+                and previous_expiry >= today
+                and group.status in ("active", "trial"))
+            start_date = previous_expiry + timedelta(days=1) if still_active else today
+            end_date = start_date + timedelta(days=days)
+
+            amount = amount_paid
+            if amount is None:
+                amount = invoice.amount if invoice else plan.price
+            method = payment_method or (
+                payment_attempt.payment_method if payment_attempt else "")
+            reference = (
+                (invoice.payment_reference if invoice else "")
+                or (payment_attempt.provider_reference if payment_attempt else ""))
+
+            apply_plan_to_group(
+                plan, group, start_date=start_date, end_date=end_date,
+                updated_by=(payment_attempt.initiated_by
+                            if payment_attempt else None),
+                amount_paid=amount, payment_reference=reference,
+            )
+
+            log = PlanActivationLog.objects.create(
+                school=None, group=group, plan=plan, invoice=invoice,
+                payment_attempt=payment_attempt, activated_by=str(activated_by),
+                previous_plan=previous_plan,
+                previous_expiry=(
+                    timezone.make_aware(timezone.datetime.combine(
+                        previous_expiry, timezone.datetime.min.time()))
+                    if previous_expiry else None),
+                new_expiry=timezone.make_aware(timezone.datetime.combine(
+                    end_date, timezone.datetime.min.time())),
+                amount_paid=amount, payment_method=method,
+            )
+
+            AuditLog.objects.create(
+                user=(payment_attempt.initiated_by if payment_attempt else None),
+                school=None,
+                action=(f"Group plan activated: {group.name} — {plan.name} "
+                        f"until {end_date:%d %b %Y}"),
+                action_type="plan_activation", module="billing",
+                model_name="PlanActivationLog", object_id=str(log.pk),
+            )
+
+            # Each campus understands it is covered by the group's payment.
+            Notification.objects.bulk_create([
+                Notification(
+                    school=member,
+                    message=(f"{group.name}: your {plan.name} group plan is now "
+                             f"active until {end_date:%d %b %Y}. All included "
+                             "modules are unlocked."))
+                for member in group.schools.all()
+            ])
+
+            from ..tasks import queue_confirmation_emails
+            queue_confirmation_emails(log.pk)
+
+        logger.info("Activated group %s on %s until %s", group.pk, plan, end_date)
+        return log
+
     # ------------------------------------------------------------ upgrades
     @classmethod
     def upgrade(cls, school, new_plan, invoice=None, payment_attempt=None,

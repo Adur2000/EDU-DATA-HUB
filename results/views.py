@@ -9593,6 +9593,68 @@ def ct_group_detail(request, group_id):
     if request.method == "POST":
         action = (request.POST.get("action") or "").strip()
 
+        # ---- invoice the group + collect by M-Pesa -----------------
+        # This is the money path: the invoice reference is what the group
+        # quotes on the paybill, and the provider callback activates the plan
+        # for every campus — no operator presses Activate.
+        if action == "create_invoice":
+            from decimal import Decimal as _Decimal
+
+            from modules.billing.models import SubscriptionInvoice
+            from modules.billing.services.payment_orchestrator import (
+                PaymentOrchestrator,
+            )
+
+            plan = SubscriptionPlan.objects.filter(
+                pk=request.POST.get("invoice_plan") or group.plan_id or 0,
+                is_active=True, audience="group").first()
+            if plan is None:
+                messages.error(
+                    request, "Choose a School Group plan to invoice.")
+                return redirect("ct_group_detail", group_id=group.pk)
+
+            amount = None
+            raw_amount = (request.POST.get("invoice_amount") or "").strip()
+            if raw_amount:
+                try:
+                    amount = _Decimal(raw_amount)
+                except Exception:
+                    messages.error(request, "Invoice amount must be a number.")
+                    return redirect("ct_group_detail", group_id=group.pk)
+
+            invoice = SubscriptionInvoice.create_for_group(
+                group=group, plan=plan, amount=amount)
+            _group_audit(
+                request, group, f"Group invoice issued: {invoice.invoice_number}",
+                f"{plan.name} · KES {invoice.amount} · reference "
+                f"{invoice.payment_reference}", "create")
+
+            phone = (request.POST.get("phone") or "").strip()
+            if phone:
+                result = PaymentOrchestrator.initiate_payment(
+                    school=None, invoice=invoice, phone=phone,
+                    user=request.user)
+                if result["success"]:
+                    messages.success(
+                        request,
+                        f"{invoice.invoice_number} sent to {phone}. Once the "
+                        f"group approves the prompt, {plan.name} activates for "
+                        f"all {group.schools.count()} school(s) automatically.")
+                else:
+                    messages.error(
+                        request,
+                        f"Invoice {invoice.invoice_number} saved (reference "
+                        f"{invoice.payment_reference}) but the M-Pesa prompt "
+                        f"could not be sent: {result['message']}")
+            else:
+                messages.success(
+                    request,
+                    f"Invoice {invoice.invoice_number} issued — payment "
+                    f"reference {invoice.payment_reference}. Quote it on the "
+                    f"paybill or bank transfer; the callback activates "
+                    f"{plan.name} for the whole group.")
+            return redirect("ct_group_detail", group_id=group.pk)
+
         # ---- group profile ---------------------------------------
         if action == "update":
             name = (request.POST.get("name") or "").strip()
@@ -9738,8 +9800,12 @@ def ct_group_detail(request, group_id):
         member_form = CustomUserCreationForm(
             initial={"role": "group_admin", "school_group": group.pk})
 
+    from modules.billing.models import SubscriptionInvoice as _GroupInvoice
+
     return render(request, "results/ct_group_detail.html", {
         "group": group,
+        "group_invoices": _GroupInvoice.objects.filter(group=group)
+        .select_related("plan").order_by("-issued_at")[:6],
         "kpis": group_engine.group_kpis(group),
         "school_rows": group_engine.group_school_rows(group),
         "module_rows": group_engine.module_unlock_rows(group),

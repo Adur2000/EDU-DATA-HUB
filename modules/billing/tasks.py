@@ -41,7 +41,8 @@ def _enqueue_confirmation(activation_log_id):
     from .services.emails import render_confirmation_email, render_control_tower_email
 
     log = PlanActivationLog.objects.select_related(
-        "school", "plan", "invoice", "payment_attempt").get(pk=activation_log_id)
+        "school", "group", "plan", "invoice", "payment_attempt").get(
+            pk=activation_log_id)
 
     # School admin confirmation (with PDF invoice attachment)
     school_payload = render_confirmation_email(log)
