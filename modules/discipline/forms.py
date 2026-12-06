@@ -122,12 +122,13 @@ class InterventionPlanForm(forms.ModelForm):
     def __init__(self, *args, school=None, allow_all=False, **kwargs):
         """Scope the student and assignee pickers to one school.
 
-        The assignee picker used to be the model default (every account on
-        the platform), exposing other schools' staff, students and parents —
-        whose usernames are their phone numbers. It follows exactly the same
-        rule as ``MessageForm``'s recipient picker: a resolved school wins,
-        a Control Tower caller with no school may assign any active account,
-        and anybody else without a school is offered nobody.
+        Both the student and the assignee picker used to be the model
+        default (every record on the platform), exposing other schools'
+        staff, students and parents — whose usernames are their phone
+        numbers. Both follow exactly the same rule as ``MessageForm``'s
+        recipient picker: a resolved school wins, a Control Tower caller
+        with no school may pick anything, and anybody else without a school
+        is offered nobody.
         """
         super().__init__(*args, **kwargs)
         if school is not None:
@@ -136,8 +137,11 @@ class InterventionPlanForm(forms.ModelForm):
             ).order_by("name")
             assignees = school_users(school)
         elif allow_all:
+            self.fields["student"].queryset = Student.objects.all().order_by(
+                "name")
             assignees = User.objects.filter(is_active=True)
         else:
+            self.fields["student"].queryset = Student.objects.none()
             assignees = User.objects.none()
         self.fields["assigned_to"].queryset = assignees.order_by(
             "first_name", "username")

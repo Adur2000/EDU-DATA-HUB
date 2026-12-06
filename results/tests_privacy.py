@@ -231,6 +231,37 @@ class RecipientScopeTests(TestCase):
             0,
         )
 
+    def test_intervention_form_student_is_school_scoped(self):
+        """The student picker follows the assignee rule, not the model default."""
+        from modules.discipline.forms import InterventionPlanForm
+
+        own = Student.objects.get(school=self.school_a, name="Own Pupil")
+        foreign = Student.objects.create(
+            school=self.school_b, student_id="B/2", name="Foreign Pupil")
+        students = InterventionPlanForm(
+            school=self.school_a).fields["student"].queryset
+        self.assertIn(own, students)
+        self.assertNotIn(foreign, students)
+
+    def test_intervention_form_without_a_school_offers_no_students(self):
+        from modules.discipline.forms import InterventionPlanForm
+
+        self.assertEqual(
+            InterventionPlanForm(school=None).fields["student"].queryset.count(),
+            0,
+        )
+
+    def test_intervention_form_students_open_up_only_to_control_tower(self):
+        from modules.discipline.forms import InterventionPlanForm
+
+        own = Student.objects.get(school=self.school_a, name="Own Pupil")
+        foreign = Student.objects.create(
+            school=self.school_b, student_id="B/3", name="Wider Pupil")
+        students = InterventionPlanForm(
+            school=None, allow_all=True).fields["student"].queryset
+        self.assertIn(own, students)
+        self.assertIn(foreign, students)
+
     def test_compose_page_does_not_render_another_schools_people(self):
         self.client.force_login(self.admin)
         response = self.client.get("/communication/")
