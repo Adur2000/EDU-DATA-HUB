@@ -342,6 +342,48 @@ class TeacherDashboardTests(TestCase):
         self.assertContains(resp, "Grade 9 East")
 
 
+class WrongRoleRedirectTests(TestCase):
+    """Admin-only screens bounce non-admins to the public home page instead of
+    raising NoReverseMatch (there is no URL named ``home``; the landing page is
+    ``website:home``)."""
+
+    def setUp(self):
+        self.school = _mk_school("BOUNCE", "Bounce High")
+        self.cls = _mk_class(self.school)
+        self.teacher = Teacher.objects.create(
+            school=self.school, full_name="Ms Achieng", email="achieng@bounce.ac")
+        self.tuser = provision_teacher_account(
+            self.teacher, "achieng", "bouncepass1")
+
+    def test_teacher_list_redirects_non_admin(self):
+        """A staff account recorded as a teacher reaches the view's role check
+        (no Teacher profile, so no portal middleware redirect) and must be sent
+        to the landing page rather than exploding on a missing URL name."""
+        User.objects.create_user(
+            username="bounce_teacher", password="bouncepass1",
+            role="teacher", school=self.school)
+        self.client.login(username="bounce_teacher", password="bouncepass1")
+        resp = self.client.get(reverse("teacher_list"), follow=False)
+        self.assertEqual(resp.status_code, 302)
+        # Bounced somewhere real: the portal dashboard or the public landing
+        # page, both of which must reverse cleanly.
+        self.assertIn(
+            resp.url,
+            (reverse("website:home"), reverse("teacher_dashboard"),
+             reverse("dashboard")),
+        )
+
+    def test_teacher_list_never_500s_for_a_teacher_session(self):
+        self.client.login(username="achieng", password="bouncepass1")
+        self.client.post("/change-password/", {
+            "new_password": "Zew9-Kipl-7742-Tam",
+            "confirm_password": "Zew9-Kipl-7742-Tam",
+        })
+        for url in (reverse("teacher_list"), reverse("teachers_and_staff")):
+            resp = self.client.get(url, follow=False)
+            self.assertLess(resp.status_code, 500, url)
+
+
 class ProvisionedPortalPasswordChangeTests(TestCase):
     """Predictable default credentials (student ID / parent phone) must be
     replaced at first login: provisioning flags the account and

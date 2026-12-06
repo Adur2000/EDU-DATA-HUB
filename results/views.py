@@ -2147,7 +2147,7 @@ from django.db.models import Prefetch
 def teacher_list(request):
 
     if not hasattr(request.user, "role") or request.user.role != "admin":
-        return redirect("home")
+        return redirect("website:home")
 
     school = request.user.school
 
@@ -2174,7 +2174,7 @@ def edit_teacher(request, id):
         school = user.schooladmin.school
 
     else:
-        return redirect("home")  # or show error page
+        return redirect("website:home")  # or show error page
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
@@ -2376,7 +2376,7 @@ from django.db.models import Prefetch
 def teacher_list(request):
 
     if not hasattr(request.user, "role") or request.user.role != "admin":
-        return redirect("home")
+        return redirect("website:home")
 
     school = request.user.school
 
@@ -4573,7 +4573,7 @@ def teacher_dashboard(request):
     # CHECK ROLE SAFELY
     # =========================
     if not hasattr(user, "role") or user.role != "teacher":
-        return redirect("home")
+        return redirect("website:home")
 
     # =========================
     # GET TEACHER + SCHOOL (SAFE SOURCE OF TRUTH)
@@ -4718,7 +4718,7 @@ def mark_attendance(request):
             return redirect("teacher_dashboard")
         elif request.user.role == "admin":
             return redirect("dashboard")
-        return redirect("home")
+        return redirect("website:home")
 
     # Build weekly attendance lookup
     attendance_lookup = {}
@@ -18479,7 +18479,7 @@ def teachers_and_staff(request):
     from .models import StaffRecord, sync_teachers_to_staff
 
     if request.user.role != "admin" and not request.user.is_superuser:
-        return redirect("home")
+        return redirect("website:home")
 
     school = get_school(request.user)
 
