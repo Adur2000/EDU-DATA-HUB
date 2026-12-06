@@ -174,8 +174,8 @@ def validate_plan_for_school(plan, school):
         if not getattr(school, "group_id", None):
             raise ValueError(
                 "This is a School Group plan. Add the school to a group first "
-                "(Control Tower → School Groups), or choose a single-school "
-                "plan."
+                "(Control Tower → Add School → School groups), or choose a "
+                "single-school plan."
             )
         return
     if actual != expected:

@@ -9261,7 +9261,8 @@ def add_school(request):
 
     return render(request, "results/add_school.html", {
         "form": form, "plans": plans, "total_schools": total_schools,
-        "groups": SchoolGroup.objects.select_related("plan").order_by("name"),
+        "groups": SchoolGroup.objects.select_related("plan")
+        .annotate(schools_count=Count("schools")).order_by("name"),
         "active": "add_school",
     })
 

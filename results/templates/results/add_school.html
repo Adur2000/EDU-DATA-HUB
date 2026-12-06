@@ -31,6 +31,22 @@
   .stat-card .s-lbl{font-size:11px;color:#8ea0bd;text-transform:uppercase;letter-spacing:.5px;}
   .tip{background:#15223c;border:1px solid #1e2a44;border-radius:12px;padding:14px;font-size:12px;color:#aab8d0;line-height:1.6;}
   .plan-tag{position:absolute;top:12px;right:12px;font-size:9.5px;padding:2px 8px;border-radius:20px;background:#7c3aed;color:#ddd6fe;font-weight:700;}
+  /* Tabs: school details and the school groups directory */
+  .as-tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+  .as-tab{background:#101a30;border:1px solid #1e2a44;color:#8ea0bd;border-radius:999px;
+    padding:9px 16px;font-size:12.5px;font-weight:700;cursor:pointer;transition:.15s;}
+  .as-tab:hover{border-color:#2b4a7a;color:#e2e8f0;}
+  .as-tab.sel{background:#15223c;border-color:#f5b942;color:#fff;box-shadow:0 0 0 1px #f5b942 inset;}
+  .as-pane{display:none;}
+  .as-pane.active{display:block;}
+  .grp-name{font-weight:800;color:#fff;}
+  .grp-code{font-size:11px;color:#8ea0bd;letter-spacing:.5px;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;
+    letter-spacing:.4px;text-transform:uppercase;}
+  .pill.active{background:#064e3b;color:#6ee7b7;}
+  .pill.trial{background:#1e3a8a;color:#bfdbfe;}
+  .pill.suspended{background:#7f1d1d;color:#fecaca;}
+  .pill.expired{background:#3f3f46;color:#d4d4d8;}
   @media(max-width:760px){.as-grid{grid-template-columns:1fr;}}
 </style>
   {% include "partials/app_splash_styles.html" %}
@@ -62,6 +78,12 @@
         {% endfor %}
     {% endif %}
 
+    <div class="as-tabs" role="tablist">
+        <button type="button" class="as-tab sel" data-pane="paneSchoolDetails" role="tab">🏫 New school</button>
+        <button type="button" class="as-tab" data-pane="paneSchoolGroups" role="tab">🏫🏫 School groups <span style="opacity:.7;">({{ groups|length }})</span></button>
+    </div>
+
+    <div id="paneSchoolDetails" class="as-pane active">
     <div class="as-grid">
         <!-- PLAN PICKER -->
         <div class="as-side">
@@ -144,9 +166,54 @@
             </form>
         </div>
     </div>
+    </div><!-- /paneSchoolDetails -->
+
+    <!-- ================= SCHOOL GROUPS ================= -->
+    <div id="paneSchoolGroups" class="as-pane">
+        <div class="ct-panel" style="margin-top:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div>
+                    <h3 style="margin:0;color:#fff;">🏫🏫 School groups (multi-campus)</h3>
+                    <p class="p-sub" style="margin:2px 0 0;">A group is billed once and unlocks every campus together. Pick one in the form to add a school to it.</p>
+                </div>
+                <a class="ct-btn gold" href="{% url 'ct_groups' %}">➕ Create / manage groups</a>
+            </div>
+            <div class="ct-tbl-wrap" style="margin-top:12px;">
+                <table class="ct-table ct-tbl">
+                    <thead><tr><th>Group</th><th>Type</th><th>Plan</th><th>Schools</th><th>Status</th><th>Paid to</th><th></th></tr></thead>
+                    <tbody>
+                    {% for g in groups %}
+                        <tr>
+                            <td><div class="grp-name">{{ g.name }}</div><div class="grp-code">{{ g.code }}</div></td>
+                            <td>{{ g.get_group_type_display }}</td>
+                            <td>{% if g.plan %}{{ g.plan.name }}<div class="grp-code">{{ g.plan.schools_display }} allowed</div>{% else %}<span style="color:#8ea0bd;">No plan</span>{% endif %}</td>
+                            <td>{{ g.schools_count }}{% if g.seat_limit %} / {{ g.seat_limit }}{% endif %}</td>
+                            <td><span class="pill {{ g.effective_status }}">{{ g.get_status_display }}</span></td>
+                            <td>{{ g.end_date|date:"d M Y"|default:"—" }}</td>
+                            <td><a class="ct-btn" href="{% url 'ct_group_detail' g.id %}">Manage →</a></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="7" style="text-align:center;color:#8ea0bd;">No school groups yet — create the first one to run several campuses on one plan.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </main>
 
 <script>
+/* Tabs: School details | School groups */
+document.querySelectorAll('.as-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+        document.querySelectorAll('.as-tab').forEach(function (t) { t.classList.remove('sel'); });
+        document.querySelectorAll('.as-pane').forEach(function (p) { p.classList.remove('active'); });
+        tab.classList.add('sel');
+        var pane = document.getElementById(tab.dataset.pane);
+        if (pane) { pane.classList.add('active'); }
+    });
+});
+
 document.querySelectorAll('.plan-opt input').forEach(function (r) {
     r.addEventListener('change', function () {
         document.querySelectorAll('.plan-opt').forEach(function (c) { c.classList.remove('sel'); });

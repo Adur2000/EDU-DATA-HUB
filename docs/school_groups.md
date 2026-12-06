@@ -9,7 +9,7 @@ every campus is unlocked together.
 
 | Task | Screen |
 | --- | --- |
-| Create a group, see every group | Control Tower → **School Groups** (`/ceo/groups/`) |
+| Create a group, see every group | Control Tower → **Add School → School groups** tab (`/ceo/school/add/`), or `/ceo/groups/` directly |
 | Plan, payment, campuses, logins, module unlocks | Group page (`/ceo/groups/<id>/`) |
 | Group plan catalogue | System Settings → **Subscription Plans** (`audience = School group`) |
 | Put a new school in a group | Control Tower → **Add School** → *School group* |

@@ -24,7 +24,7 @@ from .models import (
     SubscriptionPlan,
     Teacher,
 )
-from .plans import apply_plan_to_school, validate_plan_for_school
+from .plans import apply_plan_to_school
 
 
 class GroupPlanError(ValueError):
@@ -121,18 +121,6 @@ def detach_school(group, school):
         return school
     school.group = None
     school.save(update_fields=["group"])
-    return school
-
-
-def sync_school_with_group(school):
-    """Re-apply the group plan to a school (used after a group renewal)."""
-    group = school.group
-    if group is None or group.plan is None or not group.is_valid():
-        return school
-    validate_plan_for_school(group.plan, school)
-    apply_plan_to_school(
-        group.plan, school, start_date=group.start_date,
-        end_date=group.end_date)
     return school
 
 
