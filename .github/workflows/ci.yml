@@ -1,0 +1,81 @@
+name: CI
+
+# Every push to main and every pull request runs the suite that already exists
+# but was never executed automatically. The tests use SQLite (the project's
+# dialect) so no service container is required.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Checks and tests
+    runs-on: ubuntu-latest
+    env:
+      # Tests run the development configuration; DEBUG=1 also supplies the
+      # development SECRET_KEY that settings.py refuses to invent otherwise.
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: ci-only-not-a-real-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Migrations are complete
+        run: python manage.py makemigrations --check --dry-run
+
+      # Serial on purpose: this suite crashes Django's parallel runner
+      # ("cannot pickle 'traceback' object") in some modules.
+      - name: Test suite
+        run: python manage.py test --verbosity 1
+
+  deploy-check:
+    name: Production checks
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ci-deploy-check-key-not-used-anywhere-0123456789abcdef
+      DJANGO_ALLOWED_HOSTS: example.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Warnings (including results.W010 "email is not delivered" and
+      # results.W011 "ADMINS is empty") are printed; only errors fail the job.
+      - name: manage.py check --deploy
+        run: python manage.py check --deploy --fail-level ERROR
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    # Informational until the pinned versions are reviewed: a new CVE should
+    # be visible in the run without freezing unrelated work.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt

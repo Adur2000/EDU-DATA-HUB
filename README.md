@@ -47,8 +47,32 @@ Use the provided script (never call the management command with a raw copy):
 ```
 
 `scripts/backup_db.sh` invokes `backup_database --keep 30` with the correct
-settings module and virtualenv detection. Off-site backup (S3/R2) is planned
-after the PostgreSQL migration.
+settings module and virtualenv detection.
+
+### Off-site copy (the one that survives a redeploy)
+
+The local `backups/` directory lives on the container's ephemeral filesystem.
+Set `BACKUP_S3_BUCKET` (Cloudflare R2, AWS S3 or any S3-compatible store) plus
+`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` and the verified dump is uploaded
+after the integrity check. A failed upload exits non-zero and is recorded as a
+failed `BackupLog`, so the cron cannot look successful while the only copy is
+on a disk the next deploy erases. See `docs/DEPLOYMENT.md` §4b.
+
+### Rehearse a restore
+
+```bash
+python manage.py backup_database --drill
+```
+
+Restores the new dump into a temporary database, re-checks integrity and counts
+users/schools/students. The live database is never touched.
+
+### Readiness
+
+`/healthz` reports database, cache and mailer state as JSON (always HTTP 200, so
+a misconfigured mailer can never make a monitor restart a healthy worker).
+`manage.py check --deploy` warns when email would only be printed to the log
+(`results.W010`) or `ADMINS` is empty (`results.W011`).
 
 ## Password self-service (students, parents & staff)
 

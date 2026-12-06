@@ -361,6 +361,19 @@ STORAGES = {
 # Set to False once media moves to object storage (Cloudflare R2 / S3).
 SERVE_MEDIA_FILES = env_bool('DJANGO_SERVE_MEDIA_FILES', True)
 
+# ── Off-site database backups ────────────────────────────────────────────
+# backup_database writes the verified dump to the local filesystem first,
+# which is ephemeral on Railway. When a bucket is configured (Cloudflare R2,
+# AWS S3 or any S3-compatible store) the dump is also uploaded, and that copy
+# is the one that survives a redeploy. Credentials come from the standard
+# AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY environment variables; nothing is
+# stored in the database. Unset BACKUP_S3_BUCKET keeps the previous
+# local-only behaviour.
+BACKUP_S3_BUCKET = os.environ.get('BACKUP_S3_BUCKET', '')
+BACKUP_S3_PREFIX = os.environ.get('BACKUP_S3_PREFIX', 'db')
+BACKUP_S3_ENDPOINT_URL = os.environ.get('BACKUP_S3_ENDPOINT_URL', '')
+BACKUP_S3_REGION = os.environ.get('BACKUP_S3_REGION', '')
+
 # SMS provider (Celcom Africa) credentials live in the DB, encrypted; this key
 # must stay stable or stored secrets become unreadable. Shares PAYMENT_ENCRYPTION_KEY when unset.
 SMS_ENCRYPTION_KEY = os.environ.get('SMS_ENCRYPTION_KEY', '')

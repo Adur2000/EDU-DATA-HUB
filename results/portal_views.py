@@ -974,10 +974,28 @@ def portal_login(request):
     if request.method == "POST":
         username = (request.POST.get("username") or "").strip()
         password = request.POST.get("password") or ""
+
+        # Portal identifiers (SCHOOL-CODE:STUDENT-ID / SCHOOL-CODE:PHONE) are
+        # short and predictable, so this form needs the same brute-force guard
+        # as /login/: a failure counter per IP+identifier and per IP, kept in
+        # the shared cache so every worker agrees. Checked before the password
+        # hash so a flood cannot burn CPU.
+        from . import login_throttle
+
+        if login_throttle.is_locked(request, username):
+            messages.error(
+                request,
+                "Too many failed sign-in attempts. Please wait 15 minutes "
+                "and try again.",
+            )
+            return render(request, "results/portal/login.html", status=429)
+
         user = authenticate(request, username=username, password=password)
         if user is not None:
+            login_throttle.clear(request, username)
             login(request, user)
             return redirect(_home_for_role(user))
+        login_throttle.record_failure(request, username)
         messages.error(request, "Invalid credentials. Check your school code, ID and password.")
     return render(request, "results/portal/login.html")
 

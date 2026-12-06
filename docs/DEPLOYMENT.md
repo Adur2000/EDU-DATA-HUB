@@ -65,6 +65,11 @@ Optional / tuning:
 | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` | – | real email delivery (otherwise console backend) |
 | `DJANGO_ADMINS` | `support@edudatahub.app` | comma-separated recipients of public-form notifications |
 | `EMAIL_TIMEOUT` | `10` | seconds to wait on the mail provider before giving up |
+| `BACKUP_S3_BUCKET` | – | off-site backup bucket (Cloudflare R2 / S3). Unset = local-only |
+| `BACKUP_S3_PREFIX` | `db` | key prefix inside that bucket |
+| `BACKUP_S3_ENDPOINT_URL` | – | R2/S3 endpoint (e.g. `https://<account>.r2.cloudflarestorage.com`) |
+| `BACKUP_S3_REGION` | – | region (`auto` for R2) |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | – | credentials for the backup bucket, read by boto3 |
 | `WHATSAPP_APP_SECRET` | – | Meta app secret — **enforces webhook signatures** (X-Hub-Signature-256) when set |
 | `GPS_DEVICE_TOKEN` | – | shared secret for GPS trackers (**enforced** when set: `X-Device-Token` header) |
 
@@ -157,6 +162,48 @@ the `STORAGES` setting.
 
 ---
 
+## 4b. Backups and the restore drill
+
+`python manage.py backup_database` writes a consistent online copy, verifies it
+with `PRAGMA integrity_check`, applies retention (30 daily + 12 weekly) and
+records the attempt in `results.BackupLog`.
+
+That file is on the container's ephemeral filesystem, so **set
+`BACKUP_S3_BUCKET`** (plus the `AWS_*` credentials and endpoint): the verified
+dump is then uploaded as well, and the upload is what survives a redeploy. With
+a bucket configured, a failed upload exits non-zero and is recorded as a failed
+`BackupLog` — the nightly cron must never look successful while the only copy
+is on a disk the next deploy erases.
+
+Rehearse the restore every week, not only during an incident:
+
+```bash
+python manage.py backup_database --drill
+```
+
+`--drill` restores the new dump into a temporary database, re-runs
+`PRAGMA integrity_check` and counts users/schools/students. The live database
+is never touched (`restore_database` remains the real, confirmed restore).
+
+Do not use `python manage.py backup_database --no-upload` in production; it
+exists for tests and one-off local copies.
+
+## 4c. `/healthz`
+
+The endpoint always answers **200** so a monitor can never restart a healthy
+worker because of an optional dependency. The JSON body reports readiness:
+
+```json
+{"status": "degraded", "degraded": ["email"],
+ "checks": {"database": {"ok": true, "backend": "sqlite"},
+            "email": {"ok": false, "backend": "EmailBackend",
+                      "delivers_mail": false, "staff_recipients": 1},
+            "cache": {"ok": true, "backend": "RedisCache", "shared": true}}}
+```
+
+Alert on `status != "ok"`. `manage.py check --deploy` also warns
+(`results.W010` email not delivered, `results.W011` ADMINS empty).
+
 ## 5. Deployment checklist
 
 - [ ] `DJANGO_SECRET_KEY` set (64+ random chars) and rotated away from the old default
@@ -166,7 +213,9 @@ the `STORAGES` setting.
 - [ ] Volume mounted and `DJANGO_MEDIA_ROOT` pointing at it (or object storage configured)
 - [ ] `python manage.py migrate` ran (pre-deploy command)
 - [ ] `python manage.py collectstatic --noinput` ran during build
-- [ ] `python manage.py check --deploy` clean
+- [ ] `python manage.py check --deploy` reviewed (no `results.W010`/`W011` warnings)
+- [ ] `/healthz` reports `"status": "ok"`
+- [ ] `BACKUP_S3_BUCKET` set and `backup_database --drill` run once
 - [ ] Cloudflare SSL mode = Full (strict), proxy enabled
 - [ ] Login, dashboard, a PDF export and a file upload verified over the public domain
 - [ ] Superuser created (`python manage.py createsuperuser` in a Railway shell)

@@ -2,6 +2,10 @@
 # Mirrors pyproject.toml plus the production-only serving/database packages.
 Django>=6.0.7,<6.1
 argon2-cffi>=23.1
+# Off-site database backups (Cloudflare R2 / S3). Imported lazily by
+# results/backups.py, so a deployment without BACKUP_S3_BUCKET never uses it —
+# but it must be installed for the upload to work when the bucket is set.
+boto3>=1.34
 # Fernet encryption for SMS / payment credentials stored in the database.
 # modules.sms.crypto and modules.billing.crypto import it directly, so a
 # deployment installed from this file must include it.

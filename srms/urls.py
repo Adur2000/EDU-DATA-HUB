@@ -6,6 +6,7 @@ from django.http import HttpResponse
 from django.views.static import serve as static_serve
 from django.views.generic import RedirectView
 from results import views as results_views
+from results.health import healthz
 from website import views as website_views
 
 # Uploaded files can contain sensitive records (national IDs, student & staff
@@ -65,8 +66,10 @@ urlpatterns = [
     # the existing login flow. School routes are untouched.
     path("", include("website.urls")),
 
-    # Platform health check (Railway / Cloudflare monitors)
-    path("healthz", lambda request: HttpResponse("ok"), name="healthz"),
+    # Platform health check (Railway / Cloudflare monitors). The body reports
+    # database, cache and mailer readiness; it always answers 200 so a
+    # misconfigured mailer can never make a monitor restart a healthy worker.
+    path("healthz", healthz, name="healthz"),
 
     # EduSport — the multi-tenant sports platform layer. Mounted before the
     # core app so the tenant workspace owns its own namespace.
