@@ -1215,6 +1215,11 @@ def _login_response(request, context, status=200):
     A cached sign-in page shipped an old token with a cookie it did not set —
     exactly how sign-ins started failing with a correct password.
     """
+    # Demo mode is a development convenience; the login page only offers it
+    # where the demo view will actually serve it.
+    from .demo_views import demo_login_enabled
+
+    context.setdefault("demo_login_enabled", demo_login_enabled())
     response = render(request, "results/login.html", context, status=status)
     response["Cache-Control"] = "no-store, no-cache, must-revalidate, private, max-age=0"
     response["Pragma"] = "no-cache"
@@ -1271,7 +1276,15 @@ def login_view(request):
             if match is not None:
                 username = match.username
 
-        user = authenticate(request, username=username, password=password)
+        # The demo account's password is published in this repository. A
+        # deployment that is not running demo mode must not accept it, even
+        # if an old demo row survived in the database.
+        from .demo_views import demo_credentials_blocked
+
+        if demo_credentials_blocked(username):
+            user = None
+        else:
+            user = authenticate(request, username=username, password=password)
 
         if user is not None:
             login_throttle.clear(request, username)
@@ -7187,8 +7200,16 @@ def fee_success(request, pk):
 
 @login_required
 def send_message(request):
+    # The recipient picker is limited to this school (Control Tower may
+    # address any account). Never the model's platform-wide default.
+    from . import tenant as _tenant
+
+    message_school = _tenant.active_school(request)
+    message_allow_all = _tenant.is_control_tower(request.user)
+
     if request.method == "POST":
-        form = MessageForm(request.POST)
+        form = MessageForm(request.POST, school=message_school,
+                           allow_all=message_allow_all)
 
         if form.is_valid():
             msg = form.save(commit=False)
@@ -7222,7 +7243,7 @@ def send_message(request):
             return redirect("notifications")
 
     else:
-        form = MessageForm()
+        form = MessageForm(school=message_school, allow_all=message_allow_all)
 
     return render(request, "results/send_message.html", {"form": form})
 
@@ -7385,10 +7406,16 @@ def apply_off_duty(request):
         messages.error(request, "Invalid role.")
         return redirect("dashboard")
 
-    teacher = request.user.teacher  # ✅ FIXED
+    # An account with the admin role but no Teacher record (the school
+    # administrator, a group member, a demo account) used to raise
+    # RelatedObjectDoesNotExist and return a 500 instead of a message.
+    teacher = getattr(request.user, "teacher", None)
+    if teacher is None:
+        messages.error(request, "Only teaching staff can apply for off duty.")
+        return redirect("dashboard")
 
-    perm = teacher.teacherpermission
-    if not perm.can_apply_off_duty and request.user.role != "admin":
+    perm = getattr(teacher, "teacherpermission", None)
+    if not getattr(perm, "can_apply_off_duty", True) and request.user.role != "admin":
         messages.error(request, "You do not have access to apply off duty.")
         return redirect("dashboard")
 
@@ -7835,7 +7862,21 @@ def teacher_detail(request, teacher_id):
     return render(request, "results/teacher_detail.html", context)
 
 def subscription_expired(request):
-    return render(request, "results/subscription_expired.html")
+    """The page a lapsed school sees instead of its dashboards.
+
+    ``subscription_required`` (and the plan middleware) send every blocked
+    page here, so the template has to exist: without it each request from an
+    expired school raised TemplateDoesNotExist, turning the renewal funnel
+    into a 500.
+    """
+    user = getattr(request, "user", None)
+    school = (getattr(request, "active_school", None)
+              or getattr(user, "school", None)
+              or getattr(getattr(user, "schooladmin", None), "school", None))
+    response = render(request, "results/subscription_expired.html",
+                      {"school": school})
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @login_required
@@ -10116,8 +10157,15 @@ def communication(request):
         system_notifications = Notification.objects.all().order_by("-created_at")
 
     # ================= SEND MESSAGE =================
+    # Recipients are the active school's accounts only (the form used to
+    # offer every account in the platform).
+    from . import tenant as _tenant
+
+    message_school = _tenant.active_school(request)
+    message_allow_all = _tenant.is_control_tower(request.user)
     if request.method == "POST":
-        form = MessageForm(request.POST)
+        form = MessageForm(request.POST, school=message_school,
+                           allow_all=message_allow_all)
 
         if form.is_valid():
             msg = form.save(commit=False)
@@ -10138,7 +10186,7 @@ def communication(request):
             return redirect("communication")
 
     else:
-        form = MessageForm()
+        form = MessageForm(school=message_school, allow_all=message_allow_all)
 
     return render(request, "results/communication.html", {
 
@@ -18088,7 +18136,17 @@ def payslip_pdf(request, pk):
 
 @login_required
 def payslip_verify_redirect(request):
-    return redirect("payslip_verify", code=request.GET.get("code", ""))
+    """Send a scanned slip's code to its verification page.
+
+    Without a code there is nothing to verify: reversing the named route with
+    an empty value raised NoReverseMatch (and a 500) for every visitor who
+    opened /hr/payslip/verify/ directly or clicked a slip without a QR code.
+    """
+    code = (request.GET.get("code") or "").strip()
+    if not code:
+        return render(request, "results/payslip_verify.html",
+                      {"summary": None, "code": ""}, status=400)
+    return redirect("payslip_verify", code=code)
 
 
 def payslip_verify(request, code):

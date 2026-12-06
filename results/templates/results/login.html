@@ -333,11 +333,13 @@
                 <a href="{% url 'register' %}">New User? Register Now</a>
             </div>
 
+            {% if demo_login_enabled %}
             <div class="demo-hint">
                 🎭 Want to explore first?
                 <a href="{% url 'demo_login' %}">Open Demo mode</a> — every page
                 pre-filled with sample data. Your own account always signs in above.
             </div>
+            {% endif %}
 
             <div class="demo-hint" style="margin-top:10px;">
                 🎓 <strong>Students</strong>: <code>SchoolCode:StudentID</code> + your Student ID<br>

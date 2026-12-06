@@ -775,6 +775,24 @@ class MessageForm(forms.ModelForm):
             "body": forms.Textarea(attrs={"class": "form-control"}),
         }
 
+    def __init__(self, *args, school=None, allow_all=False, **kwargs):
+        """Scope the recipient picker to one school.
+
+        The picker used to be the model's default (every account in the
+        platform), so a school admin's "new message" form listed other
+        schools' students and parents — whose usernames are their phone
+        numbers. Only Control Tower may address every account; without a
+        resolvable school nobody is offered.
+        """
+        super().__init__(*args, **kwargs)
+        recipients = User.objects.filter(is_active=True)
+        if school is not None:
+            recipients = recipients.filter(school=school)
+        elif not allow_all:
+            recipients = recipients.none()
+        self.fields["recipient"].queryset = recipients.order_by(
+            "first_name", "username")
+
 
 # =====================================================
 # LEARNING MATERIAL FORM

@@ -57,11 +57,17 @@ def user_may_read_media(user, path):
     if not owned:
         # Not a policed prefix: protected_media's authentication rule applies.
         return True
-    if is_control_tower(user):
-        return True
     if user is None or not getattr(user, "is_authenticated", False):
         return False
-    school_id = getattr(user, "school_id", None)
-    if school_id is None:
+    if is_control_tower(user):
+        return True
+    # Ask the single resolver, not ``user.school``: a school admin's school
+    # lives on their SchoolAdmin profile, and a group member's on the school
+    # they switched to. Reading the raw FK denied owners their own files and
+    # ignored the validated group context.
+    from . import tenant
+
+    school = tenant.resolve_user_school(user)
+    if school is None:
         return False
-    return school_id in school_ids
+    return school.pk in school_ids

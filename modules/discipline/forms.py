@@ -121,6 +121,19 @@ class InterventionPlanForm(forms.ModelForm):
             self.fields["student"].queryset = Student.objects.filter(
                 school=school
             ).order_by("name")
+            # The assignee picker used to be the model default (every account
+            # on the platform), exposing other schools' staff, students and
+            # parents — whose usernames are their phone numbers.
+            from django.contrib.auth import get_user_model
+
+            self.fields["assigned_to"].queryset = (
+                get_user_model().objects
+                .filter(school=school, is_active=True)
+                .order_by("first_name", "username")
+            )
+        else:
+            self.fields["assigned_to"].queryset = (
+                self.fields["assigned_to"].queryset.none())
 
 
 class ProbationRecordForm(forms.ModelForm):
