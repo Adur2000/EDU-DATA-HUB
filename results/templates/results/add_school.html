@@ -140,14 +140,31 @@
 
                 <div class="f-row"><label>School Name *</label>{{ form.name }}</div>
                 <div class="f-row">
-                    <label>School group (multi-campus)</label>
-                    <select name="group_id" class="ct-select">
-                        <option value="">— Standalone school (own plan) —</option>
+                    <label>Billing arrangement *</label>
+                    <div class="as-scope" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <label class="as-scope-opt" data-scope="standalone" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid rgba(255,255,255,.14);border-radius:10px;cursor:pointer;">
+                            <input type="radio" name="school_scope" value="standalone" checked style="margin-top:3px;">
+                            <span><b style="color:#fff;display:block;">Standalone school</b><small style="color:#8ea0bd;">Billed on its own plan and invoice. Not part of a group.</small></span>
+                        </label>
+                        <label class="as-scope-opt" data-scope="group" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid rgba(255,255,255,.14);border-radius:10px;cursor:pointer;">
+                            <input type="radio" name="school_scope" value="group" style="margin-top:3px;">
+                            <span><b style="color:#fff;display:block;">Group of schools</b><small style="color:#8ea0bd;">A new campus of an existing group — the group pays and unlocks it.</small></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="f-row" id="asGroupPick" style="display:none;">
+                    <label>Which group? *</label>
+                    <select name="group_id" id="asGroupSelect" class="ct-select" disabled>
+                        <option value="">— Choose a group —</option>
                         {% for g in groups %}
                         <option value="{{ g.id }}">{{ g.name }} — {% if g.plan %}{{ g.plan.name }} · {{ g.schools_used }}/{{ g.seat_limit_display }} schools{% else %}no plan yet{% endif %}</option>
                         {% endfor %}
                     </select>
-                    <div class="p-sub" style="margin-top:4px;">Inside a group this school is billed and unlocked by the group's plan. Leave blank for a standalone customer.</div>
+                    {% if groups %}
+                    <div class="p-sub" style="margin-top:4px;">The campus joins this group's account: no separate plan or invoice is created, and the group's plan unlocks it immediately.</div>
+                    {% else %}
+                    <div class="p-sub" style="margin-top:4px;">No groups yet — create one first under <a href="{% url 'ct_groups' %}" style="color:#f5b942;">Group Portfolio → Create a group</a>, or keep this school standalone.</div>
+                    {% endif %}
                 </div>
                 <div class="f-row"><label>Institution Logo</label>{{ form.logo }}
                     <img id="asLogoPreview" src="" alt="" style="display:none;height:54px;max-width:150px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;margin-top:8px;">
@@ -220,6 +237,38 @@ document.querySelectorAll('.plan-opt input').forEach(function (r) {
         r.closest('.plan-opt').classList.add('sel');
     });
 });
+
+/* Billing arrangement — standalone customer or a campus of a group. The
+   group picker only exists (and is only required) for the group choice. */
+(function () {
+    var radios = document.querySelectorAll('input[name="school_scope"]');
+    var pick = document.getElementById('asGroupPick');
+    var select = document.getElementById('asGroupSelect');
+    if (!radios.length || !pick) return;
+
+    function sync() {
+        var checked = document.querySelector('input[name="school_scope"]:checked');
+        var isGroup = !!checked && checked.value === 'group';
+        pick.style.display = isGroup ? '' : 'none';
+        if (select) {
+            select.disabled = !isGroup;
+            select.required = isGroup && select.options.length > 1;
+            if (!isGroup) select.value = '';
+        }
+        Array.prototype.forEach.call(radios, function (radio) {
+            var card = radio.closest('.as-scope-opt');
+            if (!card) return;
+            var on = radio.checked;
+            card.style.borderColor = on ? '#f5b942' : 'rgba(255,255,255,.14)';
+            card.style.background = on ? 'rgba(245,185,66,.12)' : 'transparent';
+        });
+    }
+
+    Array.prototype.forEach.call(radios, function (radio) {
+        radio.addEventListener('change', sync);
+    });
+    sync();
+})();
 
 /* Institution logo — preview before saving */
 (function () {

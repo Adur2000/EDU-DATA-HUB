@@ -61,6 +61,29 @@ immediately; they are ordinary catalogue rows and can be edited or disabled:
 Prices must stay unique across active plans because the payment detector
 matches by amount.
 
+## Portfolio view
+
+Control Tower → **Group Portfolio** (`/ceo/groups/`) is the single monitoring
+screen for every group: its plan, **seats used against the plan allowance**
+(campuses), students, teachers, **subscription revenue collected** (credited
+`revenue` ledger rows booked against the group), expiry with days left, and
+whether a group is expiring within 30 days or still has no plan. The KPI strip
+and table footer total the whole portfolio. Per-group numbers are aggregated in
+four queries, so the page does not slow down as groups are added. There is no
+separate *School Groups* sidebar item; the portfolio is reached from the Add
+School page's School Groups tab and from System Settings.
+
+## Adding a school: standalone or group
+
+The Add School form asks for the **billing arrangement** explicitly:
+
+* **Standalone school** — a normal customer with its own plan and invoice; any
+  group selection is ignored.
+* **Group of schools** — the group picker appears and is required; the campus is
+  attached to that group, inherits its paid plan and allowance, and gets no
+  separate billing. The choice is validated *before* anything is written, so a
+  missing group or a full allowance returns an error and creates no school.
+
 ## Group subscription payments
 
 A group is billed like a school, but the invoice is issued against the group:

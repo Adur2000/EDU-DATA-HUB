@@ -9186,6 +9186,34 @@ def add_school(request):
     if request.method == "POST":
         form = SchoolForm(request.POST, request.FILES)
         if form.is_valid():
+            # The form asks explicitly whether this customer is standalone or a
+            # new campus of a group. Resolve that before anything is written,
+            # so a rejected choice cannot leave a half-created school behind.
+            # A bare ``group_id`` is still honoured for older clients.
+            from . import groups as _group_engine
+            scope = (request.POST.get("school_scope")
+                     or ("group" if request.POST.get("group_id")
+                         else "standalone")).strip()
+            if scope not in ("standalone", "group"):
+                scope = "standalone"
+            group = None
+            if scope == "group":
+                group = SchoolGroup.objects.filter(
+                    pk=request.POST.get("group_id") or 0).first()
+                if group is None:
+                    messages.error(
+                        request,
+                        "Choose the school group this campus joins — or "
+                        "switch the billing arrangement back to Standalone.")
+                    return redirect("add_school")
+                if group.capacity_reached():
+                    messages.error(
+                        request,
+                        f"'{group.name}' has used its whole "
+                        f"{group.seat_limit_display()}-school allowance. "
+                        "Upgrade the group plan before adding another campus.")
+                    return redirect("add_school")
+
             school = form.save()
 
             # Auto-generate a short unique school code (SCH0001, SCH0002, ...)
@@ -9199,9 +9227,6 @@ def add_school(request):
             # Multi-campus: a school created inside a group belongs to the
             # group's account, so the group's plan (and its school allowance)
             # decide what this school gets — never a second, separate plan.
-            from . import groups as _group_engine
-            group = SchoolGroup.objects.filter(
-                pk=request.POST.get("group_id") or 0).first()
             if group is not None:
                 try:
                     _group_engine.attach_school(group, school)
@@ -9249,12 +9274,21 @@ def add_school(request):
                 model_name="School",
                 ip_address=request.META.get("REMOTE_ADDR"))
 
-            messages.success(
-                request,
-                f"{school.name} created with the {plan.name if plan else 'Trial'} plan. "
-                "Assign modules and governance from School Governance anytime — "
-                "and set its student ID number format in System Settings → "
-                "Student ID Format.")
+            if group is not None:
+                messages.success(
+                    request,
+                    f"{school.name} added to '{group.name}' as a new campus. "
+                    "It inherits the group's plan and allowance — no separate "
+                    "billing was created. Set its student ID number format in "
+                    "System Settings → Student ID Format.")
+            else:
+                messages.success(
+                    request,
+                    f"{school.name} created as a standalone customer on the "
+                    f"{plan.name if plan else 'Trial'} plan. Assign modules and "
+                    "governance from School Governance anytime — and set its "
+                    "student ID number format in System Settings → Student ID "
+                    "Format.")
             return redirect("schools")
     else:
         form = SchoolForm()
@@ -9554,22 +9588,85 @@ def ct_groups(request):
             "Add its schools and assign the group plan below.")
         return redirect("ct_group_detail", group_id=group.pk)
 
-    group_rows = []
-    for group in (SchoolGroup.objects
-                  .select_related("plan", "director")
-                  .annotate(schools_count=Count("schools"))
-                  .order_by("name")):
-        group_rows.append({
+    # ---- Portfolio -----------------------------------------------------
+    # One row per group with everything an owner monitors: plan, seats used
+    # against allowed, students, teachers, cash collected and expiry. The
+    # per-group numbers are aggregated in four queries (not per row), so the
+    # page stays fast as the portfolio grows.
+    from decimal import Decimal as _Dec
+
+    from django.db.models import Sum as _Sum
+
+    from modules.billing.models import LedgerEntry
+
+    portfolio_groups = list(
+        SchoolGroup.objects.select_related("plan", "director")
+        .annotate(schools_count=Count("schools")).order_by("name"))
+
+    students_by_group = {
+        row["school__group_id"]: row["n"]
+        for row in (Student.objects.filter(school__group__isnull=False)
+                    .values("school__group_id").annotate(n=Count("id")))
+    }
+    teachers_by_group = {
+        row["school__group_id"]: row["n"]
+        for row in (Teacher.objects.filter(school__group__isnull=False)
+                    .values("school__group_id").annotate(n=Count("id")))
+    }
+    revenue_by_group = {
+        row["group_id"]: (row["amount"] or _Dec("0"))
+        for row in (LedgerEntry.objects.filter(group__isnull=False,
+                                               account="revenue")
+                    .values("group_id").annotate(amount=_Sum("credit_amount")))
+    }
+
+    today = date.today()
+    portfolio_rows = []
+    totals = {"groups": len(portfolio_groups), "schools": 0, "students": 0,
+              "teachers": 0, "revenue": _Dec("0"), "seats": 0,
+              "seat_limit": 0, "unlimited": False, "expiring": 0,
+              "needs_plan": 0}
+    for group in portfolio_groups:
+        revenue = revenue_by_group.get(group.pk, _Dec("0"))
+        students = students_by_group.get(group.pk, 0)
+        teachers = teachers_by_group.get(group.pk, 0)
+        days_left = group.days_left() if group.end_date else None
+        limit = group.seat_limit()
+        expiring = bool(
+            group.end_date and 0 <= (group.end_date - today).days <= 30
+            and group.effective_status() != "suspended")
+        if expiring:
+            totals["expiring"] += 1
+        if group.plan_id is None:
+            totals["needs_plan"] += 1
+        totals["schools"] += group.schools_count
+        totals["students"] += students
+        totals["teachers"] += teachers
+        totals["revenue"] += revenue
+        totals["seats"] += group.schools_count
+        if limit:
+            totals["seat_limit"] += limit
+        else:
+            totals["unlimited"] = True
+        portfolio_rows.append({
             "group": group,
-            "students": Student.objects.filter(school__group=group).count(),
-            "teachers": Teacher.objects.filter(school__group=group).count(),
+            "students": students,
+            "teachers": teachers,
+            "revenue": revenue,
+            "days_left": days_left,
+            "seat_limit": limit,
+            "seat_pct": (int(min(group.schools_count / limit, 1) * 100)
+                         if limit else 0),
+            "expiring": expiring,
         })
 
     return render(request, "results/ct_groups.html", {
-        "group_rows": group_rows,
-        "group_count": len(group_rows),
-        "total_grouped_schools": School.objects.filter(
-            group__isnull=False).count(),
+        "portfolio_rows": portfolio_rows,
+        "portfolio": totals,
+        # Kept for the create form and any older template includes.
+        "group_rows": portfolio_rows,
+        "group_count": totals["groups"],
+        "total_grouped_schools": totals["schools"],
         "group_plans": group_engine.group_plan_choices(),
         "group_types": SchoolGroup.GROUP_TYPES,
         "directors": User.objects.filter(

@@ -12,7 +12,9 @@ from .models import (
     SchoolFeatureAccess,
     SchoolGroup,
     SchoolSubscription,
+    Student,
     SubscriptionPlan,
+    Teacher,
     User,
 )
 from .plans import apply_plan_to_school, seed_default_plans
@@ -192,6 +194,74 @@ class GroupControlTowerTests(GroupBase):
         })
         self.assertEqual(response.status_code, 302)
         self.assertFalse(School.objects.filter(name="Riverside Epsilon").exists())
+
+    def test_add_school_defaults_to_standalone(self):
+        self.attach(self.group, self.school_a)
+        self.login_ceo()
+        response = self.client.post(reverse("add_school"), {
+            "name": "Riverside Standalone",
+            "school_scope": "standalone",
+            "group_id": self.group.pk,  # ignored for a standalone customer
+        })
+        self.assertEqual(response.status_code, 302)
+        created = School.objects.get(name="Riverside Standalone")
+        self.assertIsNone(created.group_id)
+        self.assertIsNotNone(SchoolSubscription.objects.get(
+            school=created).plan_id)
+
+    def test_add_school_can_join_a_group_explicitly(self):
+        group_engine.apply_plan_to_group(self.plan, self.group)
+        self.attach(self.group, self.school_a)
+        self.login_ceo()
+        response = self.client.post(reverse("add_school"), {
+            "name": "Riverside Delta",
+            "school_scope": "group", "group_id": self.group.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        created = School.objects.get(name="Riverside Delta")
+        self.assertEqual(created.group_id, self.group.pk)
+        sub = SchoolSubscription.objects.get(school=created)
+        self.assertEqual(sub.plan, self.plan)
+
+    def test_add_school_as_group_requires_a_group(self):
+        self.login_ceo()
+        response = self.client.post(reverse("add_school"), {
+            "name": "Riverside Orphan", "school_scope": "group",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(
+            School.objects.filter(name="Riverside Orphan").exists())
+
+    def test_portfolio_shows_every_group_in_one_place(self):
+        from decimal import Decimal
+
+        from modules.billing.models import LedgerEntry
+
+        group_engine.apply_plan_to_group(self.plan, self.group)
+        self.attach(self.group, self.school_a, self.school_b)
+        Student.objects.create(
+            school=self.school_a, student_id="PA-1", name="Alpha One")
+        Student.objects.create(
+            school=self.school_b, student_id="PB-1", name="Beta Two")
+        Teacher.objects.create(
+            school=self.school_a, full_name="Teacher One")
+        LedgerEntry.create_double_entry(
+            group=self.group, debit_account="cash_mpesa",
+            credit_account="revenue", amount=Decimal("45000"),
+            reference_type="subscription", reference_id="x",
+            transaction_id="TX-PORT-1")
+
+        self.login_ceo()
+        response = self.client.get(reverse("ct_groups"))
+        self.assertContains(response, "Group Portfolio")
+        self.assertContains(response, self.group.name)
+        self.assertContains(response, "Group Starter")
+        portfolio = response.context["portfolio"]
+        self.assertEqual(portfolio["groups"], 1)
+        self.assertEqual(portfolio["schools"], 2)
+        self.assertEqual(portfolio["students"], 2)
+        self.assertEqual(portfolio["teachers"], 1)
+        self.assertEqual(portfolio["revenue"], Decimal("45000"))
 
     def test_group_console_is_not_reachable_for_a_group_less_login(self):
         teacher = User.objects.create_user(

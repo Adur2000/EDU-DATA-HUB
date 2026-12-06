@@ -36,8 +36,8 @@
 <main class="ct-main">
     <div class="ct-topbar">
         <div>
-            <h1>🏫🏫 School Groups</h1>
-            <p class="sub">One account, many campuses — a group owns the plan, the payment and the school allowance</p>
+            <h1>🏫🏫 Group Portfolio</h1>
+            <p class="sub">Every multi-campus account in one place — plan, seats, people, cash collected and expiry</p>
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
@@ -51,10 +51,16 @@
     {% endif %}
 
     <div class="ct-kpi-grid">
-        <div class="ct-kpi"><div class="k-label">School Groups</div><div class="k-value">{{ group_count }}</div></div>
-        <div class="ct-kpi green"><div class="k-label">Grouped Schools</div><div class="k-value">{{ total_grouped_schools }}</div></div>
-        <div class="ct-kpi gold"><div class="k-label">Group Plans</div><div class="k-value">{{ group_plans|length }}</div></div>
+        <div class="ct-kpi"><div class="k-label">Groups</div><div class="k-value">{{ portfolio.groups }}</div></div>
+        <div class="ct-kpi green"><div class="k-label">Campuses</div><div class="k-value">{{ portfolio.schools }}</div><div class="k-note">{{ portfolio.seats }} / {% if portfolio.unlimited %}∞{% else %}{{ portfolio.seat_limit }}{% endif %} seats used</div></div>
+        <div class="ct-kpi"><div class="k-label">Students</div><div class="k-value">{{ portfolio.students }}</div></div>
+        <div class="ct-kpi"><div class="k-label">Teachers</div><div class="k-value">{{ portfolio.teachers }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Revenue collected</div><div class="k-value">KES {{ portfolio.revenue|floatformat:0 }}</div></div>
+        <div class="ct-kpi {% if portfolio.expiring %}red{% else %}green{% endif %}"><div class="k-label">Expiring ≤ 30 days</div><div class="k-value">{{ portfolio.expiring }}</div></div>
     </div>
+    {% if portfolio.needs_plan %}
+    <div class="ct-msg warning" style="margin-bottom:12px;">{{ portfolio.needs_plan }} group{{ portfolio.needs_plan|pluralize }} still {{ portfolio.needs_plan|pluralize:"has,have" }} no plan — those campuses have nothing to unlock.</div>
+    {% endif %}
 
     <div class="sg-grid">
         <!-- CREATE -->
@@ -109,39 +115,63 @@
     </div>
 
     <div class="ct-panel" style="margin-top:16px;">
-        <h3>📇 Every group</h3>
-        <div class="ct-tbl-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+                <h3 style="margin:0;">📇 The portfolio</h3>
+                <p class="p-sub" style="margin:2px 0 0;">Seats are campuses used against the plan's allowance. Revenue is subscription cash collected against the group.</p>
+            </div>
+            <a class="ct-btn ghost" href="{% url 'schools' %}">🏫 Standalone schools</a>
+        </div>
+        <div class="ct-tbl-wrap" style="margin-top:10px;">
             <table class="ct-table ct-tbl">
                 <thead>
                     <tr>
-                        <th>Group</th><th>Type</th><th>Plan</th><th>Schools</th>
-                        <th>Students</th><th>Status</th><th>Renews</th><th></th>
+                        <th>Group</th><th>Plan</th><th>Seats used / allowed</th>
+                        <th>Students</th><th>Teachers</th><th>Revenue collected</th>
+                        <th>Expiry</th><th>Status</th><th></th>
                     </tr>
                 </thead>
                 <tbody>
-                {% for row in group_rows %}
+                {% for row in portfolio_rows %}
                     <tr>
                         <td>
                             <div class="g-name">{{ row.group.name }}</div>
-                            <div class="g-code">{{ row.group.code }}</div>
+                            <div class="g-code">{{ row.group.code }} · {{ row.group.get_group_type_display }}</div>
                         </td>
-                        <td>{{ row.group.get_group_type_display }}</td>
-                        <td>{% if row.group.plan %}{{ row.group.plan.name }}<div class="g-code">{{ row.group.plan.schools_display }} schools allowed</div>{% else %}<span style="color:#8ea0bd;">No plan</span>{% endif %}</td>
+                        <td>{% if row.group.plan %}<b style="color:#fff;">{{ row.group.plan.name }}</b><div class="g-code">{{ row.group.plan.get_billing_cycle_display }} · KES {{ row.group.plan.price|floatformat:0 }}</div>{% else %}<span style="color:#e0a03c;">No plan</span>{% endif %}</td>
                         <td>
-                            {{ row.group.schools_count }}
-                            {% if row.group.seat_limit %}
-                            <div class="seat-bar"><span style="width:{% widthratio row.group.schools_count row.group.seat_limit 100 %}%"></span></div>
+                            <b style="color:#fff;">{{ row.group.schools_count }}</b>{% if row.seat_limit %} / {{ row.seat_limit }}{% else %} / ∞{% endif %}
+                            {% if row.seat_limit %}
+                            <div class="seat-bar{% if row.seat_pct >= 100 %} full{% endif %}"><span style="width:{{ row.seat_pct }}%"></span></div>
                             {% endif %}
                         </td>
                         <td>{{ row.students }}</td>
-                        <td><span class="pill {{ row.group.effective_status }}">{{ row.group.get_status_display }}</span></td>
-                        <td>{{ row.group.end_date|date:"d M Y"|default:"—" }}</td>
+                        <td>{{ row.teachers }}</td>
+                        <td><b style="color:#f5b942;">KES {{ row.revenue|floatformat:0 }}</b></td>
+                        <td>
+                            {% if row.group.end_date %}
+                                {{ row.group.end_date|date:"d M Y" }}
+                                <div class="g-code"{% if row.expiring %} style="color:#e0a03c;"{% endif %}>{{ row.days_left }} day{{ row.days_left|pluralize }} left</div>
+                            {% else %}<span style="color:#8ea0bd;">—</span>{% endif %}
+                        </td>
+                        <td><span class="pill {{ row.group.effective_status }}">{{ row.group.effective_status|title }}</span></td>
                         <td><a class="ct-btn gold" href="{% url 'ct_group_detail' row.group.id %}">Manage →</a></td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="8" style="text-align:center;color:#8ea0bd;">No school groups yet — create the first one on the left.</td></tr>
+                    <tr><td colspan="9" style="text-align:center;color:#8ea0bd;">No school groups yet — create the first one on the left.</td></tr>
                 {% endfor %}
                 </tbody>
+                {% if portfolio_rows %}
+                <tfoot>
+                    <tr style="border-top:1px solid rgba(255,255,255,.15);">
+                        <td><b>Portfolio total</b></td><td></td>
+                        <td><b>{{ portfolio.seats }} / {% if portfolio.unlimited %}∞{% else %}{{ portfolio.seat_limit }}{% endif %}</b></td>
+                        <td><b>{{ portfolio.students }}</b></td><td><b>{{ portfolio.teachers }}</b></td>
+                        <td><b style="color:#f5b942;">KES {{ portfolio.revenue|floatformat:0 }}</b></td>
+                        <td colspan="3"></td>
+                    </tr>
+                </tfoot>
+                {% endif %}
             </table>
         </div>
     </div>
