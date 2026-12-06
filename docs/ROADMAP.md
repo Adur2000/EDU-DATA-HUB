@@ -159,3 +159,32 @@ registrations, and the real-host Lighthouse run (Phase 7 of
    gate that makes the remaining items safe to ship.
 3. `SENTRY_DSN` next — it is the only way a 500 finds you before a school
    phones, and it supplies the real-host numbers the perf plan still lacks.
+
+## Known test debt (must be cleared first)
+
+The full suite ran on 6 Dec 2026: **2,156 tests, 12 failures, 0 errors, 482 s**.
+None of them are caused by the operations work above; every one is an
+assertion about UI or behaviour that changed in an earlier redesign and was
+never updated. Until they are, the CI `tests` job is red on every push — which
+is the correct signal, but it must not stay that way.
+
+| Test | Assertion that no longer matches |
+|---|---|
+| `results.tests.DemoModeTests.test_login_page_offers_demo_mode` | expects the phrase "Proceed to my account"; the login page now offers "Open Demo mode" and a Login button |
+| `results.tests.ReportExportDialogHiddenByDefaultTests.test_dialog_is_hidden_by_default_on_dashboard_load` | expects `id="reportDialog" hidden`, `.report-dialog-overlay[hidden]` and `dialog.hidden = false` on the dashboard |
+| `results.tests.SidebarPermissionsTests.test_permission_table_has_all_sidebar_columns` | expects an "Accounting" column; the dashboard card is now a granted-count summary |
+| `results.tests.SidebarPermissionsTests.test_sidebar_perms_map_reflects_grants` | `_sidebar_perms(user)["transport"]` is False after a `TeacherPermission` grant |
+| `results.tests.StaffPermissionsTests.test_permission_table_lists_teachers_and_staff` | expects "Perm Teacher"/"Perm Staff" rows on the dashboard card (now empty state + Manage Permissions link) |
+| `results.tests.SubscriptionStatusTests.test_dashboard_shows_plan_and_days_left` | expects "Paid Plan", "45 days left", `sub-ok`, "Live countdown" |
+| `results.tests.SubscriptionStatusTests.test_expiring_subscription_shows_warning` | expects `sub-warn` and "10 days left" |
+| `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_in_stale_token_gets_a_recoverable_page` | expects 403; same-site tolerance now accepts the POST (200) |
+| `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_out_stale_token_returns_to_a_fresh_login` | expects a redirect to `/login/`, gets the dashboard |
+| `results.tests_help_ui.HelpReachoutSettingsTests.test_empty_directory_shows_guidance_not_cards` | expects "has not published reachout details" |
+| `results.tests_help_ui.HelpReachoutSettingsTests.test_help_page_is_two_in_page_tabs_with_documentation` | expects "1 article" in the new tabbed help page |
+| `results.tests_isolation.TenantIsolationTests.test_dashboard_shows_only_the_callers_school_data` | expects the learner name "Alpha Learner" in the dashboard body |
+
+Each needs a decision, not a sed: is the current UI intended, or is this a real
+regression? Fix the product where the test encodes a requirement; update the
+test (and say so in the commit) where the product deliberately changed. Do not
+mark them `expectedFailure` — that hides a real suite from the person who has
+to trust it later.
