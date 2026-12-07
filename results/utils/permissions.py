@@ -10,6 +10,11 @@ def has_access(user, module, action="view"):
     if user.role == "admin":
         return True
 
+    # A GROUP HEAD (Group Admin) has the school admin's rights on every campus
+    # of its own group; the middleware pins the request to a campus.
+    if user.role == "group_admin":
+        return True
+
     # GET USER PERMISSION
     perm = ModulePermission.objects.filter(
         user=user,

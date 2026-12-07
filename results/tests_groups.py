@@ -1,6 +1,7 @@
 """School groups: one plan and one payment covering many campuses."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.test import TestCase
 from django.urls import reverse
@@ -8,10 +9,12 @@ from django.urls import reverse
 from . import groups as group_engine
 from .forms import CustomUserCreationForm
 from .models import (
+    Fee,
     School,
     SchoolFeatureAccess,
     SchoolGroup,
     SchoolSubscription,
+    StaffRecord,
     Student,
     SubscriptionPlan,
     Teacher,
@@ -270,3 +273,129 @@ class GroupControlTowerTests(GroupBase):
         self.client.force_login(teacher)
         response = self.client.get(reverse("group_console"))
         self.assertEqual(response.status_code, 302)
+
+class GroupStaffAccessTests(GroupBase):
+    """Group staff run every campus of their own group, with campus rights."""
+
+    def setUp(self):
+        super().setUp()
+        group_engine.apply_plan_to_group(self.plan, self.group)
+        self.attach(self.group, self.school_a, self.school_b)
+
+    def head(self):
+        return User.objects.create_user(
+            username="grouphead", password="pass", role="group_admin",
+            school_group=self.group)
+
+    def test_group_head_opens_the_school_admin_dashboard_per_campus(self):
+        Student.objects.create(
+            school=self.school_a, student_id="GA-1", name="Alpha One")
+        Student.objects.create(
+            school=self.school_a, student_id="GA-2", name="Alpha Two")
+        Student.objects.create(
+            school=self.school_b, student_id="GB-1", name="Beta One")
+        self.client.force_login(self.head())
+
+        response = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(response.status_code, 200, response.get("Location"))
+        self.assertEqual(response.context["students"].count(), 2)
+
+        response = self.client.get(
+            reverse("school_admin_dashboard"), {"campus": self.school_b.pk})
+        self.assertEqual(response.context["students"].count(), 1)
+        self.assertEqual(response.context["students"][0].name, "Beta One")
+
+    def test_group_head_has_admin_sidebar_rights(self):
+        self.client.force_login(self.head())
+        response = self.client.get(reverse("school_admin_dashboard"))
+        perms = response.context["sidebar_perms"]
+        self.assertTrue(perms.get("students"))
+        self.assertTrue(perms.get("fees"))
+
+    def test_campus_switch_is_limited_to_the_group(self):
+        outsider = School.objects.create(name="Outsider School")
+        self.client.force_login(self.head())
+
+        response = self.client.get(
+            reverse("group_campus_switch", args=[outsider.pk]))
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.get(
+            reverse("group_campus_switch", args=[self.school_b.pk]) + "?to=admin")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            self.client.session["group_campus_id"], self.school_b.pk)
+
+    def test_group_accountant_opens_the_finance_desk_for_every_campus(self):
+        account = User.objects.create_user(
+            username="groupacct", password="pass", role="staff",
+            school=self.school_a, school_group=self.group)
+        StaffRecord.objects.create(
+            user=account, school=self.school_a, name="Group Accountant",
+            role="Accountant")
+        self.client.force_login(account)
+
+        response = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(response.status_code, 200, response.get("Location"))
+        self.assertEqual(response.context["school"], self.school_a)
+
+        response = self.client.get(
+            reverse("accountant_dashboard"), {"campus": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["school"], self.school_b)
+
+    def test_group_console_shows_every_campus_and_group_totals(self):
+        Student.objects.create(
+            school=self.school_a, student_id="GC-1", name="Alpha One")
+        Student.objects.create(
+            school=self.school_b, student_id="GC-2", name="Beta One")
+        Fee.objects.create(
+            school=self.school_a,
+            student=Student.objects.get(student_id="GC-1"),
+            amount=Decimal("12000"), term="Term 1", category="Fee",
+            payment_method="Cash")
+        self.client.force_login(self.head())
+
+        response = self.client.get(reverse("group_console"))
+        self.assertEqual(response.status_code, 200)
+        totals = response.context["campus_totals"]
+        self.assertEqual(totals["campuses"], 2)
+        self.assertEqual(totals["students"], 2)
+        self.assertEqual(totals["collected"], Decimal("12000"))
+        self.assertContains(response, self.school_a.name)
+        self.assertContains(response, self.school_b.name)
+
+    def test_group_store_manager_opens_the_store_desk_per_campus(self):
+        manager = User.objects.create_user(
+            username="groupstore", password="pass", role="staff",
+            school=self.school_a, school_group=self.group)
+        StaffRecord.objects.create(
+            user=manager, school=self.school_a, name="Group Store Manager",
+            role="Store Manager")
+        self.client.force_login(manager)
+
+        response = self.client.get(reverse("module_erp:store_dashboard"))
+        self.assertIn(response.status_code, (200, 302))
+        if response.status_code == 302:
+            self.assertNotIn("/login", response["Location"])
+
+        response = self.client.get(
+            reverse("module_erp:store_dashboard"),
+            {"campus": self.school_b.pk})
+        self.assertIn(response.status_code, (200, 302))
+
+    def test_group_chef_reaches_the_kitchen_console(self):
+        chef = User.objects.create_user(
+            username="groupchef", password="pass", role="staff",
+            school=self.school_a, school_group=self.group)
+        StaffRecord.objects.create(
+            user=chef, school=self.school_a, name="Group Chef",
+            role="School Chef")
+        self.client.force_login(chef)
+
+        response = self.client.get(reverse("module_erp:chef_home"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("section=kitchen", response["Location"])
+
+        kitchen = self.client.get(response["Location"])
+        self.assertEqual(kitchen.status_code, 200)

@@ -61,6 +61,29 @@ immediately; they are ordinary catalogue rows and can be edited or disabled:
 Prices must stay unique across active plans because the payment detector
 matches by amount.
 
+## Group staff access (head office, accountant, store, kitchen)
+
+A login linked to a `SchoolGroup` works across every campus of that group with
+the same screens a campus user gets:
+
+* **Group head (`group_admin`)** — opens the **Group Console** (`/group/`) with
+the whole-group overview, and the ordinary **School Admin Dashboard** scoped to
+the campus it is working in. It carries admin rights (students, staff, fees,
+accounting, ERP, library, transport) and the campus switcher in the header
+changes the data for every page.
+* **Group accountant** (`role=staff` + StaffRecord role *Accountant* + group) —
+opens the **Accountant Dashboard** for any campus; the finance gate recognises
+the accountant role even before an admin grants individual flags.
+* **Group store manager / chef** — the **Store desk** and **Kitchen console**
+open for whichever campus is selected.
+
+The middleware (`results.middleware.GroupCampusMiddleware`) resolves the campus
+from `?campus=<id>` (validated against the group), the session choice, the
+login's own campus, then the group's first campus — and pins
+`request.user.school` to it for that request only. A campus outside the group is
+never honoured, so switching cannot reach another tenant. `group_campus_switch`
+remembers the choice and sends the login straight to the chosen desk.
+
 ## Portfolio view
 
 Control Tower → **Group Portfolio** (`/ceo/groups/`) is the single monitoring

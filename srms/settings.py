@@ -172,6 +172,9 @@ MIDDLEWARE = [
     'results.middleware.CsrfOriginToleranceMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
+    # Group logins pick one campus of their own group for this request, so the
+    # campus dashboards and portals work unchanged across the whole group.
+    'results.middleware.GroupCampusMiddleware',
     # Per-request cache for the signed-in school's feature/plan row: the
     # sidebar, module locks, Elections and tuition checks all ask for it.
     'results.middleware.FeatureAccessCacheMiddleware',

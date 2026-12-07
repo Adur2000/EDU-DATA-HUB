@@ -945,7 +945,10 @@ def _sidebar_perms(user):
         # Copy so a caller mutating its copy cannot affect the rest of the
         # request; the cached mapping itself is never handed out.
         return dict(cached)
-    if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin", "CEO"):
+    if user.is_superuser or getattr(user, "role", None) in (
+            "ceo", "admin", "CEO", "group_admin"):
+        # A group head runs its campuses exactly like a school admin; the
+        # group middleware already scoped this request to one of its schools.
         perms = {key: True for key, _ in _PERM_FIELDS}
         perms["curriculum"] = True
         access = _school_feature_access(user)
@@ -4303,7 +4306,10 @@ def dashboard(request):
     # SCHOOL ADMIN DASHBOARD
     # =========================================================
     elif hasattr(user, "role") and (
-            user.role == "admin" or _superuser_wants_school_admin):
+            user.role in ("admin", "group_admin")
+            or _superuser_wants_school_admin):
+        # A group head gets the very same School Admin Dashboard, scoped to the
+        # campus the group middleware selected for this request.
 
         # Superusers opening /school-admin/dashboard/ explicitly get the
         # school-admin view (their Control Tower stays on /ceo-dashboard/).
@@ -9935,15 +9941,63 @@ def group_console(request):
         messages.error(request, "This account is not linked to a school group.")
         return redirect("dashboard")
 
+    # The group's own overview: every campus with headcount and cash, plus the
+    # workspace links for this login's persona (head → admin/finance,
+    # accountant → finance, store manager → store desk, chef → kitchen).
+    from .group_access import campus_rows, persona_links
+
+    rows, totals = campus_rows(group)
+    active = getattr(request, "group_campus", None)
+    if active is None and rows:
+        active = rows[0]["school"]
+    for row in rows:
+        row["is_active"] = active is not None and row["school"].pk == active.pk
+        row["links"] = persona_links(request.user, row["school"])
+
     return render(request, "results/group_console.html", {
         "group": group,
         "kpis": group_engine.group_kpis(group),
         "school_rows": group_engine.group_school_rows(group),
         "module_rows": group_engine.module_unlock_rows(group),
+        "campus_rows": rows,
+        "campus_totals": totals,
+        "active_campus": active,
+        "campus_links": persona_links(request.user, active) if active else [],
         "members": User.objects.filter(
             Q(school_group=group) | Q(directed_school_groups=group))
         .distinct().order_by("role", "username"),
     })
+
+
+@login_required
+def group_campus_switch(request, school_id):
+    """Remember which campus a group login is working in, then open a desk.
+
+    Switching is restricted to the login's own group, and the destination is
+    picked from a fixed allow-list so the parameter can never be used as an
+    open redirect.
+    """
+    from .group_access import CAMPUS_SESSION_KEY, group_for
+
+    group = group_for(request.user)
+    if group is None:
+        messages.error(request, "This account is not linked to a school group.")
+        return redirect("dashboard")
+
+    school = get_object_or_404(School, pk=school_id, group=group)
+    request.session[CAMPUS_SESSION_KEY] = school.pk
+
+    destinations = {
+        "admin": "school_admin_dashboard",
+        "accountant": "accountant_dashboard",
+        "store": "module_erp:store_dashboard",
+        "chef": "module_erp:chef_home",
+        "students": "student_list",
+        "staff": "teachers_and_staff",
+    }
+    target = destinations.get((request.GET.get("to") or "").strip(),
+                              "group_console")
+    return redirect(target)
 
 
 @login_required
@@ -16350,7 +16404,8 @@ def _can_manage_store(user):
     """
     if getattr(user, "is_superuser", False):
         return True
-    if getattr(user, "role", "") in ("admin", "ceo", "super_admin"):
+    if getattr(user, "role", "") in ("admin", "ceo", "super_admin",
+                                      "group_admin"):
         return True
     try:
         from .portal import is_store_manager
@@ -19604,8 +19659,12 @@ def accountant_dashboard(request):
     # themselves stay permission-gated below so each user only sees what
     # the school admin allowed (data privacy).
     _sp0 = _sidebar_perms(request.user)
+    from .portal import is_accountant as _is_accountant
+
     if not (request.user.is_superuser
-            or getattr(request.user, "role", None) in ("ceo", "admin")
+            or getattr(request.user, "role", None) in (
+                "ceo", "admin", "group_admin")
+            or _is_accountant(request.user)
             or _sp0.get("accountant") or _sp0.get("fees") or _sp0.get("accounting")):
         messages.error(
             request,
@@ -19638,6 +19697,12 @@ def accountant_dashboard(request):
 
     # ---------------- PER-TAB PERMISSION FLAGS ----------------
     sp = _sidebar_perms(request.user)
+    if _is_accountant(request.user) and not (
+            sp.get("fees") or sp.get("accounting") or sp.get("accountant")):
+        # The finance desk belongs to the accountant by role, even before an
+        # admin grants individual flags: the campus accountant portal behaves
+        # the same in every campus of the group.
+        sp = {**sp, "accountant": True, "fees": True, "accounting": True}
 
     def _any(*flags):
         return any(flags)
@@ -19645,7 +19710,8 @@ def accountant_dashboard(request):
     _fees_ok = sp.get("fees", False)
     _acct_ok = sp.get("accounting", False)
     _is_admin = (request.user.is_superuser
-                 or getattr(request.user, "role", None) in ("ceo", "admin"))
+                 or getattr(request.user, "role", None) in (
+                     "ceo", "admin", "group_admin"))
     tab_flags = {
         "overview": True,
         "fee_structure": _any(_fees_ok, has_access(request.user, "fee_structure", "view")),

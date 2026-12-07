@@ -367,3 +367,48 @@ class PreviewCookieMiddleware:
                 response.cookies[name]["samesite"] = "None"
                 response.cookies[name]["secure"] = True
         return response
+
+
+class GroupCampusMiddleware:
+    """Point a school-group login at one campus of its own group.
+
+    Group staff (head office, group accountant, group store manager, group
+    chef) carry a ``SchoolGroup`` instead of a single school. Every campus
+    dashboard and portal reads ``request.user.school``, so this middleware
+    resolves the campus the login is working in — explicit ``?campus=``, the
+    remembered session choice, the login's own campus, then the group's first
+    campus — and sets it for the duration of the request only (nothing is
+    saved). A campus outside the group is never honoured.
+
+    It also attaches ``request.group``, ``request.group_campus`` and
+    ``request.group_campuses`` so the group console can render the switcher and
+    the whole-group overview without re-querying.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        request.group = None
+        request.group_campus = None
+        request.group_campuses = []
+
+        user = getattr(request, "user", None)
+        if (user is not None and user.is_authenticated
+                and not getattr(user, "is_superuser", False)):
+            from .group_access import campus_queryset, group_for, resolve_campus
+
+            group = group_for(user)
+            if group is not None:
+                request.group = group
+                request.group_campuses = list(campus_queryset(group))
+                campus = resolve_campus(request, group)
+                request.group_campus = campus
+                if campus is not None:
+                    # In-memory only: the login keeps its real (home) campus in
+                    # the database; every query in this request sees the one
+                    # being worked in.
+                    request.user.school = campus
+                    request.user.school_id = campus.pk
+
+        return self.get_response(request)
