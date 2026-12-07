@@ -509,8 +509,11 @@ def nav_sections(user, campus, active_key):
             links.append({
                 "key": key, "label": label, "icon": icon, "url": url,
                 "active": key == active_key,
-                "chip": "" if (target in _GROUP_PAGES or not campus_pk)
-                        else (campus.code if campus else ""),
+                # The campus a tool will open is in the tooltip, not a badge:
+                # the badge crowded long labels and the sidebar in the design
+                # has no chips.
+                "hint": ("" if (target in _GROUP_PAGES or not campus_pk)
+                         else f"Opens {campus.name}"),
             })
         if links:
             sections.append({"title": title, "sub": subtitle, "items": links})

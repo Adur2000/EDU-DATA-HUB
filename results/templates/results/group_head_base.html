@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207a">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207e">
 {% endblock %}
 
 {% block content %}
@@ -58,10 +58,9 @@
         <p class="gh-nav-title">{{ sec.title }}</p>
         <p class="gh-nav-sub">{{ sec.sub }}</p>
         {% for item in sec.items %}
-        <a class="gh-nav-link{% if item.active %} is-active{% endif %}" href="{{ item.url }}">
+        <a class="gh-nav-link{% if item.active %} is-active{% endif %}" href="{{ item.url }}"{% if item.hint %} title="{{ item.hint }}"{% endif %}>
           <svg class="gh-ic" aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg>
           <span>{{ item.label }}</span>
-          {% if item.chip %}<span class="gh-nav-chip">{{ item.chip }}</span>{% endif %}
           <span class="gh-nav-more">›</span>
         </a>
         {% endfor %}
@@ -96,7 +95,7 @@
         </select>
       </form>
 
-      <span class="gh-pill">
+      <span class="gh-pill gh-term">
         <svg class="gh-ic" aria-hidden="true"><use href="#i-calendar"/></svg>
         {{ term_label }}
       </span>
