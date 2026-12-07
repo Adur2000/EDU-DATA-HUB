@@ -568,6 +568,29 @@ class GroupStaffAccessTests(GroupBase):
         self.assertFalse(boardroom_admin(stray))
         self.assertFalse(has_school_admin_rights(stray))
 
+    def test_connect_form_link_carries_the_campus_in_scope(self):
+        """A group head office works one campus at a time, so the Admissions
+        "Connect a form" button names the campus instead of relying on the
+        campus remembered in the session. A plain school admin gets the
+        ordinary link."""
+        head = self.head()
+        self.client.force_login(head)
+        body = self.client.get(
+            reverse("module_admissions:connections"),
+            {"campus": self.school_b.pk}).content.decode()
+        new_url = reverse("module_admissions:connection_new")
+        self.assertIn(f'{new_url}?campus={self.school_b.pk}', body)
+
+        solo = School.objects.create(name="Solo Academy", code="SOLO")
+        admin = User.objects.create_user(
+            username="solo_admin", password="pass", role="admin",
+            school=solo)
+        self.client.force_login(admin)
+        body = self.client.get(
+            reverse("module_admissions:connections")).content.decode()
+        self.assertIn(f'href="{new_url}"', body)
+        self.assertNotIn(f'{new_url}?campus=', body)
+
     def test_group_head_can_edit_its_own_profile(self):
         head = self.head()
         self.client.force_login(head)
