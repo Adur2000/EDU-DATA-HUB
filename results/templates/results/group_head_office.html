@@ -119,7 +119,7 @@
     {% if charts.subjects.labels %}
     <div class="gh-chart-frame"><canvas id="ghSubjectChart"></canvas></div>
     {% else %}
-    <p class="gh-chart-empty">No published subject results yet.</p>
+    <div class="gh-chart-frame gh-chart-no-data">No subject results published yet</div>
     {% endif %}
   </div>
 
@@ -133,7 +133,7 @@
     {% if charts.trend.labels %}
     <div class="gh-chart-frame"><canvas id="ghTrendChart"></canvas></div>
     {% else %}
-    <p class="gh-chart-empty">No exam results published yet.</p>
+    <div class="gh-chart-frame gh-chart-no-data">No exam results published yet</div>
     {% endif %}
   </div>
 
@@ -226,7 +226,7 @@
     </div>
     <p class="gh-chart-note">Collected KES {{ charts.fees.collected }} · Outstanding KES {{ charts.fees.outstanding }}</p>
     {% else %}
-    <p class="gh-chart-empty">No invoices billed yet.</p>
+    <div class="gh-chart-frame gh-donut-frame gh-chart-no-data">No invoices billed yet</div>
     {% endif %}
   </div>
 
@@ -240,7 +240,7 @@
     {% if charts.attendance.total %}
     <div class="gh-chart-frame"><canvas id="ghAttendanceChart"></canvas></div>
     {% else %}
-    <p class="gh-chart-empty">No attendance marked in the last 30 days.</p>
+    <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
     {% endif %}
   </div>
 
@@ -297,7 +297,7 @@
       if (canvas) new Chart(canvas, config);
     }
 
-    if (data.subjects.labels.length) {
+    {
       make('ghSubjectChart', {
         type: 'bar',
         data: { labels: data.subjects.labels, datasets: [{
@@ -307,7 +307,7 @@
                    plugins: { legend: { display: false } }, scales: scale }
       });
     }
-    if (data.trend.labels.length) {
+    {
       make('ghTrendChart', {
         type: 'line',
         data: { labels: data.trend.labels, datasets: [{
@@ -318,7 +318,7 @@
                    plugins: { legend: { display: false } }, scales: scale }
       });
     }
-    if (data.fees.values.length) {
+    if (data.fees.values.reduce(function (a, b) { return a + b; }, 0)) {
       make('ghFeesChart', {
         type: 'doughnut',
         data: { labels: data.fees.labels, datasets: [{
@@ -329,7 +329,7 @@
                                         labels: { boxWidth: 10, usePointStyle: true } } } }
       });
     }
-    if (data.attendance.labels.length) {
+    {
       make('ghAttendanceChart', {
         type: 'line',
         data: { labels: data.attendance.labels, datasets: [

@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207i">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207k">
 {% endblock %}
 
 {% block content %}
@@ -34,6 +34,7 @@
   <symbol id="i-grad" viewBox="0 0 24 24"><path d="m22 10-10-5L2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 </svg>
@@ -58,12 +59,20 @@
         <p class="gh-nav-title">{{ sec.title }}</p>
         <p class="gh-nav-sub">{{ sec.sub }}</p>
         {% for item in sec.items %}
+        {% if item.soon %}
+        <a class="gh-nav-link is-soon" href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');">
+          <svg class="gh-ic" aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg>
+          <span>{{ item.label }}</span>
+          <span class="gh-nav-soon">soon</span>
+        </a>
+        {% else %}
         <a class="gh-nav-link{% if item.active %} is-active{% endif %}{% if item.locked %} is-locked{% endif %}" href="{{ item.url }}"{% if item.hint %} title="{{ item.hint }}"{% endif %}>
           <svg class="gh-ic" aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg>
           <span>{{ item.label }}</span>
           {% if item.locked %}<span class="gh-nav-lock" aria-hidden="true">🔒</span>{% endif %}
           <span class="gh-nav-more">›</span>
         </a>
+        {% endif %}
         {% endfor %}
       </div>
       {% endfor %}
@@ -102,7 +111,7 @@
       </span>
 
       <span class="gh-top-spacer"></span>
-      <span class="gh-avatar" title="{{ user|display_name }}">{{ initials }}</span>
+      <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">{{ initials }}</a>
       <form method="post" action="{% url 'logout' %}" style="margin:0">
         {% csrf_token %}
         <button type="submit" class="gh-top-logout">Logout</button>
@@ -127,4 +136,6 @@ function ghNav(open) {
   if (back) back.classList.toggle('show', !!open);
 }
 </script>
+
+{% include "partials/coming_soon_toast.html" %}
 {% endblock %}

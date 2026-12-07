@@ -353,7 +353,10 @@ class GroupStaffAccessTests(GroupBase):
         sections = nav_sections(
             head, self.school_a, "overview",
             set(self.group.plan.modules or []))
-        links = [item["url"] for section in sections for item in section["items"]]
+        items = [item for section in sections for item in section["items"]]
+        # Placeholder entries (Boardroom & Meetings) open a toast, not a page.
+        self.assertTrue(any(item.get("soon") for item in items))
+        links = [item["url"] for item in items if not item.get("soon")]
         self.assertGreater(len(links), 20)
 
         for url in links:
@@ -362,6 +365,24 @@ class GroupStaffAccessTests(GroupBase):
                 self.assertEqual(
                     response.status_code, 200,
                     f"{url} -> {response.status_code} {response.get('Location', '')}")
+
+    def test_group_head_can_edit_its_own_profile(self):
+        head = self.head()
+        self.client.force_login(head)
+
+        response = self.client.get(reverse("edit_profile"))
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(reverse("edit_profile"), {
+            "first_name": "Group", "last_name": "Head",
+            "email": "grouphead@example.com",
+        })
+        self.assertRedirects(
+            response, reverse("group_console"),
+            fetch_redirect_response=False)
+        head.refresh_from_db()
+        self.assertEqual(head.first_name, "Group")
+        self.assertEqual(head.email, "grouphead@example.com")
 
     def test_group_admin_without_a_group_gets_no_admin_rights(self):
         """The role alone must not stand in for a real group membership."""

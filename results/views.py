@@ -12172,11 +12172,9 @@ def my_avatar(request):
 
 
 @login_required
+@login_required
 def edit_profile(request):
     if request.method == "POST":
-        print(request.POST)
-        print(request.FILES)
-
         form = EditProfileForm(
             request.POST,
             request.FILES,
@@ -12185,10 +12183,14 @@ def edit_profile(request):
 
         if form.is_valid():
             form.save()
-            print("PROFILE SAVED")
+            messages.success(request, "Your profile has been updated.")
+            # A head-office login returns to its own dashboard, exactly as a
+            # school admin returns to the school dashboard.
+            from .group_access import is_group_head
+
+            if is_group_head(request.user):
+                return redirect("group_console")
             return redirect("dashboard")
-        else:
-            print(form.errors)
 
     else:
         form = EditProfileForm(instance=request.user)

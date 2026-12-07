@@ -743,6 +743,18 @@ def nav_sections(user, campus, active_key, enabled_modules=None):
             })
         if links:
             sections.append({"title": title, "sub": subtitle, "items": links})
+
+    # Placeholder features stay on the menu exactly as they do in the school
+    # dashboard, so the head office sees the same roadmap.
+    sections.append({
+        "title": "Upcoming Features", "sub": "Coming soon",
+        "items": [{
+            "key": "boardroom", "label": "Boardroom & Meetings",
+            "icon": "video", "url": "#", "active": False,
+            "locked": False, "soon": True,
+            "hint": "Boardroom & Meetings is coming soon",
+        }],
+    })
     return sections
 
 

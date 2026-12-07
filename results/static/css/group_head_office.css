@@ -1216,3 +1216,40 @@ body.app-shell.group-head-office .gh-kpis {
     .gh-chart-wide { grid-column: span 1; }
     .gh-chart-frame { height: 190px; }
 }
+
+/* ---------- coming-soon entries and the profile link ---------- */
+.gh-nav-link.is-soon {
+    color: #8fb9aa;
+}
+.gh-nav-soon {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    background: #f59e0b;
+    color: #1f2937;
+    border-radius: 999px;
+    padding: 1px 6px;
+}
+a.gh-avatar {
+    text-decoration: none;
+    cursor: pointer;
+}
+a.gh-avatar:hover {
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, .25);
+}
+
+/* Empty chart frame keeps its chart height, so the grid never collapses
+   before the campus has any data. */
+.gh-chart-no-data {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1px dashed #cfe0d7;
+    border-radius: 8px;
+    background: #fafcfb;
+    color: var(--gh-muted);
+    font-size: 11.5px;
+    padding: 12px;
+}
