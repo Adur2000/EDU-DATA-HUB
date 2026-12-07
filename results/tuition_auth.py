@@ -62,7 +62,8 @@ SECTION_FLAGS = {
 }
 
 #: Roles that run the management surfaces of the product.
-_MANAGER_ROLES = ("admin", "teacher", "staff")
+# A group head office login manages tuition for every campus in its group.
+_MANAGER_ROLES = ("admin", "teacher", "staff", "group_admin")
 
 
 def resolve_school(user):

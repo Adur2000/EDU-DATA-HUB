@@ -1,0 +1,74 @@
+{% comment %}
+Cross-campus bar for a school-group login on a campus page.
+
+Every campus desk is the normal school page, pinned to one campus by
+GroupCampusMiddleware. This bar lets the head office move the same page to
+another campus (the choice is validated against the group) or jump back to the
+head-office overview.
+{% endcomment %}
+<div class="group-campus-bar">
+  <span class="gcb-label">
+    <span class="gcb-dot"></span>
+    Group head office · {{ request.group.name }}
+  </span>
+  <form method="get" action="{{ request.path }}" class="gcb-form">
+    {% for key, values in request.GET.lists %}
+      {% if key != "campus" %}{% for value in values %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
+      {% endfor %}{% endif %}
+    {% endfor %}
+    <label for="gcbCampus">Campus</label>
+    <select id="gcbCampus" name="campus" onchange="this.form.submit()">
+      {% for school in request.group_campuses %}
+      <option value="{{ school.pk }}" {% if request.group_campus and school.pk == request.group_campus.pk %}selected{% endif %}>{{ school.name }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button type="submit">Open</button></noscript>
+  </form>
+  <a class="gcb-home" href="{% url 'group_console' %}">← Head office</a>
+</div>
+
+<style>
+  .group-campus-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: #0b3d2e;
+    color: #dcece4;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  .gcb-label { display: inline-flex; align-items: center; gap: 7px; font-weight: 650; }
+  .gcb-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; }
+  .gcb-form { display: inline-flex; align-items: center; gap: 7px; margin: 0; }
+  .gcb-form label { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: #9dc4b5; }
+  .gcb-form select {
+    border: 1px solid #2c6b57;
+    background: #11503e;
+    color: #fff;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 12px;
+    max-width: 240px;
+  }
+  .gcb-form button {
+    border: 1px solid #2c6b57; background: #11503e; color: #fff;
+    border-radius: 7px; padding: 4px 8px; cursor: pointer;
+  }
+  .gcb-home {
+    margin-left: auto;
+    color: #eafff7;
+    text-decoration: none;
+    border: 1px solid #2c6b57;
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-weight: 650;
+  }
+  .gcb-home:hover { background: #11503e; }
+  @media (max-width: 640px) {
+    .group-campus-bar { gap: 8px; padding: 6px 10px; font-size: 11px; }
+    .gcb-form select { max-width: 150px; }
+  }
+</style>

@@ -98,11 +98,17 @@ carries the selected campus where the work is campus-level:
   `Academic Hub` (`/group/academics/`), `Attendance Overview`
   (`/group/attendance/`) and `Accountant Dashboard` (`/group/finance/`,
   collections, debtors and recent payments).
-* **Campus tools** — timetable, curriculum, payroll, accounts, ERP, library,
-  transport, accommodation, discipline, health, sports, communication, news,
-  calendar, alumni, documents, help and settings open the chosen campus desk
-  with `?campus=<id>`; each link shows the campus code so it is clear which
-  campus it works in.
+* **Campus tools** — timetable, payroll, accounts, ERP, library, transport,
+  health, sports, communication, news, calendar, alumni, documents, help and
+  settings open the chosen campus desk with `?campus=<id>`. Only modules the
+  group plan actually includes appear (a module that is off is omitted, never
+  offered as a dead link), and the group head passes each module's own
+  permission gate exactly as a school admin would.
+
+On any campus desk, a slim **Group head office** bar offers a campus selector
+and a *Head office* link. Changing the campus reloads the same page for that
+campus (the choice is validated against the group), so the head office can
+drill from any page across every campus and back.
 
 Non-head personas see only the desks they own: the group accountant gets the
 overview, reports and the group finance desk; the store manager and chef keep

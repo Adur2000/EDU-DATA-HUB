@@ -149,6 +149,12 @@
 
 {% endif %}
 
+{% comment %}A group login on a campus desk can move the same page to another
+   campus or return to the head office.{% endcomment %}
+{% if request.group and not request.is_group_office %}
+  {% include "partials/group_campus_bar.html" %}
+{% endif %}
+
 <hr>
 
 <div class="page-container">

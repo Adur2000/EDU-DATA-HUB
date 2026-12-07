@@ -318,9 +318,10 @@ def shell(request, group, active_nav, campus=None):
     """Shared context for every group head-office page (nav, scope, top bar)."""
     chosen, options, label = scope_context(request, group)
     campus = campus or chosen or getattr(request, "group_campus", None)
+    enabled = set((group.plan.modules or [])) if group.plan_id else None
     return {
         "group": group,
-        "nav_sections": nav_sections(request.user, campus, active_nav),
+        "nav_sections": nav_sections(request.user, campus, active_nav, enabled),
         "active_nav": active_nav,
         "scope_options": options,
         "scope_school": chosen,
@@ -399,7 +400,8 @@ def dashboard(request, group):
             request.user,
             (scope_school["school"] if scope_school
              else getattr(request, "group_campus", None)),
-            "overview"),
+            "overview",
+            set((group.plan.modules or [])) if group.plan_id else None),
         "active_nav": "overview",
     }
 
@@ -483,12 +485,31 @@ _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit"
                 "group_attendance", "group_finance"}
 
 
-def nav_sections(user, campus, active_key):
+#: Sidebar key -> the group plan module that must be on for the link to
+#: open. A module the plan does not include is not shown (the school
+#: dashboard locks it; an aggregate head office simply omits it).
+_NAV_MODULE = {
+    "students": "students", "staff": "staff", "academics": "results",
+    "attendance": "attendance", "timetable": "timetable",
+    "curriculum": "curriculum", "finance": "fees",
+    "tuition": "tuition", "payroll": "hr", "accounts": "accounts",
+    "erp": "erp", "library": "library", "transport": "transport",
+    "accommodation": "accommodation", "discipline": "discipline",
+    "health": "health", "sports": "sports",
+    "communication": "communication", "news": "communication",
+    "alumni": "alumni", "documents": "documents",
+}
+
+
+def nav_sections(user, campus, active_key, enabled_modules=None):
     """Sidebar sections for a group login, with collective links.
 
     Group pages aggregate every campus. Campus-only tools (a timetable, a
     store desk, the kitchen) open the campus chosen in the top bar and carry
     ``?campus=`` so the same campus is pinned for that request.
+
+    ``enabled_modules`` is the group plan's module list; ``None`` means the
+    plan is unknown, so nothing is hidden.
     """
     who = persona(user)
     campus_pk = getattr(campus, "pk", None)
@@ -497,6 +518,10 @@ def nav_sections(user, campus, active_key):
         links = []
         for key, label, icon, target, anchor, personas in items:
             if who not in personas:
+                continue
+            module_key = _NAV_MODULE.get(key)
+            if (enabled_modules is not None and module_key
+                    and module_key not in enabled_modules):
                 continue
             try:
                 url = reverse(target)

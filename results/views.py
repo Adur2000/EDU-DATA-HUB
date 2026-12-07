@@ -769,7 +769,11 @@ def _perm_value(user, field):
     teacher/staff record (students/parents). Admins always pass."""
     if not user.is_authenticated:
         return None
-    if user.is_superuser or user.role in ("ceo", "super_admin", "admin"):
+    if user.is_superuser or user.role in ("ceo", "super_admin", "admin",
+                                          "group_admin"):
+        # A group head office login carries school-admin rights on every
+        # campus it oversees (the request is already pinned to one campus of
+        # its own group by GroupCampusMiddleware).
         return True
     # The Store Manager is the centre of ERP & Operations — stock, assets,
     # procurement and the kitchen, including requisition approval — so those
@@ -8912,7 +8916,8 @@ def school_admin_templates(request):
     also what the importer validates against.
     """
     role = getattr(request.user, "role", "") or ""
-    if not (request.user.is_superuser or role in ("admin", "ceo", "super_admin")):
+    if not (request.user.is_superuser
+            or role in ("admin", "ceo", "super_admin", "group_admin")):
         messages.error(request, "School admin access required.")
         return redirect("dashboard")
 
@@ -9935,6 +9940,9 @@ def _group_page(request):
     if group is None:
         messages.error(request, "This account is not linked to a school group.")
         return None, redirect("dashboard")
+    # base.html uses this to skip the cross-campus bar inside the head office
+    # itself (which has its own scope selector).
+    request.is_group_office = True
     return group, None
 
 

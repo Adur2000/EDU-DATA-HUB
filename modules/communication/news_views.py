@@ -51,7 +51,7 @@ from .news_sanitizer import (
 #: Roles that may read central education news (besides Control Tower staff).
 # Non-teaching staff (accountants, bursars, librarians) are readers too: the
 # school's News Centre is part of their portal, they just never publish.
-READER_ROLES = ("admin", "teacher", "staff")
+READER_ROLES = ("admin", "teacher", "staff", "group_admin")
 
 #: Per-page size for every reader-facing listing.
 NEWS_PAGE_SIZE = 12
