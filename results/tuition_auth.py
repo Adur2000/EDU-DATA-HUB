@@ -63,7 +63,16 @@ SECTION_FLAGS = {
 
 #: Roles that run the management surfaces of the product.
 # A group head office login manages tuition for every campus in its group.
-_MANAGER_ROLES = ("admin", "teacher", "staff", "group_admin")
+_MANAGER_ROLES = ("admin", "teacher", "staff")
+
+
+def is_tuition_manager(user):
+    """Management surface: school staff, or a group head that belongs to a group."""
+    if getattr(user, "role", "") in _MANAGER_ROLES:
+        return True
+    from .group_access import is_group_head
+
+    return is_group_head(user)
 
 
 def resolve_school(user):
@@ -276,7 +285,7 @@ def tuition_guard(section=""):
                 )
                 return redirect(
                     "parent_dashboard" if role == "parent" else "student_dashboard")
-            if role not in _MANAGER_ROLES:
+            if not is_tuition_manager(user):
                 messages.error(request, "You do not have access to Tuition Management.")
                 return redirect("login")
 
@@ -424,8 +433,7 @@ def lands_in_tuition_room(user):
         return False
     if getattr(user, "is_superuser", False):
         return False
-    role = getattr(user, "role", "") or ""
-    if role not in _MANAGER_ROLES:
+    if not is_tuition_manager(user):
         return False
     school = getattr(user, "school", None)
     if school is None:
@@ -479,7 +487,7 @@ def tuition_home_for(user):
     if getattr(user, "is_superuser", False):
         return None
     role = getattr(user, "role", "") or ""
-    if role not in ("parent", "student") and role not in _MANAGER_ROLES:
+    if role not in ("parent", "student") and not is_tuition_manager(user):
         return None
     school = getattr(user, "school", None)
     if school is None:

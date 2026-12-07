@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Avg, Count, Min, Q, Sum
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
@@ -30,6 +30,7 @@ from .models import (
     Student,
     Teacher,
     Term,
+    Timetable,
     User,
 )
 from .portal import is_accountant, is_school_chef, is_store_manager
@@ -81,7 +82,11 @@ def group_or_none(request):
 def persona(user):
     """Which head-office desk this login runs."""
     role = (getattr(user, "role", "") or "").lower()
-    if role in ("group_admin", "ceo", "super_admin") or getattr(user, "is_superuser", False):
+    if role == "group_admin":
+        # The role alone is not a head office: the login must be linked to a
+        # group (see group_access.is_group_head).
+        return "head" if group_for(user) is not None else "none"
+    if role in ("ceo", "super_admin") or getattr(user, "is_superuser", False):
         return "head"
     try:
         if is_accountant(user):
@@ -335,6 +340,172 @@ def shell(request, group, active_nav, campus=None):
     }
 
 
+#: The campus-wide records the school admin dashboard opens from its main
+#: buttons. The head office gets the same set, scoped to one campus.
+QUICK_ACTIONS = (
+    ("analytics", "Analytics", "chart", "analytics_dashboard"),
+    ("exam-results", "Exam Results", "hub", "exam_history"),
+    ("teacher-records", "Teacher Records", "users", "teacher_history"),
+    ("attendance-records", "Attendance Records", "check", "attendance_list"),
+    ("elections", "Elections", "scale", "election_list"),
+    ("upload-summary", "Upload Summary", "upload", "upload_summary"),
+    ("exam-approval", "Exam Approval", "shield", "approval_dashboard"),
+)
+
+
+def quick_actions(campus):
+    """Main-dashboard actions wired to one campus desk."""
+    actions = []
+    for key, label, icon, target in QUICK_ACTIONS:
+        try:
+            base = reverse(target)
+        except NoReverseMatch:
+            continue
+        actions.append({
+            "key": key, "label": label, "icon": icon, "base": base,
+            "url": f"{base}?campus={campus.pk}" if campus else base,
+        })
+    return actions
+
+
+#: Performance bands used by the distribution card (marks out of 100).
+LEVEL_BANDS = (("Excellent", 80, 101), ("Good", 60, 80),
+               ("Average", 40, 60), ("Weak", 0, 40))
+
+
+def portfolio_charts(group, campus=None):
+    """Chart data for the whole portfolio (or one campus).
+
+    Every series is a grouped query, so the same cards answer for all campuses
+    together or for the campus selected in the scope bar. Values are plain
+    numbers/strings so the template can hand them to the browser with
+    ``json_script``.
+    """
+    campus_ids = ([campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True)))
+    empty = {
+        "scope": campus.name if campus is not None else "All campuses",
+        "subjects": {"labels": [], "values": []},
+        "trend": {"labels": [], "values": []},
+        "levels": {"rows": [], "total": 0},
+        "top": [], "weak": [],
+        "fees": {"labels": [], "values": [], "pct": None,
+                 "collected": "0", "outstanding": "0"},
+        "attendance": {"labels": [], "present": [], "absent": [], "total": 0},
+        "workload": [],
+    }
+    if not campus_ids:
+        return empty
+
+    base = Result.objects.filter(school_id__in=campus_ids)
+
+    # ---- Subject performance (best eight subjects by average) ----
+    subject_rows = list(
+        base.values("subject__name")
+        .annotate(avg=Avg("marks"), n=Count("id"))
+        .order_by("-avg")[:8])
+    subject_rows.reverse()
+    empty["subjects"] = {
+        "labels": [row["subject__name"] or "Unassigned" for row in subject_rows],
+        "values": [round(float(row["avg"]), 1) for row in subject_rows],
+    }
+
+    # ---- Performance trend (last eight exams, oldest first) ----
+    trend_rows = list(
+        base.values("exam__name")
+        .annotate(avg=Avg("marks"), when=Min("exam_date"), n=Count("id"))
+        .order_by("when"))[-8:]
+    empty["trend"] = {
+        "labels": [row["exam__name"] or "Exam" for row in trend_rows],
+        "values": [round(float(row["avg"]), 1) for row in trend_rows],
+    }
+
+    # ---- Performance level distribution ----
+    counts = base.aggregate(**{
+        level: Count("id", filter=Q(marks__gte=low, marks__lt=high))
+        for level, low, high in LEVEL_BANDS
+    })
+    total = sum(counts.values())
+    rows = []
+    for level, _low, _high in LEVEL_BANDS:
+        count = counts.get(level) or 0
+        rows.append({
+            "level": level, "count": count,
+            "pct": round(count * 100 / total) if total else 0,
+            "width": round(count * 100 / total) if total else 0,
+        })
+    empty["levels"] = {"rows": rows, "total": total}
+
+    # ---- Top and weakest learners (school shown so campuses stay apart) ----
+    def _rank(queryset, descending=True):
+        order = "-avg" if descending else "avg"
+        return [
+            {"name": row["student__name"] or "Unnamed learner",
+             "school": row["student__school__name"] or "—",
+             "average": round(float(row["avg"]), 1),
+             "entries": row["n"]}
+            for row in queryset.order_by(order, "student__name")[:10]
+        ]
+
+    ranked = base.values("student__name", "student__school__name").annotate(
+        avg=Avg("marks"), n=Count("id"))
+    empty["top"] = _rank(ranked, True)
+    empty["weak"] = _rank(ranked, False)
+    peak = max([row["average"] for row in empty["top"]] or [0])
+    for row in empty["top"]:
+        row["width"] = round(row["average"] * 100 / peak) if peak else 0
+    for row in empty["weak"]:
+        row["width"] = round(row["average"] * 100 / peak) if peak else 0
+
+    # ---- Fees collection ----
+    money = Invoice.objects.filter(school_id__in=campus_ids).aggregate(
+        billed=Sum("grand_total"), paid=Sum("paid_amount"),
+        balance=Sum("balance"))
+    billed = float(money["billed"] or 0)
+    paid = float(money["paid"] or 0)
+    balance = float(money["balance"] or 0)
+    empty["fees"] = {
+        "labels": ["Collected", "Outstanding"],
+        "values": [round(paid), round(balance)],
+        "pct": round(paid * 100 / billed) if billed else None,
+        "collected": money_short(paid),
+        "outstanding": money_short(balance),
+    }
+
+    # ---- Attendance, last 30 days ----
+    since = date.today() - timedelta(days=ATTENDANCE_DAYS - 1)
+    att = (Attendance.objects
+           .filter(student__school_id__in=campus_ids, date__gte=since)
+           .values("date")
+           .annotate(present=Count("id", filter=Q(status__in=("Present", "Late"))),
+                     absent=Count("id", filter=Q(status="Absent"))))
+    by_day = {row["date"]: row for row in att}
+    labels, present, absent = [], [], []
+    for offset in range(ATTENDANCE_DAYS):
+        day = since + timedelta(days=offset)
+        row = by_day.get(day)
+        labels.append(day.strftime("%d %b"))
+        present.append(row["present"] if row else 0)
+        absent.append(row["absent"] if row else 0)
+    empty["attendance"] = {"labels": labels, "present": present, "absent": absent,
+                          "total": sum(present) + sum(absent)}
+
+    # ---- Teacher workload (top five by timetable lessons) ----
+    empty["workload"] = [
+        {"name": row["teacher__full_name"] or "Unnamed teacher",
+         "school": row["teacher__school__name"] or "—",
+         "classes": row["classes"], "subjects": row["subjects"],
+         "lessons": row["lessons"]}
+        for row in (Timetable.objects.filter(school_id__in=campus_ids)
+                    .values("teacher__full_name", "teacher__school__name")
+                    .annotate(classes=Count("class_obj", distinct=True),
+                              subjects=Count("subject", distinct=True),
+                              lessons=Count("id"))
+                    .order_by("-lessons", "teacher__full_name")[:5])
+    ]
+    return empty
+
+
 def dashboard(request, group):
     """Everything the group head-office overview renders."""
     rows, totals = campus_metrics(group)
@@ -363,13 +534,29 @@ def dashboard(request, group):
             getattr(request, "group_campus", None)
             and row["school"].pk == request.group_campus.pk)
 
+    # Quick actions always target one campus: the scoped one, else the campus
+    # the group login is working in, else the first campus in the portfolio.
+    quick_campus = (scope_school["school"] if scope_school
+                    else getattr(request, "group_campus", None))
+    if quick_campus is None and rows:
+        quick_campus = rows[0]["school"]
+    seat_limit = group.seat_limit()
+
+    charts = portfolio_charts(
+        group, scope_school["school"] if scope_school else None)
+
     return {
         "group": group,
+        "charts": charts,
         "rows": rows,
         "campus_rows": rows,
         "totals": totals,
         "campus_totals": totals,
-        "kpis": group_kpis_safe(group),
+        "kpis": {"seat_limit": seat_limit,
+                 "seat_limit_display": ("Unlimited" if not seat_limit
+                                        else str(seat_limit))},
+        "quick_actions": quick_actions(quick_campus),
+        "quick_campus": quick_campus,
         "scope_school": scope_school,
         "scope_all": scope_school is None,
         "scope_count": totals["campuses"],
@@ -446,6 +633,7 @@ _SECTION_LAYOUT = (
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
         ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
         ("attendance", "Attendance Overview", "check", "group_attendance", None, ("head",)),
+        ("teacher_attendance", "Teachers Attendance", "users", "teacher_attendance", None, ("head",)),
         ("timetable", "Timetable Dashboard", "calendar", "timetable_grid", None, ("head",)),
         ("curriculum", "Curriculum & Planning", "bulb", "module_curriculum:dashboard", None, ("head",)),
         ("templates", "Upload Templates", "upload", "school_admin_templates", None, ("head",)),
@@ -490,7 +678,8 @@ _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit"
 #: dashboard locks it; an aggregate head office simply omits it).
 _NAV_MODULE = {
     "students": "students", "staff": "staff", "academics": "results",
-    "attendance": "attendance", "timetable": "timetable",
+    "attendance": "attendance", "teacher_attendance": "attendance",
+    "timetable": "timetable",
     "curriculum": "curriculum", "finance": "fees",
     "tuition": "tuition", "payroll": "hr", "accounts": "accounts",
     "erp": "erp", "library": "library", "transport": "transport",
@@ -520,8 +709,20 @@ def nav_sections(user, campus, active_key, enabled_modules=None):
             if who not in personas:
                 continue
             module_key = _NAV_MODULE.get(key)
+            # A module the plan does not include stays visible, exactly as on
+            # the school dashboard, but opens the Access-Denied explanation
+            # instead of a page the group cannot use.
             if (enabled_modules is not None and module_key
                     and module_key not in enabled_modules):
+                try:
+                    locked_url = reverse("module_locked", args=[module_key])
+                except NoReverseMatch:
+                    continue
+                links.append({
+                    "key": key, "label": label, "icon": icon,
+                    "url": locked_url, "active": False, "locked": True,
+                    "hint": f"{label} is not included in this group's plan",
+                })
                 continue
             try:
                 url = reverse(target)
@@ -533,7 +734,7 @@ def nav_sections(user, campus, active_key, enabled_modules=None):
                 url = f"{url}{anchor}"
             links.append({
                 "key": key, "label": label, "icon": icon, "url": url,
-                "active": key == active_key,
+                "active": key == active_key, "locked": False,
                 # The campus a tool will open is in the tooltip, not a badge:
                 # the badge crowded long labels and the sidebar in the design
                 # has no chips.

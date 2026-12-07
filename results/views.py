@@ -769,11 +769,13 @@ def _perm_value(user, field):
     teacher/staff record (students/parents). Admins always pass."""
     if not user.is_authenticated:
         return None
-    if user.is_superuser or user.role in ("ceo", "super_admin", "admin",
-                                          "group_admin"):
-        # A group head office login carries school-admin rights on every
-        # campus it oversees (the request is already pinned to one campus of
-        # its own group by GroupCampusMiddleware).
+    if user.is_superuser or user.role in ("ceo", "super_admin", "admin"):
+        return True
+    # A group head office login carries school-admin rights on every campus it
+    # oversees (the request is pinned to a campus of its own group by
+    # GroupCampusMiddleware) — but only while it is really linked to a group.
+    from .group_access import is_group_head
+    if is_group_head(user):
         return True
     # The Store Manager is the centre of ERP & Operations — stock, assets,
     # procurement and the kitchen, including requisition approval — so those
@@ -7416,8 +7418,11 @@ def _teacher_attendance_for(request):
 @require_perm("can_view_teacher_attendance")
 def teacher_attendance_report(request):
 
-    # only admins allowed
-    if not (request.user.is_superuser or request.user.is_staff):
+    # only admins allowed (a group head office counts as the school admin)
+    from .group_access import is_group_head
+
+    if not (request.user.is_superuser or request.user.is_staff
+            or is_group_head(request.user)):
         messages.error(request, "Access denied.")
 
         # IMPORTANT FIX: redirect using URL, not template
@@ -8915,9 +8920,12 @@ def school_admin_templates(request):
     the same on-demand Excel files are generated from IMPORT_FORMATS, which is
     also what the importer validates against.
     """
+    from .group_access import is_group_head
+
     role = getattr(request.user, "role", "") or ""
     if not (request.user.is_superuser
-            or role in ("admin", "ceo", "super_admin", "group_admin")):
+            or role in ("admin", "ceo", "super_admin")
+            or is_group_head(request.user)):
         messages.error(request, "School admin access required.")
         return redirect("dashboard")
 
@@ -9962,13 +9970,9 @@ def group_console(request):
         return error
 
     context = group_office.dashboard(request, group)
-    # Kept for the desk links and compatibility with the earlier console.
-    context.update({
-        "school_rows": group_engine.group_school_rows(group),
-        "module_rows": group_engine.module_unlock_rows(group),
-        "members": group_office.members(group),
-        "campus_links": [],
-    })
+    # The overview template reads the dashboard context directly; the earlier
+    # console's per-school rows, module matrix and member list were not used
+    # here and cost a query per campus on every load.
     return render(request, "results/group_head_office.html", context)
 
 

@@ -98,12 +98,23 @@ carries the selected campus where the work is campus-level:
   `Academic Hub` (`/group/academics/`), `Attendance Overview`
   (`/group/attendance/`) and `Accountant Dashboard` (`/group/finance/`,
   collections, debtors and recent payments).
-* **Campus tools** — timetable, payroll, accounts, ERP, library, transport,
-  health, sports, communication, news, calendar, alumni, documents, help and
-  settings open the chosen campus desk with `?campus=<id>`. Only modules the
-  group plan actually includes appear (a module that is off is omitted, never
-  offered as a dead link), and the group head passes each module's own
-  permission gate exactly as a school admin would.
+* **Campus tools** — timetable, teacher attendance, payroll, accounts, ERP,
+  library, transport, health, sports, communication, news, calendar, alumni,
+  documents, help and settings open the chosen campus desk with `?campus=<id>`.
+  A module the group plan does not include stays visible but locked (it opens
+  the upgrade explanation, exactly like the school dashboard, never a login
+  bounce), and the group head passes each module's own permission gate as a
+  school admin would — but only while the login is really linked to a group.
+
+The overview also carries the school dashboard's **campus quick actions**
+(analytics, exam results, teacher records, attendance records, elections,
+upload summary, exam approval). A campus selector on the card rewrites those
+links, so the same seven buttons serve every campus. Below them sit the
+portfolio charts — subject performance, performance trend, performance-level
+distribution, top and weakest learners, fees collection, 30-day attendance and
+teacher workload — all aggregated with grouped queries for the whole group or
+for the scoped campus. Cards keep fixed chart heights and scroll their lists
+internally, so adding campuses or learners cannot stretch or break the grid.
 
 On any campus desk, a slim **Group head office** bar offers a campus selector
 and a *Head office* link. Changing the campus reloads the same page for that

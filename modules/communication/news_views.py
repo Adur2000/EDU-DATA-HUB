@@ -108,7 +108,12 @@ def news_reader_required(view_func):
         if not request.user.is_authenticated:
             return redirect("login")
         user = request.user
-        if not (is_control_tower(user) or getattr(user, "role", "") in READER_ROLES):
+        from results.group_access import is_group_head
+
+        role = getattr(user, "role", "") or ""
+        reader = role in READER_ROLES and (role != "group_admin"
+                                           or is_group_head(user))
+        if not (is_control_tower(user) or reader):
             messages.error(
                 request,
                 "The News Centre is available to school administrators, "

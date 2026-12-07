@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207f">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207i">
 {% endblock %}
 
 {% block content %}
@@ -58,9 +58,10 @@
         <p class="gh-nav-title">{{ sec.title }}</p>
         <p class="gh-nav-sub">{{ sec.sub }}</p>
         {% for item in sec.items %}
-        <a class="gh-nav-link{% if item.active %} is-active{% endif %}" href="{{ item.url }}"{% if item.hint %} title="{{ item.hint }}"{% endif %}>
+        <a class="gh-nav-link{% if item.active %} is-active{% endif %}{% if item.locked %} is-locked{% endif %}" href="{{ item.url }}"{% if item.hint %} title="{{ item.hint }}"{% endif %}>
           <svg class="gh-ic" aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg>
           <span>{{ item.label }}</span>
+          {% if item.locked %}<span class="gh-nav-lock" aria-hidden="true">🔒</span>{% endif %}
           <span class="gh-nav-more">›</span>
         </a>
         {% endfor %}

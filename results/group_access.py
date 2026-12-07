@@ -51,8 +51,15 @@ def is_group_user(user):
 
 
 def is_group_head(user):
-    role = (getattr(user, "role", "") or "").lower()
-    return role in GROUP_HEAD_ROLES or role in ("ceo", "super_admin")
+    """A group-head login that really belongs to a group.
+
+    ``role=\"group_admin\"`` on its own must never buy school-admin rights:
+    only an account linked to a :class:`SchoolGroup` (as ``school_group`` or as
+    an older ``director`` record) may act across that group's campuses.
+    """
+    if getattr(user, "role", "") not in GROUP_HEAD_ROLES:
+        return False
+    return group_for(user) is not None
 
 
 def campus_queryset(group):

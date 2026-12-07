@@ -348,8 +348,10 @@ def dashboard(request):
     role = getattr(request.user, "role", "") or ""
     if not request.user.is_superuser and role in ("teacher", "staff"):
         return redirect("teacher_communication")
-    if not (request.user.is_superuser or role in ("admin", "ceo", "super_admin",
-                                                 "group_admin")):
+    from results.group_access import is_group_head
+
+    if not (request.user.is_superuser or role in ("admin", "ceo", "super_admin")
+            or is_group_head(request.user)):
         messages.error(request, "You do not have access to this page.")
         return redirect("login")
 

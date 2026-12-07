@@ -344,6 +344,39 @@ class GroupStaffAccessTests(GroupBase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["school"], self.school_b)
 
+    def test_every_head_office_sidebar_destination_opens(self):
+        """No sidebar button may bounce a group head back to the login page."""
+        from .group_office import nav_sections
+
+        head = self.head()
+        self.client.force_login(head)
+        sections = nav_sections(
+            head, self.school_a, "overview",
+            set(self.group.plan.modules or []))
+        links = [item["url"] for section in sections for item in section["items"]]
+        self.assertGreater(len(links), 20)
+
+        for url in links:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(
+                    response.status_code, 200,
+                    f"{url} -> {response.status_code} {response.get('Location', '')}")
+
+    def test_group_admin_without_a_group_gets_no_admin_rights(self):
+        """The role alone must not stand in for a real group membership."""
+        from .group_access import is_group_head
+        from .views import has_perm_flag
+
+        stray = User.objects.create_user(
+            username="straygroupadmin", password="pass", role="group_admin")
+        self.assertFalse(is_group_head(stray))
+        self.assertFalse(has_perm_flag(stray, "students"))
+
+        self.client.force_login(stray)
+        response = self.client.get(reverse("teacher_attendance"))
+        self.assertNotEqual(response.status_code, 200)
+
     def test_group_console_shows_every_campus_and_group_totals(self):
         Student.objects.create(
             school=self.school_a, student_id="GC-1", name="Alpha One")

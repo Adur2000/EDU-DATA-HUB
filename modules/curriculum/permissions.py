@@ -40,7 +40,9 @@ def curriculum_permissions(user):
         return {"access": True, "manage": True, "control": True}
     if not _school_feature_enabled(user):
         return {"access": False, "manage": False, "control": False}
-    if user.role in ("admin", "group_admin"):
+    from results.group_access import is_group_head
+
+    if user.role == "admin" or is_group_head(user):
         # A group head office login is the school admin for every campus in
         # its own group, so it gets the same curriculum access.
         return {"access": True, "manage": True, "control": False}
