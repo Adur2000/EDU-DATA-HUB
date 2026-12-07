@@ -110,6 +110,14 @@
         {{ term_label }}
       </span>
 
+      {% if campus_actions %}
+      <span class="gh-act-group">
+        {% for action in campus_actions %}
+        <a class="gh-pill gh-act" href="{{ action.url }}" title="Opens this campus's desk — the same tools a school admin uses">{{ action.label }}</a>
+        {% endfor %}
+      </span>
+      {% endif %}
+
       <span class="gh-top-spacer"></span>
       <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">{{ initials }}</a>
       <form method="post" action="{% url 'logout' %}" style="margin:0">

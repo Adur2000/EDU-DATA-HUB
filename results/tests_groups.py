@@ -366,6 +366,50 @@ class GroupStaffAccessTests(GroupBase):
                     response.status_code, 200,
                     f"{url} -> {response.status_code} {response.get('Location', '')}")
 
+    def test_group_head_can_act_on_a_campus_not_just_look(self):
+        """The head office runs the campus admin desk, so action guards that
+        were written for ``role == "admin"`` must let a linked group head
+        through — and still refuse a bare group_admin with no group."""
+        from .views import is_school_admin
+
+        head = self.head()
+        self.assertTrue(is_school_admin(head))
+        self.client.force_login(head)
+
+        # Admin-only save surface (guarded by _admin_or_redirect).
+        response = self.client.get(reverse("admin_staff_permissions"))
+        self.assertEqual(response.status_code, 200, response.get("Location"))
+
+        stray = User.objects.create_user(
+            username="stray_act", password="pass", role="group_admin")
+        self.assertFalse(is_school_admin(stray))
+
+    def test_group_pages_offer_the_campus_action_desk(self):
+        Student.objects.create(
+            school=self.school_b, student_id="RB-1", name="Beta One")
+        head = self.head()
+        self.client.force_login(head)
+
+        body = self.client.get(
+            reverse("group_students"), {"campus": self.school_b.pk}
+        ).content.decode()
+        admin_url = f"{reverse('school_admin_dashboard')}?campus={self.school_b.pk}"
+        cash_url = f"{reverse('accountant_dashboard')}?campus={self.school_b.pk}"
+        self.assertIn(admin_url, body)
+        self.assertIn(cash_url, body)
+        self.assertIn("Open campus", body)
+
+        # The hand-off really opens that campus's desk.
+        response = self.client.get(
+            reverse("school_admin_dashboard"), {"campus": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["students"].count(), 1)
+
+        # With no campus in scope the button is absent: it must never point
+        # at a campus the head office did not pick.
+        body = self.client.get(reverse("group_students")).content.decode()
+        self.assertNotIn("Open school admin", body)
+
     def test_group_head_can_edit_its_own_profile(self):
         head = self.head()
         self.client.force_login(head)

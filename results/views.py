@@ -487,8 +487,27 @@ def _perm_sort_key(entry):
 # =========================================================
 # School-admin card/detail pages
 # =========================================================
+def is_school_admin(user):
+    """True for a login that runs a school's admin desk.
+
+    A group head office runs the very same desk across every campus of its
+group: GroupCampusMiddleware pins ``user.school`` to the campus in scope, so
+    a head office login must pass the action guards a school admin passes.
+    ``role=\"group_admin\"`` alone is not enough — the login must be linked to
+    a real group (see group_access.is_group_head).
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return True
+    if getattr(user, "role", None) in ("ceo", "super_admin", "admin"):
+        return True
+    from .group_access import is_group_head
+    return is_group_head(user)
+
+
 def _admin_or_redirect(request):
-    if request.user.role != "admin" and not request.user.is_superuser:
+    if not is_school_admin(request.user):
         return redirect("school_admin_dashboard")
     return None
 
@@ -2155,7 +2174,7 @@ from django.db.models import Prefetch
 @require_perm("can_manage_teachers")
 def teacher_list(request):
 
-    if not hasattr(request.user, "role") or request.user.role != "admin":
+    if not is_school_admin(request.user):
         return redirect("website:home")
 
     school = request.user.school
@@ -2384,7 +2403,7 @@ from django.db.models import Prefetch
 @require_perm("can_manage_teachers")
 def teacher_list(request):
 
-    if not hasattr(request.user, "role") or request.user.role != "admin":
+    if not is_school_admin(request.user):
         return redirect("website:home")
 
     school = request.user.school
@@ -2889,9 +2908,10 @@ def toggle_exam_active(request, exam_id):
     """Toggle the is_active status of an exam via POST (AJAX-friendly). Admin only."""
     user = request.user
 
-    # Only school admins (role == "admin") are allowed to toggle exam status.
-    # Superusers manage schools through the Django admin, not this view.
-    if not (hasattr(user, "role") and user.role == "admin"):
+    # Only school admins (and a group head office acting on a campus) may
+    # toggle exam status. Superusers manage schools through the Django admin,
+    # not this view.
+    if not is_school_admin(user):
         from django.http import HttpResponseForbidden
         return HttpResponseForbidden("Only school admins can activate or deactivate exams.")
 
@@ -4728,7 +4748,7 @@ def mark_attendance(request):
 
         if request.user.role == "teacher":
             return redirect("teacher_dashboard")
-        elif request.user.role == "admin":
+        elif is_school_admin(request.user):
             return redirect("dashboard")
         return redirect("website:home")
 
@@ -7300,7 +7320,7 @@ def teacher_login(request):
     today = date.today()
 
     # ✅ ROUTE BY ROLE FIRST
-    if request.user.role == "admin":
+    if is_school_admin(request.user):
         return redirect("attendance_report")
 
     if request.user.role != "teacher":
@@ -7344,7 +7364,7 @@ def teacher_logout(request):
     teacher = request.user.teacher  # ✅ FIXED
 
     perm = teacher.teacherpermission
-    if not perm.can_log_attendance and request.user.role != "admin":
+    if not perm.can_log_attendance and not is_school_admin(request.user):
         messages.error(request, "You do not have access to log attendance.")
         return redirect("dashboard")
 
@@ -7359,7 +7379,7 @@ def teacher_logout(request):
     except TeacherAttendance.DoesNotExist:
         messages.error(request, "No login record found for today.")
 
-    if request.user.role == "admin":
+    if is_school_admin(request.user):
         return redirect("school_admin_dashboard")
     return redirect("teacher_dashboard")
 
@@ -7372,7 +7392,7 @@ def apply_off_duty(request):
     teacher = request.user.teacher  # ✅ FIXED
 
     perm = teacher.teacherpermission
-    if not perm.can_apply_off_duty and request.user.role != "admin":
+    if not perm.can_apply_off_duty and not is_school_admin(request.user):
         messages.error(request, "You do not have access to apply off duty.")
         return redirect("dashboard")
 
@@ -7391,7 +7411,7 @@ def apply_off_duty(request):
 
         messages.success(request, f"Off duty request submitted for {teacher.full_name}.")
 
-    if request.user.role == "admin":
+    if is_school_admin(request.user):
         return redirect("school_admin_dashboard")
     return redirect("teacher_dashboard")
 
@@ -14656,8 +14676,8 @@ def edit_class(request, pk):
 
     school = None
 
-    if request.user.role == "admin":
-        school = request.user.school
+    if is_school_admin(request.user):
+        school = get_school(request.user)
 
     elif request.user.role == "teacher":
         teacher = Teacher.objects.filter(email=request.user.email).first()
@@ -19211,7 +19231,7 @@ def teachers_and_staff(request):
     """
     from .models import StaffRecord, sync_teachers_to_staff
 
-    if request.user.role != "admin" and not request.user.is_superuser:
+    if not is_school_admin(request.user):
         return redirect("website:home")
 
     school = get_school(request.user)
@@ -19467,7 +19487,7 @@ def id_cards(request, kind="student"):
     from . import id_cards as card_builder
     from .models import SchoolClass, StaffRecord, Teacher
 
-    if request.user.role != "admin" and not request.user.is_superuser:
+    if not is_school_admin(request.user):
         return redirect("/")
 
     school = get_school(request.user) or getattr(request.user, "school", None)

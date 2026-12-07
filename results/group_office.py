@@ -319,6 +319,26 @@ def scope_context(request, group):
     return chosen, options, label
 
 
+def campus_actions(school):
+    """One-click hand-off from a collective page to that campus's action desk.
+
+    The aggregate pages report across campuses; changing anything happens on
+    the campus's own admin/accountant desk, exactly as a school admin would.
+    The link carries ``?campus=`` so GroupCampusMiddleware pins that campus.
+    """
+    if school is None:
+        return []
+    actions = []
+    for name, label in (("school_admin_dashboard", "Open school admin"),
+                        ("accountant_dashboard", "Open accountant")):
+        try:
+            url = f"{reverse(name)}?campus={school.pk}"
+        except NoReverseMatch:
+            continue
+        actions.append({"label": label, "url": url})
+    return actions
+
+
 def shell(request, group, active_nav, campus=None):
     """Shared context for every group head-office page (nav, scope, top bar)."""
     chosen, options, label = scope_context(request, group)
@@ -337,6 +357,9 @@ def shell(request, group, active_nav, campus=None):
         "persona": persona(request.user),
         "campus_count": len(options),
         "active_campus": campus,
+        # Only when one campus is explicitly in scope: the button names the
+        # desk it opens, so it must never silently point at a different campus.
+        "campus_actions": campus_actions(chosen),
     }
 
 

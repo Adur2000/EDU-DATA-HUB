@@ -284,6 +284,33 @@ body.group-head-office nav.site-ticker .marquee span {
 
 .gh-pill .gh-ic { width: 13px; height: 13px; flex-basis: 13px; }
 
+/* Campus action hand-off: the head office can open a campus's own desk
+   (school admin / accountant) from any collective page. */
+.gh-act-group { display: inline-flex; gap: 6px; }
+.gh-pill.gh-act {
+    text-decoration: none;
+    background: #0f766e;
+    border-color: #0f766e;
+    color: #fff;
+    font-weight: 700;
+}
+.gh-pill.gh-act:hover { background: #0b5f59; border-color: #0b5f59; color: #fff; }
+
+/* Per-row hand-off in the collective registers. */
+.gh-row-act {
+    display: inline-block;
+    padding: 3px 9px;
+    border: 1px solid #cfe0d9;
+    border-radius: 999px;
+    background: #f2f8f5;
+    color: #0f766e;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.gh-row-act:hover { background: #0f766e; border-color: #0f766e; color: #fff; }
+
 .gh-scope-select {
     border: 0;
     background: transparent;

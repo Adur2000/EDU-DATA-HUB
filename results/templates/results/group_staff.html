@@ -48,7 +48,7 @@
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table">
-      <thead><tr><th>Name</th><th>Role</th><th>Campus</th><th>Department</th><th>Email</th><th>Phone</th></tr></thead>
+      <thead><tr><th>Name</th><th>Role</th><th>Campus</th><th>Department</th><th>Email</th><th>Phone</th><th>Actions</th></tr></thead>
       <tbody>
         {% for r in rows %}
         <tr>
@@ -58,9 +58,10 @@
           <td>{{ r.department.name|default:"—" }}</td>
           <td>{{ r.email|default:"—" }}</td>
           <td>{{ r.phone|default:"—" }}</td>
+          <td><a class="gh-row-act" href="{% url 'school_admin_dashboard' %}?campus={{ r.school_id }}" title="Open {{ r.school.name }}'s admin desk to edit this record">Open campus</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="gh-empty">No staff records match this filter.</td></tr>
+        <tr><td colspan="7" class="gh-empty">No staff records match this filter.</td></tr>
         {% endfor %}
       </tbody>
     </table>
