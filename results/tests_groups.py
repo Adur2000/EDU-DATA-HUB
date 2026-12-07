@@ -366,6 +366,58 @@ class GroupStaffAccessTests(GroupBase):
                     response.status_code, 200,
                     f"{url} -> {response.status_code} {response.get('Location', '')}")
 
+    def test_head_office_sidebar_covers_every_school_admin_button(self):
+        """Every school-admin sidebar entry the head office needs is present,
+        including the admissions centre and its Google Forms connections."""
+        from .group_office import nav_sections
+
+        head = self.head()
+        sections = nav_sections(
+            head, self.school_a, "overview",
+            set(self.group.plan.modules or []))
+        labels = {item["label"] for section in sections
+                  for item in section["items"]}
+        for label in ("Admissions", "Admissions Centre", "Google Forms",
+                      "Teacher Workload", "Weekly Attendance",
+                      "Staff Permissions", "Activity Log",
+                      "Teachers and Staff", "Accountant Dashboard",
+                      "Tuition Management", "Payroll & HR",
+                      "Account Management", "ERP & Operations",
+                      "Library Management", "Transport & Fleet",
+                      "Accommodation", "Discipline & Behavior",
+                      "Health & Medical", "EduSport",
+                      "Communication & Alerts", "News Centre", "Calendar",
+                      "Alumni & Fundraising", "Upload Documents", "Settings"):
+            self.assertIn(label, labels)
+
+    def test_group_head_opens_the_admissions_centre_and_google_forms(self):
+        """The head office reaches the same admissions surfaces an admin does,
+        pinned to one campus of its own group, and can manage the settings."""
+        head = self.head()
+        self.client.force_login(head)
+
+        for name in ("module_admissions:overview",
+                     "module_admissions:connections",
+                     "module_admissions:settings",
+                     "admin_teacher_workload",
+                     "admin_weekly_attendance",
+                     "admin_staff_permissions",
+                     "admin_activity_log"):
+            with self.subTest(view=name):
+                response = self.client.get(
+                    reverse(name), {"campus": self.school_a.pk})
+                self.assertEqual(
+                    response.status_code, 200,
+                    f"{name} -> {response.status_code} "
+                    f"{response.get('Location', '')}")
+
+        body = self.client.get(
+            reverse("group_students"), {"campus": self.school_a.pk}
+        ).content.decode()
+        self.assertIn(reverse("module_admissions:overview"), body)
+        self.assertIn(reverse("module_admissions:connections"), body)
+        self.assertIn("Google Forms", body)
+
     def test_group_head_can_act_on_a_campus_not_just_look(self):
         """The head office runs the campus admin desk, so action guards that
         were written for ``role == "admin"`` must let a linked group head

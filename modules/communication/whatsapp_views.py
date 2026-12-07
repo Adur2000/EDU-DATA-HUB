@@ -29,6 +29,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from results.group_access import has_school_admin_rights, is_group_head
 from results.models import User
 
 from .models import Conversation, ConversationMember, Message
@@ -195,11 +196,11 @@ def _grouped(rows):
 @login_required
 def wa_inbox(request):
     user = request.user
-    if user.role not in {"admin", "super_admin", "ceo"} and not user.is_superuser:
+    if not has_school_admin_rights(user):
         messages.warning(request, "WhatsApp inbox is for school admins.")
         return redirect("school_admin_dashboard")
 
-    if user.role == "admin" and user.school:
+    if user.school and user.role not in ("super_admin", "ceo") and not user.is_superuser:
         rows = admin_inbox(user.school)
         is_tower = False
     elif user.role in {"super_admin", "ceo"} or user.is_superuser:
@@ -240,7 +241,7 @@ def wa_tower_inbox(request):
 def wa_reply(request, pk):
     user = request.user
     msg = get_object_or_404(WhatsAppInboundMessage, pk=pk)
-    if user.role == "admin" and msg.school_id != user.school_id:
+    if (user.role == "admin" or is_group_head(user)) and msg.school_id != user.school_id:
         messages.error(request, "That message belongs to another school.")
         return redirect("module_communication:wa_inbox")
     if user.role in {"ceo", "super_admin"} and not user.is_superuser and not msg.escalated_to_tower:
@@ -387,7 +388,7 @@ def _wa_thread_append(request, *, school, body, from_tower):
 @require_POST
 def wa_mark_read(request):
     user = request.user
-    if user.role == "admin" and user.school:
+    if user.school and user.role not in ("super_admin", "ceo") and not user.is_superuser:
         admin_inbox(user.school).filter(is_read=False).update(is_read=True, status="read")
     elif user.role in {"super_admin", "ceo"} or user.is_superuser:
         tower_inbox().filter(is_read=False).update(is_read=True, status="read")

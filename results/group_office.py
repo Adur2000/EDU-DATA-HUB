@@ -653,10 +653,14 @@ _SECTION_LAYOUT = (
     )),
     ("Academic & Admissions", "Daily school operations, all campuses", (
         ("students", "Admissions", "userplus", "group_students", None, ("head",)),
+        ("admissions_centre", "Admissions Centre", "userplus", "module_admissions:overview", None, ("head",)),
+        ("google_forms", "Google Forms", "upload", "module_admissions:connections", None, ("head",)),
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
         ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
         ("attendance", "Attendance Overview", "check", "group_attendance", None, ("head",)),
         ("teacher_attendance", "Teachers Attendance", "users", "teacher_attendance", None, ("head",)),
+        ("weekly_attendance", "Weekly Attendance", "check", "admin_weekly_attendance", None, ("head",)),
+        ("teacher_workload", "Teacher Workload", "users", "admin_teacher_workload", None, ("head",)),
         ("timetable", "Timetable Dashboard", "calendar", "timetable_grid", None, ("head",)),
         ("curriculum", "Curriculum & Planning", "bulb", "module_curriculum:dashboard", None, ("head",)),
         ("templates", "Upload Templates", "upload", "school_admin_templates", None, ("head",)),
@@ -683,6 +687,8 @@ _SECTION_LAYOUT = (
         ("alumni", "Alumni & Fundraising", "grad", "module_alumni:dashboard", None, ("head",)),
     )),
     ("System & Support", "Admin tools", (
+        ("staff_permissions", "Staff Permissions", "lock", "admin_staff_permissions", None, ("head",)),
+        ("activity_log", "Activity Log", "shield", "admin_activity_log", None, ("head",)),
         ("documents", "Upload Documents", "upload", "upload_material", None, ("head",)),
         ("help", "Help & Documentation", "help", "module_documentation:help_home", None, ("head", "accountant", "store", "chef")),
         ("settings", "Settings", "settings", "module_documentation:payment_settings", None, ("head",)),
@@ -700,8 +706,10 @@ _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit"
 #: open. A module the plan does not include is not shown (the school
 #: dashboard locks it; an aggregate head office simply omits it).
 _NAV_MODULE = {
-    "students": "students", "staff": "staff", "academics": "results",
+    "students": "students", "admissions_centre": "students",
+    "google_forms": "students", "staff": "staff", "academics": "results",
     "attendance": "attendance", "teacher_attendance": "attendance",
+    "weekly_attendance": "attendance", "teacher_workload": "teachers",
     "timetable": "timetable",
     "curriculum": "curriculum", "finance": "fees",
     "tuition": "tuition", "payroll": "hr", "accounts": "accounts",

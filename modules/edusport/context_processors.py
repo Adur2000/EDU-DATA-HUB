@@ -12,6 +12,7 @@ from django.core.cache import cache
 from django.urls import NoReverseMatch, reverse
 
 from modules.sports.access import is_platform_staff
+from results.group_access import is_group_head
 
 from .access import memberships_for
 from .models import SportsOrganisationSchoolLink
@@ -93,7 +94,7 @@ def edusport_entry(request):
                     state, badge = "active", "Open"
                 elif link.is_revoked:
                     state, badge = "suspended", "Restricted"
-                elif role == "admin" or user.is_superuser:
+                elif is_group_head(user) or role in ("admin", "ceo", "super_admin") or user.is_superuser:
                     state, badge = "not_activated", "Activate"
                 else:
                     state, badge = "not_activated", ""
@@ -103,7 +104,7 @@ def edusport_entry(request):
                     "badge": badge,
                     "url": _safe_reverse("edusport:home"),
                 }
-            elif role == "admin" or user.is_superuser:
+            elif is_group_head(user) or role in ("admin", "ceo", "super_admin") or user.is_superuser:
                 entry = {
                     "state": "unavailable",
                     "label": "EduSport",

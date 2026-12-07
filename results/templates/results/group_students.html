@@ -10,13 +10,44 @@
 <div class="gh-hero">
   <div>
     <h1>Students &amp; admissions</h1>
-    <p class="gh-kicker">Collective register · every learner, all campuses</p>
+    <p class="gh-kicker">Collective register · every learner, all campuses · Admissions Centre and Google Forms open for the campus in scope</p>
   </div>
   <div class="gh-hero-actions">
     <a class="gh-btn" href="{% url 'group_staff' %}">Teachers &amp; staff</a>
     <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}">Group reports</a>
   </div>
 </div>
+
+{% comment %}
+  The same two surfaces a school admin gets on its Admissions page: the
+  register, and the Admissions Centre (Google Forms, enquiries, applications,
+  offers, enrolment) — here pinned to the campus chosen in the scope bar so
+  the head office works one campus at a time, exactly like the admin.
+{% endcomment %}
+<nav class="gh-surface" aria-label="Admissions sections">
+  <a href="{% url 'group_students' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}" class="active"
+     aria-current="page">
+    <span class="gh-surface-ic" aria-hidden="true">👥</span>
+    <span class="gh-surface-txt">
+      <strong>Student register</strong>
+      <em>{{ counts.total }} learner{{ counts.total|pluralize }} in this scope · {{ counts.active }} active</em>
+    </span>
+  </a>
+  <a href="{% url 'module_admissions:overview' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">
+    <span class="gh-surface-ic" aria-hidden="true">📋</span>
+    <span class="gh-surface-txt">
+      <strong>Admissions Centre</strong>
+      <em>Enquiries, applications, offers and enrolment</em>
+    </span>
+  </a>
+  <a href="{% url 'module_admissions:connections' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">
+    <span class="gh-surface-ic" aria-hidden="true">🔗</span>
+    <span class="gh-surface-txt">
+      <strong>Google Forms</strong>
+      <em>Connected forms and their answers</em>
+    </span>
+  </a>
+</nav>
 
 <div class="gh-kpis">
   <div class="gh-kpi k-green"><span class="gh-kpi-label">Students</span><span class="gh-kpi-value">{{ counts.total }}</span><span class="gh-kpi-note">in this scope</span></div>

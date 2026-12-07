@@ -1266,6 +1266,56 @@ a.gh-avatar:hover {
     box-shadow: 0 0 0 3px rgba(15, 118, 110, .25);
 }
 
+/* Admissions surfaces — the register / Admissions Centre / Google Forms
+   tabs, matching the school admin's admissions page on the group palette. */
+.gh-surface {
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    margin: 0 0 14px;
+    padding: 0;
+    border-bottom: 1px solid var(--gh-border);
+}
+.gh-surface a {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    text-decoration: none;
+    padding: 8px 2px 11px;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--gh-muted);
+    transition: color .12s, border-color .12s;
+}
+.gh-surface a:hover { color: var(--gh-teal); }
+.gh-surface a.active {
+    color: var(--gh-teal);
+    border-bottom-color: var(--gh-teal);
+}
+.gh-surface .gh-surface-ic { font-size: 1rem; line-height: 1; flex: none; opacity: .9; }
+.gh-surface .gh-surface-txt {
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.gh-surface strong { font-size: .84rem; font-weight: 800; line-height: 1.2; }
+.gh-surface em {
+    font-style: normal;
+    font-size: .73rem;
+    font-weight: 600;
+    color: var(--gh-muted);
+    line-height: 1.3;
+}
+.gh-surface a.active em { color: var(--gh-teal); opacity: .85; }
+@media (max-width: 600px) {
+    .gh-surface { gap: 16px; }
+    .gh-surface a { padding-bottom: 9px; }
+    .gh-surface .gh-surface-txt { flex-direction: column; gap: 1px; }
+}
+
 /* Empty chart frame keeps its chart height, so the grid never collapses
    before the campus has any data. */
 .gh-chart-no-data {

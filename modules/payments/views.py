@@ -44,6 +44,9 @@ def _is_accountant(user):
         return True
     if user.role == "admin":
         return True
+    from results.group_access import is_group_head
+    if is_group_head(user):
+        return True
     perm = TeacherPermission.objects.filter(
         teacher__user=user, can_manage_accounting=True,
     ).first()

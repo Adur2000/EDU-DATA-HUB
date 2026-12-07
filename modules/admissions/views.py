@@ -125,8 +125,8 @@ def _admissions_gate(view_func):
 
 
 def _is_admin(user):
-    role = (getattr(user, "role", "") or "").strip().lower()
-    return bool(user.is_superuser or role in {"admin", "school admin", "ceo"})
+    from results.group_access import has_school_admin_rights
+    return has_school_admin_rights(user)
 
 
 def _admin_required(view_func):

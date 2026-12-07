@@ -1,5 +1,7 @@
 """EduSport workspace + Control Tower tenancy views."""
 import re
+
+from results.group_access import has_school_admin_rights
 from datetime import timedelta
 from decimal import Decimal
 
@@ -200,7 +202,7 @@ def home(request):
     context = {
         "school": getattr(user, "school", None),
         "link": link,
-        "is_school_admin": getattr(user, "role", "") == "admin" or user.is_superuser,
+        "is_school_admin": has_school_admin_rights(user),
         "memberships": memberships_for(user),
         "plans": OrganisationPlan.objects.filter(is_active=True),
     }

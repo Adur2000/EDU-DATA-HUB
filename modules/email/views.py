@@ -27,7 +27,8 @@ def _is_control_tower(user):
 
 
 def _is_school_admin(user):
-    return getattr(user, "role", "") == "admin" or _is_control_tower(user)
+    from results.group_access import has_school_admin_rights
+    return has_school_admin_rights(user)
 
 
 def _can_send(user):

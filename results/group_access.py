@@ -62,6 +62,24 @@ def is_group_head(user):
     return group_for(user) is not None
 
 
+def has_school_admin_rights(user):
+    """True when this login runs a school admin desk.
+
+    The head office runs the same desk on every campus of its group, so every
+    admin gate (school app and modules alike) asks this one question instead
+    of comparing ``role`` strings. ``role="group_admin"`` alone still buys
+    nothing: :func:`is_group_head` requires a real group link.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return True
+    role = (getattr(user, "role", "") or "").strip().lower()
+    if role in ("admin", "school admin", "ceo", "super_admin"):
+        return True
+    return is_group_head(user)
+
+
 def campus_queryset(group):
     return School.objects.filter(group=group).order_by("name")
 

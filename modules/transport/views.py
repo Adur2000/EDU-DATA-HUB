@@ -82,9 +82,8 @@ def active_driver_for(user):
 
 
 def is_school_admin(user):
-    return bool(getattr(user, "is_authenticated", False)) and (
-        user.is_superuser or user.role in ("ceo", "super_admin", "admin")
-    )
+    from results.group_access import has_school_admin_rights
+    return has_school_admin_rights(user)
 
 
 User = get_user_model()

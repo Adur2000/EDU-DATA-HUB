@@ -582,10 +582,8 @@ def _requisition_for(school, pk):
 # once approvers are named, only those people and the school admins may approve.
 
 def is_school_admin(user):
-    return bool(
-        getattr(user, "is_superuser", False)
-        or getattr(user, "role", "") in ("admin", "ceo", "super_admin")
-    )
+    from results.group_access import has_school_admin_rights
+    return has_school_admin_rights(user)
 
 
 def approval_setting(school):
