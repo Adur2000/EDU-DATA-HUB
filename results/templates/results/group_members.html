@@ -1,0 +1,46 @@
+{% extends "results/group_head_base.html" %}
+{% load custom_tags %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span> Group members
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Group members</h1>
+    <p class="gh-kicker">Logins attached to {{ group.name }}</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_console' %}">Back to overview</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_audit' %}">Group audit</a>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div><h2>Everyone with access</h2><p>Head office and campus staff logins in this group.</p></div>
+    <span class="gh-card-asof">{{ members|length }} member{{ members|length|pluralize }}</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Member</th><th>Login role</th><th>Staff role</th><th>Campus</th><th>Email</th><th>Last login</th></tr></thead>
+      <tbody>
+        {% for m in members %}
+        <tr>
+          <td><span class="gh-campus-name">{{ m|display_name }}</span><span class="gh-campus-code">@{{ m.username }}</span></td>
+          <td><span class="gh-tag">{{ m.get_role_display }}</span></td>
+          <td>{{ m.staff_record.role|default:"—" }}</td>
+          <td>{{ m.school.name|default:"Group head office" }}</td>
+          <td>{{ m.email|default:"—" }}</td>
+          <td class="gh-mono">{% if m.last_login %}{{ m.last_login|date:"d M Y H:i" }}{% else %}Never{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="gh-empty">No members are attached to this group yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

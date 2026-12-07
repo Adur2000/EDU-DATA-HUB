@@ -1,0 +1,111 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  All campuses<span>/</span> Group reports
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Group reports</h1>
+    <p class="gh-kicker">{{ group.name }} · {{ metrics.term_label }} · generated {{ metrics.as_of|date:"d M Y H:i" }}</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_console' %}">Back to overview</a>
+    <button type="button" class="gh-btn gh-btn-teal" onclick="window.print()">Print / save PDF</button>
+  </div>
+</div>
+
+<div class="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Campuses</span><span class="gh-kpi-value">{{ metrics.totals.campuses }}</span><span class="gh-kpi-note">{{ group.plan.name|default:"No plan" }}</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Students</span><span class="gh-kpi-value">{{ metrics.totals.students }}</span><span class="gh-kpi-note">{{ metrics.totals.teachers }} teachers</span></div>
+  <div class="gh-kpi k-amber"><span class="gh-kpi-label">Attendance</span><span class="gh-kpi-value">{% if metrics.totals.attendance_pct %}{{ metrics.totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</span><span class="gh-kpi-note">last 30 days</span></div>
+  <div class="gh-kpi k-lime"><span class="gh-kpi-label">Avg score</span><span class="gh-kpi-value">{% if metrics.totals.score %}{{ metrics.totals.score }}{% else %}—{% endif %}</span><span class="gh-kpi-note">all results</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Collected</span><span class="gh-kpi-value">KES {{ metrics.totals.collected|floatformat:0 }}</span><span class="gh-kpi-note">of KES {{ metrics.totals.billed|floatformat:0 }} billed</span></div>
+  <div class="gh-kpi k-red"><span class="gh-kpi-label">Outstanding</span><span class="gh-kpi-value">KES {{ metrics.totals.outstanding|floatformat:0 }}</span><span class="gh-kpi-note">unpaid balances</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Paid to</span><span class="gh-kpi-value">{% if group.end_date %}{{ group.end_date|date:"d M Y" }}{% else %}—{% endif %}</span><span class="gh-kpi-note">{{ metrics.kpis.days_left }} days left</span></div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head"><div><h2>Campus scorecard</h2><p>Every campus at a glance.</p></div></div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Campus</th><th>Students</th><th>Teachers</th><th>Attendance</th><th>Avg score</th><th>Collected</th><th>Outstanding</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for row in metrics.rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
+          <td class="gh-mono">{{ row.students }}</td>
+          <td class="gh-mono">{{ row.teachers }}</td>
+          <td class="gh-mono">{{ row.attendance }}</td>
+          <td class="gh-mono">{{ row.score }}</td>
+          <td class="gh-mono">KES {{ row.collected_short }}</td>
+          <td class="gh-mono">KES {{ row.outstanding_short }}</td>
+          <td><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="gh-empty">No campuses in this group yet.</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><th>Portfolio total</th><th>{{ metrics.totals.students }}</th><th>{{ metrics.totals.teachers }}</th><th>{% if metrics.totals.attendance_pct %}{{ metrics.totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</th><th>{% if metrics.totals.score %}{{ metrics.totals.score }}{% else %}—{% endif %}</th><th>KES {{ metrics.totals.collected|floatformat:0 }}</th><th>KES {{ metrics.totals.outstanding|floatformat:0 }}</th><th></th></tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<div class="gh-two-col">
+  <div class="gh-card">
+    <div class="gh-card-head"><div><h2>Academic averages</h2><p>Mean marks by campus.</p></div></div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Campus</th><th>Entries</th><th>Average</th></tr></thead>
+        <tbody>
+          {% for row in academics.campus_rows %}
+          <tr><td>{{ row.school.name }}</td><td class="gh-mono">{{ row.entries }}</td><td class="gh-mono">{% if row.average is not None %}{{ row.average }}{% else %}—{% endif %}</td></tr>
+          {% empty %}
+          <tr><td colspan="3" class="gh-empty">No results recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="gh-card">
+    <div class="gh-card-head"><div><h2>Finance by campus</h2><p>Billed, collected and outstanding.</p></div></div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Campus</th><th>Billed</th><th>Collected</th><th>Outstanding</th></tr></thead>
+        <tbody>
+          {% for row in finance.campus_rows %}
+          <tr><td>{{ row.school.name }}</td><td class="gh-mono">KES {{ row.billed|floatformat:0 }}</td><td class="gh-mono">KES {{ row.paid|floatformat:0 }}</td><td class="gh-mono">KES {{ row.balance|floatformat:0 }}</td></tr>
+          {% empty %}
+          <tr><td colspan="4" class="gh-empty">No invoices recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="gh-card" style="margin-top:14px">
+  <div class="gh-card-head"><div><h2>Subscription</h2><p>What this group pays for.</p></div></div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Plan</th><th>Status</th><th>Campuses used</th><th>Seats allowed</th><th>Paid period</th><th>Last payment</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>{{ group.plan.name|default:"No plan assigned" }}</td>
+          <td><span class="gh-status {% if group.effective_status == 'active' %}ok{% elif group.effective_status == 'trial' %}watch{% else %}critical{% endif %}">{{ group.effective_status|title }}</span></td>
+          <td class="gh-mono">{{ metrics.totals.campuses }}</td>
+          <td class="gh-mono">{{ metrics.kpis.seat_limit_display }}</td>
+          <td class="gh-mono">{% if group.start_date %}{{ group.start_date|date:"d M Y" }}{% else %}—{% endif %} → {% if group.end_date %}{{ group.end_date|date:"d M Y" }}{% else %}—{% endif %}</td>
+          <td class="gh-mono">{% if group.last_payment_amount %}KES {{ group.last_payment_amount|floatformat:0 }}{% else %}—{% endif %}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

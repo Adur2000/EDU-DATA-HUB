@@ -1,0 +1,130 @@
+{% extends "base.html" %}{% block body_class %} school-theme group-head-office{% endblock %}
+{% load static custom_tags %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207a">
+{% endblock %}
+
+{% block content %}
+<svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h2a2 2 0 0 1 2 2v10"/><path d="M9 7h2M9 11h2M9 15h2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-userplus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-hub" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="m8 13 3 3 5-6"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 9 5-5 5 5M12 4v12"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-factory" viewBox="0 0 24 24"><path d="M3 21V9l6 3V9l6 3V9l6 4v8H3z"/><path d="M7 21v-4h3v4M14 21v-4h3v4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 10h18M7 17v2M17 17v2M7 21h.01M17 21h.01"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18V6M3 12h18v6M3 18h18"/><path d="M7 12V9h5v3M12 12V9h5v3"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M7 21h10"/><path d="m5 7 3-2 3 2M13 7l3-2 3 2"/><path d="M5 7 2 14h6L5 7zM19 7l-3 7h6l-3-7z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></symbol>
+  <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M3 12h18"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10z"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 4h13v16H6a2 2 0 0 1-2-2V4z"/><path d="M17 8h3v10a2 2 0 0 1-2 2h-1M8 8h5M8 12h5M8 16h3"/></symbol>
+  <symbol id="i-grad" viewBox="0 0 24 24"><path d="m22 10-10-5L2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<div class="gh-shell">
+
+  <aside class="gh-side" id="ghSide">
+    <a class="gh-brand" href="{% url 'group_console' %}">
+      <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+      <span>EduData Hub</span>
+    </a>
+
+    <div class="gh-id">
+      <p class="gh-id-name">{{ group.name }}</p>
+      <p class="gh-id-code">{{ group.code }}{% if group.plan %} · {{ group.plan.name }}{% endif %}</p>
+      <p class="gh-id-meta">{{ campus_count }} campus{{ campus_count|pluralize }}{% if group.end_date %} · paid to {{ group.end_date|date:"d M Y" }}{% endif %}</p>
+    </div>
+
+    <nav class="gh-nav">
+      {% for sec in nav_sections %}
+      <div class="gh-nav-sec">
+        <p class="gh-nav-title">{{ sec.title }}</p>
+        <p class="gh-nav-sub">{{ sec.sub }}</p>
+        {% for item in sec.items %}
+        <a class="gh-nav-link{% if item.active %} is-active{% endif %}" href="{{ item.url }}">
+          <svg class="gh-ic" aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg>
+          <span>{{ item.label }}</span>
+          {% if item.chip %}<span class="gh-nav-chip">{{ item.chip }}</span>{% endif %}
+          <span class="gh-nav-more">›</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </nav>
+
+    <div class="gh-side-foot">
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="gh-logout">Logout</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="gh-backdrop" id="ghBackdrop" onclick="ghNav(false)"></div>
+
+  <div class="gh-main">
+    <header class="gh-top">
+      <button type="button" class="gh-menu-btn" onclick="ghNav(true)" aria-label="Open menu">
+        <svg class="gh-ic" aria-hidden="true"><use href="#i-menu"/></svg>
+      </button>
+
+      <form class="gh-pill" method="get" action="{{ request.path }}">
+        <svg class="gh-ic" aria-hidden="true"><use href="#i-building"/></svg>
+        <span>Scope:</span>
+        <select name="campus" class="gh-scope-select" onchange="this.form.submit()" aria-label="Campus scope">
+          <option value="" {% if not scope_school %}selected{% endif %}>All campuses ({{ scope_count }})</option>
+          {% for opt in scope_options %}
+          <option value="{{ opt.pk }}" {% if opt.selected %}selected{% endif %}>{{ opt.name }}</option>
+          {% endfor %}
+        </select>
+      </form>
+
+      <span class="gh-pill">
+        <svg class="gh-ic" aria-hidden="true"><use href="#i-calendar"/></svg>
+        {{ term_label }}
+      </span>
+
+      <span class="gh-top-spacer"></span>
+      <span class="gh-avatar" title="{{ user|display_name }}">{{ initials }}</span>
+      <form method="post" action="{% url 'logout' %}" style="margin:0">
+        {% csrf_token %}
+        <button type="submit" class="gh-top-logout">Logout</button>
+      </form>
+    </header>
+
+    <div class="gh-body">
+      {% if messages %}
+        {% for m in messages %}<div class="gh-banner">{{ m }}</div>{% endfor %}
+      {% endif %}
+      {% block gh_body %}{% endblock %}
+    </div>
+  </div>
+</div>
+
+<script>
+function ghNav(open) {
+  var nav = document.getElementById('ghSide');
+  var back = document.getElementById('ghBackdrop');
+  if (!nav) return;
+  nav.classList.toggle('is-open', !!open);
+  if (back) back.classList.toggle('show', !!open);
+}
+</script>
+{% endblock %}

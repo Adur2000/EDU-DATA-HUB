@@ -1,0 +1,101 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
+  Accountant
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Accountant dashboard</h1>
+    <p class="gh-kicker">Collections and balances · every campus together</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>
+    <a class="gh-btn gh-btn-teal" href="#debtors">Top debtors</a>
+  </div>
+</div>
+
+<div class="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Billed</span><span class="gh-kpi-value">KES {{ counts.billed|floatformat:0 }}</span><span class="gh-kpi-note">{{ counts.invoices }} invoices</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Collected</span><span class="gh-kpi-value">KES {{ counts.paid|floatformat:0 }}</span><span class="gh-kpi-note">{% if counts.collection_pct %}{{ counts.collection_pct|floatformat:1 }}% of billed{% else %}no billing yet{% endif %}</span></div>
+  <div class="gh-kpi k-red"><span class="gh-kpi-label">Outstanding</span><span class="gh-kpi-value">KES {{ counts.balance|floatformat:0 }}</span><span class="gh-kpi-note">unpaid balances</span></div>
+  <div class="gh-kpi k-amber"><span class="gh-kpi-label">Overdue invoices</span><span class="gh-kpi-value">{{ counts.overdue }}</span><span class="gh-kpi-note">KES {{ counts.overdue_amount|floatformat:0 }} past due</span></div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div><h2>Collection by campus</h2><p>Billed, received and outstanding for every campus in scope.</p></div>
+    <span class="gh-card-asof">Live balances</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Campus</th><th>Billed</th><th>Collected</th><th>Outstanding</th><th>Collected %</th></tr></thead>
+      <tbody>
+        {% for row in campus_rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
+          <td class="gh-mono">KES {{ row.billed|floatformat:0 }}</td>
+          <td class="gh-mono">KES {{ row.paid|floatformat:0 }}</td>
+          <td class="gh-mono">KES {{ row.balance|floatformat:0 }}</td>
+          <td class="gh-mono">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="gh-empty">No invoices in this scope yet.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if campus_rows %}
+      <tfoot><tr><th>Group total</th><th>KES {{ counts.billed|floatformat:0 }}</th><th>KES {{ counts.paid|floatformat:0 }}</th><th>KES {{ counts.balance|floatformat:0 }}</th><th>{% if counts.collection_pct %}{{ counts.collection_pct|floatformat:1 }}%{% else %}—{% endif %}</th></tr></tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+
+<div class="gh-two-col">
+  <div class="gh-card">
+    <div class="gh-card-head"><div><h2>Recent payments</h2><p>Latest receipts across every campus.</p></div></div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Learner</th><th>Campus</th><th>Amount</th><th>Method</th><th>Paid</th></tr></thead>
+        <tbody>
+          {% for p in payments %}
+          <tr>
+            <td>{{ p.student.name }}</td>
+            <td>{{ p.school.name }}</td>
+            <td class="gh-mono">KES {{ p.amount|floatformat:0 }}</td>
+            <td><span class="gh-tag">{{ p.payment_method }}</span></td>
+            <td class="gh-mono">{{ p.date_paid|date:"d M H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="gh-empty">No payments recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="gh-card" id="debtors">
+    <div class="gh-card-head"><div><h2>Top debtors</h2><p>Largest unpaid invoice balances.</p></div></div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Learner</th><th>Campus</th><th>Invoice</th><th>Balance</th></tr></thead>
+        <tbody>
+          {% for d in debtors %}
+          <tr>
+            <td>{{ d.student.name }}</td>
+            <td>{{ d.school.name }}</td>
+            <td class="gh-mono">{{ d.invoice_number }}</td>
+            <td class="gh-mono">KES {{ d.balance|floatformat:0 }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="gh-empty">No outstanding balances in this scope.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

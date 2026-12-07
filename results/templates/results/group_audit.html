@@ -1,0 +1,45 @@
+{% extends "results/group_head_base.html" %}
+{% load custom_tags %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span> Group audit
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Group audit</h1>
+    <p class="gh-kicker">Recent activity across every campus</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_console' %}">Back to overview</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_members' %}">Group members</a>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div><h2>Activity feed</h2><p>The latest 80 actions recorded in this group's schools.</p></div>
+    <span class="gh-card-asof">{{ entries|length }} entries</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>When</th><th>Campus</th><th>Who</th><th>Action</th><th>Module</th></tr></thead>
+      <tbody>
+        {% for e in entries %}
+        <tr>
+          <td class="gh-mono">{{ e.timestamp|date:"d M Y H:i" }}</td>
+          <td>{{ e.school.name|default:"—" }}</td>
+          <td>{{ e.user|display_name|default:"System" }}</td>
+          <td>{{ e.action }}{% if e.action_details %}<span class="gh-campus-code">{{ e.action_details }}</span>{% endif %}</td>
+          <td>{% if e.module %}<span class="gh-tag">{{ e.module }}</span>{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="gh-empty">No activity has been recorded for this group yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
+  Students
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Students &amp; admissions</h1>
+    <p class="gh-kicker">Collective register · every learner, all campuses</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_staff' %}">Teachers &amp; staff</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}">Group reports</a>
+  </div>
+</div>
+
+<div class="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Students</span><span class="gh-kpi-value">{{ counts.total }}</span><span class="gh-kpi-note">in this scope</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Active</span><span class="gh-kpi-value">{{ counts.active }}</span><span class="gh-kpi-note">currently enrolled</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Boarders</span><span class="gh-kpi-value">{{ counts.boarders }}</span><span class="gh-kpi-note">boarding &amp; weekly</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Joined this year</span><span class="gh-kpi-value">{{ counts.new }}</span><span class="gh-kpi-note">new admissions</span></div>
+</div>
+
+<form class="gh-filters" method="get" action="{{ request.path }}">
+  {% if scope_school %}<input type="hidden" name="campus" value="{{ scope_school.pk }}">{% endif %}
+  <input class="gh-input" type="search" name="q" value="{{ query }}" placeholder="Search name, admission no or parent" style="min-width:260px">
+  <select class="gh-select" name="state">
+    <option value="">Any enrolment state</option>
+    <option value="active" {% if state == "active" %}selected{% endif %}>Active</option>
+    <option value="graduated" {% if state == "graduated" %}selected{% endif %}>Graduated</option>
+    <option value="transferred" {% if state == "transferred" %}selected{% endif %}>Transferred</option>
+    <option value="withdrawn" {% if state == "withdrawn" %}selected{% endif %}>Left / withdrawn</option>
+  </select>
+  <button class="gh-btn gh-btn-teal" type="submit">Filter</button>
+  {% if query or state %}<a class="gh-btn" href="{{ request.path }}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Clear</a>{% endif %}
+</form>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>Every learner</h2>
+      <p>Showing up to 400 rows. Search or filter to narrow the register.</p>
+    </div>
+    <span class="gh-card-asof">{{ counts.total }} matching</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead>
+        <tr><th>Student</th><th>Admission no</th><th>Campus</th><th>Class</th><th>Type</th><th>Status</th><th>Parent contact</th></tr>
+      </thead>
+      <tbody>
+        {% for s in rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ s.name }}</span><span class="gh-campus-code">{{ s.gender|default:"—" }}</span></td>
+          <td class="gh-mono">{{ s.student_id }}</td>
+          <td>{{ s.school.name }}</td>
+          <td>{{ s.student_class.name|default:"—" }}</td>
+          <td><span class="gh-tag{% if s.student_type != 'Day Scholar' %} boarder{% endif %}">{{ s.student_type }}</span></td>
+          <td><span class="gh-tag{% if s.enrolment_state == 'active' %} active{% elif s.enrolment_state == 'withdrawn' %} left{% endif %}">{{ s.get_enrolment_state_display }}</span></td>
+          <td>{{ s.parent_phone|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="gh-empty">No learners match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,748 @@
+"""Group head-office data: the whole portfolio in one place.
+
+A group login (head office, group accountant, group store manager, group chef)
+works across every campus of its :class:`SchoolGroup`. This module gathers the
+figures those desks show — enrolment, staffing, attendance, academic averages,
+fee collection, balances, alerts and navigation — from every campus together.
+
+All figures come from grouped queries (one per metric across the group, never
+one per campus), so the head-office pages stay constant as a group grows.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.db.models import Avg, Count, Q, Sum
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
+
+from .group_access import campus_queryset, group_for
+from .models import (
+    Attendance,
+    AuditLog,
+    Fee,
+    Invoice,
+    Result,
+    ResultApproval,
+    StaffRecord,
+    Student,
+    Teacher,
+    Term,
+    User,
+)
+from .portal import is_accountant, is_school_chef, is_store_manager
+
+#: A campus below this attendance rate (last 30 days) is flagged for attention.
+ATTENDANCE_TARGET = 85.0
+ATTENDANCE_DAYS = 30
+#: Outstanding above this share of what was billed is flagged for attention.
+OUTSTANDING_ALERT_PCT = 20.0
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+def money_short(value):
+    """KES 18,400,000 → "18.4M" (the form used on the head-office cards)."""
+    try:
+        amount = float(value or 0)
+    except (TypeError, ValueError):
+        amount = 0.0
+    if abs(amount) >= 1_000_000:
+        return f"{amount / 1_000_000:.1f}M"
+    if abs(amount) >= 1_000:
+        return f"{amount / 1_000:.0f}K"
+    return f"{amount:.0f}"
+
+
+def _rate(part, whole):
+    if not whole:
+        return None
+    return round(part * 100.0 / whole, 1)
+
+
+def _counts(queryset, field="school_id"):
+    return {row[field]: row["n"] for row in
+            queryset.values(field).annotate(n=Count("id"))}
+
+
+def _sums(queryset, field, value_field):
+    return {row[field]: row["value"] or Decimal("0") for row in
+            queryset.values(field).annotate(value=Sum(value_field))}
+
+
+def group_or_none(request):
+    """The request's group, or ``None`` for a login that is not group staff."""
+    return group_for(getattr(request, "user", None))
+
+
+def persona(user):
+    """Which head-office desk this login runs."""
+    role = (getattr(user, "role", "") or "").lower()
+    if role in ("group_admin", "ceo", "super_admin") or getattr(user, "is_superuser", False):
+        return "head"
+    try:
+        if is_accountant(user):
+            return "accountant"
+        if is_store_manager(user):
+            return "store"
+        if is_school_chef(user):
+            return "chef"
+    except Exception:
+        pass
+    return "head"
+
+
+def initials(user):
+    first = (getattr(user, "first_name", "") or "").strip()
+    last = (getattr(user, "last_name", "") or "").strip()
+    if first or last:
+        return f"{first[:1]}{last[:1]}".upper() or "GH"
+    name = (getattr(user, "username", "") or "GH").strip()
+    return name[:2].upper()
+
+
+def term_label(group):
+    """The term the group is in now, e.g. "Term 3, 2026"."""
+    today = date.today()
+    term = (Term.objects
+            .filter(school__group=group, start_date__isnull=False,
+                    end_date__isnull=False,
+                    start_date__lte=today, end_date__gte=today)
+            .select_related("academic_year")
+            .first())
+    if term is not None:
+        year = term.academic_year.name if term.academic_year_id else today.year
+        return f"{term.name}, {year}"
+    month = today.month
+    number = 1 if month <= 4 else 2 if month <= 8 else 3
+    return f"Term {number}, {today.year}"
+
+
+# ---------------------------------------------------------------------------
+# Portfolio metrics
+# ---------------------------------------------------------------------------
+def campus_metrics(group):
+    """One row per campus with headcount, attendance, scores and money.
+
+    Returns ``(rows, totals)``. Every figure is a grouped query, so the cost is
+    independent of how many campuses the group runs.
+    """
+    campuses = list(campus_queryset(group))
+    ids = [school.pk for school in campuses]
+    if not ids:
+        return [], {
+            "campuses": 0, "students": 0, "teachers": 0, "staff": 0,
+            "collected": Decimal("0"), "billed": Decimal("0"),
+            "outstanding": Decimal("0"), "attendance_pct": None,
+            "score": None, "collection_pct": None, "overdue_count": 0,
+            "pending_approvals": 0, "present": 0, "attendance_records": 0,
+        }
+
+    today = date.today()
+    since = today - timedelta(days=ATTENDANCE_DAYS)
+
+    students = _counts(Student.objects.filter(school_id__in=ids))
+    teachers = _counts(Teacher.objects.filter(school_id__in=ids))
+    staff = _counts(StaffRecord.objects.filter(school_id__in=ids))
+    collected = _sums(Fee.objects.filter(school_id__in=ids), "school_id", "amount")
+    billed = _sums(Invoice.objects.filter(school_id__in=ids), "school_id", "grand_total")
+    outstanding = _sums(Invoice.objects.filter(school_id__in=ids), "school_id", "balance")
+
+    attendance_rows = (Attendance.objects
+                       .filter(student__school_id__in=ids, date__gte=since)
+                       .values("student__school_id")
+                       .annotate(total=Count("id"),
+                                 present=Count("id", filter=Q(status__in=("Present", "Late")))))
+    attendance = {row["student__school_id"]: row for row in attendance_rows}
+
+    score_rows = (Result.objects.filter(school_id__in=ids)
+                  .values("school_id").annotate(avg=Avg("marks"), n=Count("id")))
+    scores = {row["school_id"]: row for row in score_rows}
+
+    overdue_rows = (Invoice.objects
+                    .filter(school_id__in=ids, balance__gt=0, due_date__lt=today)
+                    .values("school_id")
+                    .annotate(n=Count("id"), amount=Sum("balance")))
+    overdue = {row["school_id"]: row for row in overdue_rows}
+
+    approval_rows = (ResultApproval.objects
+                     .filter(status="pending", result__school_id__in=ids)
+                     .values("result__school_id").annotate(n=Count("id")))
+    approvals = {row["result__school_id"]: row["n"] for row in approval_rows}
+
+    totals = {
+        "campuses": len(campuses), "students": 0, "teachers": 0, "staff": 0,
+        "collected": Decimal("0"), "billed": Decimal("0"),
+        "outstanding": Decimal("0"), "present": 0, "attendance_records": 0,
+        "score_sum": 0.0, "score_n": 0, "overdue_count": 0,
+        "pending_approvals": 0,
+    }
+
+    rows = []
+    for school in campuses:
+        att = attendance.get(school.pk)
+        att_pct = _rate(att["present"], att["total"]) if att else None
+        score = scores.get(school.pk)
+        over = overdue.get(school.pk)
+        row = {
+            "school": school,
+            "students": students.get(school.pk, 0),
+            "teachers": teachers.get(school.pk, 0),
+            "staff": staff.get(school.pk, 0),
+            "collected": collected.get(school.pk, Decimal("0")),
+            "billed": billed.get(school.pk, Decimal("0")),
+            "outstanding": outstanding.get(school.pk, Decimal("0")),
+            "attendance_pct": att_pct,
+            "attendance": f"{att_pct:.0f}%" if att_pct is not None else "—",
+            "score_value": float(score["avg"]) if score else None,
+            "score": f"{score['avg']:.1f}" if score else "—",
+            "overdue_count": over["n"] if over else 0,
+            "overdue_amount": over["amount"] if over else Decimal("0"),
+            "pending_approvals": approvals.get(school.pk, 0),
+        }
+        row["collected_short"] = money_short(row["collected"])
+        row["outstanding_short"] = money_short(row["outstanding"])
+        row["outstanding_pct"] = _rate(float(row["outstanding"]), float(row["billed"]))
+        row["collection_pct"] = _rate(float(row["collected"]), float(row["billed"]))
+        row["status"], row["alerts"] = _status(row)
+        rows.append(row)
+
+        for key in ("students", "teachers", "staff", "overdue_count",
+                    "pending_approvals"):
+            totals[key] += row[key]
+        for key in ("collected", "billed", "outstanding"):
+            totals[key] += row[key]
+        if att:
+            totals["present"] += att["present"]
+            totals["attendance_records"] += att["total"]
+        if score:
+            totals["score_sum"] += float(score["avg"]) * score["n"]
+            totals["score_n"] += score["n"]
+
+    totals["attendance_pct"] = _rate(totals["present"], totals["attendance_records"])
+    totals["collection_pct"] = _rate(float(totals["collected"]), float(totals["billed"]))
+    totals["score"] = (round(totals["score_sum"] / totals["score_n"], 1)
+                       if totals["score_n"] else None)
+    return rows, totals
+
+
+def _status(row):
+    """On track / Watch / Critical, plus the reasons behind a flag."""
+    alerts = []
+    if row["attendance_pct"] is not None and row["attendance_pct"] < ATTENDANCE_TARGET:
+        alerts.append("attendance")
+    if (row["outstanding_pct"] is not None
+            and row["outstanding_pct"] >= OUTSTANDING_ALERT_PCT):
+        alerts.append("fees")
+    if row["overdue_count"]:
+        alerts.append("overdue")
+    if row["pending_approvals"]:
+        alerts.append("approvals")
+    if len(alerts) >= 3:
+        return "Critical", alerts
+    if alerts:
+        return "Watch", alerts
+    return "On track", alerts
+
+
+def attention_items(rows):
+    """The "needs attention across campuses" list, worst first."""
+    items = []
+
+    def _campus_url(name, school):
+        try:
+            base = reverse(name)
+        except NoReverseMatch:
+            return "#"
+        return f"{base}?campus={school.pk}"
+
+    for row in rows:
+        school = row["school"]
+        if row["attendance_pct"] is not None and row["attendance_pct"] < ATTENDANCE_TARGET:
+            items.append({
+                "tone": "red", "icon": "check", "campus": school.name,
+                "text": (f"Attendance is {row['attendance']}, below the "
+                         f"{ATTENDANCE_TARGET:.0f}% target"),
+                "action": "Open", "url": _campus_url("admin_attendance_overview", school),
+                "weight": 4,
+            })
+        if row["overdue_count"]:
+            items.append({
+                "tone": "amber", "icon": "receipt", "campus": school.name,
+                "text": (f"{row['overdue_count']} invoice"
+                         f"{'' if row['overdue_count'] == 1 else 's'} overdue · "
+                         f"KES {row['outstanding_short']} outstanding"),
+                "action": "Accountant", "url": _campus_url("accountant_dashboard", school),
+                "weight": 3,
+            })
+        elif (row["outstanding_pct"] is not None
+              and row["outstanding_pct"] >= OUTSTANDING_ALERT_PCT):
+            items.append({
+                "tone": "amber", "icon": "calc", "campus": school.name,
+                "text": (f"KES {row['outstanding_short']} outstanding "
+                         f"({row['outstanding_pct']:.0f}% of billed)"),
+                "action": "Accountant", "url": _campus_url("accountant_dashboard", school),
+                "weight": 2,
+            })
+        if row["pending_approvals"]:
+            items.append({
+                "tone": "green", "icon": "hub", "campus": school.name,
+                "text": (f"{row['pending_approvals']} result sheet"
+                         f"{'' if row['pending_approvals'] == 1 else 's'} awaiting approval"),
+                "action": "Approve", "url": _campus_url("approval_dashboard", school),
+                "weight": 3,
+            })
+    items.sort(key=lambda item: -item["weight"])
+    return items[:6]
+
+
+def scope_context(request, group):
+    """(chosen campus or None, select options, label) for the top-bar scope."""
+    campuses = list(campus_queryset(group))
+    raw = (request.GET.get("campus") or "").strip()
+    chosen = None
+    if raw.isdigit():
+        chosen = next((school for school in campuses if school.pk == int(raw)), None)
+    options = [{"pk": school.pk, "name": school.name, "code": school.code,
+                "selected": bool(chosen and chosen.pk == school.pk)}
+               for school in campuses]
+    label = (chosen.name if chosen
+             else f"All campuses ({len(campuses)})")
+    return chosen, options, label
+
+
+def shell(request, group, active_nav, campus=None):
+    """Shared context for every group head-office page (nav, scope, top bar)."""
+    chosen, options, label = scope_context(request, group)
+    campus = campus or chosen or getattr(request, "group_campus", None)
+    return {
+        "group": group,
+        "nav_sections": nav_sections(request.user, campus, active_nav),
+        "active_nav": active_nav,
+        "scope_options": options,
+        "scope_school": chosen,
+        "scope_label": label,
+        "scope_count": len(options),
+        "term_label": term_label(group),
+        "initials": initials(request.user),
+        "persona": persona(request.user),
+        "campus_count": len(options),
+        "active_campus": campus,
+    }
+
+
+def dashboard(request, group):
+    """Everything the group head-office overview renders."""
+    rows, totals = campus_metrics(group)
+
+    campus_param = (request.GET.get("campus") or "").strip()
+    scope_school = None
+    if campus_param.isdigit():
+        scope_school = next((row for row in rows
+                             if row["school"].pk == int(campus_param)), None)
+
+    focus = scope_school or totals
+
+    def _focus(key, fallback=None):
+        if scope_school is not None:
+            return focus.get(key, fallback)
+        return totals.get(key, fallback)
+
+    attendance_pct = _focus("attendance_pct")
+    score_value = _focus("score_value", totals["score"])
+    collected = _focus("collected")
+    outstanding = _focus("outstanding")
+
+    for row in rows:
+        row["links"] = _row_links(row["school"])
+        row["is_active"] = bool(
+            getattr(request, "group_campus", None)
+            and row["school"].pk == request.group_campus.pk)
+
+    return {
+        "group": group,
+        "rows": rows,
+        "campus_rows": rows,
+        "totals": totals,
+        "campus_totals": totals,
+        "kpis": group_kpis_safe(group),
+        "scope_school": scope_school,
+        "scope_all": scope_school is None,
+        "scope_count": totals["campuses"],
+        "scope_label": (scope_school["school"].name if scope_school
+                        else f"All campuses ({totals['campuses']})"),
+        "term_label": term_label(group),
+        "active_campus": scope_school["school"] if scope_school else
+        getattr(request, "group_campus", None),
+        "kpi_attendance": (f"{attendance_pct:.1f}%" if attendance_pct is not None else "—"),
+        "kpi_score": f"{float(score_value):.1f}" if score_value is not None else "—",
+        "kpi_collected": money_short(collected),
+        "kpi_outstanding": money_short(outstanding),
+        "kpi_students": _focus("students", 0),
+        "kpi_teachers": _focus("teachers", 0),
+        "kpi_campuses": totals["campuses"],
+        "attention": attention_items(rows),
+        "as_of": timezone.localtime(),
+        "initials": initials(request.user),
+        "persona": persona(request.user),
+        "scope_options": [
+            {"pk": row["school"].pk, "name": row["school"].name,
+             "selected": bool(scope_school and scope_school["school"].pk == row["school"].pk),
+             "code": row["school"].code}
+            for row in rows
+        ],
+        "campus_count": totals["campuses"],
+        "nav_sections": nav_sections(
+            request.user,
+            (scope_school["school"] if scope_school
+             else getattr(request, "group_campus", None)),
+            "overview"),
+        "active_nav": "overview",
+    }
+
+
+def group_kpis_safe(group):
+    from .groups import group_kpis
+
+    try:
+        return group_kpis(group)
+    except Exception:
+        return {"seat_limit_display": "—", "days_left": "—",
+                "status": group.effective_status()}
+
+
+def _row_links(school):
+    """Desk buttons for one campus row: admin + finance (head office right)."""
+    links = []
+    for name, label, cls in (
+            ("school_admin_dashboard", "School admin", "dark"),
+            ("accountant_dashboard", "Accountant", "light")):
+        try:
+            url = f"{reverse(name)}?campus={school.pk}"
+        except NoReverseMatch:
+            continue
+        links.append({"label": label, "url": url, "class": cls})
+    return links
+
+
+# ---------------------------------------------------------------------------
+# Navigation
+# ---------------------------------------------------------------------------
+_SECTION_LAYOUT = (
+    ("Group", "Office tools", (
+        ("overview", "Group overview", "grid", "group_console", None, ("head", "accountant", "store", "chef")),
+        ("campuses", "Campuses", "building", "group_console", "#campuses", ("head", "accountant", "store", "chef")),
+        ("members", "Group members", "users", "group_members", None, ("head",)),
+        ("reports", "Group reports", "chart", "group_reports", None, ("head", "accountant")),
+        ("audit", "Group audit", "shield", "group_audit", None, ("head",)),
+    )),
+    ("Academic & Admissions", "Daily school operations, all campuses", (
+        ("students", "Admissions", "userplus", "group_students", None, ("head",)),
+        ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
+        ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
+        ("attendance", "Attendance Overview", "check", "group_attendance", None, ("head",)),
+        ("timetable", "Timetable Dashboard", "calendar", "timetable_grid", None, ("head",)),
+        ("curriculum", "Curriculum & Planning", "bulb", "module_curriculum:dashboard", None, ("head",)),
+        ("templates", "Upload Templates", "upload", "school_admin_templates", None, ("head",)),
+    )),
+    ("Finance & Administration", "Money & human resources", (
+        ("finance", "Accountant Dashboard", "calc", "group_finance", None, ("head", "accountant")),
+        ("tuition", "Tuition Management", "receipt", "tuition_dashboard", None, ("head",)),
+        ("payroll", "Payroll & HR", "cash", "hr_workspace", None, ("head",)),
+        ("accounts", "Account Management", "lock", "account_management", None, ("head",)),
+        ("erp", "ERP & Operations", "factory", "module_erp:dashboard", None, ("head", "store")),
+    )),
+    ("Operations & Welfare", "Facilities, rules & health", (
+        ("library", "Library Management", "book", "module_library:dashboard", None, ("head",)),
+        ("transport", "Transport & Fleet", "bus", "module_transport:dashboard", None, ("head",)),
+        ("accommodation", "Accommodation", "bed", "module_accommodation:bed_allocations", None, ("head",)),
+        ("discipline", "Discipline & Behavior", "scale", "module_discipline:dashboard", None, ("head",)),
+        ("health", "Health & Medical", "heart", "module_health:dashboard", None, ("head", "chef")),
+        ("sports", "EduSport", "ball", "module_sports:dashboard", None, ("head",)),
+    )),
+    ("Engagement & Community", "Parents, news & alumni", (
+        ("communication", "Communication & Alerts", "chat", "module_communication:dashboard", None, ("head",)),
+        ("news", "News Centre", "news", "module_communication:news_home", None, ("head",)),
+        ("calendar", "Calendar", "calendar", "school_calendar", None, ("head",)),
+        ("alumni", "Alumni & Fundraising", "grad", "module_alumni:dashboard", None, ("head",)),
+    )),
+    ("System & Support", "Admin tools", (
+        ("documents", "Upload Documents", "upload", "upload_material", None, ("head",)),
+        ("help", "Help & Documentation", "help", "module_documentation:help_home", None, ("head", "accountant", "store", "chef")),
+        ("settings", "Settings", "settings", "module_documentation:payment_settings", None, ("head",)),
+    )),
+)
+
+#: Campus tools open the selected campus desk. The link still carries the
+#: campus so the middleware pins that campus for the request.
+_GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit",
+                "group_students", "group_staff", "group_academics",
+                "group_attendance", "group_finance"}
+
+
+def nav_sections(user, campus, active_key):
+    """Sidebar sections for a group login, with collective links.
+
+    Group pages aggregate every campus. Campus-only tools (a timetable, a
+    store desk, the kitchen) open the campus chosen in the top bar and carry
+    ``?campus=`` so the same campus is pinned for that request.
+    """
+    who = persona(user)
+    campus_pk = getattr(campus, "pk", None)
+    sections = []
+    for title, subtitle, items in _SECTION_LAYOUT:
+        links = []
+        for key, label, icon, target, anchor, personas in items:
+            if who not in personas:
+                continue
+            try:
+                url = reverse(target)
+            except NoReverseMatch:
+                continue
+            if target not in _GROUP_PAGES and campus_pk:
+                url = f"{url}?campus={campus_pk}"
+            if anchor:
+                url = f"{url}{anchor}"
+            links.append({
+                "key": key, "label": label, "icon": icon, "url": url,
+                "active": key == active_key,
+                "chip": "" if (target in _GROUP_PAGES or not campus_pk)
+                        else (campus.code if campus else ""),
+            })
+        if links:
+            sections.append({"title": title, "sub": subtitle, "items": links})
+    return sections
+
+
+# ---------------------------------------------------------------------------
+# Collective registers
+# ---------------------------------------------------------------------------
+def student_register(group, campus=None, query="", state=""):
+    qs = (Student.objects.filter(school__group=group)
+          .select_related("school", "student_class"))
+    if campus is not None:
+        qs = qs.filter(school=campus)
+    if state:
+        qs = qs.filter(enrolment_state=state)
+    if query:
+        qs = qs.filter(Q(name__icontains=query) | Q(student_id__icontains=query)
+                       | Q(parent_name__icontains=query))
+    counts = {
+        "total": qs.count(),
+        "boarders": qs.filter(student_type__in=("Boarding", "Weekly Boarding")).count(),
+        "new": qs.filter(date_joined__year=date.today().year).count(),
+        "active": qs.filter(enrolment_state="active").count(),
+    }
+    rows = qs.order_by("school__name", "name")[:400]
+    return rows, counts
+
+
+def staff_register(group, campus=None, query="", role=""):
+    qs = (StaffRecord.objects.filter(school__group=group)
+          .select_related("school", "department", "teacher", "user"))
+    if campus is not None:
+        qs = qs.filter(school=campus)
+    if role:
+        qs = qs.filter(role=role)
+    if query:
+        qs = qs.filter(Q(name__icontains=query) | Q(email__icontains=query)
+                       | Q(phone__icontains=query))
+    counts = {
+        "total": qs.count(),
+        "teachers": qs.filter(role="Teacher").count(),
+        "support": qs.filter(role="Support Staff").count(),
+        "leadership": qs.filter(role__in=("Accountant", "Store Manager",
+                                          "School Chef", "Secretary")).count(),
+    }
+    rows = qs.order_by("school__name", "role", "name")[:400]
+    return rows, counts
+
+
+def attendance_report(group, campus=None):
+    """Attendance for the last 30 days, by campus and by class."""
+    campus_ids = [campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True))
+    campuses = list(campus_queryset(group))
+    if campus is not None:
+        campuses = [campus]
+    if not campus_ids:
+        return {"campus_rows": [], "class_rows": [], "chronic": [],
+                "totals": {"present": 0, "total": 0, "pct": None}}
+
+    since = date.today() - timedelta(days=ATTENDANCE_DAYS)
+    base = Attendance.objects.filter(student__school_id__in=campus_ids, date__gte=since)
+
+    per_campus = {row["student__school_id"]: row for row in
+                  base.values("student__school_id").annotate(
+                      total=Count("id"),
+                      present=Count("id", filter=Q(status="Present")),
+                      late=Count("id", filter=Q(status="Late")),
+                      absent=Count("id", filter=Q(status="Absent")))}
+
+    campus_names = {school.pk: school.name for school in campuses}
+    class_rows = []
+    for row in (base.values("student__school_id", "student__student_class__name")
+                .annotate(total=Count("id"),
+                          present=Count("id", filter=Q(status__in=("Present", "Late"))))):
+        class_rows.append({
+            "school_id": row["student__school_id"],
+            "campus": campus_names.get(row["student__school_id"], "—"),
+            "label": row["student__student_class__name"] or "Unassigned",
+            "total": row["total"],
+            "pct": _rate(row["present"], row["total"]),
+        })
+    class_rows.sort(key=lambda item: (item["pct"] if item["pct"] is not None else 100))
+
+    campus_rows = []
+    totals = {"present": 0, "total": 0, "late": 0, "absent": 0}
+    for school in campuses:
+        row = per_campus.get(school.pk)
+        present = row["present"] if row else 0
+        late = row["late"] if row else 0
+        total = row["total"] if row else 0
+        campus_rows.append({
+            "school": school,
+            "total": total,
+            "present": present,
+            "late": late,
+            "absent": row["absent"] if row else 0,
+            "pct": _rate(present + late, total),
+        })
+        totals["present"] += present + late
+        totals["total"] += total
+        totals["late"] += late
+        totals["absent"] += row["absent"] if row else 0
+    totals["pct"] = _rate(totals["present"], totals["total"])
+
+    # Learners attending under 75% of their marked days — the follow-up list.
+    chronic = []
+    for row in (base.values("student__school_id", "student__name", "student__student_id")
+                .annotate(total=Count("id"),
+                          present=Count("id", filter=Q(status__in=("Present", "Late"))))):
+        if row["total"] >= 5:
+            pct = _rate(row["present"], row["total"])
+            if pct is not None and pct < 75:
+                chronic.append({
+                    "school_id": row["student__school_id"],
+                    "campus": campus_names.get(row["student__school_id"], "—"),
+                    "name": row["student__name"],
+                    "student_id": row["student__student_id"],
+                    "total": row["total"],
+                    "present": row["present"],
+                    "pct": pct,
+                })
+    chronic.sort(key=lambda item: item["pct"])
+    return {"campus_rows": campus_rows, "class_rows": class_rows,
+            "chronic": chronic[:25], "totals": totals,
+            "days": ATTENDANCE_DAYS}
+
+
+def academics_report(group, campus=None):
+    """Score averages by campus, by subject and by recent exam."""
+    campus_ids = [campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True))
+    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    if not campus_ids:
+        return {"campus_rows": [], "subject_rows": [], "exam_rows": [],
+                "results": 0, "average": None}
+
+    base = Result.objects.filter(school_id__in=campus_ids)
+    per_campus = {row["school_id"]: row for row in
+                  base.values("school_id").annotate(avg=Avg("marks"), n=Count("id"))}
+    campus_rows = []
+    for school in campuses:
+        row = per_campus.get(school.pk)
+        campus_rows.append({
+            "school": school,
+            "entries": row["n"] if row else 0,
+            "average": round(row["avg"], 1) if row else None,
+        })
+    campus_rows.sort(key=lambda item: item["average"] if item["average"] is not None else -1,
+                     reverse=True)
+
+    subject_rows = [
+        {"subject": row["subject__name"], "entries": row["n"],
+         "average": round(row["avg"], 1)}
+        for row in base.values("subject__name").annotate(avg=Avg("marks"), n=Count("id"))
+        .order_by("-avg")[:20]
+    ]
+    exam_rows = [
+        {"exam": row["exam__name"], "term": row["exam__term"],
+         "year": row["exam__year"], "entries": row["n"],
+         "average": round(row["avg"], 1)}
+        for row in base.values("exam__name", "exam__term", "exam__year")
+        .annotate(avg=Avg("marks"), n=Count("id")).order_by("-exam__year")[:12]
+    ]
+    overall = base.aggregate(avg=Avg("marks"), n=Count("id"))
+    return {
+        "campus_rows": campus_rows,
+        "subject_rows": subject_rows,
+        "exam_rows": exam_rows,
+        "results": overall["n"] or 0,
+        "average": round(overall["avg"], 1) if overall["avg"] is not None else None,
+    }
+
+
+def finance_report(group, campus=None):
+    """Collection and balances across the group."""
+    invoices = Invoice.objects.filter(school__group=group)
+    fees = Fee.objects.filter(school__group=group)
+    if campus is not None:
+        invoices = invoices.filter(school=campus)
+        fees = fees.filter(school=campus)
+
+    totals = invoices.aggregate(billed=Sum("grand_total"), paid=Sum("paid_amount"),
+                                balance=Sum("balance"))
+    billed = totals["billed"] or Decimal("0")
+    paid = totals["paid"] or Decimal("0")
+    balance = totals["balance"] or Decimal("0")
+    overdue = invoices.filter(balance__gt=0, due_date__lt=date.today())
+    counts = {
+        "invoices": invoices.count(),
+        "overdue": overdue.count(),
+        "overdue_amount": overdue.aggregate(v=Sum("balance"))["v"] or Decimal("0"),
+        "billed": billed, "paid": paid, "balance": balance,
+        "collection_pct": _rate(float(paid), float(billed)),
+    }
+
+    per_campus = {}
+    for row in invoices.values("school_id").annotate(
+            billed=Sum("grand_total"), paid=Sum("paid_amount"),
+            balance=Sum("balance")):
+        per_campus[row["school_id"]] = row
+    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campus_rows = []
+    for school in campuses:
+        row = per_campus.get(school.pk, {})
+        campus_rows.append({
+            "school": school,
+            "billed": row.get("billed") or Decimal("0"),
+            "paid": row.get("paid") or Decimal("0"),
+            "balance": row.get("balance") or Decimal("0"),
+            "pct": _rate(float(row.get("paid") or 0), float(row.get("billed") or 0)),
+        })
+
+    payments = (fees.select_related("student", "school")
+                .order_by("-date_paid")[:20])
+    debtors = (invoices.filter(balance__gt=0).select_related("student", "school")
+               .order_by("-balance")[:12])
+    return {
+        "campus_rows": campus_rows, "counts": counts,
+        "payments": payments, "debtors": debtors,
+    }
+
+
+def members(group):
+    return (User.objects.filter(Q(school_group=group) |
+                                Q(directed_school_groups=group))
+            .select_related("school", "staff_record")
+            .distinct().order_by("role", "username"))
+
+
+def audit_feed(group, limit=80):
+    return (AuditLog.objects.filter(school__group=group)
+            .select_related("user", "school")
+            .order_by("-timestamp")[:limit])

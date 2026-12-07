@@ -1,0 +1,70 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
+  Teachers &amp; staff
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Teachers &amp; staff</h1>
+    <p class="gh-kicker">Collective staff directory · every campus</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_students' %}">Students</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}">Group reports</a>
+  </div>
+</div>
+
+<div class="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Staff records</span><span class="gh-kpi-value">{{ counts.total }}</span><span class="gh-kpi-note">in this scope</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Teachers</span><span class="gh-kpi-value">{{ counts.teachers }}</span><span class="gh-kpi-note">teaching staff</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Support staff</span><span class="gh-kpi-value">{{ counts.support }}</span><span class="gh-kpi-note">non-teaching</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Key offices</span><span class="gh-kpi-value">{{ counts.leadership }}</span><span class="gh-kpi-note">finance, store, kitchen, office</span></div>
+</div>
+
+<form class="gh-filters" method="get" action="{{ request.path }}">
+  {% if scope_school %}<input type="hidden" name="campus" value="{{ scope_school.pk }}">{% endif %}
+  <input class="gh-input" type="search" name="q" value="{{ query }}" placeholder="Search name, email or phone" style="min-width:260px">
+  <select class="gh-select" name="role">
+    <option value="">Any role</option>
+    {% for value, label in role_choices %}
+    <option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="gh-btn gh-btn-teal" type="submit">Filter</button>
+  {% if query or role %}<a class="gh-btn" href="{{ request.path }}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Clear</a>{% endif %}
+</form>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>Every staff member</h2>
+      <p>Showing up to 400 rows across the group.</p>
+    </div>
+    <span class="gh-card-asof">{{ counts.total }} matching</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Name</th><th>Role</th><th>Campus</th><th>Department</th><th>Email</th><th>Phone</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ r.name }}</span>{% if r.additional_roles %}<span class="gh-campus-code">{{ r.additional_role_labels|join:", " }}</span>{% endif %}</td>
+          <td><span class="gh-tag">{{ r.role }}</span></td>
+          <td>{{ r.school.name }}</td>
+          <td>{{ r.department.name|default:"—" }}</td>
+          <td>{{ r.email|default:"—" }}</td>
+          <td>{{ r.phone|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="gh-empty">No staff records match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

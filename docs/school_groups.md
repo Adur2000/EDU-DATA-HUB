@@ -66,16 +66,47 @@ matches by amount.
 A login linked to a `SchoolGroup` works across every campus of that group with
 the same screens a campus user gets:
 
-* **Group head (`group_admin`)** — opens the **Group Console** (`/group/`) with
-the whole-group overview, and the ordinary **School Admin Dashboard** scoped to
-the campus it is working in. It carries admin rights (students, staff, fees,
-accounting, ERP, library, transport) and the campus switcher in the header
-changes the data for every page.
+* **Group head (`group_admin`)** — opens the **Group Head Office** (`/group/`)
+  with the whole-group overview, and the ordinary **School Admin Dashboard**
+  scoped to the campus it is working in. It carries admin rights (students,
+  staff, fees, accounting, ERP, library, transport) and the campus switcher in
+  the header changes the data for every page.
 * **Group accountant** (`role=staff` + StaffRecord role *Accountant* + group) —
 opens the **Accountant Dashboard** for any campus; the finance gate recognises
 the accountant role even before an admin grants individual flags.
 * **Group store manager / chef** — the **Store desk** and **Kitchen console**
 open for whichever campus is selected.
+
+## Group head office
+
+`/group/` is the head-office dashboard. It keeps the top-bar **Scope** selector
+(All campuses or one campus) and shows, for the whole group in one screen:
+campuses against the seat allowance, students, teachers, attendance (last 30
+days), mean score, fees collected and outstanding, a per-campus performance
+table with status (**On track / Watch / Critical**), collection against billing
+bars and a **Needs attention** list (attendance below 85%, overdue invoices,
+large balances, results awaiting approval). Every figure is a grouped query, so
+the page does not get slower as campuses are added.
+
+The sidebar is the school-dashboard menu, extended group-wide, and every entry
+carries the selected campus where the work is campus-level:
+
+* **Collective pages** — `Group overview` (`/group/`), `Campuses`,
+  `Group members` (`/group/members/`), `Group reports` (`/group/reports/`,
+  printable), `Group audit` (`/group/audit/`), `Admissions`
+  (`/group/students/`, every learner), `Teachers and Staff` (`/group/staff/`),
+  `Academic Hub` (`/group/academics/`), `Attendance Overview`
+  (`/group/attendance/`) and `Accountant Dashboard` (`/group/finance/`,
+  collections, debtors and recent payments).
+* **Campus tools** — timetable, curriculum, payroll, accounts, ERP, library,
+  transport, accommodation, discipline, health, sports, communication, news,
+  calendar, alumni, documents, help and settings open the chosen campus desk
+  with `?campus=<id>`; each link shows the campus code so it is clear which
+  campus it works in.
+
+Non-head personas see only the desks they own: the group accountant gets the
+overview, reports and the group finance desk; the store manager and chef keep
+their overview plus their campus workspaces.
 
 The middleware (`results.middleware.GroupCampusMiddleware`) resolves the campus
 from `?campus=<id>` (validated against the group), the session choice, the

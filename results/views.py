@@ -9927,46 +9927,183 @@ def ct_group_detail(request, group_id):
     })
 
 
-@login_required
-def group_console(request):
-    """The group director's own console: its schools, plan, seats and the
-    modules the group's payment has unlocked. Read-only — billing and
-    provisioning stay in the Control Tower."""
-    from . import groups as group_engine
+def _group_page(request):
+    """The group a group login is working in, or a redirect response."""
+    from .group_office import group_or_none
 
-    group = getattr(request.user, "school_group", None)
-    if group is None:
-        group = SchoolGroup.objects.filter(director=request.user).first()
+    group = group_or_none(request)
     if group is None:
         messages.error(request, "This account is not linked to a school group.")
-        return redirect("dashboard")
+        return None, redirect("dashboard")
+    return group, None
 
-    # The group's own overview: every campus with headcount and cash, plus the
-    # workspace links for this login's persona (head → admin/finance,
-    # accountant → finance, store manager → store desk, chef → kitchen).
-    from .group_access import campus_rows, persona_links
 
-    rows, totals = campus_rows(group)
-    active = getattr(request, "group_campus", None)
-    if active is None and rows:
-        active = rows[0]["school"]
-    for row in rows:
-        row["is_active"] = active is not None and row["school"].pk == active.pk
-        row["links"] = persona_links(request.user, row["school"])
+@login_required
+def group_console(request):
+    """The group head office: every campus side by side.
 
-    return render(request, "results/group_console.html", {
-        "group": group,
-        "kpis": group_engine.group_kpis(group),
+    Read-only across campuses — opening a campus desk is how work is changed,
+    exactly as a campus admin would. Every figure is collective: enrolment,
+    staffing, attendance, academic averages, fee collection and balances for
+    the whole group.
+    """
+    from . import group_office, groups as group_engine
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    context = group_office.dashboard(request, group)
+    # Kept for the desk links and compatibility with the earlier console.
+    context.update({
         "school_rows": group_engine.group_school_rows(group),
         "module_rows": group_engine.module_unlock_rows(group),
-        "campus_rows": rows,
-        "campus_totals": totals,
-        "active_campus": active,
-        "campus_links": persona_links(request.user, active) if active else [],
-        "members": User.objects.filter(
-            Q(school_group=group) | Q(directed_school_groups=group))
-        .distinct().order_by("role", "username"),
+        "members": group_office.members(group),
+        "campus_links": [],
     })
+    return render(request, "results/group_head_office.html", context)
+
+
+@login_required
+def group_students(request):
+    """Every learner in the group, filterable by campus and searchable."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    query = (request.GET.get("q") or "").strip()
+    state = (request.GET.get("state") or "").strip()
+    rows, counts = group_office.student_register(group, campus, query, state)
+
+    context = group_office.shell(request, group, "students", campus)
+    context.update({"rows": rows, "counts": counts, "query": query,
+                    "state": state, "scope_campus": campus})
+    return render(request, "results/group_students.html", context)
+
+
+@login_required
+def group_staff(request):
+    """Every staff record in the group, filterable by campus and role."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    query = (request.GET.get("q") or "").strip()
+    role = (request.GET.get("role") or "").strip()
+    rows, counts = group_office.staff_register(group, campus, query, role)
+
+    context = group_office.shell(request, group, "staff", campus)
+    context.update({"rows": rows, "counts": counts, "query": query,
+                    "role": role, "scope_campus": campus,
+                    "role_choices": StaffRecord.ROLE_CHOICES})
+    return render(request, "results/group_staff.html", context)
+
+
+@login_required
+def group_attendance(request):
+    """Attendance across the group for the last 30 days."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.attendance_report(group, campus)
+
+    context = group_office.shell(request, group, "attendance", campus)
+    context.update(report)
+    context.update({"scope_campus": campus, "target": group_office.ATTENDANCE_TARGET})
+    return render(request, "results/group_attendance.html", context)
+
+
+@login_required
+def group_academics(request):
+    """Academic performance across every campus."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.academics_report(group, campus)
+
+    context = group_office.shell(request, group, "academics", campus)
+    context.update(report)
+    context.update({"scope_campus": campus})
+    return render(request, "results/group_academics.html", context)
+
+
+@login_required
+def group_finance(request):
+    """The group accountant's desk: collections, balances and debtors."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.finance_report(group, campus)
+
+    context = group_office.shell(request, group, "finance", campus)
+    context.update(report)
+    context.update({"scope_campus": campus})
+    return render(request, "results/group_finance.html", context)
+
+
+@login_required
+def group_reports(request):
+    """One printable group report: every campus, every headline figure."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    metrics = group_office.dashboard(request, group)
+    academics = group_office.academics_report(group)
+    finance = group_office.finance_report(group)
+
+    context = group_office.shell(request, group, "reports")
+    context.update({"metrics": metrics, "academics": academics,
+                    "finance": finance})
+    return render(request, "results/group_reports.html", context)
+
+
+@login_required
+def group_members(request):
+    """Everyone with a login in this group."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    context = group_office.shell(request, group, "members")
+    context.update({"members": group_office.members(group)})
+    return render(request, "results/group_members.html", context)
+
+
+@login_required
+def group_audit(request):
+    """Recent activity across every campus in the group."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    context = group_office.shell(request, group, "audit")
+    context.update({"entries": group_office.audit_feed(group)})
+    return render(request, "results/group_audit.html", context)
 
 
 @login_required
