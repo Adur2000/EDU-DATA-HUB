@@ -19,6 +19,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from functools import wraps
 
+from results.group_access import has_school_admin_rights
 from results.models import AuditLog, School, Student
 from results.views import require_perm
 from .forms import (
@@ -304,8 +305,10 @@ def bed_allocations(request):
     context = {
         "school": school,
         "tab": "allocations" if request.GET.get("tab") == "allocations" else "overview",
+        # Importing a bed roll-up is an admin action: the linked group head
+        # office holds it on every campus, exactly like that campus's admin.
         "can_import": bool(
-            request.user.is_superuser or getattr(request.user, "role", None) == "admin"
+            has_school_admin_rights(request.user)
         ),
         "allocations": allocation_rows,
         "allocation_total": allocation_total,

@@ -15,11 +15,18 @@ def _is_ceo(user):
     return user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
 
 
+def _is_school_admin(user):
+    """A campus admin — or a group head office running that campus's desk."""
+    from results.group_access import has_school_admin_rights
+
+    return has_school_admin_rights(user)
+
+
 def _scope_qs(user, qs):
     """Scope a meeting queryset to what the user may see."""
     if _is_ceo(user):
         return qs
-    if getattr(user, "role", None) == "admin" and user.school_id:
+    if _is_school_admin(user) and user.school_id:
         return qs.filter(school_id=user.school_id)
     return qs.filter(host=user)
 

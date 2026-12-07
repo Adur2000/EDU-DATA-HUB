@@ -1330,3 +1330,42 @@ a.gh-avatar:hover {
     font-size: 11.5px;
     padding: 12px;
 }
+
+/* Campus action strip — the school admin's create/edit buttons on every
+   head-office surface, pinned to the campus chosen in the scope bar. */
+.gh-actionbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 0 0 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--gh-border);
+    border-radius: 10px;
+    background: #fff;
+}
+.gh-actionbar-label {
+    font-size: .71rem;
+    font-weight: 800;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--gh-muted);
+}
+.gh-actionbar-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.gh-btn-act { padding: 6px 12px; font-size: .78rem; }
+.gh-btn-act.is-disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+.gh-row-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+}

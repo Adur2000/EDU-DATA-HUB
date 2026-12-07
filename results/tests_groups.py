@@ -449,7 +449,7 @@ class GroupStaffAccessTests(GroupBase):
         cash_url = f"{reverse('accountant_dashboard')}?campus={self.school_b.pk}"
         self.assertIn(admin_url, body)
         self.assertIn(cash_url, body)
-        self.assertIn("Open campus", body)
+        self.assertIn("Campus", body)
 
         # The hand-off really opens that campus's desk.
         response = self.client.get(
@@ -461,6 +461,112 @@ class GroupStaffAccessTests(GroupBase):
         # at a campus the head office did not pick.
         body = self.client.get(reverse("group_students")).content.decode()
         self.assertNotIn("Open school admin", body)
+
+    def test_every_head_office_page_offers_the_campus_action_buttons(self):
+        """Every collective page carries the school admin's create/edit strip,
+        pinned to the campus in scope, so the head office creates records
+        (a learner, a teacher, a member of staff) instead of only reading."""
+        head = self.head()
+        self.client.force_login(head)
+        pages = {
+            "group_students": ("Add student", "Student ID numbers"),
+            "group_staff": ("Add teacher", "Add staff and logins"),
+            "group_academics": ("Create exam", "Exam results"),
+            "group_attendance": ("Attendance records", "Attendance report"),
+            "group_finance": ("Record fee", "Fee defaulters"),
+            "group_members": ("Add staff and logins", "Staff permissions"),
+            "group_audit": ("Activity log", "Staff permissions"),
+            "group_reports": ("Open school admin", "Exam results"),
+        }
+        for name, labels in pages.items():
+            with self.subTest(page=name):
+                body = self.client.get(
+                    reverse(name), {"campus": self.school_a.pk}
+                ).content.decode()
+                self.assertIn('class="gh-actionbar"', body)
+                for label in labels:
+                    self.assertIn(label, body)
+                self.assertIn(
+                    f"campus={self.school_a.pk}", body,
+                    "action buttons must carry the campus in scope")
+
+                # With every campus in scope the strip asks for a campus
+                # instead of silently writing to one of them.
+                body = self.client.get(reverse(name)).content.decode()
+                self.assertIn("Choose a campus in the scope bar", body)
+
+    def test_head_office_opens_every_creation_tool_in_the_action_strip(self):
+        """The strip's destinations are the live school-admin tools: adding a
+        learner issues the next admission number, adding a teacher creates the
+        staff record and login — all for the campus in scope."""
+        head = self.head()
+        self.client.force_login(head)
+        for name in ("add_student", "student_id_format", "add_teacher",
+                     "teachers_and_staff", "add_exam", "exam_history",
+                     "attendance_list", "attendance_report", "add_fee",
+                     "defaulters", "admin_activity_log"):
+            with self.subTest(view=name):
+                response = self.client.get(
+                    reverse(name), {"campus": self.school_b.pk})
+                self.assertEqual(
+                    response.status_code, 200,
+                    f"{name} -> {response.status_code} "
+                    f"{response.get('Location', '')}")
+
+        # The ID-number editor is that campus's own format, not the login's.
+        response = self.client.get(
+            reverse("student_id_format"), {"campus": self.school_b.pk})
+        self.assertEqual(response.context["idf"]["school"]["id"],
+                         self.school_b.pk)
+
+    def test_head_office_edits_a_learner_and_a_staff_record_by_row(self):
+        from .models import StaffRecord
+
+        student = Student.objects.create(
+            school=self.school_b, student_id="RB-EDIT", name="Beta Edit")
+        staff = StaffRecord.objects.create(
+            school=self.school_b, name="Beta Clerk", role="Secretary")
+        head = self.head()
+        self.client.force_login(head)
+
+        body = self.client.get(
+            reverse("group_students"), {"campus": self.school_b.pk}
+        ).content.decode()
+        self.assertIn(
+            f"{reverse('edit_student', args=[student.pk])}?campus={self.school_b.pk}",
+            body)
+
+        body = self.client.get(
+            reverse("group_staff"), {"campus": self.school_b.pk}
+        ).content.decode()
+        self.assertIn(
+            f"{reverse('teachers_and_staff')}?tab=staff&campus={self.school_b.pk}",
+            body)
+
+        # The row link opens the learner's edit form on that campus.
+        response = self.client.get(
+            reverse("edit_student", args=[student.pk]),
+            {"campus": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+
+    def test_head_office_holds_the_module_action_rights(self):
+        """Module action gates that used to require ``role == "admin"`` now
+        recognise a linked group head office, and still refuse a bare
+        group_admin with no group."""
+        from modules.accommodation.views import has_school_admin_rights
+        from modules.boardroom.views import _is_school_admin as boardroom_admin
+        from modules.discipline.views import _is_admin as discipline_admin
+
+        head = self.head()
+        self.assertTrue(discipline_admin(head))
+        self.assertTrue(boardroom_admin(head))
+        self.assertTrue(has_school_admin_rights(head))
+
+        stray = User.objects.create_user(
+            username="stray_module", password="pass", role="group_admin")
+        self.assertFalse(discipline_admin(stray))
+        self.assertFalse(boardroom_admin(stray))
+        self.assertFalse(has_school_admin_rights(stray))
 
     def test_group_head_can_edit_its_own_profile(self):
         head = self.head()

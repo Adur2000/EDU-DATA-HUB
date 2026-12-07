@@ -61,7 +61,15 @@ def discipline_required(view_func):
 
 
 def _is_admin(user):
-    return user.is_superuser or getattr(user, "role", None) in ("ceo", "admin")
+    """Who may create, edit and approve behaviour records.
+
+    A linked group head office runs every campus's desk, so it holds the same
+    rights as that campus's admin; a bare ``group_admin`` with no group link
+    still gets nothing.
+    """
+    from results.group_access import has_school_admin_rights
+
+    return has_school_admin_rights(user)
 
 
 def _safe_next(request, fallback):

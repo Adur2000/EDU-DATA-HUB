@@ -1107,11 +1107,12 @@ def update_scheme_status(request, pk):
                 )
     else:
         permissions = request.curriculum_permissions
-        role = (getattr(request.user, "role", "") or "").lower()
+        from results.group_access import has_school_admin_rights
+
         if (
             status == "approved"
             and scheme.teacher_id == request.user.id
-            and not (permissions["control"] or role == "admin")
+            and not (permissions["control"] or has_school_admin_rights(request.user))
         ):
             messages.error(
                 request,
@@ -1371,7 +1372,9 @@ def _transition_status(record, target, actor, can_manage, rejection_reason,
         # else keeps the independence rule: a teacher, including a delegated
         # teacher-manager, cannot sign off on their own work. Control Tower is
         # likewise the only reviewer of platform-wide content it authored.
-        school_leader = (getattr(actor, "role", "") or "").lower() == "admin"
+        from results.group_access import has_school_admin_rights
+
+        school_leader = has_school_admin_rights(actor)
         self_approval = (
             target == "approved"
             and current.teacher_id == actor.id

@@ -90,7 +90,9 @@ def _can_access_conversation(user, conv):
         return False
     if conv.members.filter(user=user).exists():
         return True
-    if getattr(user, "role", "") not in ("admin", "school_admin"):
+    from results.group_access import has_school_admin_rights
+
+    if not has_school_admin_rights(user):
         return False
     return True
 

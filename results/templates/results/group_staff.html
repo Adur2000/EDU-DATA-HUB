@@ -58,7 +58,14 @@
           <td>{{ r.department.name|default:"—" }}</td>
           <td>{{ r.email|default:"—" }}</td>
           <td>{{ r.phone|default:"—" }}</td>
-          <td><a class="gh-row-act" href="{% url 'school_admin_dashboard' %}?campus={{ r.school_id }}" title="Open {{ r.school.name }}'s admin desk to edit this record">Open campus</a></td>
+          <td><span class="gh-row-acts">
+            {% if r.teacher_id %}
+            <a class="gh-row-act" href="{% url 'edit_teacher' r.teacher_id %}?campus={{ r.school_id }}" title="Edit this teacher on {{ r.school.name }}">Edit</a>
+            {% else %}
+            <a class="gh-row-act" href="{% url 'teachers_and_staff' %}?tab=staff&campus={{ r.school_id }}" title="Manage this record on {{ r.school.name }} — role, payroll number and login">Manage</a>
+            {% endif %}
+            <a class="gh-row-act" href="{% url 'school_admin_dashboard' %}?campus={{ r.school_id }}" title="Open {{ r.school.name }}'s admin desk">Campus</a>
+          </span></td>
         </tr>
         {% empty %}
         <tr><td colspan="7" class="gh-empty">No staff records match this filter.</td></tr>

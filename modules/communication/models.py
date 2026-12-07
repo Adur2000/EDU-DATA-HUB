@@ -394,7 +394,9 @@ class NewsArticleQuerySet(models.QuerySet):
         role = getattr(user, "role", "")
         if getattr(user, "is_superuser", False) or role in ("ceo", "super_admin"):
             return qs.distinct()
-        if role == "admin":
+        from results.group_access import has_school_admin_rights
+
+        if role == "admin" or has_school_admin_rights(user):
             qs = qs.filter(audience_role__in=("all", "admins"))
         elif role == "teacher":
             qs = qs.filter(audience_role__in=("all", "teachers"))

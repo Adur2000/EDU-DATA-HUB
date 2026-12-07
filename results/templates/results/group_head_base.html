@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207l">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207m">
 {% endblock %}
 
 {% block content %}
@@ -130,6 +130,24 @@
       {% if messages %}
         {% for m in messages %}<div class="gh-banner">{{ m }}</div>{% endfor %}
       {% endif %}
+
+      {% if page_actions %}
+      <div class="gh-actionbar" role="group" aria-label="Actions for the campus in scope">
+        <span class="gh-actionbar-label">
+          {% if scope_school %}{{ scope_school.name }} actions{% else %}Choose a campus in the scope bar to act on it{% endif %}
+        </span>
+        <span class="gh-actionbar-btns">
+          {% for action in page_actions %}
+            {% if action.needs_campus %}
+            <span class="gh-btn gh-btn-act is-disabled" title="Choose a campus in the scope bar first">{{ action.label }}</span>
+            {% else %}
+            <a class="gh-btn gh-btn-act{% if action.primary %} gh-btn-teal{% endif %}" href="{{ action.url }}" title="Opens this tool for {{ scope_school.name }}">{{ action.label }}</a>
+            {% endif %}
+          {% endfor %}
+        </span>
+      </div>
+      {% endif %}
+
       {% block gh_body %}{% endblock %}
     </div>
   </div>

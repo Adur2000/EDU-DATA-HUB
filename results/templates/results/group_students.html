@@ -93,7 +93,10 @@
           <td><span class="gh-tag{% if s.student_type != 'Day Scholar' %} boarder{% endif %}">{{ s.student_type }}</span></td>
           <td><span class="gh-tag{% if s.enrolment_state == 'active' %} active{% elif s.enrolment_state == 'withdrawn' %} left{% endif %}">{{ s.get_enrolment_state_display }}</span></td>
           <td>{{ s.parent_phone|default:"—" }}</td>
-          <td><a class="gh-row-act" href="{% url 'school_admin_dashboard' %}?campus={{ s.school_id }}" title="Open {{ s.school.name }}'s admin desk to edit this learner">Open campus</a></td>
+          <td><span class="gh-row-acts">
+            <a class="gh-row-act" href="{% url 'edit_student' s.pk %}?campus={{ s.school_id }}" title="Edit this learner on {{ s.school.name }}">Edit</a>
+            <a class="gh-row-act" href="{% url 'school_admin_dashboard' %}?campus={{ s.school_id }}" title="Open {{ s.school.name }}'s admin desk">Campus</a>
+          </span></td>
         </tr>
         {% empty %}
         <tr><td colspan="8" class="gh-empty">No learners match this filter.</td></tr>

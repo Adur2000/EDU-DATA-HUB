@@ -339,6 +339,90 @@ def campus_actions(school):
     return actions
 
 
+#: One action strip per collective page — the buttons the school admin has on
+#: the same surface (add a learner, add a teacher or member of staff, issue the
+#: next admission number, record a fee, create an exam). Each opens the real
+#: school-admin tool pinned to the campus in scope, so a group head can create
+#: and change records, not only read them. Labels are short: the strip sits
+#: above the page content on every head-office page.
+SURFACE_ACTIONS = {
+    "overview": (
+        ("Add student", "add_student", True),
+        ("Add teacher", "add_teacher", False),
+        ("Add staff and logins", "teachers_and_staff", False),
+        ("Student ID numbers", "student_id_format", False),
+    ),
+    "students": (
+        ("Add student", "add_student", True),
+        ("Student ID numbers", "student_id_format", False),
+        ("Campus register", "student_list", False),
+        ("Admissions Centre", "module_admissions:overview", False),
+    ),
+    "staff": (
+        ("Add teacher", "add_teacher", True),
+        ("Add staff and logins", "teachers_and_staff", False),
+        ("Teacher records", "teacher_history", False),
+        ("Staff permissions", "admin_staff_permissions", False),
+    ),
+    "academics": (
+        ("Create exam", "add_exam", True),
+        ("Exam results", "exam_history", False),
+        ("Exam approval", "approval_dashboard", False),
+        ("Upload summary", "upload_summary", False),
+    ),
+    "attendance": (
+        ("Attendance records", "attendance_list", True),
+        ("Attendance report", "attendance_report", False),
+        ("Weekly attendance", "admin_weekly_attendance", False),
+        ("Teachers attendance", "teacher_attendance", False),
+    ),
+    "finance": (
+        ("Record fee", "add_fee", True),
+        ("Fee defaulters", "defaulters", False),
+        ("Daily collections", "daily_collections", False),
+        ("Accountant desk", "accountant_dashboard", False),
+    ),
+    "reports": (
+        ("Open school admin", "school_admin_dashboard", True),
+        ("Exam results", "exam_history", False),
+        ("Analytics", "analytics_dashboard", False),
+    ),
+    "members": (
+        ("Add staff and logins", "teachers_and_staff", True),
+        ("Staff permissions", "admin_staff_permissions", False),
+        ("School admin", "school_admin_dashboard", False),
+    ),
+    "audit": (
+        ("Activity log", "admin_activity_log", True),
+        ("Staff permissions", "admin_staff_permissions", False),
+        ("School admin", "school_admin_dashboard", False),
+    ),
+}
+
+
+def page_actions(active_key, campus):
+    """Campus-pinned action buttons for one head-office page.
+
+    ``campus`` is the campus chosen in the scope bar. When the head office is
+    looking at every campus at once there is no single campus to write to, so
+    the buttons render disabled and the strip asks for a campus instead of
+    silently guessing one.
+    """
+    actions = []
+    for label, target, primary in SURFACE_ACTIONS.get(active_key, ()):
+        try:
+            base = reverse(target)
+        except NoReverseMatch:
+            continue
+        actions.append({
+            "label": label,
+            "url": (f"{base}?campus={campus.pk}" if campus is not None else ""),
+            "primary": primary,
+            "needs_campus": campus is None,
+        })
+    return actions
+
+
 def shell(request, group, active_nav, campus=None):
     """Shared context for every group head-office page (nav, scope, top bar)."""
     chosen, options, label = scope_context(request, group)
@@ -360,6 +444,9 @@ def shell(request, group, active_nav, campus=None):
         # Only when one campus is explicitly in scope: the button names the
         # desk it opens, so it must never silently point at a different campus.
         "campus_actions": campus_actions(chosen),
+        # The school admin's own action buttons for this surface, pinned to the
+        # campus in scope (disabled until a campus is chosen).
+        "page_actions": page_actions(active_nav, chosen),
     }
 
 
