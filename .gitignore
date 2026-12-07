@@ -27,6 +27,7 @@ snapshots/
 
 # Debug / scratch files
 scripts/_debug*.py
+*.log
 
 # User uploads / collected static files
 media/
