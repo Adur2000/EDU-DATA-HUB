@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261207m">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261208d">
 {% endblock %}
 
 {% block content %}
@@ -119,6 +119,29 @@
       {% endif %}
 
       <span class="gh-top-spacer"></span>
+
+      {# Reports for the whole group: All campuses exports one workbook (summary plus a sheet per campus); a campus in scope exports that campus's report. #}
+      <details class="gh-reports">
+        <summary>📊 Reports <span class="gh-caret">▾</span></summary>
+        <div class="gh-reports-panel">
+          <p class="gh-reports-head">
+            {% if scope_school %}{{ scope_school.name }}{% else %}All {{ scope_count }} campuses{% endif %}
+          </p>
+          {% for r in reports_menu %}
+          <div class="gh-reports-row">
+            <span class="gh-reports-label">{{ r.icon }} {{ r.label }}</span>
+            <span class="gh-reports-formats">
+              <a href="{% url 'group_report_export' r.key 'excel' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">Excel</a>
+              <a href="{% url 'group_report_export' r.key 'pdf' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">PDF</a>
+            </span>
+          </div>
+          {% empty %}
+          <p class="gh-reports-empty">No reports are included in this group's plan.</p>
+          {% endfor %}
+          <a class="gh-reports-all" href="{% url 'group_reports' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">Open the printable group report →</a>
+        </div>
+      </details>
+
       <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">{{ initials }}</a>
       <form method="post" action="{% url 'logout' %}" style="margin:0">
         {% csrf_token %}

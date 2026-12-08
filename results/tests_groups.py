@@ -568,6 +568,115 @@ class GroupStaffAccessTests(GroupBase):
         self.assertFalse(boardroom_admin(stray))
         self.assertFalse(has_school_admin_rights(stray))
 
+    def test_group_overview_totals_stay_cumulative_with_a_campus_in_scope(self):
+        """A head office reports the group, not one campus: choosing a campus
+        narrows the charts and highlights its row but never replaces the
+        cumulative figures, and the quick actions name the campus they open."""
+        Student.objects.create(
+            school=self.school_a, student_id="KA-1", name="Alpha One")
+        Student.objects.create(
+            school=self.school_a, student_id="KA-2", name="Alpha Two")
+        Student.objects.create(
+            school=self.school_b, student_id="KB-1", name="Beta One")
+        self.client.force_login(self.head())
+
+        whole = self.client.get(reverse("group_console"))
+        one = self.client.get(reverse("group_console"),
+                              {"campus": self.school_b.pk})
+
+        self.assertEqual(whole.context["kpi_students"], 3)
+        self.assertEqual(one.context["kpi_students"], 3)
+        self.assertEqual(one.context["scope_row"]["students"], 1)
+        self.assertIn("highlighted", one.context["scope_note"])
+
+        # Creating needs a campus: the quick actions are live for a campus in
+        # scope and inert (not silently pointed at the first campus) for All.
+        self.assertNotIn('aria-disabled="true"', one.content.decode())
+        self.assertIn('aria-disabled="true"', whole.content.decode())
+        self.assertIn("Choose a campus above", whole.content.decode())
+        self.assertIn(
+            f"{reverse('analytics_dashboard')}?campus={self.school_b.pk}",
+            one.content.decode(),
+            "quick actions must carry the campus in scope")
+
+    def test_group_reports_export_covers_every_campus_and_only_this_group(self):
+        """All campuses exports one workbook: a group summary plus a sheet per
+        campus, and never a school outside the group."""
+        import io
+
+        from openpyxl import load_workbook
+
+        Student.objects.create(
+            school=self.school_a, student_id="XA-1", name="Alpha Export")
+        Student.objects.create(
+            school=self.school_b, student_id="XB-1", name="Beta Export")
+        outsider = School.objects.create(name="Outside Academy")
+        Student.objects.create(
+            school=outsider, student_id="XO-1", name="Outside Learner")
+
+        self.client.force_login(self.head())
+        response = self.client.get(
+            reverse("group_report_export", args=("students", "excel")))
+        self.assertEqual(response.status_code, 200)
+
+        wb = load_workbook(io.BytesIO(response.content))
+        self.assertIn("Group summary", wb.sheetnames)
+        self.assertIn(self.school_a.name, wb.sheetnames)
+        self.assertIn(self.school_b.name, wb.sheetnames)
+
+        cells = []
+        for ws in wb.worksheets:
+            for row in ws.iter_rows(values_only=True):
+                cells.extend(str(c) for c in row if c is not None)
+        joined = " ".join(cells)
+        self.assertIn("Alpha Export", joined)
+        self.assertIn("Beta Export", joined)
+        self.assertNotIn("Outside Learner", joined)
+        self.assertNotIn("Outside Academy", joined)
+
+        # The Reports menu is on the head-office pages and carries the scope.
+        body = self.client.get(
+            reverse("group_students"), {"campus": self.school_b.pk}
+        ).content.decode()
+        self.assertIn(
+            f"{reverse('group_report_export', args=('students', 'excel'))}"
+            f"?campus={self.school_b.pk}", body)
+
+    def test_a_campus_report_export_holds_only_that_campus(self):
+        import io
+
+        from openpyxl import load_workbook
+
+        Student.objects.create(
+            school=self.school_a, student_id="YA-1", name="Alpha Only")
+        Student.objects.create(
+            school=self.school_b, student_id="YB-1", name="Beta Only")
+        self.client.force_login(self.head())
+
+        response = self.client.get(
+            reverse("group_report_export", args=("students", "excel")),
+            {"campus": self.school_a.pk})
+        self.assertEqual(response.status_code, 200)
+
+        wb = load_workbook(io.BytesIO(response.content))
+        cells = []
+        for ws in wb.worksheets:
+            for row in ws.iter_rows(values_only=True):
+                cells.extend(str(c) for c in row if c is not None)
+        joined = " ".join(cells)
+        self.assertIn("Alpha Only", joined)
+        self.assertNotIn("Beta Only", joined)
+
+    def test_group_reports_page_follows_the_campus_scope(self):
+        self.client.force_login(self.head())
+        response = self.client.get(
+            reverse("group_reports"), {"campus": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["scope_campus"], self.school_b)
+        self.assertEqual(
+            [row["school"] for row in response.context["academics"]["campus_rows"]],
+            [self.school_b])
+
     def test_connect_form_link_carries_the_campus_in_scope(self):
         """A group head office works one campus at a time, so the Admissions
         "Connect a form" button names the campus instead of relying on the

@@ -23,7 +23,7 @@
   <span>Present and late marks count as attended. Campuses below <b>{{ target|floatformat:0 }}%</b> are flagged on the head-office overview.</span>
 </div>
 
-<div class="gh-kpis">
+<div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green"><span class="gh-kpi-label">Attendance rate</span><span class="gh-kpi-value">{% if totals.pct %}{{ totals.pct|floatformat:1 }}%{% else %}—{% endif %}</span><span class="gh-kpi-note">present + late</span></div>
   <div class="gh-kpi k-blue"><span class="gh-kpi-label">Marks recorded</span><span class="gh-kpi-value">{{ totals.total }}</span><span class="gh-kpi-note">last {{ days }} days</span></div>
   <div class="gh-kpi k-mint"><span class="gh-kpi-label">Present</span><span class="gh-kpi-value">{{ totals.present }}</span><span class="gh-kpi-note">including late</span></div>

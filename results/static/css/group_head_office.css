@@ -1369,3 +1369,244 @@ a.gh-avatar:hover {
     gap: 9px;
     flex-wrap: wrap;
 }
+
+/* ---------- Compact head-office chrome ---------- */
+/* The head office is a reporting surface: the top of every page should be a
+   thin title line, the scope, and one short strip of figures — not a hero
+   block. These overrides sit last so they win over the roomier originals. */
+.gh-hero {
+    margin-bottom: 8px;
+    gap: 10px;
+    align-items: center;
+}
+.gh-hero h1 { font-size: 19px; letter-spacing: .03em; }
+.gh-kicker { font-size: 11px; margin-top: 2px; }
+.gh-hero-actions { gap: 6px; }
+.gh-hero-actions .gh-btn { padding: 5px 11px; font-size: .74rem; }
+
+.gh-banner { padding: 7px 11px; margin-bottom: 10px; font-size: 11.5px; }
+
+.gh-scope-note {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 8px;
+    font-size: 11.5px;
+    color: #5f776e;
+}
+.gh-scope-note .gh-ic { width: 14px; height: 14px; flex-basis: 14px; }
+
+.gh-kpis { gap: 7px !important; margin-bottom: 10px !important; }
+.gh-kpi {
+    padding: 6px 9px 5px;
+    border-radius: 8px;
+    border-top-width: 2px;
+}
+.gh-kpi-label { font-size: 7.5px; letter-spacing: .08em; }
+.gh-kpi-value {
+    margin-top: 1px;
+    font-size: clamp(15px, 1.15vw, 18px);
+}
+.gh-kpi-note {
+    font-size: 9px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.gh-kpi-value small { font-size: 9.5px; }
+
+/* ---------- Head-office Reports menu ---------- */
+.gh-reports { position: relative; }
+.gh-reports > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--gh-border);
+    background: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #0d2f26;
+    white-space: nowrap;
+}
+.gh-reports > summary::-webkit-details-marker { display: none; }
+.gh-reports[open] > summary { border-color: #0f766e; }
+.gh-caret { font-size: 9px; color: #5f776e; }
+.gh-reports-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 60;
+    width: 292px;
+    max-height: 62vh;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid var(--gh-border);
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(9, 38, 30, .16);
+    padding: 8px;
+    font-size: 11.5px;
+}
+.gh-reports-head {
+    margin: 0 0 6px;
+    padding: 4px 6px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #5f776e;
+    border-bottom: 1px solid var(--gh-border);
+}
+.gh-reports-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+.gh-reports-row:hover { background: #f2f7f4; }
+.gh-reports-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-reports-formats { display: inline-flex; gap: 5px; flex: 0 0 auto; }
+.gh-reports-formats a {
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid #cfe0d8;
+    color: #0b5c4a;
+    font-size: 10px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.gh-reports-formats a:hover { background: #0f766e; color: #fff; border-color: #0f766e; }
+.gh-reports-empty { margin: 6px; color: #5f776e; }
+.gh-reports-all {
+    display: block;
+    margin-top: 6px;
+    padding: 6px 6px 2px;
+    border-top: 1px solid var(--gh-border);
+    font-size: 11px;
+    font-weight: 700;
+    color: #0b5c4a;
+    text-decoration: none;
+}
+
+/* Creating a record needs one campus: quick actions stay inert until one is picked. */
+.gh-quick-btn.is-off { opacity: .42; pointer-events: none; }
+.gh-quick-hint {
+    margin: 7px 0 0;
+    font-size: 10.5px;
+    color: #5f776e;
+}
+
+/* The app shell theme applies `[class*="-kpi"] span { font-size: 8.5px
+   !important; text-transform: uppercase }`, which shrank these values and
+   notes into unreadable caps while the cards kept full height. Restore the
+   designed type scale for the head-office strip. */
+body.app-shell.group-head-office .gh-kpi .gh-kpi-label {
+    font-size: 8px !important;
+    line-height: 1.25 !important;
+    letter-spacing: .08em !important;
+    text-transform: uppercase !important;
+    font-weight: 800 !important;
+    color: #5f776e !important;
+    margin: 0 !important;
+}
+body.app-shell.group-head-office .gh-kpi .gh-kpi-value {
+    display: block !important;
+    font-size: clamp(15px, 1.15vw, 18px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: -.02em !important;
+    text-transform: none !important;
+    font-weight: 800 !important;
+    color: #0d2f26 !important;
+    margin: 1px 0 0 !important;
+}
+body.app-shell.group-head-office .gh-kpi .gh-kpi-note {
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    font-weight: 600 !important;
+    color: #7c918a !important;
+    margin: 2px 0 0 !important;
+}
+
+/* The shell's `[class*="-kpi"]` rule also pads these child spans, which is
+   what kept each card over 100px tall. The card is the padded box; its
+   label, value and note are not. */
+body.app-shell.group-head-office .gh-kpi .gh-kpi-label,
+body.app-shell.group-head-office .gh-kpi .gh-kpi-value,
+body.app-shell.group-head-office .gh-kpi .gh-kpi-note {
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    min-height: 0 !important;
+}
+
+/* Beating the shell's ~11-class `[class*="-kpi"]:not(...)` rule needs an id:
+   #gh-kpis is the strip on every head-office page. */
+#gh-kpis .gh-kpi,
+#gh-kpis > .gh-kpi {
+    padding: 6px 9px 5px !important;
+    border-radius: 8px !important;
+}
+#gh-kpis .gh-kpi-label {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    min-height: 0 !important;
+    font-size: 8px !important;
+    line-height: 1.25 !important;
+    letter-spacing: .08em !important;
+    text-transform: uppercase !important;
+    font-weight: 800 !important;
+    color: #5f776e !important;
+}
+#gh-kpis .gh-kpi-value {
+    display: block !important;
+    padding: 0 !important;
+    margin: 1px 0 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    min-height: 0 !important;
+    font-size: clamp(15px, 1.15vw, 18px) !important;
+    line-height: 1.1 !important;
+    letter-spacing: -.02em !important;
+    text-transform: none !important;
+    font-weight: 800 !important;
+    color: #0d2f26 !important;
+}
+#gh-kpis .gh-kpi-note {
+    display: block !important;
+    padding: 0 !important;
+    margin: 2px 0 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    min-height: 0 !important;
+    font-size: 9px !important;
+    line-height: 1.3 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    font-weight: 600 !important;
+    color: #7c918a !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+#gh-kpis .gh-kpi-value small {
+    font-size: 10px !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    color: #7c918a !important;
+    font-weight: 600 !important;
+}

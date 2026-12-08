@@ -3,7 +3,7 @@
 
 <div class="gh-crumbs">
   <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
-  All campuses<span>/</span> Group reports
+  {% if scope_campus %}{{ scope_campus.name }}{% else %}All campuses{% endif %}<span>/</span> Group reports
 </div>
 
 <div class="gh-hero">
@@ -17,7 +17,7 @@
   </div>
 </div>
 
-<div class="gh-kpis">
+<div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green"><span class="gh-kpi-label">Campuses</span><span class="gh-kpi-value">{{ metrics.totals.campuses }}</span><span class="gh-kpi-note">{{ group.plan.name|default:"No plan" }}</span></div>
   <div class="gh-kpi k-blue"><span class="gh-kpi-label">Students</span><span class="gh-kpi-value">{{ metrics.totals.students }}</span><span class="gh-kpi-note">{{ metrics.totals.teachers }} teachers</span></div>
   <div class="gh-kpi k-amber"><span class="gh-kpi-label">Attendance</span><span class="gh-kpi-value">{% if metrics.totals.attendance_pct %}{{ metrics.totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</span><span class="gh-kpi-note">last 30 days</span></div>

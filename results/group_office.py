@@ -319,6 +319,28 @@ def scope_context(request, group):
     return chosen, options, label
 
 
+def group_reports_menu(group):
+    """The school admin's report list, for the head office's Reports menu.
+
+    Only reports whose module the group plan includes are offered, and every
+    link carries ``?campus=`` on the group export view so the whole group (or
+    the campus in scope) is exported rather than whatever campus the session
+    happens to be pinned to.
+    """
+    from .report_exports import REPORTS
+
+    enabled = set(group.plan.modules or []) if group.plan_id else None
+    menu = []
+    for report in REPORTS:
+        if enabled is not None and report.get("module") not in enabled:
+            continue
+        menu.append({
+            "key": report["key"], "label": report["label"],
+            "icon": report["icon"],
+        })
+    return menu
+
+
 def campus_actions(school):
     """One-click hand-off from a collective page to that campus's action desk.
 
@@ -447,6 +469,11 @@ def shell(request, group, active_nav, campus=None):
         # The school admin's own action buttons for this surface, pinned to the
         # campus in scope (disabled until a campus is chosen).
         "page_actions": page_actions(active_nav, chosen),
+        # The campus chosen in the scope bar (blank for the whole group), for
+        # links that must carry the reporting scope rather than the session's
+        # pinned campus — the head-office reports exports.
+        "scope_pk": chosen.pk if chosen is not None else "",
+        "reports_menu": group_reports_menu(group),
     }
 
 
@@ -626,30 +653,25 @@ def dashboard(request, group):
         scope_school = next((row for row in rows
                              if row["school"].pk == int(campus_param)), None)
 
-    focus = scope_school or totals
-
-    def _focus(key, fallback=None):
-        if scope_school is not None:
-            return focus.get(key, fallback)
-        return totals.get(key, fallback)
-
-    attendance_pct = _focus("attendance_pct")
-    score_value = _focus("score_value", totals["score"])
-    collected = _focus("collected")
-    outstanding = _focus("outstanding")
+    # The headline figures are always the whole group. A campus in scope
+    # narrows the charts and highlights that campus's row in the tables, but a
+    # head-office dashboard is reported upward as the group total — selecting
+    # a campus must never replace the cumulative figures with one school's.
+    attendance_pct = totals.get("attendance_pct")
+    score_value = totals.get("score")
+    collected = totals.get("collected")
+    outstanding = totals.get("outstanding")
 
     for row in rows:
         row["links"] = _row_links(row["school"])
         row["is_active"] = bool(
-            getattr(request, "group_campus", None)
-            and row["school"].pk == request.group_campus.pk)
+            scope_school is not None
+            and row["school"].pk == scope_school["school"].pk)
 
-    # Quick actions always target one campus: the scoped one, else the campus
-    # the group login is working in, else the first campus in the portfolio.
-    quick_campus = (scope_school["school"] if scope_school
-                    else getattr(request, "group_campus", None))
-    if quick_campus is None and rows:
-        quick_campus = rows[0]["school"]
+    # Creating a record needs one campus. "All campuses" is a reporting scope,
+    # not somewhere a student can be added, so the quick actions stay disabled
+    # until a campus is chosen rather than silently using the first one.
+    quick_campus = scope_school["school"] if scope_school else None
     seat_limit = group.seat_limit()
 
     charts = portfolio_charts(
@@ -679,9 +701,17 @@ def dashboard(request, group):
         "kpi_score": f"{float(score_value):.1f}" if score_value is not None else "—",
         "kpi_collected": money_short(collected),
         "kpi_outstanding": money_short(outstanding),
-        "kpi_students": _focus("students", 0),
-        "kpi_teachers": _focus("teachers", 0),
+        "kpi_students": totals["students"],
+        "kpi_teachers": totals["teachers"],
         "kpi_campuses": totals["campuses"],
+        "scope_row": scope_school,
+        "scope_note": (
+            f"Group totals across all {totals['campuses']} campuses · "
+            f"{scope_school['school'].name} highlighted in the tables."
+            if scope_school is not None else
+            f"Group totals across all {totals['campuses']} campuses."),
+        "reports_menu": group_reports_menu(group),
+        "scope_pk": scope_school["school"].pk if scope_school else "",
         "attention": attention_items(rows),
         "as_of": timezone.localtime(),
         "initials": initials(request.user),
@@ -744,6 +774,7 @@ _SECTION_LAYOUT = (
         ("google_forms", "Google Forms", "upload", "module_admissions:connections", None, ("head",)),
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
         ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
+        ("data_analytics", "Data Analytics", "chart", "analytics_dashboard", None, ("head",)),
         ("attendance", "Attendance Overview", "check", "group_attendance", None, ("head",)),
         ("teacher_attendance", "Teachers Attendance", "users", "teacher_attendance", None, ("head",)),
         ("weekly_attendance", "Weekly Attendance", "check", "admin_weekly_attendance", None, ("head",)),

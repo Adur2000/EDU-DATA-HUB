@@ -19,18 +19,12 @@
   </div>
 </div>
 
-<div class="gh-banner">
+<p class="gh-scope-note">
   <svg class="gh-ic" aria-hidden="true"><use href="#i-hub"/></svg>
-  <span>
-    {% if scope_school %}
-      You are viewing <b>{{ scope_school.school.name }}</b> on its own. Choose <b>All campuses</b> in the scope above to compare the whole group.
-    {% else %}
-      You are viewing all campuses together. The figures are collective; pick a campus above and open its school-admin desk to change anything, exactly as a campus admin would.
-    {% endif %}
-  </span>
-</div>
+  {{ scope_note }}
+</p>
 
-<div class="gh-kpis">
+<div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green">
     <span class="gh-kpi-label">Campuses</span>
     <span class="gh-kpi-value">{{ totals.campuses }} <small>of {{ kpis.seat_limit_display }}</small></span>
@@ -39,44 +33,45 @@
   <div class="gh-kpi k-blue">
     <span class="gh-kpi-label">Students</span>
     <span class="gh-kpi-value">{{ kpi_students }}</span>
-    <span class="gh-kpi-note">by campus ↗</span>
+    <span class="gh-kpi-note">{% if scope_row %}{{ scope_row.school.name }}: {{ scope_row.students }}{% else %}group total{% endif %}</span>
   </div>
   <div class="gh-kpi k-mint">
     <span class="gh-kpi-label">Teachers</span>
     <span class="gh-kpi-value">{{ kpi_teachers }}</span>
-    <span class="gh-kpi-note">by campus ↗</span>
+    <span class="gh-kpi-note">{% if scope_row %}{{ scope_row.school.name }}: {{ scope_row.teachers }}{% else %}group total{% endif %}</span>
   </div>
   <div class="gh-kpi k-amber">
     <span class="gh-kpi-label">Attendance</span>
     <span class="gh-kpi-value">{{ kpi_attendance }}</span>
-    <span class="gh-kpi-note">last 30 days</span>
+    <span class="gh-kpi-note">{% if scope_row %}{{ scope_row.school.name }}: {{ scope_row.attendance }}{% else %}group total · 30 days{% endif %}</span>
   </div>
   <div class="gh-kpi k-lime">
     <span class="gh-kpi-label">Avg score</span>
     <span class="gh-kpi-value">{{ kpi_score }}</span>
-    <span class="gh-kpi-note">by campus ↗</span>
+    <span class="gh-kpi-note">{% if scope_row %}{{ scope_row.school.name }}: {{ scope_row.score }}{% else %}group total{% endif %}</span>
   </div>
   <div class="gh-kpi k-gold">
     <span class="gh-kpi-label">Fees collected</span>
     <span class="gh-kpi-value">KES {{ kpi_collected }}</span>
-    <span class="gh-kpi-note">against billed</span>
+    <span class="gh-kpi-note">{% if scope_row %}{{ scope_row.school.name }}: KES {{ scope_row.collected_short }}{% else %}against billed{% endif %}</span>
   </div>
   <div class="gh-kpi k-red">
     <span class="gh-kpi-label">Outstanding</span>
     <span class="gh-kpi-value">KES {{ kpi_outstanding }}</span>
-    <span class="gh-kpi-note">by campus ↗</span>
+    <span class="gh-kpi-note">{% if scope_row %}{{ scope_row.school.name }}: KES {{ scope_row.outstanding_short }}{% else %}group total{% endif %}</span>
   </div>
 </div>
 
 <div class="gh-card gh-quick" id="quick-actions">
   <div class="gh-card-head">
     <div>
-      <h2>Campus quick actions</h2>
-      <p>Every record the school admin dashboard opens, scoped to the campus you pick.</p>
+      <h2>Create in a campus</h2>
+      <p>Every record the school admin dashboard opens. Creating a record needs one campus, so pick it here.</p>
     </div>
     <form class="gh-quick-scope" method="get" action="{% url 'group_console' %}#quick-actions">
       <label for="ghQuickCampus">Campus</label>
       <select id="ghQuickCampus" name="campus">
+        <option value="" {% if not quick_campus %}selected{% endif %}>All campuses</option>
         {% for row in rows %}
         <option value="{{ row.school.pk }}" {% if quick_campus and row.school.pk == quick_campus.pk %}selected{% endif %}>{{ row.school.name }}</option>
         {% endfor %}
@@ -86,12 +81,13 @@
   </div>
   <div class="gh-quick-grid">
     {% for action in quick_actions %}
-    <a class="gh-quick-btn q-{{ action.key }}" href="{{ action.url }}" data-base="{{ action.base }}">
+    <a class="gh-quick-btn q-{{ action.key }}{% if not quick_campus %} is-off{% endif %}" href="{{ action.url }}" data-base="{{ action.base }}"{% if not quick_campus %} aria-disabled="true" tabindex="-1" title="Choose a campus to create a record"{% endif %}>
       <svg class="gh-ic" aria-hidden="true"><use href="#i-{{ action.icon }}"/></svg>
       <span>{{ action.label }}</span>
     </a>
     {% endfor %}
   </div>
+  <p class="gh-quick-hint"{% if quick_campus %} hidden{% endif %}>Choose a campus above to open these desks. Reporting stays at all campuses.</p>
 </div>
 
 <script>
@@ -103,7 +99,19 @@
       document.querySelectorAll('.gh-quick-btn[data-base]').forEach(function (link) {
         link.href = campus ? link.dataset.base + '?campus=' + encodeURIComponent(campus)
                            : link.dataset.base;
+        link.classList.toggle('is-off', !campus);
+        if (campus) {
+          link.removeAttribute('aria-disabled');
+          link.removeAttribute('tabindex');
+          link.removeAttribute('title');
+        } else {
+          link.setAttribute('aria-disabled', 'true');
+          link.setAttribute('tabindex', '-1');
+          link.setAttribute('title', 'Choose a campus to create a record');
+        }
       });
+      var hint = document.querySelector('.gh-quick-hint');
+      if (hint) hint.hidden = Boolean(campus);
     });
   })();
 </script>

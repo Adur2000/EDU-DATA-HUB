@@ -10093,21 +10093,38 @@ def group_finance(request):
 
 @login_required
 def group_reports(request):
-    """One printable group report: every campus, every headline figure."""
+    """One printable group report: every campus, every headline figure.
+
+    The scope bar filters it: All campuses (the default) is the full group,
+    a campus narrows the report to that school.
+    """
     from . import group_office
 
     group, error = _group_page(request)
     if error is not None:
         return error
 
+    campus = group_office.scope_context(request, group)[0]
     metrics = group_office.dashboard(request, group)
-    academics = group_office.academics_report(group)
-    finance = group_office.finance_report(group)
+    academics = group_office.academics_report(group, campus)
+    finance = group_office.finance_report(group, campus)
 
-    context = group_office.shell(request, group, "reports")
+    context = group_office.shell(request, group, "reports", campus)
     context.update({"metrics": metrics, "academics": academics,
-                    "finance": finance})
+                    "finance": finance, "scope_campus": campus})
     return render(request, "results/group_reports.html", context)
+
+
+@login_required
+def group_report_export(request, report_key, fmt):
+    """Export one report for the whole group, or the campus in scope."""
+    from . import group_report_exports
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    return group_report_exports.export(request, group, report_key, fmt)
 
 
 @login_required

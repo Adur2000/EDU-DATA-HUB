@@ -18,7 +18,7 @@
   </div>
 </div>
 
-<div class="gh-kpis">
+<div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green"><span class="gh-kpi-label">Billed</span><span class="gh-kpi-value">KES {{ counts.billed|floatformat:0 }}</span><span class="gh-kpi-note">{{ counts.invoices }} invoices</span></div>
   <div class="gh-kpi k-blue"><span class="gh-kpi-label">Collected</span><span class="gh-kpi-value">KES {{ counts.paid|floatformat:0 }}</span><span class="gh-kpi-note">{% if counts.collection_pct %}{{ counts.collection_pct|floatformat:1 }}% of billed{% else %}no billing yet{% endif %}</span></div>
   <div class="gh-kpi k-red"><span class="gh-kpi-label">Outstanding</span><span class="gh-kpi-value">KES {{ counts.balance|floatformat:0 }}</span><span class="gh-kpi-note">unpaid balances</span></div>
