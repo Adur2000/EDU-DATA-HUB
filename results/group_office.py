@@ -500,29 +500,48 @@ def shell(request, group, active_nav, campus=None):
 
 
 #: The campus-wide records the school admin dashboard opens from its main
-#: buttons. The head office gets the same set, scoped to one campus.
+#: buttons. With a campus in scope each button opens that campus's desk; with
+#: All campuses it opens the group's collective page for the same records
+#: (the fifth column), so the buttons never go dead or silently pick a school.
 QUICK_ACTIONS = (
-    ("analytics", "Analytics", "chart", "analytics_dashboard"),
-    ("exam-results", "Exam Results", "hub", "exam_history"),
-    ("teacher-records", "Teacher Records", "users", "teacher_history"),
-    ("attendance-records", "Attendance Records", "check", "attendance_list"),
-    ("elections", "Elections", "scale", "election_list"),
-    ("upload-summary", "Upload Summary", "upload", "upload_summary"),
-    ("exam-approval", "Exam Approval", "shield", "approval_dashboard"),
+    ("analytics", "Analytics", "chart", "analytics_dashboard",
+     "group_academics"),
+    ("exam-results", "Exam Results", "hub", "exam_history",
+     "group_academics"),
+    ("teacher-records", "Teacher Records", "users", "teacher_history",
+     "group_staff"),
+    ("attendance-records", "Attendance Records", "check", "attendance_list",
+     "group_attendance"),
+    ("elections", "Elections", "scale", "election_list", "election_list"),
+    ("upload-summary", "Upload Summary", "upload", "upload_summary",
+     "group_academics#uploads"),
+    ("exam-approval", "Exam Approval", "shield", "approval_dashboard",
+     "group_academics#approvals"),
 )
 
 
-def quick_actions(campus):
-    """Main-dashboard actions wired to one campus desk."""
+def quick_actions(group, campus):
+    """Main-dashboard actions: one campus's desk, or the whole group's page."""
     actions = []
-    for key, label, icon, target in QUICK_ACTIONS:
+    for key, label, icon, target, group_target in QUICK_ACTIONS:
         try:
             base = reverse(target)
         except NoReverseMatch:
             continue
+        name, _, anchor = group_target.partition("#")
+        try:
+            group_url = reverse(name)
+        except NoReverseMatch:
+            group_url = base
+        if anchor:
+            group_url = f"{group_url}#{anchor}"
+        campus_url = f"{base}?campus={campus.pk}" if campus is not None else ""
         actions.append({
             "key": key, "label": label, "icon": icon, "base": base,
-            "url": f"{base}?campus={campus.pk}" if campus else base,
+            "group_url": group_url,
+            "url": campus_url or group_url,
+            "title": (f"Opens {campus.name}" if campus is not None
+                      else "Shows all campuses"),
         })
     return actions
 
@@ -726,9 +745,8 @@ def dashboard(request, group, start=None, end=None, all_time=False):
             scope_school is not None
             and row["school"].pk == scope_school["school"].pk)
 
-    # Creating a record needs one campus. "All campuses" is a reporting scope,
-    # not somewhere a student can be added, so the quick actions stay disabled
-    # until a campus is chosen rather than silently using the first one.
+    # All campuses uses the group's collective pages; picking one campus pins
+    # the quick actions to that school's own desks.
     quick_campus = scope_school["school"] if scope_school else None
     seat_limit = group.seat_limit()
 
@@ -745,7 +763,7 @@ def dashboard(request, group, start=None, end=None, all_time=False):
         "kpis": {"seat_limit": seat_limit,
                  "seat_limit_display": ("Unlimited" if not seat_limit
                                         else str(seat_limit))},
-        "quick_actions": quick_actions(quick_campus),
+        "quick_actions": quick_actions(group, quick_campus),
         "quick_campus": quick_campus,
         "scope_school": scope_school,
         "scope_all": scope_school is None,

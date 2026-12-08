@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261208f">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261208g">
 {% endblock %}
 
 {% block content %}
@@ -120,55 +120,14 @@
 
       <span class="gh-top-spacer"></span>
 
-      {# Reports for the whole group: All campuses exports one workbook (summary plus a sheet per campus); a campus in scope exports that campus's report. #}
-      <details class="gh-reports">
-        <summary>📊 Reports <span class="gh-caret">▾</span></summary>
-        <div class="gh-reports-panel">
-          <p class="gh-reports-head">
-            {% if scope_school %}{{ scope_school.name }}{% else %}All {{ scope_count }} campuses{% endif %}
-          </p>
-          <div class="gh-reports-range">
-            <label for="ghRepFrom">From<input type="date" id="ghRepFrom"></label>
-            <label for="ghRepTo">To<input type="date" id="ghRepTo"></label>
-          </div>
-          <p class="gh-reports-hint">Optional range for dated reports (attendance, teacher attendance, discipline, clinic visits, staff directory, boarding, library).</p>
-          {% for r in reports_menu %}
-          <div class="gh-reports-row"{% if r.dated %} data-dated="1"{% endif %}>
-            <span class="gh-reports-label">{{ r.icon }} {{ r.label }}</span>
-            <span class="gh-reports-formats">
-              <a href="{% url 'group_report_export' r.key 'excel' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">Excel</a>
-              <a href="{% url 'group_report_export' r.key 'pdf' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">PDF</a>
-            </span>
-          </div>
-          {% empty %}
-          <p class="gh-reports-empty">No reports are included in this group's plan.</p>
-          {% endfor %}
-          <a class="gh-reports-all" href="{% url 'group_reports' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">Open the printable group report →</a>
-        </div>
-      </details>
-      <script>
-      (function () {
-        var from = document.getElementById('ghRepFrom');
-        var to = document.getElementById('ghRepTo');
-        if (!from || !to) return;
-        // The range only means something for date-bearing reports, so only
-        // those links are rewritten; the rest keep their plain export URL.
-        function refresh() {
-          document.querySelectorAll('.gh-reports-row[data-dated="1"] a').forEach(function (link) {
-            var url = new URL(link.getAttribute('href'), window.location.origin);
-            if (from.value) { url.searchParams.set('start', from.value); }
-            else { url.searchParams.delete('start'); }
-            if (to.value) { url.searchParams.set('end', to.value); }
-            else { url.searchParams.delete('end'); }
-            link.setAttribute('href', url.pathname + url.search);
-          });
-        }
-        from.addEventListener('change', refresh);
-        to.addEventListener('change', refresh);
-      })();
-      </script>
+      {# The group's report exports live on the printable Group reports page,
+         next to Back to overview, so the top bar stays a scope bar. #}
 
-      <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">{{ initials }}</a>
+      {% with avatar=user|user_avatar_url %}
+      <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">
+        {% if avatar %}<img src="{{ avatar }}" alt="{{ user|display_name }}" width="34" height="34" decoding="async">{% else %}{{ initials }}{% endif %}
+      </a>
+      {% endwith %}
       <form method="post" action="{% url 'logout' %}" style="margin:0">
         {% csrf_token %}
         <button type="submit" class="gh-top-logout">Logout</button>

@@ -1,15 +1,20 @@
 """School groups: one plan and one payment covering many campuses."""
 
+import base64
+import shutil
+import tempfile
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from . import groups as group_engine
 from .forms import CustomUserCreationForm
 from .models import (
     Fee,
+    ResultUpload,
     School,
     SchoolFeatureAccess,
     SchoolGroup,
@@ -589,15 +594,72 @@ class GroupStaffAccessTests(GroupBase):
         self.assertEqual(one.context["scope_row"]["students"], 1)
         self.assertIn("highlighted", one.context["scope_note"])
 
-        # Creating needs a campus: the quick actions are live for a campus in
-        # scope and inert (not silently pointed at the first campus) for All.
+        # A campus pins the quick actions to that campus; All campuses opens
+        # the group's collective page for the same desk, so no button goes
+        # dead and none silently points at the first school.
         self.assertNotIn('aria-disabled="true"', one.content.decode())
-        self.assertIn('aria-disabled="true"', whole.content.decode())
-        self.assertIn("Choose a campus above", whole.content.decode())
+        self.assertNotIn('aria-disabled="true"', whole.content.decode())
         self.assertIn(
             f"{reverse('analytics_dashboard')}?campus={self.school_b.pk}",
             one.content.decode(),
             "quick actions must carry the campus in scope")
+        whole_body = whole.content.decode()
+        for group_page in ("group_academics", "group_staff",
+                           "group_attendance", "election_list"):
+            self.assertIn(f'href="{reverse(group_page)}', whole_body,
+                          f"All campuses must open {group_page}")
+        self.assertIn("#uploads", whole_body)
+        self.assertIn("#approvals", whole_body)
+
+    def test_group_overview_list_cards_page_ten_rows_at_a_time(self):
+        """List cards on the head-office dashboard carry the ten-a-page pager,
+        so a group that keeps growing never stretches the page."""
+        for index in range(12):
+            Student.objects.create(
+                school=self.school_a, student_id=f"PG-{index}",
+                name=f"Pager Learner {index}")
+        self.client.force_login(self.head())
+
+        body = self.client.get(reverse("group_console")).content.decode()
+        self.assertGreaterEqual(body.count("data-gh-pager"), 5)
+        self.assertIn('data-page-size="10"', body)
+
+    def test_head_office_header_shows_the_uploaded_picture(self):
+        """A picture uploaded from Edit Profile is the header avatar, not the
+        initials it used to fall back to on the group pages."""
+        media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media_root, True)
+        with override_settings(MEDIA_ROOT=media_root):
+            head = self.head()
+            head.image = SimpleUploadedFile(
+                "head-office.png",
+                base64.b64decode(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4"
+                    "nGNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="),
+                content_type="image/png")
+            head.save()
+            self.client.force_login(head)
+
+            body = self.client.get(reverse("group_console")).content.decode()
+            self.assertIn('class="gh-avatar"', body)
+            self.assertIn(reverse("my_avatar"), body)
+
+    def test_group_academic_hub_lists_uploads_from_every_campus(self):
+        """The All campuses academic hub lists marks imports from each school,
+        so Upload Summary is not a dead end when no campus is in scope."""
+        ResultUpload.objects.create(
+            school=self.school_a, original_filename="alpha-marks.xlsx",
+            saved_count=12)
+        ResultUpload.objects.create(
+            school=self.school_b, original_filename="beta-marks.xlsx",
+            saved_count=7)
+        self.client.force_login(self.head())
+
+        body = self.client.get(reverse("group_academics")).content.decode()
+        self.assertIn("alpha-marks.xlsx", body)
+        self.assertIn("beta-marks.xlsx", body)
+        self.assertIn('id="uploads"', body)
+        self.assertIn('id="approvals"', body)
 
     def test_group_reports_export_covers_every_campus_and_only_this_group(self):
         """All campuses exports one workbook: a group summary plus a sheet per
@@ -634,13 +696,19 @@ class GroupStaffAccessTests(GroupBase):
         self.assertNotIn("Outside Learner", joined)
         self.assertNotIn("Outside Academy", joined)
 
-        # The Reports menu is on the head-office pages and carries the scope.
+        # The Reports menu sits on the printable Group reports page, next to
+        # Back to overview, and carries the scope.
         body = self.client.get(
-            reverse("group_students"), {"campus": self.school_b.pk}
+            reverse("group_reports"), {"campus": self.school_b.pk}
         ).content.decode()
         self.assertIn(
             f"{reverse('group_report_export', args=('students', 'excel'))}"
             f"?campus={self.school_b.pk}", body)
+        self.assertIn("Back to overview", body)
+        self.assertNotIn(
+            "gh-reports",
+            self.client.get(reverse("group_students")).content.decode(),
+            "the top bar keeps no reports menu")
 
     def test_academic_report_exports_each_campus_latest_exam(self):
         """Academic Performance needs an exam. Without one the group workbook
@@ -843,7 +911,7 @@ class GroupStaffAccessTests(GroupBase):
         self.assertNotIn("Present", rows)
 
         # The menu offers the range on dated reports only.
-        body = self.client.get(reverse("group_students")).content.decode()
+        body = self.client.get(reverse("group_reports")).content.decode()
         self.assertIn('id="ghRepFrom"', body)
         self.assertIn('id="ghRepTo"', body)
         self.assertIn('data-dated="1"', body)

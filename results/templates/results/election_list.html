@@ -63,7 +63,7 @@
       <option value="staff" {% if election_type == "staff" %}selected{% endif %}>Staff</option>
     </select>
   </div>
-  {% if request.user.role == "ceo" or request.user.is_superuser %}
+  {% if can_filter_schools %}
   <div style="min-width:190px;">
     <div class="form-label">School</div>
     <select name="school_id" class="form-select">

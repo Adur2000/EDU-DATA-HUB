@@ -65,8 +65,8 @@
 <div class="gh-card gh-quick" id="quick-actions">
   <div class="gh-card-head">
     <div>
-      <h2>Create in a campus</h2>
-      <p>Every record the school admin dashboard opens. Creating a record needs one campus, so pick it here.</p>
+      <h2>Open a campus desk</h2>
+      <p>Every desk the school admin dashboard opens. All campuses shows the group's collective page; pick a campus to open that school's own tools.</p>
     </div>
     <form class="gh-quick-scope" method="get" action="{% url 'group_console' %}#quick-actions">
       <label for="ghQuickCampus">Campus</label>
@@ -81,13 +81,13 @@
   </div>
   <div class="gh-quick-grid">
     {% for action in quick_actions %}
-    <a class="gh-quick-btn q-{{ action.key }}{% if not quick_campus %} is-off{% endif %}" href="{{ action.url }}" data-base="{{ action.base }}"{% if not quick_campus %} aria-disabled="true" tabindex="-1" title="Choose a campus to create a record"{% endif %}>
+    <a class="gh-quick-btn q-{{ action.key }}" href="{{ action.url }}" data-base="{{ action.base }}" data-group-url="{{ action.group_url }}" title="{{ action.title }}">
       <svg class="gh-ic" aria-hidden="true"><use href="#i-{{ action.icon }}"/></svg>
       <span>{{ action.label }}</span>
     </a>
     {% endfor %}
   </div>
-  <p class="gh-quick-hint"{% if quick_campus %} hidden{% endif %}>Choose a campus above to open these desks. Reporting stays at all campuses.</p>
+  <p class="gh-quick-hint">All campuses opens the group page for each desk; a campus opens that school's own tools.</p>
 </div>
 
 <script>
@@ -98,20 +98,9 @@
       var campus = picker.value;
       document.querySelectorAll('.gh-quick-btn[data-base]').forEach(function (link) {
         link.href = campus ? link.dataset.base + '?campus=' + encodeURIComponent(campus)
-                           : link.dataset.base;
-        link.classList.toggle('is-off', !campus);
-        if (campus) {
-          link.removeAttribute('aria-disabled');
-          link.removeAttribute('tabindex');
-          link.removeAttribute('title');
-        } else {
-          link.setAttribute('aria-disabled', 'true');
-          link.setAttribute('tabindex', '-1');
-          link.setAttribute('title', 'Choose a campus to create a record');
-        }
+                           : link.dataset.groupUrl;
+        link.title = campus ? 'Opens this campus\u2019s desk' : 'Shows all campuses';
       });
-      var hint = document.querySelector('.gh-quick-hint');
-      if (hint) hint.hidden = Boolean(campus);
     });
   })();
 </script>
@@ -170,7 +159,7 @@
     {% endif %}
   </div>
 
-  <div class="gh-card gh-chart-card">
+  <div class="gh-card gh-chart-card" data-gh-pager data-page-size="10" data-pager-item=".gh-rank-row">
     <div class="gh-card-head">
       <div>
         <h2>Top 10 learners</h2>
@@ -195,7 +184,7 @@
     </div>
   </div>
 
-  <div class="gh-card gh-chart-card">
+  <div class="gh-card gh-chart-card" data-gh-pager data-page-size="10" data-pager-item=".gh-rank-row">
     <div class="gh-card-head">
       <div>
         <h2>Needs support</h2>
@@ -252,7 +241,7 @@
     {% endif %}
   </div>
 
-  <div class="gh-card gh-chart-card gh-chart-wide">
+  <div class="gh-card gh-chart-card gh-chart-wide" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div>
         <h2>Teacher workload</h2>
@@ -361,7 +350,7 @@
 })();
 </script>
 
-<div class="gh-card" id="campuses">
+<div class="gh-card" id="campuses" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div>
       <h2>Campus performance</h2>
@@ -450,7 +439,7 @@
     </p>
   </div>
 
-  <div class="gh-card">
+  <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item=".gh-att">
     <div class="gh-card-head">
       <div>
         <h2>Needs attention across campuses</h2>
@@ -473,5 +462,52 @@
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  // Every list card shows ten rows a page, with a pager once it outgrows
+  // that, so a growing group never stretches the dashboard.
+  document.querySelectorAll('[data-gh-pager]').forEach(function (card) {
+    var selector = card.getAttribute('data-pager-item');
+    var size = parseInt(card.getAttribute('data-page-size'), 10) || 10;
+    var items = Array.prototype.slice.call(card.querySelectorAll(selector))
+      .filter(function (el) {
+        return !el.classList.contains('gh-empty') && !el.querySelector('.gh-empty');
+      });
+    if (items.length <= size) return;
+
+    var page = 1;
+    var pages = Math.ceil(items.length / size);
+    var bar = document.createElement('div');
+    bar.className = 'gh-pager';
+    var prev = document.createElement('button');
+    prev.type = 'button';
+    prev.textContent = 'Previous';
+    var label = document.createElement('span');
+    label.className = 'gh-pager-label';
+    var next = document.createElement('button');
+    next.type = 'button';
+    next.textContent = 'Next';
+    bar.appendChild(prev);
+    bar.appendChild(label);
+    bar.appendChild(next);
+
+    function render() {
+      items.forEach(function (el, index) {
+        el.style.display = (index >= (page - 1) * size && index < page * size) ? '' : 'none';
+      });
+      var first = (page - 1) * size + 1;
+      var last = Math.min(page * size, items.length);
+      label.textContent = first + '\u2013' + last + ' of ' + items.length + ' \u00b7 page ' + page + ' of ' + pages;
+      prev.disabled = page === 1;
+      next.disabled = page === pages;
+    }
+    prev.addEventListener('click', function () { if (page > 1) { page -= 1; render(); } });
+    next.addEventListener('click', function () { if (page < pages) { page += 1; render(); } });
+    card.appendChild(bar);
+    render();
+  });
+})();
+</script>
 
 {% endblock %}

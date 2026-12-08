@@ -13,9 +13,56 @@
   </div>
   <div class="gh-hero-actions">
     <a class="gh-btn" href="{% url 'group_console' %}">Back to overview</a>
+    {# Reports for the whole group: All campuses exports one workbook (summary plus a sheet per campus); a campus in scope exports that campus's report. #}
+    <details class="gh-reports">
+      <summary>📊 Reports <span class="gh-caret">▾</span></summary>
+      <div class="gh-reports-panel">
+        <p class="gh-reports-head">
+          {% if scope_school %}{{ scope_school.name }}{% else %}All {{ scope_count }} campuses{% endif %}
+        </p>
+        <div class="gh-reports-range">
+          <label for="ghRepFrom">From<input type="date" id="ghRepFrom"></label>
+          <label for="ghRepTo">To<input type="date" id="ghRepTo"></label>
+        </div>
+        <p class="gh-reports-hint">Optional range for dated reports (attendance, teacher attendance, discipline, clinic visits, staff directory, boarding, library).</p>
+        {% for r in reports_menu %}
+        <div class="gh-reports-row"{% if r.dated %} data-dated="1"{% endif %}>
+          <span class="gh-reports-label">{{ r.icon }} {{ r.label }}</span>
+          <span class="gh-reports-formats">
+            <a href="{% url 'group_report_export' r.key 'excel' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">Excel</a>
+            <a href="{% url 'group_report_export' r.key 'pdf' %}{% if scope_pk %}?campus={{ scope_pk }}{% endif %}">PDF</a>
+          </span>
+        </div>
+        {% empty %}
+        <p class="gh-reports-empty">No reports are included in this group's plan.</p>
+        {% endfor %}
+      </div>
+    </details>
     <button type="button" class="gh-btn gh-btn-teal" onclick="window.print()">Print / save PDF</button>
   </div>
 </div>
+
+<script>
+(function () {
+  var from = document.getElementById('ghRepFrom');
+  var to = document.getElementById('ghRepTo');
+  if (!from || !to) return;
+  // The range only means something for date-bearing reports, so only
+  // those links are rewritten; the rest keep their plain export URL.
+  function refresh() {
+    document.querySelectorAll('.gh-reports-row[data-dated="1"] a').forEach(function (link) {
+      var url = new URL(link.getAttribute('href'), window.location.origin);
+      if (from.value) { url.searchParams.set('start', from.value); }
+      else { url.searchParams.delete('start'); }
+      if (to.value) { url.searchParams.set('end', to.value); }
+      else { url.searchParams.delete('end'); }
+      link.setAttribute('href', url.pathname + url.search);
+    });
+  }
+  from.addEventListener('change', refresh);
+  to.addEventListener('change', refresh);
+})();
+</script>
 
 <form class="gh-report-range" method="get" action="{% url 'group_reports' %}">
   {% if scope_campus %}<input type="hidden" name="campus" value="{{ scope_campus.pk }}">{% endif %}

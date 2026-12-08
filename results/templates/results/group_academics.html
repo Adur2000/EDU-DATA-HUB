@@ -88,4 +88,55 @@
   </div>
 </div>
 
+<div class="gh-two-col">
+  <div class="gh-card" id="approvals">
+    <div class="gh-card-head">
+      <div><h2>Pending exam approvals</h2><p>Result sheets waiting for an admin decision, every campus in scope.</p></div>
+      <span class="gh-card-asof">{{ pending_approvals|length }} shown</span>
+    </div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Campus</th><th>Learner</th><th>Exam</th><th>Submitted by</th></tr></thead>
+        <tbody>
+          {% for row in pending_approvals %}
+          <tr>
+            <td>{{ row.result.school.name }}</td>
+            <td>{{ row.result.student.name }}</td>
+            <td>{{ row.result.exam.name|default:"—" }}</td>
+            <td>{{ row.submitted_by.get_full_name|default:row.submitted_by.username }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="gh-empty">No exam results are waiting for approval.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="gh-card" id="uploads">
+    <div class="gh-card-head">
+      <div><h2>Recent results uploads</h2><p>Marks workbooks imported across every campus in scope.</p></div>
+      <span class="gh-card-asof">{{ recent_uploads|length }} shown</span>
+    </div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Campus</th><th>Exam</th><th>File</th><th>Saved</th><th>When</th></tr></thead>
+        <tbody>
+          {% for row in recent_uploads %}
+          <tr>
+            <td>{{ row.school.name }}</td>
+            <td>{% if row.exam_name %}{{ row.exam_name }}{% elif row.exam %}{{ row.exam.name }}{% else %}—{% endif %}</td>
+            <td class="gh-muted-cell" title="{{ row.original_filename }}">{{ row.original_filename|default:"—" }}</td>
+            <td class="gh-mono">{{ row.saved_count }}</td>
+            <td class="gh-muted-cell">{{ row.created_at|date:"d M Y H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="gh-empty">No results workbooks have been uploaded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 {% endblock %}

@@ -336,6 +336,17 @@ body.group-head-office nav.site-ticker .marquee span {
     font-size: 11.5px;
     font-weight: 800;
     letter-spacing: .04em;
+    padding: 0;
+    overflow: hidden;
+    flex: 0 0 34px;
+}
+/* An uploaded head-office picture replaces the initials, not sits beside them. */
+.gh-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 50%;
 }
 
 .gh-top-logout {
@@ -1262,6 +1273,30 @@ body.app-shell.group-head-office .gh-kpis {
     font-size: 11px;
     color: var(--gh-text);
 }
+/* Ten rows a page: the pager sits under a list card, never in a cell. */
+.gh-pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 6px 14px 10px;
+    font-size: 10.5px;
+    color: var(--gh-muted);
+}
+.gh-pager-label { font-weight: 600; }
+.gh-pager button {
+    border: 1px solid #cfded7;
+    background: #fff;
+    color: #1d5746;
+    border-radius: 7px;
+    padding: 3px 9px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.gh-pager button:hover:not(:disabled) { background: #f2f8f5; }
+.gh-pager button:disabled { opacity: .45; cursor: default; }
+
 .gh-table-workload td,
 .gh-table-workload th { white-space: nowrap; }
 .gh-table-workload .gh-campus-name { font-size: 11.5px; }
@@ -1532,8 +1567,6 @@ a.gh-avatar:hover {
     text-decoration: none;
 }
 
-/* Creating a record needs one campus: quick actions stay inert until one is picked. */
-.gh-quick-btn.is-off { opacity: .42; pointer-events: none; }
 .gh-quick-hint {
     margin: 7px 0 0;
     font-size: 10.5px;

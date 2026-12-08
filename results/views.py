@@ -6367,9 +6367,16 @@ def _election_school(user):
 @login_required
 @require_perm("can_manage_elections")
 def election_list(request):
-    # CEO or superuser sees all schools
+    # CEO or superuser sees all schools; a head office sees its whole group,
+    # so the group dashboard's Elections button opens every campus at once.
+    from .group_access import group_for
+
+    group = group_for(request.user)
     if request.user.role == "ceo" or request.user.is_superuser:
         elections = Election.objects.select_related("school").all().order_by("start_date")
+    elif group is not None:
+        elections = (Election.objects.filter(school__group=group)
+                     .select_related("school").order_by("start_date"))
     else:
         school = _election_school(request.user)
         elections = Election.objects.filter(school=school) if school else Election.objects.none()
@@ -6400,7 +6407,10 @@ def election_list(request):
         "election_name": election_name,
         "school_id": school_id,
         "election_type": election_type,
-        "schools": School.objects.all(),  # for CEO dropdown
+        "schools": (School.objects.filter(group=group) if group
+                    else School.objects.all()),  # campus filter
+        "can_filter_schools": bool(
+            group or request.user.role == "ceo" or request.user.is_superuser),
         "kpis": kpis,
     }
     return render(request, "results/election_list.html", context)
@@ -10067,9 +10077,29 @@ def group_academics(request):
     campus = group_office.scope_context(request, group)[0]
     report = group_office.academics_report(group, campus)
 
+    # The two desks that only exist per campus (marks uploads and exam
+    # approval) get an all-campus list here, so the head office can monitor
+    # them for every school at once instead of being sent to one.
+    from .group_access import campus_queryset
+
+    campus_ids = ([campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True)))
+    recent_uploads = list(
+        ResultUpload.objects.filter(school_id__in=campus_ids)
+        .select_related("school", "exam", "uploaded_by")
+        .order_by("-created_at")[:10]) if campus_ids else []
+    pending_approvals = list(
+        ResultApproval.objects
+        .filter(status="pending", result__school_id__in=campus_ids)
+        .select_related("result__school", "result__student", "result__exam",
+                        "submitted_by")
+        .order_by("-created_at")[:10]) if campus_ids else []
+
     context = group_office.shell(request, group, "academics", campus)
     context.update(report)
-    context.update({"scope_campus": campus})
+    context.update({"scope_campus": campus,
+                    "recent_uploads": recent_uploads,
+                    "pending_approvals": pending_approvals})
     return render(request, "results/group_academics.html", context)
 
 
