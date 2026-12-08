@@ -691,6 +691,60 @@ class GroupStaffAccessTests(GroupBase):
         self.assertIn(41, cells)
         self.assertNotIn(83, cells)
 
+    def test_academic_export_says_when_a_campus_has_no_exam(self):
+        """A campus with no exam must not look like a failed export: its sheet
+        says so plainly, in the group workbook and the campus export."""
+        import io
+
+        from openpyxl import load_workbook
+
+        from .models import Exam, Result, Subject
+
+        # Beta has a learner but no exam at all; Alpha has both.
+        Student.objects.create(
+            school=self.school_b, student_id="NOEX-1", name="No Exam Learner")
+        subject = Subject.objects.create(school=self.school_a, name="Maths")
+        exam = Exam.objects.create(
+            name="Term 3 Exam", year=2026, school=self.school_a)
+        learner = Student.objects.create(
+            school=self.school_a, student_id="EX-1", name="Has Exam Learner")
+        Result.objects.create(
+            school=self.school_a, student=learner, subject=subject,
+            exam=exam, marks=70)
+
+        self.client.force_login(self.head())
+        url = reverse("group_report_export", args=("academic", "excel"))
+        wb = load_workbook(io.BytesIO(self.client.get(url).content))
+
+        def sheet_text(sheet):
+            return " ".join(
+                str(c.value) for row in sheet.iter_rows() for c in row
+                if c.value is not None)
+
+        beta = sheet_text(wb[self.school_b.name])
+        self.assertIn("No exam on file", beta)
+        self.assertNotIn("No Exam Learner", beta)
+
+        alpha = sheet_text(wb[self.school_a.name])
+        self.assertIn("Has Exam Learner", alpha)
+        self.assertNotIn("No exam on file", alpha)
+
+        # A single-campus export carries the same note, above the table.
+        response = self.client.get(url, {"campus": self.school_b.pk})
+        wb = load_workbook(io.BytesIO(response.content))
+        text = " ".join(str(c.value) for ws in wb.worksheets
+                        for row in ws.iter_rows() for c in row
+                        if c.value is not None)
+        self.assertIn("No exam on file", text)
+
+        # The PDF says it in the heading rather than leaving a blank table
+        # unlabelled.
+        response = self.client.get(
+            reverse("group_report_export", args=("academic", "pdf")),
+            {"campus": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get("Content-Type"), "application/pdf")
+
     def test_academic_report_ignores_an_exam_outside_the_group(self):
         import io
 

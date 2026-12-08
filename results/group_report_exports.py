@@ -66,23 +66,32 @@ def _latest_exam(campus):
 
 
 def _collect(campus, report_key, start=None, end=None, exam=None):
-    """(title, headers, rows) for one campus, honouring an optional range.
+    """(title, headers, rows, note) for one campus, honouring a range.
 
     Reports flagged ``needs_exam`` (academic performance) have nothing to
     report without one, so each campus uses the exam supplied by the caller
     when it belongs to that campus, otherwise its latest exam. The school
     admin's export already falls back to the latest exam; the group workbook
-    must do the same per campus, or every sheet comes out empty.
+    must do the same per campus, or every sheet comes out empty. A campus
+    with no exam at all gets an explicit note instead of a blank roster, so
+    the sheet cannot be mistaken for a failed export.
     """
     collector = _COLLECTORS[report_key]
     if report_key == "academic":
         chosen = (exam if exam is not None and exam.school_id == campus.pk
                   else _latest_exam(campus))
         # _collect_academic also returns a scope dict; only three are needed.
-        return collector(campus, chosen)[:3]
+        title, headers, rows, _scope = collector(campus, chosen)
+        if chosen is None:
+            # Without an exam the roster would be blank marks, which reads as
+            # a failed export. Say why instead and leave the table empty.
+            return (title, headers, [],
+                    "No exam on file for this campus — nothing to report yet. "
+                    "Add an exam and marks, then export again.")
+        return title, headers, rows, ""
     if report_key in DATED_REPORTS and (start or end):
-        return collector(campus, start=start, end=end)[:3]
-    return collector(campus)[:3]
+        return collector(campus, start=start, end=end)[:3] + ("",)
+    return collector(campus)[:3] + ("",)
 
 
 def _summary_rows(group, counts=None):
@@ -149,8 +158,8 @@ def _sheet_title(name, used):
     return title
 
 
-def _write_sheet(ws, title, subtitle, headers, rows):
-    """Masthead, header row and data on one worksheet."""
+def _write_sheet(ws, title, subtitle, headers, rows, note=""):
+    """Masthead, optional note, header row and data on one worksheet."""
     n_cols = max(len(headers), 1)
     last_col = get_column_letter(n_cols)
 
@@ -166,6 +175,13 @@ def _write_sheet(ws, title, subtitle, headers, rows):
     ws["A2"].alignment = Alignment(horizontal="center")
 
     header_row = 3
+    if note:
+        ws.merge_cells(f"A3:{last_col}3")
+        ws["A3"] = note
+        ws["A3"].font = Font(size=10, bold=True, color="9A3412")
+        ws["A3"].alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[3].height = 20
+        header_row = 4
     for col, header in enumerate(headers, 1):
         cell = ws.cell(row=header_row, column=col, value=header)
         cell.fill = HEADER_FILL
@@ -202,7 +218,7 @@ def _group_workbook(request, group, report_key, campuses, start, end, exam=None)
             for campus in campuses
         ]
         counts = {campus.pk: len(rows)
-                  for campus, _title, _headers, rows in collected}
+                  for campus, _title, _headers, rows, _note in collected}
         summary_rows = _summary_rows(group, counts=counts)
         workbook_headers.append("Records in range")
     else:
@@ -228,13 +244,14 @@ def _group_workbook(request, group, report_key, campuses, start, end, exam=None)
         ]
 
     used = {"Group summary"}
-    for campus, title, headers, rows in collected:
+    for campus, title, headers, rows, note in collected:
         sheet = wb.create_sheet(_sheet_title(campus.name, used))
         detail_subtitle = f"{title} · {campus.code}"
         if range_note:
             detail_subtitle += f" · {range_note}"
         detail_subtitle += f" · generated {datetime.date.today()}"
-        _write_sheet(sheet, campus.name, detail_subtitle, headers, rows)
+        _write_sheet(sheet, campus.name, detail_subtitle, headers, rows,
+                     note=note)
 
     from django.http import HttpResponse
 
@@ -278,14 +295,16 @@ def export(request, group, report_key, fmt):
     range_note = _range_label(start, end)
 
     if campus is not None:
-        title, headers, rows = _collect(
+        title, headers, rows, note = _collect(
             campus, report_key, start=start, end=end, exam=exam)
         filename = f"group_{report_key}_report"
         if fmt == "excel":
             return _excel_response(title, headers, rows, filename,
-                                   school=campus, subtitle=range_note)
+                                   school=campus, subtitle=range_note,
+                                   note=note)
         return _pdf_response(request, title, headers, rows, filename,
-                             school=campus, subtitle=range_note)
+                             school=campus,
+                             subtitle=" · ".join(filter(None, [range_note, note])))
 
     if fmt == "excel":
         return _group_workbook(

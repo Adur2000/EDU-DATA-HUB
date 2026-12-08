@@ -556,7 +556,7 @@ _COLLECTORS = {
 # Excel / PDF exporters
 # ---------------------------------------------------------------------------
 def _excel_response(title, headers, rows, filename, school=None, subtitle="",
-                    org_name="", chart_type=""):
+                    org_name="", chart_type="", note=""):
     """Branded workbook: client/EduData Hub masthead, report title, data and
     the report's chart. Never KPI cards or dashboard chrome."""
     wb = Workbook()
@@ -600,6 +600,16 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle="",
                 pass
         except Exception:
             start_row = 1
+
+    # A plain-language reason for an export that legitimately has no rows
+    # (e.g. no exam on file), so an empty table is never mistaken for a
+    # failed download.
+    if note:
+        ws.merge_cells(f"A{start_row}:{last_col}{start_row}")
+        ws[f"A{start_row}"] = note
+        ws[f"A{start_row}"].font = Font(size=10, bold=True, color="9A3412")
+        ws[f"A{start_row}"].alignment = Alignment(horizontal="center")
+        start_row += 1
 
     header_fill = PatternFill("solid", fgColor="163A5F")
     header_font = Font(color="FFFFFF", bold=True)
