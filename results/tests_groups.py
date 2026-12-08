@@ -893,6 +893,70 @@ class GroupStaffAccessTests(GroupBase):
             [row["school"] for row in response.context["academics"]["campus_rows"]],
             [self.school_b])
 
+    def test_group_reports_page_takes_an_optional_range(self):
+        """The printable report honours the same From/To range as the export
+        menu, per campus, and stays all time when no dates are given."""
+        from datetime import datetime
+
+        from django.utils import timezone as dj_timezone
+
+        from .models import Attendance, Exam, Fee, Result, Subject
+
+        student = Student.objects.create(
+            school=self.school_a, student_id="RP-1", name="Range Learner")
+        Attendance.objects.create(
+            student=student, date=date(2026, 1, 5), status="Present")
+        Attendance.objects.create(
+            student=student, date=date(2026, 3, 5), status="Absent")
+        Fee.objects.create(
+            school=self.school_a, student=student, amount=Decimal("100"),
+            date_paid=dj_timezone.make_aware(datetime(2026, 1, 6, 9, 0)))
+        subject = Subject.objects.create(school=self.school_a, name="Maths")
+        exam = Exam.objects.create(
+            name="Range Exam", year=2026, school=self.school_a)
+        Result.objects.create(
+            school=self.school_a, student=student, subject=subject,
+            exam=exam, marks=80)
+
+        self.client.force_login(self.head())
+        url = reverse("group_reports")
+
+        # No dates: all time, so both attendance marks and the December result
+        # are included even though they fall outside the dashboard's 30 days.
+        whole = self.client.get(url)
+        self.assertEqual(whole.status_code, 200)
+        self.assertEqual(whole.context["metrics"]["attendance_note"], "all time")
+        self.assertAlmostEqual(
+            float(whole.context["metrics"]["totals"]["attendance_pct"]), 50.0)
+        self.assertEqual(whole.context["metrics"]["totals"]["collected"],
+                         Decimal("100"))
+        self.assertEqual(whole.context["academics"]["results"], 1)
+
+        # January only: one attendance mark and the January payment count, the
+        # March absence and the result recorded later do not.
+        january = self.client.get(
+            url, {"start": "2026-01-01", "end": "2026-01-31"})
+        self.assertEqual(january.status_code, 200)
+        self.assertEqual(january.context["range_label"],
+                         "2026-01-01 to 2026-01-31")
+        self.assertAlmostEqual(
+            float(january.context["metrics"]["totals"]["attendance_pct"]), 100.0)
+        self.assertEqual(january.context["metrics"]["totals"]["collected"],
+                         Decimal("100"))
+        self.assertEqual(january.context["academics"]["results"], 0)
+        self.assertEqual(january.context["finance"]["counts"]["invoices"], 0)
+        self.assertIn("2026-01-01 to 2026-01-31",
+                      january.content.decode())
+
+        # A reversed or partial range is normalised, never an error page.
+        reversed_range = self.client.get(
+            url, {"start": "2026-01-31", "end": "2026-01-01"})
+        self.assertEqual(reversed_range.status_code, 200)
+        self.assertEqual(reversed_range.context["range_label"],
+                         "2026-01-01 to 2026-01-31")
+        self.assertEqual(self.client.get(url, {"start": "not-a-date"})
+                         .status_code, 200)
+
     def test_connect_form_link_carries_the_campus_in_scope(self):
         """A group head office works one campus at a time, so the Admissions
         "Connect a form" button names the campus instead of relying on the

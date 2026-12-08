@@ -129,11 +129,16 @@ def term_label(group):
 # ---------------------------------------------------------------------------
 # Portfolio metrics
 # ---------------------------------------------------------------------------
-def campus_metrics(group):
+def campus_metrics(group, start=None, end=None, attendance_days=ATTENDANCE_DAYS):
     """One row per campus with headcount, attendance, scores and money.
 
     Returns ``(rows, totals)``. Every figure is a grouped query, so the cost is
     independent of how many campuses the group runs.
+
+    ``start``/``end`` restrict attendance, results and money to that period
+    (inclusive); headcount stays current. Without dates the dashboard's
+    30-day attendance window applies, unless ``attendance_days`` is ``None``,
+    which reports all time.
     """
     campuses = list(campus_queryset(group))
     ids = [school.pk for school in campuses]
@@ -147,28 +152,45 @@ def campus_metrics(group):
         }
 
     today = date.today()
-    since = today - timedelta(days=ATTENDANCE_DAYS)
 
     students = _counts(Student.objects.filter(school_id__in=ids))
     teachers = _counts(Teacher.objects.filter(school_id__in=ids))
     staff = _counts(StaffRecord.objects.filter(school_id__in=ids))
-    collected = _sums(Fee.objects.filter(school_id__in=ids), "school_id", "amount")
-    billed = _sums(Invoice.objects.filter(school_id__in=ids), "school_id", "grand_total")
-    outstanding = _sums(Invoice.objects.filter(school_id__in=ids), "school_id", "balance")
 
-    attendance_rows = (Attendance.objects
-                       .filter(student__school_id__in=ids, date__gte=since)
+    attendance_qs = Attendance.objects.filter(student__school_id__in=ids)
+    fees_qs = Fee.objects.filter(school_id__in=ids)
+    invoices_qs = Invoice.objects.filter(school_id__in=ids)
+    results_qs = Result.objects.filter(school_id__in=ids)
+    if start is not None:
+        attendance_qs = attendance_qs.filter(date__gte=start)
+        fees_qs = fees_qs.filter(date_paid__date__gte=start)
+        invoices_qs = invoices_qs.filter(created_at__date__gte=start)
+        results_qs = results_qs.filter(created_at__date__gte=start)
+    if end is not None:
+        attendance_qs = attendance_qs.filter(date__lte=end)
+        fees_qs = fees_qs.filter(date_paid__date__lte=end)
+        invoices_qs = invoices_qs.filter(created_at__date__lte=end)
+        results_qs = results_qs.filter(created_at__date__lte=end)
+    if start is None and end is None and attendance_days is not None:
+        attendance_qs = attendance_qs.filter(
+            date__gte=today - timedelta(days=attendance_days))
+
+    collected = _sums(fees_qs, "school_id", "amount")
+    billed = _sums(invoices_qs, "school_id", "grand_total")
+    outstanding = _sums(invoices_qs, "school_id", "balance")
+
+    attendance_rows = (attendance_qs
                        .values("student__school_id")
                        .annotate(total=Count("id"),
                                  present=Count("id", filter=Q(status__in=("Present", "Late")))))
     attendance = {row["student__school_id"]: row for row in attendance_rows}
 
-    score_rows = (Result.objects.filter(school_id__in=ids)
-                  .values("school_id").annotate(avg=Avg("marks"), n=Count("id")))
+    score_rows = (results_qs.values("school_id")
+                  .annotate(avg=Avg("marks"), n=Count("id")))
     scores = {row["school_id"]: row for row in score_rows}
 
-    overdue_rows = (Invoice.objects
-                    .filter(school_id__in=ids, balance__gt=0, due_date__lt=today)
+    overdue_rows = (invoices_qs
+                    .filter(balance__gt=0, due_date__lt=today)
                     .values("school_id")
                     .annotate(n=Count("id"), amount=Sum("balance")))
     overdue = {row["school_id"]: row for row in overdue_rows}
@@ -643,9 +665,45 @@ def portfolio_charts(group, campus=None):
     return empty
 
 
-def dashboard(request, group):
-    """Everything the group head-office overview renders."""
-    rows, totals = campus_metrics(group)
+def parse_date_range(request):
+    """(start, end) from ``?start=YYYY-MM-DD&end=YYYY-MM-DD``, or (None, None).
+
+    Invalid values are ignored and a reversed pair is swapped, so a bad or
+    partial range never produces an error page.
+    """
+    def _iso(value):
+        try:
+            return date.fromisoformat(value) if value else None
+        except (TypeError, ValueError):
+            return None
+
+    start = _iso((request.GET.get("start") or "").strip())
+    end = _iso((request.GET.get("end") or "").strip())
+    if start and end and end < start:
+        start, end = end, start
+    return start, end
+
+
+def range_label(start, end):
+    if start and end:
+        return f"{start} to {end}"
+    if start:
+        return f"from {start}"
+    if end:
+        return f"until {end}"
+    return ""
+
+
+def dashboard(request, group, start=None, end=None, all_time=False):
+    """Everything the group head-office overview renders.
+
+    ``start``/``end`` restrict the figures to a period (used by the printable
+    report); ``all_time`` reports attendance over every register instead of
+    the dashboard's last-30-days window.
+    """
+    rows, totals = campus_metrics(
+        group, start=start, end=end,
+        attendance_days=None if all_time else ATTENDANCE_DAYS)
 
     campus_param = (request.GET.get("campus") or "").strip()
     scope_school = None
@@ -705,6 +763,9 @@ def dashboard(request, group):
         "kpi_teachers": totals["teachers"],
         "kpi_campuses": totals["campuses"],
         "scope_row": scope_school,
+        "range_start": start, "range_end": end,
+        "range_label": range_label(start, end),
+        "attendance_note": (range_label(start, end) or "all time") if all_time or start or end else "last 30 days",
         "scope_note": (
             f"Group totals across all {totals['campuses']} campuses · "
             f"{scope_school['school'].name} highlighted in the tables."
@@ -1030,8 +1091,11 @@ def attendance_report(group, campus=None):
             "days": ATTENDANCE_DAYS}
 
 
-def academics_report(group, campus=None):
-    """Score averages by campus, by subject and by recent exam."""
+def academics_report(group, campus=None, start=None, end=None):
+    """Score averages by campus, by subject and by recent exam.
+
+    ``start``/``end`` restrict the marks to results recorded in that period.
+    """
     campus_ids = [campus.pk] if campus is not None else list(
         campus_queryset(group).values_list("pk", flat=True))
     campuses = [campus] if campus is not None else list(campus_queryset(group))
@@ -1040,6 +1104,10 @@ def academics_report(group, campus=None):
                 "results": 0, "average": None}
 
     base = Result.objects.filter(school_id__in=campus_ids)
+    if start is not None:
+        base = base.filter(created_at__date__gte=start)
+    if end is not None:
+        base = base.filter(created_at__date__lte=end)
     per_campus = {row["school_id"]: row for row in
                   base.values("school_id").annotate(avg=Avg("marks"), n=Count("id"))}
     campus_rows = []
@@ -1076,13 +1144,23 @@ def academics_report(group, campus=None):
     }
 
 
-def finance_report(group, campus=None):
-    """Collection and balances across the group."""
+def finance_report(group, campus=None, start=None, end=None):
+    """Collection and balances across the group.
+
+    ``start``/``end`` restrict payments by the date they were received and
+    invoices by the date they were raised.
+    """
     invoices = Invoice.objects.filter(school__group=group)
     fees = Fee.objects.filter(school__group=group)
     if campus is not None:
         invoices = invoices.filter(school=campus)
         fees = fees.filter(school=campus)
+    if start is not None:
+        invoices = invoices.filter(created_at__date__gte=start)
+        fees = fees.filter(date_paid__date__gte=start)
+    if end is not None:
+        invoices = invoices.filter(created_at__date__lte=end)
+        fees = fees.filter(date_paid__date__lte=end)
 
     totals = invoices.aggregate(billed=Sum("grand_total"), paid=Sum("paid_amount"),
                                 balance=Sum("balance"))

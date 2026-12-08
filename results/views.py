@@ -10105,13 +10105,19 @@ def group_reports(request):
         return error
 
     campus = group_office.scope_context(request, group)[0]
-    metrics = group_office.dashboard(request, group)
-    academics = group_office.academics_report(group, campus)
-    finance = group_office.finance_report(group, campus)
+    start, end = group_office.parse_date_range(request)
+    metrics = group_office.dashboard(
+        request, group, start=start, end=end, all_time=True)
+    academics = group_office.academics_report(
+        group, campus, start=start, end=end)
+    finance = group_office.finance_report(
+        group, campus, start=start, end=end)
 
     context = group_office.shell(request, group, "reports", campus)
     context.update({"metrics": metrics, "academics": academics,
-                    "finance": finance, "scope_campus": campus})
+                    "finance": finance, "scope_campus": campus,
+                    "range_start": start, "range_end": end,
+                    "range_label": group_office.range_label(start, end)})
     return render(request, "results/group_reports.html", context)
 
 

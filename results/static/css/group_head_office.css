@@ -936,8 +936,47 @@ body.app-shell.group-head-office .gh-kpis {
 
 .gh-backdrop.show { display: block; }
 
+/* ---------- printable report date range ---------- */
+.gh-report-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    background: #fff;
+    border: 1px solid #dbe8e2;
+    border-radius: 10px;
+}
+.gh-report-range label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #5f776e;
+}
+.gh-report-range input {
+    padding: 4px 6px;
+    border: 1px solid #cfe0d8;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #0d2f26;
+    background: #fff;
+}
+.gh-report-range .gh-btn {
+    padding: 6px 12px;
+}
+.gh-report-range-note {
+    margin-left: auto;
+    font-size: 11px;
+    color: #5f776e;
+}
+
 @media print {
-    .gh-side, .gh-top, .gh-hero-actions, .gh-btn, nav.site-ticker { display: none !important; }
+    .gh-side, .gh-top, .gh-hero-actions, .gh-btn, .gh-report-range, nav.site-ticker { display: none !important; }
     .gh-body { padding: 0; }
     body.group-head-office { background: #fff; }
     .gh-card { box-shadow: none; break-inside: avoid; }
