@@ -120,8 +120,7 @@
 
       <span class="gh-top-spacer"></span>
 
-      {# The group's report exports live on the printable Group reports page,
-         next to Back to overview, so the top bar stays a scope bar. #}
+      {# Report exports live on the printable Group reports page, not here. #}
 
       {% with avatar=user|user_avatar_url %}
       <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">
