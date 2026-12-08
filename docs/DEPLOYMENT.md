@@ -16,7 +16,12 @@ Architecture: `Users → Cloudflare → Railway → Django (Gunicorn) → Postgr
 | Health check path | `/healthz` |
 
 These are declared in `railway.json`; `Procfile` carries the same `release` +
-`web` commands for buildpack-style deploys. Gunicorn binds `0.0.0.0:$PORT`,
+`web` commands for buildpack-style deploys. The release step also runs
+`ensure_deploy_admin`, which creates the first superuser from
+`DEPLOY_ADMIN_USERNAME` / `DEPLOY_ADMIN_PASSWORD` when both are set and does
+nothing otherwise. A fresh database therefore has a working sign-in without an
+interactive shell, and a redeploy never resets a password that has since been
+changed in the app. Gunicorn binds `0.0.0.0:$PORT`,
 which Railway injects.
 
 Add the **PostgreSQL** plugin — it provides `DATABASE_URL`, which the settings
@@ -44,6 +49,9 @@ Required:
 | `DJANGO_ALLOWED_HOSTS` | `edudatahub.app,www.edudatahub.app` |
 | `DATABASE_URL` | provided automatically by the Railway PostgreSQL plugin |
 | `DJANGO_MEDIA_ROOT` | `/data/media` (path of the mounted volume) |
+| `DEPLOY_ADMIN_USERNAME` | First superuser's username (optional; created on release) |
+| `DEPLOY_ADMIN_PASSWORD` | That account's password, at least 8 characters (optional) |
+| `DEPLOY_ADMIN_EMAIL` | Optional email for that account |
 
 Optional / tuning:
 

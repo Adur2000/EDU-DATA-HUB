@@ -6,7 +6,7 @@
   },
   "deploy": {
     "startCommand": "gunicorn srms.wsgi:application --config gunicorn.conf.py",
-    "preDeployCommand": "python manage.py migrate --noinput",
+    "preDeployCommand": "python manage.py migrate --noinput && python manage.py ensure_deploy_admin",
     "healthcheckPath": "/healthz",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",
