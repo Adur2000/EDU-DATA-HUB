@@ -108,7 +108,8 @@
         <div class="profile" onclick="toggleProfile()">
 
             {% if avatar %}
-                <img src="{{ avatar }}" alt="{{ user|display_name }}" width="42" height="42" decoding="async">
+                <img src="{{ avatar }}" alt="{{ user|display_name }}" width="42" height="42" decoding="async"
+                     onerror="this.onerror=null;this.src='{% static 'images/default-avatar.png' %}'">
             {% else %}
                 <img src="{% static 'images/default-avatar.png' %}" alt="{{ user|display_name }}" width="42" height="42" decoding="async">
             {% endif %}

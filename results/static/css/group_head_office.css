@@ -483,7 +483,9 @@ body.group-head-office nav.site-ticker .marquee span {
 .gh-kpis,
 body.app-shell.group-head-office .gh-kpis {
     display: grid !important;
-    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    /* Cards fill the row whatever their number: four finance KPIs, seven
+       overview KPIs or two on a narrow screen all stretch edge to edge. */
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
     gap: 8px !important;
     margin-bottom: 14px !important;
 }
@@ -883,7 +885,7 @@ body.app-shell.group-head-office .gh-kpis {
 /* ---------- responsive ---------- */
 @media (max-width: 1200px) {
     body.app-shell.group-head-office .gh-kpis {
-        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important;
     }
 }
 
@@ -1874,4 +1876,14 @@ body.group-head-office.dark-mode .gh-pager button:disabled { opacity: .35; }
 }
 @media (max-width: 700px) {
     .gh-tab { flex: 1 1 auto; text-align: center; padding: 7px 10px; }
+}
+
+/* The header avatar shows the uploaded picture, not just the initials. */
+a.gh-avatar img {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    border: 2px solid rgba(255, 255, 255, .55);
 }

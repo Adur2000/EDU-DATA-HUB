@@ -106,4 +106,51 @@
   </div>
 </div>
 
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div><h2>Admission form links</h2><p>The Google Form each campus is using — copy it or download every link to share.</p></div>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_admission_links' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Download links</a>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Campus</th><th>Form</th><th>Category</th><th>Status</th><th>Link</th></tr></thead>
+      <tbody>
+        {% for form in admission_forms %}
+        <tr>
+          <td><span class="gh-campus-name">{{ form.school.name }}</span><span class="gh-campus-code">{{ form.school.code }}</span></td>
+          <td>{{ form.name }}</td>
+          <td>{{ form.category|default:"Admissions" }}</td>
+          <td>{% if form.applications_open %}<span class="gh-status ok">Open</span>{% else %}<span class="gh-status watch">Closed</span>{% endif %}</td>
+          <td>
+            <span class="gh-row-acts">
+              <a class="gh-row-act" href="{{ form.form_url }}" target="_blank" rel="noopener">Open</a>
+              <button type="button" class="gh-row-act" data-copy-link="{{ form.form_url }}">Copy link</button>
+            </span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="gh-empty">No Google Form is connected in this scope yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('[data-copy-link]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var link = btn.getAttribute('data-copy-link');
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy link'; }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, done);
+    } else {
+      var box = document.createElement('textarea');
+      box.value = link; document.body.appendChild(box); box.select();
+      try { document.execCommand('copy'); } catch (err) {}
+      document.body.removeChild(box); done();
+    }
+  });
+});
+</script>
+
 {% endblock %}

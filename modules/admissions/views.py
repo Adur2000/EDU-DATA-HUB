@@ -946,6 +946,30 @@ def connections(request):
 
 @_admissions_gate
 @_admin_required
+def form_links(request):
+    """Download the school's connected Google Form links to share."""
+    school = _scoped(request)
+    rows = (AdmissionFormConnection.objects.filter(school=school)
+            .order_by("name"))
+    lines = ["Form\tCategory\tStatus\tLink"]
+    for form in rows:
+        lines.append("\t".join([
+            form.name,
+            form.category or "Admissions",
+            "OPEN" if form.applications_open else "CLOSED",
+            form.form_url,
+        ]))
+    if len(lines) == 1:
+        lines.append("No Google Form is connected yet.")
+    response = HttpResponse("\n".join(lines),
+                            content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = (
+        'attachment; filename="admission-form-links.txt"')
+    return response
+
+
+@_admissions_gate
+@_admin_required
 def form_responses(request):
     """Every Google Forms delivery, with its answers — no spreadsheet needed."""
     school = _scoped(request)

@@ -25,6 +25,55 @@
   <div class="gh-kpi k-amber"><span class="gh-kpi-label">Overdue invoices</span><span class="gh-kpi-value">{{ counts.overdue }}</span><span class="gh-kpi-note">KES {{ counts.overdue_amount|floatformat:0 }} past due</span></div>
 </div>
 
+{% comment %}
+  Money alone is not the whole picture for a group accountant: this table
+  puts each campus's collections next to its enrolment, attendance, averages
+  and outstanding approvals, so one screen covers every operation.
+{% endcomment %}
+<div class="gh-card" data-gh-pager data-page-size="8" data-pager-item="tbody tr">
+  <div class="gh-card-head">
+    <div><h2>Operations across campuses</h2><p>Collections beside enrolment, attendance, results and approvals for every campus in scope.</p></div>
+    <span class="gh-card-asof">Consolidated</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Campus</th><th>Learners</th><th>Attendance</th><th>Average score</th><th>Collected %</th><th>Outstanding</th><th>Approvals</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for row in ops_rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
+          <td class="gh-mono">{{ row.students }}</td>
+          <td class="gh-mono">{{ row.attendance }}</td>
+          <td class="gh-mono">{{ row.score }}</td>
+          <td class="gh-mono">{% if row.collection_pct is not None %}{{ row.collection_pct|floatformat:1 }}%{% else %}—{% endif %}</td>
+          <td class="gh-mono">KES {{ row.outstanding|floatformat:0 }}</td>
+          <td class="gh-mono">{{ row.pending_approvals }}</td>
+          <td>
+            {% if row.status == 'watch' %}<span class="gh-status watch">Watch</span>
+            {% elif row.status == 'ok' %}<span class="gh-status ok">On track</span>
+            {% else %}<span class="gh-status">No data</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="gh-empty">No campuses in scope.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if ops_rows %}
+      <tfoot>
+        <tr>
+          <th>Group total</th><th>{{ ops_totals.students }}</th>
+          <th>{% if ops_totals.attendance_pct is not None %}{{ ops_totals.attendance_pct|floatformat:0 }}%{% else %}—{% endif %}</th>
+          <th>{% if ops_totals.score %}{{ ops_totals.score }}{% else %}—{% endif %}</th>
+          <th>{% if ops_totals.collection_pct is not None %}{{ ops_totals.collection_pct|floatformat:1 }}%{% else %}—{% endif %}</th>
+          <th>KES {{ ops_totals.outstanding|floatformat:0 }}</th>
+          <th>{{ ops_totals.pending_approvals }}</th><th></th>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+
 <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Collection by campus</h2><p>Billed, received and outstanding for every campus in scope.</p></div>

@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261208j">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261208k">
 {% endblock %}
 
 {% block content %}
@@ -128,7 +128,8 @@
 
       {% with avatar=user|user_avatar_url %}
       <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">
-        {% if avatar %}<img src="{{ avatar }}" alt="{{ user|display_name }}" width="34" height="34" decoding="async">{% else %}{{ initials }}{% endif %}
+        {% if avatar %}<img src="{{ avatar }}" alt="{{ user|display_name }}" width="34" height="34" decoding="async"
+             onerror="this.onerror=null;this.src='{% static 'images/default-avatar.png' %}'">{% else %}{{ initials }}{% endif %}
       </a>
       {% endwith %}
       <form method="post" action="{% url 'logout' %}" style="margin:0">

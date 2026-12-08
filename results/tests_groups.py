@@ -456,6 +456,13 @@ class GroupStaffAccessTests(GroupBase):
         self.assertFalse(Attendance.objects.filter(
             student=student, date=day).exists())
 
+    def test_head_office_downloads_the_group_admission_form_links(self):
+        self.client.force_login(self.head())
+        response = self.client.get(reverse("group_admission_links"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment", response["Content-Disposition"])
+        self.assertIn("Campus", response.content.decode())
+
     def test_teacher_and_weekly_tabs_show_every_campus(self):
         teacher_a = User.objects.create_user(
             username="teacher-a", password="pass", school=self.school_a)

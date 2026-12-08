@@ -10023,7 +10023,59 @@ def group_students(request):
     context = group_office.shell(request, group, "students", campus)
     context.update({"rows": rows, "counts": counts, "query": query,
                     "state": state, "scope_campus": campus})
+    context["admission_forms"] = _group_admission_forms(group, campus)
     return render(request, "results/group_students.html", context)
+
+
+def _group_admission_forms(group, campus=None):
+    """The Google Form each campus has connected, for sharing and download."""
+    from .group_access import campus_queryset
+    from modules.admissions.models import AdmissionFormConnection
+
+    ids = ([campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True)))
+    if not ids:
+        return []
+    return list(
+        AdmissionFormConnection.objects.filter(school_id__in=ids)
+        .select_related("school", "target_class")
+        .order_by("school__name", "name"))
+
+
+@login_required
+def group_admission_links(request):
+    """Download every campus Google Form link, one per line."""
+    from .group_access import campus_queryset
+    from modules.admissions.models import AdmissionFormConnection
+
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    ids = ([campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True)))
+    rows = (AdmissionFormConnection.objects.filter(school_id__in=ids)
+            .select_related("school").order_by("school__name", "name"))
+
+    lines = ["Campus\tForm\tCategory\tStatus\tLink"]
+    for form in rows:
+        lines.append("\t".join([
+            form.school.name,
+            form.name,
+            form.category or "Admissions",
+            "OPEN" if form.applications_open else "CLOSED",
+            form.form_url,
+        ]))
+    if len(lines) == 1:
+        lines.append("No Google Form is connected in this scope yet.")
+
+    response = HttpResponse("\n".join(lines),
+                            content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="admission-form-links.txt"'
+    return response
 
 
 @login_required
@@ -10207,9 +10259,17 @@ def group_finance(request):
     campus = group_office.scope_context(request, group)[0]
     report = group_office.finance_report(group, campus)
 
+    # One row per campus with money *and* the operational figures behind it
+    # (learners, attendance, averages, approvals) so the accountant sees the
+    # whole group, not just the ledger.
+    ops_rows, ops_totals = group_office.campus_metrics(group)
+    if campus is not None:
+        ops_rows = [row for row in ops_rows if row["school"].pk == campus.pk]
+
     context = group_office.shell(request, group, "finance", campus)
     context.update(report)
-    context.update({"scope_campus": campus})
+    context.update({"scope_campus": campus, "ops_rows": ops_rows,
+                    "ops_totals": ops_totals})
     return render(request, "results/group_finance.html", context)
 
 
