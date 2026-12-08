@@ -14,7 +14,6 @@
     <p class="gh-kicker">Group head office · EduData Hub group dashboard</p>
   </div>
   <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>
     <a class="gh-btn gh-btn-teal" href="#campuses">Compare campuses</a>
   </div>
 </div>
@@ -159,7 +158,7 @@
     {% endif %}
   </div>
 
-  <div class="gh-card gh-chart-card" data-gh-pager data-page-size="10" data-pager-item=".gh-rank-row">
+  <div class="gh-card gh-chart-card" data-gh-pager data-page-size="7" data-pager-item=".gh-rank-row">
     <div class="gh-card-head">
       <div>
         <h2>Top 10 learners</h2>
@@ -184,7 +183,7 @@
     </div>
   </div>
 
-  <div class="gh-card gh-chart-card" data-gh-pager data-page-size="10" data-pager-item=".gh-rank-row">
+  <div class="gh-card gh-chart-card" data-gh-pager data-page-size="7" data-pager-item=".gh-rank-row">
     <div class="gh-card-head">
       <div>
         <h2>Needs support</h2>
@@ -241,7 +240,7 @@
     {% endif %}
   </div>
 
-  <div class="gh-card gh-chart-card gh-chart-wide" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
+  <div class="gh-card gh-chart-card gh-chart-wide" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div>
         <h2>Teacher workload</h2>
@@ -350,7 +349,7 @@
 })();
 </script>
 
-<div class="gh-card" id="campuses" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
+<div class="gh-card" id="campuses" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div>
       <h2>Campus performance</h2>
@@ -413,7 +412,7 @@
 </div>
 
 <div class="gh-two-col">
-  <div class="gh-card">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item=".gh-bar-row">
     <div class="gh-card-head">
       <div>
         <h2>Fees collected against billed, by campus</h2>
@@ -439,7 +438,7 @@
     </p>
   </div>
 
-  <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item=".gh-att">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item=".gh-att">
     <div class="gh-card-head">
       <div>
         <h2>Needs attention across campuses</h2>
@@ -465,11 +464,11 @@
 
 <script>
 (function () {
-  // Every list card shows ten rows a page, with a pager once it outgrows
+  // Every list card shows seven rows a page, with a pager once it outgrows
   // that, so a growing group never stretches the dashboard.
   document.querySelectorAll('[data-gh-pager]').forEach(function (card) {
     var selector = card.getAttribute('data-pager-item');
-    var size = parseInt(card.getAttribute('data-page-size'), 10) || 10;
+    var size = parseInt(card.getAttribute('data-page-size'), 10) || 7;
     var items = Array.prototype.slice.call(card.querySelectorAll(selector))
       .filter(function (el) {
         return !el.classList.contains('gh-empty') && !el.querySelector('.gh-empty');

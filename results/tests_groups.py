@@ -611,18 +611,40 @@ class GroupStaffAccessTests(GroupBase):
         self.assertIn("#uploads", whole_body)
         self.assertIn("#approvals", whole_body)
 
-    def test_group_overview_list_cards_page_ten_rows_at_a_time(self):
-        """List cards on the head-office dashboard carry the ten-a-page pager,
-        so a group that keeps growing never stretches the page."""
+    def test_group_overview_list_cards_page_seven_rows_at_a_time(self):
+        """Every list card on the head-office dashboard carries the seven-a-page
+        pager — the bar lists included — so a group that keeps growing never
+        stretches the page."""
         for index in range(12):
             Student.objects.create(
                 school=self.school_a, student_id=f"PG-{index}",
                 name=f"Pager Learner {index}")
+        Student.objects.create(
+            school=self.school_b, student_id="PG-B", name="Pager Beta")
         self.client.force_login(self.head())
 
         body = self.client.get(reverse("group_console")).content.decode()
-        self.assertGreaterEqual(body.count("data-gh-pager"), 5)
-        self.assertIn('data-page-size="10"', body)
+        self.assertGreaterEqual(body.count("data-gh-pager"), 6)
+        self.assertIn('data-page-size="7"', body)
+        self.assertNotIn('data-page-size="10"', body)
+        # The fee bars are a list too, and used to grow without a pager.
+        self.assertIn('data-pager-item=".gh-bar-row"', body)
+
+    def test_group_overview_keeps_reports_in_the_reports_menu(self):
+        """The overview's own hero carries no reports shortcut; the exports
+        live on the Group reports page, between Back to overview and print."""
+        self.client.force_login(self.head())
+        overview = self.client.get(reverse("group_console")).content.decode()
+        self.assertNotIn(
+            f'class="gh-btn" href="{reverse("group_reports")}"', overview,
+            "the overview must not repeat the reports button by the profile")
+
+        reports = self.client.get(reverse("group_reports")).content.decode()
+        back = reports.index("Back to overview")
+        menu = reports.index('class="gh-reports"')
+        printable = reports.index("Print / save PDF")
+        self.assertLess(back, menu)
+        self.assertLess(menu, printable)
 
     def test_head_office_header_shows_the_uploaded_picture(self):
         """A picture uploaded from Edit Profile is the header avatar, not the
