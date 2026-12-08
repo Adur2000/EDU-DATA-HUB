@@ -19,12 +19,12 @@
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="EduData Hub — your school, finally on one page">
+    <meta property="og:image:alt" content="EduData Hub — every school you run, on one page">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{% block twitter_title %}EduData Hub — School Management Platform{% endblock %}">
     <meta name="twitter:description" content="{% block twitter_description %}Curriculum intelligence, results, fees, attendance and analytics for schools — in one platform.{% endblock %}">
     <meta name="twitter:image" content="{{ social_image }}">
-    <meta name="twitter:image:alt" content="EduData Hub — your school, finally on one page">
+    <meta name="twitter:image:alt" content="EduData Hub — every school you run, on one page">
     {% block social %}{% endblock %}
     <link rel="icon" href="{% static 'images/EduData Hub logo design.png' %}">
     <style>
@@ -589,6 +589,7 @@
         {# Six destinations keep the header on one line; About, the product tour and contact stay in the footer. #}
         <nav class="site-nav" id="siteNav" aria-label="Main">
             <a href="/#who">Who we serve</a>
+            <a href="/#groups">For groups</a>
             <a href="/#platform">Platform</a>
             <a href="/platform/curriculum/">Curriculum</a>
             <a href="/#solutions">Solutions</a>
@@ -642,6 +643,7 @@
                 <h4>Product</h4>
                 <ul>
                     <li><a href="/#platform">Platform</a></li>
+                    <li><a href="/#groups">For groups of schools</a></li>
                     <li><a href="/#curriculum">Curriculum Intelligence</a></li>
                     <li><a href="/#solutions">Solutions</a></li>
                     <li><a href="/#about">About us</a></li>
@@ -657,6 +659,7 @@
                     <li><a href="/book-demo/">Book a demo</a></li>
                     <li><a href="/book-consultation/">Book a consultation</a></li>
                     <li><a href="/pricing/">Request a school quote</a></li>
+                    <li><a href="/pricing/#groups">Group of schools quote</a></li>
                     <li><a href="{% url 'login' %}">School sign in</a></li>
                     <li><a href="/testimonial/">Share a testimonial</a></li>
                     <li><a href="/privacy/">Privacy policy</a></li>

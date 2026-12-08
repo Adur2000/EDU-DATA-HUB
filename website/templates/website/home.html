@@ -1,10 +1,10 @@
 {% extends "website/base_public.html" %}
 {% load static %}
 
-{% block title %}{{ site_pages.home.seo_title|default:"EduData Hub — School Management, Curriculum Intelligence & Analytics" }}{% endblock %}
-{% block meta_description %}{{ site_pages.home.seo_description|default:"EduData Hub gives schools curriculum intelligence, academic results and report cards, fees and accounting, attendance, staff management, analytics and EduSport — the full sports & clubs centre — in one secure platform." }}{% endblock %}
-{% block og_title %}EduData Hub — School Management, Curriculum Intelligence & Analytics{% endblock %}
-{% block twitter_title %}EduData Hub — School Management, Curriculum Intelligence & Analytics{% endblock %}
+{% block title %}{{ site_pages.home.seo_title|default:"EduData Hub — School Management for Single Schools & Multi-Campus Groups" }}{% endblock %}
+{% block meta_description %}{{ site_pages.home.seo_description|default:"EduData Hub runs one school or an entire group of schools: curriculum intelligence, results and report cards, fees, attendance, staffing and analytics, with a head office that sees every campus and a plan that covers the whole group." }}{% endblock %}
+{% block og_title %}EduData Hub — One platform for schools and multi-campus groups{% endblock %}
+{% block twitter_title %}EduData Hub — One platform for schools and multi-campus groups{% endblock %}
 
 {% block extra_css %}
 /* ── Homepage-only components ─────────────────────────────── */
@@ -72,6 +72,27 @@
 .plan-row .pill{padding:2px 9px;border-radius:999px;font-size:.66rem;font-weight:800;background:var(--brand-tint);color:var(--brand-deep);flex:none}
 .plan-row .pill.ok{background:#e6f6ee;color:var(--ok)}
 .plan-row .pill.warn{background:#fef6e0;color:#7a4a06}
+
+/* ── Groups of schools ─────────────────────────────────────── */
+.grp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+@media (max-width:980px){.grp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.grp-grid{grid-template-columns:minmax(0,1fr)}}
+.grp-card{
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.14);
+    border-radius:14px;padding:18px 19px;transition:border-color .18s ease,transform .18s ease;
+}
+.grp-card:hover{border-color:rgba(56,211,159,.5);transform:translateY(-2px)}
+.grp-n{font-family:var(--serif);font-size:.78rem;font-weight:800;letter-spacing:.14em;color:var(--gold-bright)}
+.grp-card h3{color:#fff;font-size:1.02rem;margin:6px 0 7px}
+.grp-card p{color:#b7cbe8;font-size:.9rem;line-height:1.6;margin:0}
+.grp-cta{
+    margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+    gap:14px;padding:18px 20px;border-radius:14px;
+    background:linear-gradient(120deg,rgba(56,211,159,.14),rgba(17,87,211,.22));
+    border:1px solid rgba(255,255,255,.16);
+}
+.grp-cta p{color:#dbe8f8;margin:0;font-size:.95rem}
+.grp-cta b{color:#fff}
 
 /* ── Solutions category cards with service chips ── */
 .cat-card .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
@@ -203,16 +224,16 @@
     </div>
     <div class="wrap">
         <div class="hero-inner">
-            <span class="eyebrow">For schools that run on data</span>
-            <h1>{% if site_pages.home.hero_heading %}{{ site_pages.home.hero_heading }}{% else %}Your school, finally on <em>one page</em>.{% endif %}</h1>
+            <span class="eyebrow">For single schools — and whole groups of them</span>
+            <h1>{% if site_pages.home.hero_heading %}{{ site_pages.home.hero_heading }}{% else %}Every school you run, finally on <em>one page</em>.{% endif %}</h1>
             {% if site_pages.home.hero_text %}
             <p class="lead">{{ site_pages.home.hero_text }}</p>
             {% else %}
             <p class="lead">
-                Connect curriculum planning, academic results, attendance,
-                school finances, and school operations through one connected
-                platform designed to help your school work with greater
-                clarity and control.
+                Run one school or every campus in your group on the same
+                platform: curriculum, results, fees, attendance and staffing
+                in one place, with a head office that sees all of it and a
+                plan that covers every school you operate.
             </p>
             {% endif %}
             <div class="cta-row">
@@ -221,8 +242,9 @@
             </div>
             <div class="trust">
                 <span>Web &amp; mobile — no installation</span>
-                <span>Every school's data isolated</span>
-                <span>Your own curriculum &amp; calendar</span>
+                <span>One group head office, every campus</span>
+                <span>Each school's data isolated</span>
+                <span>One plan for the whole group</span>
             </div>
             <p class="hero-credit">Illustrative footage</p>
         </div>
@@ -286,6 +308,61 @@
             <div class="metric reveal"><b>1</b><span>Record per learner</span></div>
             <div class="metric reveal"><b>100%</b><span>Web & mobile access</span></div>
             <div class="metric reveal"><b>24/7</b><span>Staff & portal access</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- ======================= GROUPS OF SCHOOLS ======================== -->
+<section class="dark" id="groups">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Built for groups of schools</p>
+            <h2>Run one school. Or twelve. From <em>one head office</em>.</h2>
+            <p>
+                EduData Hub was built for multi-campus groups from the start:
+                a single group account, one subscription covering every
+                campus, and a head-office dashboard that rolls the whole
+                portfolio into one picture.
+            </p>
+        </div>
+        <div class="grp-grid">
+            <article class="grp-card reveal">
+                <span class="grp-n">01</span>
+                <h3>One head office, every campus</h3>
+                <p>Group leaders see enrolment, attendance, academic averages, fee collection and outstanding balances across all schools — with the same numbers a school admin sees, side by side.</p>
+            </article>
+            <article class="grp-card reveal">
+                <span class="grp-n">02</span>
+                <h3>Consolidated, then drill down</h3>
+                <p>Start with the group total, filter to any campus or compare campuses. Switch into a school's own admin desk only when you need to act, not to understand what is happening.</p>
+            </article>
+            <article class="grp-card reveal">
+                <span class="grp-n">03</span>
+                <h3>One plan, all campuses</h3>
+                <p>Group plans are priced around the number of schools and learners under one subscription, so adding a campus does not mean a second contract, a second invoice or a second system.</p>
+            </article>
+            <article class="grp-card reveal">
+                <span class="grp-n">04</span>
+                <h3>Each school still its own</h3>
+                <p>Every campus keeps its own classes, curriculum, calendar, staff, fees and branding. Group oversight never blurs one school's data into another's.</p>
+            </article>
+            <article class="grp-card reveal">
+                <span class="grp-n">05</span>
+                <h3>Admissions across the group</h3>
+                <p>Each school's Google Form admissions live in one admissions centre, and the head office can download every campus's application link to share in one place.</p>
+            </article>
+            <article class="grp-card reveal">
+                <span class="grp-n">06</span>
+                <h3>Reporting that holds up</h3>
+                <p>Group reports, fee statements and attendance reviews are produced from live campus data — ready for owners, boards and bankers without a spreadsheet rebuild every term.</p>
+            </article>
+        </div>
+        <div class="grp-cta reveal">
+            <p><b>Already running more than one school?</b> Bring every campus onto one account and one bill.</p>
+            <div class="cta-row">
+                <a class="btn btn-gold" href="/book-demo/">Book a group demo</a>
+                <a class="hero-tour-link" href="/pricing/" style="color:#dceaff;border-bottom-color:rgba(220,234,255,.5)">See group pricing →</a>
+            </div>
         </div>
     </div>
 </section>

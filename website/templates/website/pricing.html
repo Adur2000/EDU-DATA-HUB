@@ -1,7 +1,7 @@
 {% extends "website/base_public.html" %}
 
-{% block title %}{{ site_pages.pricing.seo_title|default:"Pricing — request a school quote — EduData Hub" }}{% endblock %}
-{% block meta_description %}{{ site_pages.pricing.seo_description|default:"EduData Hub pricing is tailored to your school. Request a school quote and our team will put together a plan around your learners, modules and support needs." }}{% endblock %}
+{% block title %}{{ site_pages.pricing.seo_title|default:"Pricing — school and group quotes — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.pricing.seo_description|default:"EduData Hub pricing is tailored to your school or group of schools. Request a quote and our team builds a plan around your campuses, learners, modules and support needs." }}{% endblock %}
 
 {% block content %}
 <!-- ============================ HERO ============================ -->
@@ -15,10 +15,10 @@
             {% else %}
             <p class="lead" style="margin-inline:auto">
                 No two schools run the same way — so we don't publish
-                one-size-fits-all prices. Tell us about your school and
-                we'll put together a tailored quote: the modules you need,
-                the number of learners and staff, and the level of support
-                that fits.
+                one-size-fits-all prices. Tell us about your school or your
+                group and we'll put together a tailored quote: your campuses,
+                the modules you need, the number of learners and staff, and
+                the level of support that fits.
             </p>
             {% endif %}
             <div class="cta-row" style="justify-content:center;margin-top:28px">
@@ -40,8 +40,8 @@
         <div class="grid g3">
             <div class="card reveal">
                 <div class="icon-chip">👨‍👩‍👧‍👦</div>
-                <h3>Your school's size</h3>
-                <p>The number of learners and staff on the platform shapes capacity — from a single primary school to a multi-campus group.</p>
+                <h3>Your school — or your group</h3>
+                <p>The number of campuses, learners and staff shapes capacity. A group plan covers every school under one subscription instead of a separate contract per campus.</p>
             </div>
             <div class="card reveal">
                 <div class="icon-chip">🧩</div>
@@ -108,6 +108,46 @@
         <p style="margin-top:26px">
             <a class="btn btn-purple" href="/book-consultation/?topic=pricing">Request a School Quote</a>
             <a class="btn btn-ghost" href="/book-demo/">Book a Demo</a>
+        </p>
+    </div>
+</section>
+
+<!-- ======================= GROUPS OF SCHOOLS ======================== -->
+<section id="groups">
+    <div class="wrap" style="max-width:900px">
+        <div class="sec-head reveal" style="text-align:left">
+            <p class="kicker">Groups of schools</p>
+            <h2>One group. One plan. Every campus.</h2>
+            <p>
+                If you run a chain, a federation or a family of schools, you
+                do not need one contract per campus. Group plans are quoted
+                around the number of schools and learners under a single
+                subscription, with the head office included.
+            </p>
+        </div>
+        <div class="steps">
+            <div class="step reveal">
+                <div>
+                    <h3>A head office dashboard for the whole group</h3>
+                    <p>Enrolment, attendance, academic averages, fee collection and balances across every campus — consolidated, with a campus filter and drill-down when you need it.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Every campus keeps its own workspace</h3>
+                    <p>Each school keeps its classes, curriculum, calendar, staff, fees and data separation. Group visibility never mixes one school's records with another's.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Add a campus without a new contract</h3>
+                    <p>Growth is a conversation, not a migration. New schools join the same group account and appear in the head office the same day.</p>
+                </div>
+            </div>
+        </div>
+        <p style="margin-top:26px">
+            <a class="btn btn-purple" href="/book-consultation/?topic=pricing">Request a Group Quote</a>
+            <a class="btn btn-ghost" href="/book-demo/">Book a Group Demo</a>
         </p>
     </div>
 </section>

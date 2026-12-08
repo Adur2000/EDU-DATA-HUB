@@ -898,7 +898,7 @@ class SitePageCMSTests(TestCase):
         self.assertEqual(page.content, {})
         self.assertTrue(page.pending_changes)
         public = self.client.get("/")
-        self.assertContains(public, "Your school, finally on")
+        self.assertContains(public, "Every school you run")
         self.assertNotContains(public, "CMS headline live now")
 
         # 2) Publish — live on the site.
@@ -911,7 +911,7 @@ class SitePageCMSTests(TestCase):
         self.assertContains(public, "CMS headline live now")
         self.assertContains(public, "Edited intro paragraph from the Content tab.")
         self.assertContains(public, "<title>CMS SEO title</title>")
-        self.assertNotContains(public, "Your school, finally on")
+        self.assertNotContains(public, "Every school you run")
 
         # 3) Unpublish — built-in copy returns, staged copy kept in CT.
         self.client.post(reverse("website:ct_page_unpublish", args=["home"]))
@@ -919,7 +919,7 @@ class SitePageCMSTests(TestCase):
         self.assertEqual(page.status, "draft")
         self.assertTrue(page.content)  # kept for re-publish
         public = self.client.get("/")
-        self.assertContains(public, "Your school, finally on")
+        self.assertContains(public, "Every school you run")
         self.assertNotContains(public, "CMS headline live now")
 
     def test_save_and_publish_in_one_step(self):
