@@ -247,3 +247,35 @@ class DjangoCommentSyntaxTests(TestCase):
         self.assertIn("Today's sessions", body)
         self.assertIn("Quick Actions", body)
         self.assertIn("Finance summary", body)
+
+
+class TemplateCommentIntegrityTests(TestCase):
+    """No template may carry a `{# ... #}` comment across two lines.
+
+    Django only recognises the comment when it opens and closes on one line;
+    a wrapped one is emitted as literal text. That is how an internal note
+    ended up printed in the group head-office top bar, so scan every template
+    rather than only the pages with a test.
+    """
+
+    def test_template_comments_close_on_the_same_line(self):
+        base = Path(settings.BASE_DIR)
+        skip = {".venv", "staticfiles", "node_modules", "site-packages"}
+        offenders = []
+        for path in base.rglob("*.html"):
+            if skip.intersection(path.parts):
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for number, line in enumerate(text.splitlines(), 1):
+                start = line.find("{#")
+                while start != -1:
+                    if "#}" not in line[start + 2:]:
+                        offenders.append(
+                            f"{path.relative_to(base)}:{number}: "
+                            f"{line.strip()[:90]}")
+                        break
+                    start = line.find("{#", start + 2)
+        self.assertEqual(
+            offenders, [],
+            "multi-line Django comments render to users as plain text:\n"
+            + "\n".join(offenders))

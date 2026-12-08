@@ -2,9 +2,7 @@
 {% block adm_title %}Google Forms integration{% endblock %}
 {% block adm_subtitle %}Connect the forms your school already uses — nobody has to rebuild them in EduData Hub.{% endblock %}
 {% block adm_actions %}
-  {# A group head office works one campus at a time: carry the campus in the
-     link so the new connection is created on the campus in scope, rather
-     than relying on the campus remembered in the session. #}
+  {# Carry the campus in scope so the connection is created on that campus. #}
   <a class="adm-btn primary" href="{% url 'module_admissions:connection_new' %}{% if request.group_campus %}?campus={{ request.group_campus.pk }}{% endif %}">+ Connect a form</a>
 {% endblock %}
 
