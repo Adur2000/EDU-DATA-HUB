@@ -15260,13 +15260,18 @@ def timetable_grid(request):
                 })
         timetable_rows.append({"day": day, "cells": cells})
 
+    # Breaks belong to a school, so the head office sets them for the campus
+    # it is working in — the same right a school admin has on that campus.
+    from .group_access import has_school_admin_rights
+
     return render(request, "results/timetable_grid.html", {
         "days": days,
         "timeslots": timeslots,
         "timetable_columns": timetable_columns,
         "break_schedule": break_schedule,
         "has_active_breaks": any(item["active"] for item in break_schedule),
-        "can_edit_breaks": _is_school_admin(request.user),
+        "can_edit_breaks": has_school_admin_rights(request.user),
+        "break_school": school,
         "breaks_saved": request.GET.get("breaks") == "saved",
         "timetable": timetable,
         "classes": classes,
@@ -15289,8 +15294,13 @@ def edit_timetable_breaks(request):
     """Save the school's recurring break times (admin-only)."""
     if request.method != "POST":
         return redirect("timetable_grid")
-    if not _is_school_admin(request.user):
-        messages.error(request, "Only a school admin can change break times.")
+    from .group_access import has_school_admin_rights
+
+    if not has_school_admin_rights(request.user):
+        messages.error(
+            request,
+            "Only a school admin or the group head office can change break "
+            "times.")
         return redirect("timetable_grid")
 
     school = get_school(request.user)

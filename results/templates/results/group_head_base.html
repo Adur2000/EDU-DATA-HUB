@@ -2,7 +2,7 @@
 {% load static custom_tags %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261208h">
+<link rel="stylesheet" href="{% static 'css/group_head_office.css' %}?v=20261208i">
 {% endblock %}
 
 {% block content %}
@@ -121,6 +121,10 @@
       <span class="gh-top-spacer"></span>
 
       {# Report exports live on the printable Group reports page, not here. #}
+
+      <button type="button" class="gh-theme-btn" onclick="toggleTheme()"
+              aria-label="Switch light or dark theme"
+              title="Switch light or dark theme">🌙</button>
 
       {% with avatar=user|user_avatar_url %}
       <a class="gh-avatar" href="{% url 'edit_profile' %}" title="Edit your profile — {{ user|display_name }}">

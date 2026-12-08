@@ -672,6 +672,46 @@ class GroupStaffAccessTests(GroupBase):
         self.assertLess(back, menu)
         self.assertLess(menu, printable)
 
+    def test_group_head_sets_break_times_for_the_campus_in_scope(self):
+        """Breaks are a school's own decision, so the head office edits them
+        for the campus it is working in instead of only reading them."""
+        from .models import TimetableBreak
+
+        self.client.force_login(self.head())
+        page = self.client.get(
+            reverse("timetable_grid"), {"campus": self.school_b.pk})
+        body = page.content.decode()
+        self.assertIn("Edit break times", body)
+        self.assertIn(self.school_b.name, body)
+
+        response = self.client.post(reverse("edit_timetable_breaks"), {
+            "campus": self.school_b.pk,
+            "start_tea": "10:20", "end_tea": "10:40", "active_tea": "on",
+            "start_large": "12:30", "end_large": "13:10",
+            "active_large": "on",
+            "start_games": "15:00", "end_games": "15:30",
+            "active_games": "on",
+            "start_remedial": "16:00", "end_remedial": "16:45",
+        })
+        self.assertEqual(response.status_code, 302)
+        tea = TimetableBreak.objects.get(school=self.school_b, kind="tea")
+        self.assertEqual(tea.start_time.strftime("%H:%M"), "10:20")
+        self.assertTrue(tea.is_active)
+        self.assertFalse(
+            TimetableBreak.objects.filter(school=self.school_a).exists(),
+            "a campus's break times must not leak to its sibling campuses")
+
+    def test_head_office_top_bar_carries_the_theme_toggle(self):
+        """The school dashboard's light/dark switch sits beside the profile
+        there; the head office header offers the same control."""
+        self.client.force_login(self.head())
+        body = self.client.get(reverse("group_console")).content.decode()
+        self.assertIn("gh-theme-btn", body)
+        self.assertIn("toggleTheme()", body)
+        self.assertLess(
+            body.index("gh-theme-btn"), body.index('class="gh-avatar"'),
+            "the theme button belongs beside the profile avatar")
+
     def test_head_office_header_shows_the_uploaded_picture(self):
         """A picture uploaded from Edit Profile is the header avatar, not the
         initials it used to fall back to on the group pages."""

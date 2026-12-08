@@ -362,6 +362,26 @@ body.group-head-office nav.site-ticker .marquee span {
 
 .gh-top-logout:hover { background: #f3f8f5; }
 
+/* Theme switch — the same toggle the school dashboard puts beside the
+   profile, so a head office can dim the shell too. */
+.gh-theme-btn {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #cfded7;
+    border-radius: 50%;
+    background: #fff;
+    color: #16483a;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+.gh-theme-btn:hover { background: #f3f8f5; }
+
 /* ---------- body ---------- */
 .gh-body {
     padding: 18px 24px 54px;
@@ -1719,3 +1739,73 @@ body.app-shell.group-head-office .gh-kpi .gh-kpi-note {
     line-height: 1.35;
     color: #7c918a;
 }
+
+/* ---------- dark mode (theme button in the top bar) ---------- */
+body.group-head-office.dark-mode {
+    --gh-page: #0b1512;
+    --gh-card: #101d18;
+    --gh-border: #24382f;
+    --gh-mint: #123027;
+    --gh-text: #e7f1ec;
+    --gh-muted: #a1b7ac;
+}
+
+body.group-head-office.dark-mode .gh-top,
+body.group-head-office.dark-mode .gh-pill,
+body.group-head-office.dark-mode .gh-menu-btn,
+body.group-head-office.dark-mode .gh-top-logout,
+body.group-head-office.dark-mode .gh-theme-btn,
+body.group-head-office.dark-mode .gh-pager button,
+body.group-head-office.dark-mode .gh-btn,
+body.group-head-office.dark-mode .gh-input,
+body.group-head-office.dark-mode .gh-select,
+body.group-head-office.dark-mode .gh-quick-scope select,
+body.group-head-office.dark-mode .gh-quick-scope button,
+body.group-head-office.dark-mode .gh-reports-panel {
+    background: #13241e;
+    border-color: #2a4136;
+    color: var(--gh-text);
+}
+body.group-head-office.dark-mode .gh-theme-btn:hover,
+body.group-head-office.dark-mode .gh-top-logout:hover,
+body.group-head-office.dark-mode .gh-btn:hover,
+body.group-head-office.dark-mode .gh-pager button:hover:not(:disabled) {
+    background: #183026;
+}
+
+body.group-head-office.dark-mode .gh-card,
+body.group-head-office.dark-mode .gh-kpi,
+body.group-head-office.dark-mode .gh-quick,
+body.group-head-office.dark-mode .gh-att,
+body.group-head-office.dark-mode .gh-chart-frame,
+body.group-head-office.dark-mode .gh-bar-track {
+    border-color: #24382f;
+}
+body.group-head-office.dark-mode .gh-table-wrap { background: transparent; }
+body.group-head-office.dark-mode .gh-table thead th,
+body.group-head-office.dark-mode .gh-table tfoot th,
+body.group-head-office.dark-mode .gh-table thead th:first-child,
+body.group-head-office.dark-mode .gh-table tfoot th:first-child {
+    background: #14261f;
+    border-color: #24382f;
+}
+body.group-head-office.dark-mode .gh-table tbody tr:hover,
+body.group-head-office.dark-mode .gh-table tbody tr:hover td:first-child {
+    background: #16291f;
+}
+body.group-head-office.dark-mode .gh-table tbody tr.is-current { background: #123027; }
+body.group-head-office.dark-mode .gh-card-asof,
+body.group-head-office.dark-mode .gh-kicker,
+body.group-head-office.dark-mode .gh-legend,
+body.group-head-office.dark-mode .gh-note,
+body.group-head-office.dark-mode .gh-empty,
+body.group-head-office.dark-mode .gh-campus-code { color: var(--gh-muted); }
+
+body.group-head-office.dark-mode .gh-btn-teal,
+body.group-head-office.dark-mode .gh-pill.gh-act,
+body.group-head-office.dark-mode .gh-pill.gh-act:hover {
+    background: #0f766e;
+    border-color: #0f766e;
+    color: #fff;
+}
+body.group-head-office.dark-mode .gh-pager button:disabled { opacity: .35; }

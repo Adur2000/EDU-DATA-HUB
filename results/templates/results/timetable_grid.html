@@ -277,6 +277,12 @@ body {
     font-size: 9.5px;
     color: var(--sa-muted, #5b7480);
 }
+.break-scope-note {
+    margin: 2px 0 0;
+    font-size: 9.5px;
+    line-height: 1.45;
+    color: var(--sa-muted, #5b7480);
+}
 
 /* ================= TABLE ================= */
 .card {
@@ -632,9 +638,12 @@ th {
                 </label>
             </div>
             {% endfor %}
+            {% if request.group_campus %}
+            <p class="break-scope-note">These break times belong to <b>{{ request.group_campus.name }}</b>. Each campus keeps its own schedule — switch campus in the header to change another one.</p>
+            {% endif %}
             <div class="break-settings-actions">
                 <button type="submit">Save break schedule</button>
-                <span>Changes apply to Monday–Friday for this school.</span>
+                <span>Changes apply to Monday–Friday for {% if break_school %}{{ break_school.name }}{% else %}this school{% endif %}.</span>
             </div>
         </form>
     </details>
