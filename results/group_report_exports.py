@@ -23,6 +23,7 @@ from openpyxl.utils import get_column_letter
 
 from . import group_office
 from .group_access import campus_queryset
+from .models import Exam
 from .report_exports import (
     DATED_REPORTS, REPORTS, _COLLECTORS, _excel_response, _pdf_response,
 )
@@ -58,12 +59,30 @@ def _date_range(request):
     return start, end
 
 
-def _collect(campus, report_key, start=None, end=None):
-    """(title, headers, rows) for one campus, honouring an optional range."""
+def _latest_exam(campus):
+    """The campus's most recent exam, the same fallback the school admin's
+    export uses when no exam id is supplied."""
+    return Exam.objects.filter(school=campus).order_by("-id").first()
+
+
+def _collect(campus, report_key, start=None, end=None, exam=None):
+    """(title, headers, rows) for one campus, honouring an optional range.
+
+    Reports flagged ``needs_exam`` (academic performance) have nothing to
+    report without one, so each campus uses the exam supplied by the caller
+    when it belongs to that campus, otherwise its latest exam. The school
+    admin's export already falls back to the latest exam; the group workbook
+    must do the same per campus, or every sheet comes out empty.
+    """
     collector = _COLLECTORS[report_key]
+    if report_key == "academic":
+        chosen = (exam if exam is not None and exam.school_id == campus.pk
+                  else _latest_exam(campus))
+        # _collect_academic also returns a scope dict; only three are needed.
+        return collector(campus, chosen)[:3]
     if report_key in DATED_REPORTS and (start or end):
-        return collector(campus, start=start, end=end)
-    return collector(campus)
+        return collector(campus, start=start, end=end)[:3]
+    return collector(campus)[:3]
 
 
 def _summary_rows(group):
@@ -143,7 +162,7 @@ def _write_sheet(ws, title, subtitle, headers, rows):
         ws.column_dimensions[get_column_letter(col)].width = 22
 
 
-def _group_workbook(request, group, report_key, campuses, start, end):
+def _group_workbook(request, group, report_key, campuses, start, end, exam=None):
     """Summary sheet plus one detailed sheet per campus."""
     label = report_label(report_key)
     wb = Workbook()
@@ -155,7 +174,8 @@ def _group_workbook(request, group, report_key, campuses, start, end):
 
     used = {"Group summary"}
     for campus in campuses:
-        title, headers, rows = _collect(campus, report_key, start=start, end=end)
+        title, headers, rows = _collect(
+            campus, report_key, start=start, end=end, exam=exam)
         sheet = wb.create_sheet(_sheet_title(campus.name, used))
         detail_subtitle = (
             f"{title} · {campus.code} · generated {datetime.date.today()}")
@@ -183,6 +203,16 @@ def export(request, group, report_key, fmt):
     if report_key not in _COLLECTORS or fmt not in ("excel", "pdf"):
         raise Http404("Unknown report")
 
+    # An optional ?exam=<id> pins a specific exam for the campus that owns it;
+    # without one every campus reports its own latest exam. An exam outside
+    # this group is ignored rather than read.
+    exam = None
+    raw_exam = (request.GET.get("exam") or "").strip()
+    if raw_exam.isdigit():
+        exam = (Exam.objects
+                .filter(pk=int(raw_exam), school__group=group)
+                .select_related("school").first())
+
     campus, _options, _label = group_office.scope_context(request, group)
     campuses = [campus] if campus is not None else list(campus_queryset(group))
     start, end = _date_range(request)
@@ -191,7 +221,8 @@ def export(request, group, report_key, fmt):
         raise Http404("This group has no campuses")
 
     if campus is not None:
-        title, headers, rows = _collect(campus, report_key, start=start, end=end)
+        title, headers, rows = _collect(
+            campus, report_key, start=start, end=end, exam=exam)
         subtitle = ""
         if start or end:
             subtitle = (f"{start} to {end}" if start and end
@@ -204,7 +235,8 @@ def export(request, group, report_key, fmt):
                              school=campus, subtitle=subtitle)
 
     if fmt == "excel":
-        return _group_workbook(request, group, report_key, campuses, start, end)
+        return _group_workbook(
+            request, group, report_key, campuses, start, end, exam=exam)
 
     label = report_label(report_key)
     title = f"{group.name} — group {label.lower()}"

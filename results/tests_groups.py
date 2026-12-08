@@ -642,6 +642,100 @@ class GroupStaffAccessTests(GroupBase):
             f"{reverse('group_report_export', args=('students', 'excel'))}"
             f"?campus={self.school_b.pk}", body)
 
+    def test_academic_report_exports_each_campus_latest_exam(self):
+        """Academic Performance needs an exam. Without one the group workbook
+        used to write empty sheets; each campus now contributes its latest
+        exam, the same fallback the school admin's export uses."""
+        import io
+
+        from openpyxl import load_workbook
+
+        from .models import Exam, Result, Subject
+
+        subject = Subject.objects.create(school=self.school_a, name="Maths")
+        old = Exam.objects.create(
+            name="Term 1 Exam", year=2026, school=self.school_a)
+        latest = Exam.objects.create(
+            name="Term 3 Exam", year=2026, school=self.school_a)
+        student = Student.objects.create(
+            school=self.school_a, student_id="AE-1", name="Exam Learner")
+        Result.objects.create(
+            school=self.school_a, student=student, subject=subject,
+            exam=old, marks=41)
+        Result.objects.create(
+            school=self.school_a, student=student, subject=subject,
+            exam=latest, marks=83)
+
+        self.client.force_login(self.head())
+        response = self.client.get(
+            reverse("group_report_export", args=("academic", "excel")))
+        self.assertEqual(response.status_code, 200)
+
+        wb = load_workbook(io.BytesIO(response.content))
+        sheet = wb[self.school_a.name]
+        cells = [c.value for row in sheet.iter_rows() for c in row
+                 if c.value is not None]
+        self.assertIn("Exam Learner", cells)
+        self.assertIn("Term 3 Exam", " ".join(str(c) for c in cells))
+        self.assertIn(83, cells)
+        self.assertNotIn(41, cells)
+
+        # A specific exam can be pinned for the campus that owns it.
+        response = self.client.get(
+            reverse("group_report_export", args=("academic", "excel")),
+            {"campus": self.school_a.pk, "exam": old.pk})
+        self.assertEqual(response.status_code, 200)
+        wb = load_workbook(io.BytesIO(response.content))
+        cells = [c.value for ws in wb.worksheets for row in ws.iter_rows()
+                 for c in row if c.value is not None]
+        self.assertIn(41, cells)
+        self.assertNotIn(83, cells)
+
+    def test_academic_report_ignores_an_exam_outside_the_group(self):
+        import io
+
+        from openpyxl import load_workbook
+
+        from .models import Exam, Result, Subject
+
+        outsider = School.objects.create(name="Outside Academy")
+        outsider_exam = Exam.objects.create(
+            name="Outside Exam", year=2026, school=outsider)
+        subject = Subject.objects.create(school=self.school_a, name="Maths")
+        latest = Exam.objects.create(
+            name="Term 3 Exam", year=2026, school=self.school_a)
+        student = Student.objects.create(
+            school=self.school_a, student_id="AF-1", name="Inside Learner")
+        Result.objects.create(
+            school=self.school_a, student=student, subject=subject,
+            exam=latest, marks=77)
+        Result.objects.create(
+            school=outsider, student=Student.objects.create(
+                school=outsider, student_id="OF-1", name="Outside Learner"),
+            subject=Subject.objects.create(school=outsider, name="Maths"),
+            exam=outsider_exam, marks=99)
+
+        self.client.force_login(self.head())
+        response = self.client.get(
+            reverse("group_report_export", args=("academic", "excel")),
+            {"campus": self.school_a.pk, "exam": outsider_exam.pk})
+        self.assertEqual(response.status_code, 200)
+        wb = load_workbook(io.BytesIO(response.content))
+        cells = [c.value for ws in wb.worksheets for row in ws.iter_rows()
+                 for c in row if c.value is not None]
+        joined = " ".join(str(c) for c in cells)
+        self.assertIn("Inside Learner", joined)
+        self.assertNotIn("Outside Learner", joined)
+        self.assertNotIn("Outside Exam", joined)
+
+    def test_every_needs_exam_report_is_handled_by_the_group_export(self):
+        """Only Academic Performance is flagged needs_exam today; if another is
+        added it must not be exported without its exam."""
+        from .report_exports import REPORTS
+
+        requiring = [r["key"] for r in REPORTS if r.get("needs_exam")]
+        self.assertEqual(requiring, ["academic"])
+
     def test_a_campus_report_export_holds_only_that_campus(self):
         import io
 
