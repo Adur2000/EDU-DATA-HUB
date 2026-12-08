@@ -26,9 +26,12 @@ from .models import (
     Invoice,
     Result,
     ResultApproval,
+    SchoolClass,
     StaffRecord,
+    Stream,
     Student,
     Teacher,
+    TeacherAttendance,
     Term,
     Timetable,
     User,
@@ -854,9 +857,9 @@ _SECTION_LAYOUT = (
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
         ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
         ("data_analytics", "Data Analytics", "chart", "analytics_dashboard", None, ("head",)),
+        # One attendance hub (overview, students, teachers, weekly) instead of
+        # three sidebar rows, mirroring the school admin's Attendance Overview.
         ("attendance", "Attendance Overview", "check", "group_attendance", None, ("head",)),
-        ("teacher_attendance", "Teachers Attendance", "users", "teacher_attendance", None, ("head",)),
-        ("weekly_attendance", "Weekly Attendance", "check", "admin_weekly_attendance", None, ("head",)),
         ("teacher_workload", "Teacher Workload", "users", "admin_teacher_workload", None, ("head",)),
         ("timetable", "Timetable Dashboard", "calendar", "timetable_grid", None, ("head",)),
         ("curriculum", "Curriculum & Planning", "bulb", "module_curriculum:dashboard", None, ("head",)),
@@ -1107,6 +1110,176 @@ def attendance_report(group, campus=None):
     return {"campus_rows": campus_rows, "class_rows": class_rows,
             "chronic": chronic[:25], "totals": totals,
             "days": ATTENDANCE_DAYS}
+
+
+#: The attendance hub's tabs, in the order the head office sees them.
+ATTENDANCE_TABS = (
+    ("overview", "Overview", "Rolling 30-day rates across the group"),
+    ("students", "Students", "Daily learner register, every campus"),
+    ("teachers", "Teachers", "Staff attendance for the selected day"),
+    ("weekly", "Weekly", "This week day by day, campus by campus"),
+)
+
+
+def _scope_campuses(group, campus):
+    """The campuses a page covers, and their ids, for one grouped query."""
+    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    return campuses, [school.pk for school in campuses]
+
+
+def _user_name(user):
+    """A teacher's name for the attendance table, never a blank cell."""
+    if user is None:
+        return "—"
+    full = (user.get_full_name() or "").strip()
+    return full or user.username
+
+
+def students_attendance_report(group, campus, day, query="", status=""):
+    """One day of learner attendance, campus by campus."""
+    campuses, campus_ids = _scope_campuses(group, campus)
+    empty = {"student_campus_rows": [], "student_rows": [],
+             "student_stats": {"present": 0, "absent": 0, "late": 0,
+                               "total": 0, "pct": None},
+             "classes": [], "streams": [], "marking_students": [],
+             "existing_marks": {}}
+    if not campus_ids:
+        return empty
+
+    base = Attendance.objects.filter(student__school_id__in=campus_ids, date=day)
+    filtered = base
+    if query:
+        filtered = filtered.filter(
+            Q(student__name__icontains=query)
+            | Q(student__student_id__icontains=query))
+    if status in ("Present", "Absent", "Late"):
+        filtered = filtered.filter(status=status)
+
+    rows = (filtered.select_related("student", "student__student_class", "student__school")
+            .order_by("student__name")[:300])
+
+    counts = {row["student__school_id"]: row for row in
+              filtered.values("student__school_id").annotate(
+                  total=Count("id"),
+                  present=Count("id", filter=Q(status="Present")),
+                  late=Count("id", filter=Q(status="Late")),
+                  absent=Count("id", filter=Q(status="Absent")))}
+    campus_rows = []
+    for school in campuses:
+        row = counts.get(school.pk)
+        present = row["present"] if row else 0
+        late = row["late"] if row else 0
+        total = row["total"] if row else 0
+        campus_rows.append({
+            "school": school, "present": present, "late": late,
+            "absent": row["absent"] if row else 0, "total": total,
+            "pct": _rate(present + late, total),
+        })
+
+    stats = {
+        "present": sum(r["present"] + r["late"] for r in campus_rows),
+        "absent": sum(r["absent"] for r in campus_rows),
+        "late": sum(r["late"] for r in campus_rows),
+        "total": sum(r["total"] for r in campus_rows),
+    }
+    stats["pct"] = _rate(stats["present"], stats["total"])
+
+    context = dict(empty)
+    context.update({
+        "student_campus_rows": campus_rows,
+        "student_rows": rows,
+        "student_stats": stats,
+    })
+    if campus is not None:
+        context["classes"] = SchoolClass.objects.filter(
+            school=campus).order_by("name")
+        context["streams"] = Stream.objects.filter(school=campus).order_by("name")
+    return context
+
+
+def teachers_attendance_report(group, campus, day):
+    """Staff attendance for one day, across the campuses in scope."""
+    campuses, campus_ids = _scope_campuses(group, campus)
+    if not campus_ids:
+        return {"teacher_rows": [], "teacher_campus_rows": [],
+                "teacher_stats": {"present": 0, "absent": 0, "off": 0,
+                                  "total": 0}}
+
+    base = TeacherAttendance.objects.filter(
+        teacher__school_id__in=campus_ids, date=day)
+    rows = (base.select_related("teacher", "teacher__school")
+            .order_by("teacher__school__name", "teacher__username"))
+    rows = [{
+        "name": _user_name(row.teacher),
+        "campus": getattr(row.teacher.school, "name", "—") if row.teacher.school_id else "—",
+        "status": row.status,
+        "reason": row.reason,
+        "login": row.login_time,
+        "logout": row.logout_time,
+    } for row in rows]
+
+    counts = {row["teacher__school_id"]: row for row in
+              base.values("teacher__school_id").annotate(
+                  total=Count("id"),
+                  present=Count("id", filter=Q(status="Present")),
+                  absent=Count("id", filter=Q(status="Absent")),
+                  off=Count("id", filter=Q(status="OffDuty")))}
+    campus_rows = []
+    for school in campuses:
+        row = counts.get(school.pk)
+        campus_rows.append({
+            "school": school,
+            "present": row["present"] if row else 0,
+            "absent": row["absent"] if row else 0,
+            "off": row["off"] if row else 0,
+            "total": row["total"] if row else 0,
+        })
+    return {
+        "teacher_rows": rows,
+        "teacher_campus_rows": campus_rows,
+        "teacher_stats": {
+            "present": sum(r["present"] for r in campus_rows),
+            "absent": sum(r["absent"] for r in campus_rows),
+            "off": sum(r["off"] for r in campus_rows),
+            "total": sum(r["total"] for r in campus_rows),
+        },
+    }
+
+
+def weekly_attendance_report(group, campus, ref_date):
+    """The week's learner attendance day by day, campus by campus."""
+    campuses, campus_ids = _scope_campuses(group, campus)
+    monday = ref_date - timedelta(days=ref_date.weekday())
+    days = [monday + timedelta(days=offset) for offset in range(5)]
+    if not campus_ids:
+        return {"week_days": days, "week_rows": [], "week_totals": []}
+
+    base = Attendance.objects.filter(
+        student__school_id__in=campus_ids, date__in=days)
+    per_cell = {(row["student__school_id"], row["date"]): row for row in
+                base.values("student__school_id", "date").annotate(
+                    total=Count("id"),
+                    present=Count("id", filter=Q(status__in=("Present", "Late"))))}
+
+    week_rows = []
+    for school in campuses:
+        cells = []
+        for day in days:
+            row = per_cell.get((school.pk, day))
+            total = row["total"] if row else 0
+            present = row["present"] if row else 0
+            cells.append({"day": day, "total": total, "present": present,
+                          "pct": _rate(present, total)})
+        week_rows.append({"school": school, "cells": cells})
+
+    week_totals = []
+    for index, day in enumerate(days):
+        present = sum(r["cells"][index]["present"] for r in week_rows)
+        total = sum(r["cells"][index]["total"] for r in week_rows)
+        week_totals.append({"day": day, "total": total, "present": present,
+                            "pct": _rate(present, total)})
+    return {"week_days": days, "week_rows": week_rows,
+            "week_totals": week_totals}
 
 
 def academics_report(group, campus=None, start=None, end=None):

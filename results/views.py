@@ -10049,19 +10049,111 @@ def group_staff(request):
 
 @login_required
 def group_attendance(request):
-    """Attendance across the group for the last 30 days."""
+    """Attendance hub: overview, learner register, teachers and the week.
+
+    The school admin meets these as separate screens; the head office gets one
+    Attendance Overview button with the same work behind tabs, extended to
+    every campus of the group.
+    """
+    from urllib.parse import urlencode
+
     from . import group_office
+    from .group_access import is_group_head
 
     group, error = _group_page(request)
     if error is not None:
         return error
 
     campus = group_office.scope_context(request, group)[0]
-    report = group_office.attendance_report(group, campus)
+    tab_keys = [key for key, _label, _note in group_office.ATTENDANCE_TABS]
+    tab = request.GET.get("tab") or "overview"
+    if tab not in tab_keys:
+        tab = "overview"
+
+    raw_day = request.GET.get("date") or ""
+    try:
+        day = date.fromisoformat(raw_day) if raw_day else timezone.localdate()
+    except ValueError:
+        day = timezone.localdate()
+
+    def back_to_hub(**extra):
+        params = {"tab": tab, "date": day.isoformat()}
+        if campus is not None:
+            params["campus"] = campus.pk
+        params.update(extra)
+        return redirect(f"{reverse('group_attendance')}?{urlencode(params)}")
+
+    # ---- Marking a learner register (head office only, one campus) ----
+    if request.method == "POST" and tab == "students":
+        if not is_group_head(request.user):
+            messages.error(request, "Only the group head office can mark a register.")
+            return back_to_hub()
+        if campus is None:
+            messages.error(request, "Choose a campus in the scope bar before marking a register.")
+            return back_to_hub()
+
+        post_class = SchoolClass.objects.filter(
+            pk=request.POST.get("mark_class") or "", school=campus).first()
+        if post_class is None:
+            messages.error(request, "Choose a class before saving the register.")
+            return back_to_hub()
+
+        saved = 0
+        for student in Student.objects.filter(school=campus, student_class=post_class):
+            status = request.POST.get(f"status_{student.id}")
+            if status in {"Present", "Absent", "Late"}:
+                Attendance.objects.update_or_create(
+                    student=student, date=day,
+                    defaults={"status": status, "updated_by": request.user})
+                saved += 1
+        messages.success(
+            request,
+            f"Attendance saved for {saved} learner(s) in {post_class.name} "
+            f"at {campus.name} on {day:%d %b %Y}.")
+        return back_to_hub(mark_class=post_class.pk)
 
     context = group_office.shell(request, group, "attendance", campus)
-    context.update(report)
-    context.update({"scope_campus": campus, "target": group_office.ATTENDANCE_TARGET})
+    context.update({
+        "scope_campus": campus,
+        "target": group_office.ATTENDANCE_TARGET,
+        "tab": tab,
+        "tabs": group_office.ATTENDANCE_TABS,
+        "day": day,
+    })
+
+    if tab == "students":
+        query = (request.GET.get("q") or "").strip()
+        status_filter = request.GET.get("status") or ""
+        report = group_office.students_attendance_report(
+            group, campus, day, query, status_filter)
+        context.update(report)
+        context.update({"query": query, "status_filter": status_filter,
+                        "statuses": ["Present", "Absent", "Late"],
+                        "can_mark": is_group_head(request.user) and campus is not None})
+
+        mark_class = request.GET.get("mark_class") or ""
+        if campus is not None and mark_class:
+            selected = SchoolClass.objects.filter(
+                pk=mark_class, school=campus).first()
+            if selected is not None:
+                marking_students = list(
+                    Student.objects.filter(school=campus, student_class=selected)
+                    .order_by("name"))
+                context.update({
+                    "mark_class": mark_class,
+                    "mark_class_obj": selected,
+                    "marking_students": marking_students,
+                    "existing_marks": {
+                        a.student_id: a.status for a in Attendance.objects.filter(
+                            student__in=marking_students, date=day)},
+                })
+    elif tab == "teachers":
+        context.update(group_office.teachers_attendance_report(group, campus, day))
+    elif tab == "weekly":
+        context.update(group_office.weekly_attendance_report(group, campus, day))
+    else:
+        context.update(group_office.attendance_report(group, campus))
+
     return render(request, "results/group_attendance.html", context)
 
 

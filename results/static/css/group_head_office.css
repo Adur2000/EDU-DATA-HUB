@@ -1809,3 +1809,69 @@ body.group-head-office.dark-mode .gh-pill.gh-act:hover {
     color: #fff;
 }
 body.group-head-office.dark-mode .gh-pager button:disabled { opacity: .35; }
+
+/* ---------- Attendance hub tabs and day filters ---------- */
+.gh-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 14px;
+    padding: 5px;
+    background: #f1f6f3;
+    border: 1px solid var(--gh-border, #dce7e2);
+    border-radius: 11px;
+}
+.gh-tab {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--gh-muted, #5d756c);
+    text-decoration: none;
+    white-space: nowrap;
+}
+.gh-tab:hover { background: #e6f1eb; color: var(--gh-green, #0f5c48); }
+.gh-tab.is-active {
+    background: #fff;
+    color: var(--gh-green, #0f5c48);
+    box-shadow: 0 1px 3px rgba(15, 58, 46, .14);
+}
+.gh-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    margin: 10px 0 4px;
+}
+.gh-filter-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--gh-muted, #5d756c);
+}
+.gh-filter-row input,
+.gh-filter-row select {
+    border: 1px solid #dce7e2;
+    border-radius: 8px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    background: #fff;
+    color: var(--gh-ink, #16302a);
+}
+.gh-radio {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.gh-form-actions {
+    padding: 12px 0 4px;
+}
+@media (max-width: 700px) {
+    .gh-tab { flex: 1 1 auto; text-align: center; padding: 7px 10px; }
+}

@@ -13,8 +13,11 @@ from django.urls import reverse
 from . import groups as group_engine
 from .forms import CustomUserCreationForm
 from .models import (
+    Attendance,
     Fee,
     ResultUpload,
+    SchoolClass,
+    TeacherAttendance,
     School,
     SchoolFeatureAccess,
     SchoolGroup,
@@ -394,6 +397,84 @@ class GroupStaffAccessTests(GroupBase):
                       "Communication & Alerts", "News Centre", "Calendar",
                       "Alumni & Fundraising", "Upload Documents", "Settings"):
             self.assertIn(label, labels)
+
+    def test_attendance_is_one_sidebar_button_with_four_tabs(self):
+        """Overview, students, teachers and weekly live behind one button."""
+        from .group_office import nav_sections
+
+        head = self.head()
+        self.client.force_login(head)
+        sections = nav_sections(
+            head, self.school_a, "attendance",
+            set(self.group.plan.modules or []))
+        labels = [item["label"] for section in sections for item in section["items"]]
+        self.assertEqual(labels.count("Attendance Overview"), 1)
+        self.assertNotIn("Weekly Attendance", labels)
+        self.assertNotIn("Teachers Attendance", labels)
+
+        for tab in ("overview", "students", "teachers", "weekly"):
+            with self.subTest(tab=tab):
+                response = self.client.get(
+                    reverse("group_attendance"), {"tab": tab})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["tab"], tab)
+
+    def test_head_office_marks_a_learner_register_on_any_campus(self):
+        day = date.today()
+        klass = SchoolClass.objects.create(
+            name="Grade 4", school=self.school_a)
+        student = Student.objects.create(
+            school=self.school_a, student_id="A-1", name="Alpha One",
+            student_class=klass)
+
+        self.client.force_login(self.head())
+        response = self.client.post(
+            f"{reverse('group_attendance')}?tab=students&campus={self.school_a.pk}",
+            {"tab": "students", "date": day.isoformat(),
+             "mark_class": klass.pk, f"status_{student.id}": "Present"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Attendance.objects.filter(
+            student=student, date=day, status="Present").exists())
+
+    def test_only_the_head_office_marks_learner_registers(self):
+        day = date.today()
+        klass = SchoolClass.objects.create(
+            name="Grade 5", school=self.school_a)
+        student = Student.objects.create(
+            school=self.school_a, student_id="A-2", name="Alpha Two",
+            student_class=klass)
+
+        clerk = User.objects.create_user(
+            username="groupclerk", password="pass", role="staff",
+            school=self.school_a, school_group=self.group)
+        self.client.force_login(clerk)
+        response = self.client.post(
+            f"{reverse('group_attendance')}?tab=students&campus={self.school_a.pk}",
+            {"tab": "students", "date": day.isoformat(),
+             "mark_class": klass.pk, f"status_{student.id}": "Present"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Attendance.objects.filter(
+            student=student, date=day).exists())
+
+    def test_teacher_and_weekly_tabs_show_every_campus(self):
+        teacher_a = User.objects.create_user(
+            username="teacher-a", password="pass", school=self.school_a)
+        teacher_b = User.objects.create_user(
+            username="teacher-b", password="pass", school=self.school_b)
+        TeacherAttendance.objects.create(teacher=teacher_a, status="Present")
+        TeacherAttendance.objects.create(teacher=teacher_b, status="Absent")
+
+        self.client.force_login(self.head())
+        response = self.client.get(
+            reverse("group_attendance"), {"tab": "teachers"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["teacher_stats"]["total"], 2)
+
+        response = self.client.get(
+            reverse("group_attendance"), {"tab": "weekly"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["week_rows"]), 2)
+        self.assertEqual(len(response.context["week_days"]), 5)
 
     def test_group_head_opens_the_admissions_centre_and_google_forms(self):
         """The head office reaches the same admissions surfaces an admin does,
