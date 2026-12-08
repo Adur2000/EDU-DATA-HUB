@@ -336,7 +336,7 @@ def group_reports_menu(group):
             continue
         menu.append({
             "key": report["key"], "label": report["label"],
-            "icon": report["icon"],
+            "icon": report["icon"], "dated": bool(report.get("dated")),
         })
     return menu
 

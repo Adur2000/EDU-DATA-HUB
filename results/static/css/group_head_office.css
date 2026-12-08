@@ -1610,3 +1610,40 @@ body.app-shell.group-head-office .gh-kpi .gh-kpi-note {
     color: #7c918a !important;
     font-weight: 600 !important;
 }
+
+/* Optional From/To range inside the head-office Reports menu. */
+.gh-reports-range {
+    display: flex;
+    gap: 6px;
+    margin: 2px 0 4px;
+    padding: 0 6px;
+}
+.gh-reports-range label {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #5f776e;
+}
+.gh-reports-range input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 3px 4px;
+    border: 1px solid #cfe0d8;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #0d2f26;
+    background: #fff;
+}
+.gh-reports-hint {
+    margin: 0 0 6px;
+    padding: 0 6px;
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: #7c918a;
+}

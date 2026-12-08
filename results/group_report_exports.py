@@ -85,12 +85,17 @@ def _collect(campus, report_key, start=None, end=None, exam=None):
     return collector(campus)[:3]
 
 
-def _summary_rows(group):
-    """Per-campus headline figures plus the group total, for the summary."""
+def _summary_rows(group, counts=None):
+    """Per-campus headline figures plus the group total, for the summary.
+
+    ``counts`` (campus pk -> rows collected) is supplied for a dated report
+    exported with a From/To range, so the summary reflects the same period as
+    the campus sheets instead of standing outside it.
+    """
     rows, totals = group_office.campus_metrics(group)
     out = []
     for row in rows:
-        out.append([
+        values = [
             row["school"].name,
             row["students"],
             row["teachers"],
@@ -100,8 +105,11 @@ def _summary_rows(group):
             float(row["billed"]),
             float(row["collected"]),
             float(row["outstanding"]),
-        ])
-    out.append([
+        ]
+        if counts is not None:
+            values.append(counts.get(row["school"].pk, 0))
+        out.append(values)
+    total = [
         "Group total",
         totals["students"],
         totals["teachers"],
@@ -111,8 +119,21 @@ def _summary_rows(group):
         float(totals["billed"]),
         float(totals["collected"]),
         float(totals["outstanding"]),
-    ])
+    ]
+    if counts is not None:
+        total.append(sum(counts.values()))
+    out.append(total)
     return out
+
+
+def _range_label(start, end):
+    if start and end:
+        return f"{start} to {end}"
+    if start:
+        return f"from {start}"
+    if end:
+        return f"until {end}"
+    return ""
 
 
 def _sheet_title(name, used):
@@ -163,22 +184,56 @@ def _write_sheet(ws, title, subtitle, headers, rows):
 
 
 def _group_workbook(request, group, report_key, campuses, start, end, exam=None):
-    """Summary sheet plus one detailed sheet per campus."""
+    """Summary sheet plus one detailed sheet per campus.
+
+    A dated report with a range is collected once per campus up front: the
+    same rows feed that campus's sheet and its "Records in range" count on
+    the summary, so the two can never disagree and no report is built twice.
+    """
     label = report_label(report_key)
+    dated = report_key in DATED_REPORTS and bool(start or end)
+    workbook_headers = list(SUMMARY_HEADERS)
+
+    collected = None
+    if dated:
+        collected = [
+            (campus, *_collect(campus, report_key, start=start, end=end,
+                               exam=exam))
+            for campus in campuses
+        ]
+        counts = {campus.pk: len(rows)
+                  for campus, _title, _headers, rows in collected}
+        summary_rows = _summary_rows(group, counts=counts)
+        workbook_headers.append("Records in range")
+    else:
+        summary_rows = _summary_rows(group)
+
+    range_note = _range_label(start, end)
+    subtitle = f"{label} · {len(campuses)} campuses"
+    if range_note:
+        subtitle += f" · {range_note}"
+    subtitle += f" · generated {datetime.date.today()}"
+
     wb = Workbook()
     ws = wb.active
     ws.title = "Group summary"
-    subtitle = f"{label} · {len(campuses)} campuses · generated {datetime.date.today()}"
     _write_sheet(ws, f"{group.name} — group summary", subtitle,
-                 SUMMARY_HEADERS, _summary_rows(group))
+                 workbook_headers, summary_rows)
+
+    if collected is None:
+        collected = [
+            (campus, *_collect(campus, report_key, start=start, end=end,
+                               exam=exam))
+            for campus in campuses
+        ]
 
     used = {"Group summary"}
-    for campus in campuses:
-        title, headers, rows = _collect(
-            campus, report_key, start=start, end=end, exam=exam)
+    for campus, title, headers, rows in collected:
         sheet = wb.create_sheet(_sheet_title(campus.name, used))
-        detail_subtitle = (
-            f"{title} · {campus.code} · generated {datetime.date.today()}")
+        detail_subtitle = f"{title} · {campus.code}"
+        if range_note:
+            detail_subtitle += f" · {range_note}"
+        detail_subtitle += f" · generated {datetime.date.today()}"
         _write_sheet(sheet, campus.name, detail_subtitle, headers, rows)
 
     from django.http import HttpResponse
@@ -220,25 +275,37 @@ def export(request, group, report_key, fmt):
     if not campuses:
         raise Http404("This group has no campuses")
 
+    range_note = _range_label(start, end)
+
     if campus is not None:
         title, headers, rows = _collect(
             campus, report_key, start=start, end=end, exam=exam)
-        subtitle = ""
-        if start or end:
-            subtitle = (f"{start} to {end}" if start and end
-                        else f"from {start}" if start else f"until {end}")
         filename = f"group_{report_key}_report"
         if fmt == "excel":
             return _excel_response(title, headers, rows, filename,
-                                   school=campus, subtitle=subtitle)
+                                   school=campus, subtitle=range_note)
         return _pdf_response(request, title, headers, rows, filename,
-                             school=campus, subtitle=subtitle)
+                             school=campus, subtitle=range_note)
 
     if fmt == "excel":
         return _group_workbook(
             request, group, report_key, campuses, start, end, exam=exam)
 
+    # Group summary PDF: a dated report with a range also summarises that
+    # period per campus ("Records in range"), not just the all-time figures.
     label = report_label(report_key)
     title = f"{group.name} — group {label.lower()}"
-    return _pdf_response(request, title, SUMMARY_HEADERS, _summary_rows(group),
+    headers = list(SUMMARY_HEADERS)
+    if report_key in DATED_REPORTS and range_note:
+        counts = {
+            school.pk: len(_collect(school, report_key, start=start,
+                                    end=end, exam=exam)[2])
+            for school in campuses
+        }
+        rows = _summary_rows(group, counts=counts)
+        headers.append("Records in range")
+        title += f" · {range_note}"
+    else:
+        rows = _summary_rows(group)
+    return _pdf_response(request, title, headers, rows,
                          f"group_{report_key}_report")

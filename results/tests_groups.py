@@ -728,6 +728,74 @@ class GroupStaffAccessTests(GroupBase):
         self.assertNotIn("Outside Learner", joined)
         self.assertNotIn("Outside Exam", joined)
 
+    def test_dated_report_export_applies_the_range_per_campus_and_summary(self):
+        """The head-office export takes the same optional From/To range as the
+        school admin's: each campus sheet holds only that period, and the
+        group summary reports the same period per campus."""
+        import io
+
+        from openpyxl import load_workbook
+
+        from .models import Attendance
+        from .report_exports import DATED_REPORTS
+
+        self.assertIn("attendance", DATED_REPORTS)
+        student = Student.objects.create(
+            school=self.school_a, student_id="AT-1", name="Range Learner")
+        Attendance.objects.create(
+            student=student, date=date(2026, 1, 5), status="Present")
+        Attendance.objects.create(
+            student=student, date=date(2026, 2, 5), status="Absent")
+
+        self.client.force_login(self.head())
+        url = reverse("group_report_export", args=("attendance", "excel"))
+
+        # No range: both marks are exported and the summary has no range column.
+        wb = load_workbook(io.BytesIO(self.client.get(url).content))
+        summary = wb["Group summary"]
+        headers = [summary.cell(row=3, column=i).value
+                   for i in range(1, summary.max_column + 1)]
+        self.assertNotIn("Records in range", headers)
+        self.assertEqual(wb[self.school_a.name].max_row - 3, 2)
+
+        # January only: one mark on the campus sheet, and the summary counts it.
+        response = self.client.get(
+            url, {"start": "2026-01-01", "end": "2026-01-31"})
+        self.assertEqual(response.status_code, 200)
+        wb = load_workbook(io.BytesIO(response.content))
+        summary = wb["Group summary"]
+        last = summary.max_column
+        self.assertEqual(summary.cell(row=3, column=last).value,
+                         "Records in range")
+        counts = {
+            summary.cell(row=r, column=1).value:
+                summary.cell(row=r, column=last).value
+            for r in range(4, summary.max_row + 1)
+        }
+        self.assertEqual(counts[self.school_a.name], 1)
+        self.assertEqual(counts["Group total"], 1)
+        self.assertEqual(wb[self.school_a.name].max_row - 3, 1)
+        self.assertIn("2026-01-01 to 2026-01-31",
+                      str(wb[self.school_a.name]["A2"].value))
+
+        # A campus-scoped dated export also carries the range.
+        response = self.client.get(
+            url, {"campus": self.school_a.pk,
+                  "start": "2026-02-01", "end": "2026-02-28"})
+        wb = load_workbook(io.BytesIO(response.content))
+        rows = [c.value for ws in wb.worksheets for row in ws.iter_rows()
+                for c in row if c.value is not None]
+        self.assertIn("Absent", rows)
+        self.assertNotIn("Present", rows)
+
+        # The menu offers the range on dated reports only.
+        body = self.client.get(reverse("group_students")).content.decode()
+        self.assertIn('id="ghRepFrom"', body)
+        self.assertIn('id="ghRepTo"', body)
+        self.assertIn('data-dated="1"', body)
+        self.assertIn("2026-02-01 to 2026-02-28",
+                      str(wb.worksheets[0]["A3"].value))
+
     def test_every_needs_exam_report_is_handled_by_the_group_export(self):
         """Only Academic Performance is flagged needs_exam today; if another is
         added it must not be exported without its exam."""
