@@ -630,6 +630,32 @@ class GroupStaffAccessTests(GroupBase):
         # The fee bars are a list too, and used to grow without a pager.
         self.assertIn('data-pager-item=".gh-bar-row"', body)
 
+    def test_every_group_list_card_pages_seven_rows_at_a_time(self):
+        """The seven-row pager is not just the overview: every list card on
+        every group head-office page opts in, one pager per table."""
+        self.client.force_login(self.head())
+        pages = (
+            "group_members", "group_audit", "group_finance",
+            "group_attendance", "group_academics", "group_reports",
+            "group_students", "group_staff",
+        )
+        for name in pages:
+            with self.subTest(page=name):
+                body = self.client.get(reverse(name)).content.decode()
+                tables = body.count("<table")
+                self.assertGreaterEqual(tables, 1, f"{name} should list rows")
+                # The shared script names the attribute too; the markup
+                # attribute is the one followed by a space.
+                self.assertEqual(
+                    body.count("data-gh-pager "), tables,
+                    f"every table card on {name} must carry the pager")
+                self.assertEqual(
+                    body.count('data-page-size="7"'), tables,
+                    f"every pager on {name} must page seven rows")
+                self.assertEqual(
+                    body.count("data-pager-item="), tables,
+                    f"every pager on {name} must name its row selector")
+
     def test_group_overview_keeps_reports_in_the_reports_menu(self):
         """The overview's own hero carries no reports shortcut; the exports
         live on the Group reports page, between Back to overview and print."""

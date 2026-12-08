@@ -70,7 +70,7 @@
   {% if query or state %}<a class="gh-btn" href="{{ request.path }}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Clear</a>{% endif %}
 </form>
 
-<div class="gh-card">
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div>
       <h2>Every learner</h2>

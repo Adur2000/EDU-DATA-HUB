@@ -25,7 +25,7 @@
   <div class="gh-kpi k-amber"><span class="gh-kpi-label">Overdue invoices</span><span class="gh-kpi-value">{{ counts.overdue }}</span><span class="gh-kpi-note">KES {{ counts.overdue_amount|floatformat:0 }} past due</span></div>
 </div>
 
-<div class="gh-card">
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Collection by campus</h2><p>Billed, received and outstanding for every campus in scope.</p></div>
     <span class="gh-card-asof">Live balances</span>
@@ -54,7 +54,7 @@
 </div>
 
 <div class="gh-two-col">
-  <div class="gh-card">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Recent payments</h2><p>Latest receipts across every campus.</p></div></div>
     <div class="gh-table-wrap">
       <table class="gh-table">
@@ -76,7 +76,7 @@
     </div>
   </div>
 
-  <div class="gh-card" id="debtors">
+  <div class="gh-card" id="debtors" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Top debtors</h2><p>Largest unpaid invoice balances.</p></div></div>
     <div class="gh-table-wrap">
       <table class="gh-table">

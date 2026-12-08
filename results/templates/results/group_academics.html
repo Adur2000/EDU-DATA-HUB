@@ -25,7 +25,7 @@
   <div class="gh-kpi k-gold"><span class="gh-kpi-label">Exams captured</span><span class="gh-kpi-value">{{ exam_rows|length }}</span><span class="gh-kpi-note">recent exam groups</span></div>
 </div>
 
-<div class="gh-card">
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Campus averages</h2><p>Ranked by mean marks, highest first.</p></div>
     <span class="gh-card-asof">All subjects, all exams</span>
@@ -55,7 +55,7 @@
 </div>
 
 <div class="gh-two-col">
-  <div class="gh-card">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Subject performance</h2><p>Group averages across every campus.</p></div></div>
     <div class="gh-table-wrap">
       <table class="gh-table">
@@ -71,7 +71,7 @@
     </div>
   </div>
 
-  <div class="gh-card">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Recent exams</h2><p>Average per exam across the group.</p></div></div>
     <div class="gh-table-wrap">
       <table class="gh-table">
@@ -89,7 +89,7 @@
 </div>
 
 <div class="gh-two-col">
-  <div class="gh-card" id="approvals">
+  <div class="gh-card" id="approvals" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div><h2>Pending exam approvals</h2><p>Result sheets waiting for an admin decision, every campus in scope.</p></div>
       <span class="gh-card-asof">{{ pending_approvals|length }} shown</span>
@@ -113,7 +113,7 @@
     </div>
   </div>
 
-  <div class="gh-card" id="uploads">
+  <div class="gh-card" id="uploads" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div><h2>Recent results uploads</h2><p>Marks workbooks imported across every campus in scope.</p></div>
       <span class="gh-card-asof">{{ recent_uploads|length }} shown</span>

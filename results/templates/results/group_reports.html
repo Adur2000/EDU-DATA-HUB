@@ -83,7 +83,7 @@
   <div class="gh-kpi k-mint"><span class="gh-kpi-label">Paid to</span><span class="gh-kpi-value">{% if group.end_date %}{{ group.end_date|date:"d M Y" }}{% else %}—{% endif %}</span><span class="gh-kpi-note">{{ metrics.kpis.days_left }} days left</span></div>
 </div>
 
-<div class="gh-card">
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head"><div><h2>Campus scorecard</h2><p>Every campus at a glance{% if range_label %} · {{ range_label }}{% else %} · all time{% endif %}.</p></div></div>
   <div class="gh-table-wrap">
     <table class="gh-table">
@@ -112,7 +112,7 @@
 </div>
 
 <div class="gh-two-col">
-  <div class="gh-card">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Academic averages</h2><p>Mean marks by campus.</p></div></div>
     <div class="gh-table-wrap">
       <table class="gh-table">
@@ -128,7 +128,7 @@
     </div>
   </div>
 
-  <div class="gh-card">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Finance by campus</h2><p>Billed, collected and outstanding.</p></div></div>
     <div class="gh-table-wrap">
       <table class="gh-table">
@@ -145,7 +145,7 @@
   </div>
 </div>
 
-<div class="gh-card" style="margin-top:14px">
+<div class="gh-card" style="margin-top:14px" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head"><div><h2>Subscription</h2><p>What this group pays for.</p></div></div>
   <div class="gh-table-wrap">
     <table class="gh-table">
