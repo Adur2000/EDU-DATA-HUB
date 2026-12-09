@@ -61,7 +61,7 @@
         </select>
       </label>
       <label class="gh-field">
-        <span>Campus</span>
+        <span>Campus <em>required for staff roles</em></span>
         <select class="gh-select" name="campus">
           <option value="">Group head office (every campus)</option>
           {% for campus in campuses %}
@@ -80,7 +80,7 @@
     </div>
     <div class="gh-form-actions">
       <button class="gh-btn gh-btn-teal" type="submit">Create member login</button>
-      <span class="gh-note">A group head office role always works across every campus; a campus role works in that school only.</span>
+      <span class="gh-note">A group head office role always works across every campus. The group accountant, store manager and chef open their own desk for the chosen campus. A school admin, staff or teacher login works in that school only.</span>
     </div>
   </form>
 </div>

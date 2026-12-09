@@ -1472,6 +1472,53 @@ class GroupStaffAccessTests(GroupBase):
         self.assertEqual(
             User.objects.filter(username__iexact="mary.njeri").count(), 1)
 
+    def test_head_office_lists_the_group_staff_roles(self):
+        self.client.force_login(self.head())
+        response = self.client.get(reverse("group_members"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        for label in ("Group head office", "Group accountant",
+                      "Group store manager", "Group chef",
+                      "School admin", "Staff", "Teacher"):
+            self.assertIn(label, html)
+
+    def test_head_office_adds_group_personas_for_a_campus(self):
+        from .group_access import group_home_name
+
+        self.client.force_login(self.head())
+        cases = (
+            ("acct.persona", "group_accountant", "Accountant",
+             "accountant_dashboard"),
+            ("store.persona", "group_store", "Store Manager",
+             "module_erp:store_dashboard"),
+            ("chef.persona", "group_chef", "School Chef",
+             "module_erp:chef_home"),
+        )
+        for username, role, staff_role, home in cases:
+            self.client.post(reverse("group_members"), {
+                "action": "create", "first_name": "Group", "last_name": role,
+                "username": username, "role": role,
+                "campus": self.school_b.pk,
+                "password": "secret123", "password_confirm": "secret123",
+            })
+            member = User.objects.get(username=username)
+            self.assertEqual(member.role, "staff")
+            self.assertEqual(member.school, self.school_b)
+            self.assertEqual(member.school_group, self.group)
+            self.assertEqual(member.staff_record.school, self.school_b)
+            self.assertEqual(member.staff_record.role, staff_role)
+            # The persona lands on its own desk, not the admin dashboard.
+            self.assertEqual(group_home_name(member), home)
+
+    def test_group_staff_role_needs_a_campus(self):
+        self.client.force_login(self.head())
+        self.client.post(reverse("group_members"), {
+            "action": "create", "username": "no.campus",
+            "role": "group_accountant",
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertFalse(User.objects.filter(username="no.campus").exists())
+
     def test_head_office_resets_a_members_credentials(self):
         member = User.objects.create_user(
             username="campusadmin", password="oldpass", role="admin",

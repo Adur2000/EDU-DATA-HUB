@@ -10428,6 +10428,7 @@ def _group_member_create(request, group):
         from .group_access import campus_queryset
 
         campus = campus_queryset(group).filter(pk=int(campus_id)).first()
+    needs_campus = role in group_office.GROUP_MEMBER_CAMPUS_ROLES
 
     if not username:
         messages.error(request, "Choose a username for the new member.")
@@ -10439,6 +10440,12 @@ def _group_member_create(request, group):
         messages.error(request, f"The username '{username}' is already taken.")
     elif role not in allowed_roles:
         messages.error(request, "Choose a valid login role for the new member.")
+    elif needs_campus and campus is None:
+        messages.error(
+            request,
+            "Choose the campus this member works in. A group accountant, "
+            "store manager or chef holds a staff record at one school in "
+            "the group.")
     elif len(password) < 6:
         messages.error(request, "The password must be at least 6 characters.")
     elif password != confirm:
@@ -10448,17 +10455,30 @@ def _group_member_create(request, group):
         # attached to one school.
         if role == "group_admin":
             campus = None
+        # Personas are ordinary staff logins; their own roster role is what
+        # opens the accountant, store or kitchen desk for them.
+        login_role = (
+            "staff" if role in group_office.GROUP_MEMBER_STAFF_ROLES else role)
         member = User.objects.create_user(
             username=username,
             email=email,
             password=password,
             first_name=first_name,
             last_name=last_name,
-            role=role,
+            role=login_role,
             school=campus,
             school_group=group,
             must_change_password=True,
         )
+        staff_role = group_office.GROUP_MEMBER_STAFF_ROLES.get(role)
+        if staff_role and campus is not None:
+            from .models import StaffRecord
+
+            StaffRecord.objects.create(
+                school=campus, user=member, role=staff_role,
+                name=member.get_full_name() or member.username,
+                email=email or None,
+            )
         where = campus.name if campus is not None else "the group head office"
         messages.success(
             request,

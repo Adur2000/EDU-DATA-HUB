@@ -1526,10 +1526,29 @@ def exam_results_register(group, campus=None, exam="", klass="",
 #: Tower only, so they are never offered here.
 GROUP_MEMBER_ROLES = (
     ("group_admin", "Group head office"),
+    ("group_accountant", "Group accountant"),
+    ("group_store", "Group store manager"),
+    ("group_chef", "Group chef"),
     ("admin", "School admin"),
     ("staff", "Staff"),
     ("teacher", "Teacher"),
 )
+
+#: The staff-roster role that comes with each persona login. That roster role
+#: is what opens the person's own desk (accountant dashboard, store desk,
+#: kitchen console), so the head office never has to set it by hand.
+GROUP_MEMBER_STAFF_ROLES = {
+    "group_accountant": "Accountant",
+    "group_store": "Store Manager",
+    "group_chef": "School Chef",
+    "staff": "Support Staff",
+}
+
+#: Personas that work inside one campus. They need a campus so their staff
+#: record, and therefore their desk, belongs to a real school in the group.
+GROUP_MEMBER_CAMPUS_ROLES = {
+    "group_accountant", "group_store", "group_chef",
+}
 
 
 def members(group):
