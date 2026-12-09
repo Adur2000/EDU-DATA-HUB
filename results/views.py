@@ -4495,12 +4495,24 @@ def dashboard(request):
         }
         weekly_students = [row["student"] for row in weekly_top]
 
+        # A saved payment key that cannot be decrypted hides that rail from
+        # the pay page. Say it here, before the school tries to pay. SMS keys
+        # are not payment rails, so they stay on the Control Tower page.
+        from .integration_health import (
+            ISSUE_KCB, ISSUE_PAYMENT, unreadable_secrets,
+        )
+
+        payment_issues = [
+            issue for issue in unreadable_secrets()
+            if issue["key"] in (ISSUE_PAYMENT, ISSUE_KCB)]
+
         return render(request, "results/school_admin_dashboard.html", {
             "teachers": teachers,
             "students": students,
             "exams": exams,
             "results": results,
             "tuition_entitlement": tuition_entitlement,
+            "payment_issues": payment_issues,
 
             "attendance_lookup": attendance_lookup,
             "week_days_display": week_days,
