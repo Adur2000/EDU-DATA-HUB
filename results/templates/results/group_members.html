@@ -60,8 +60,16 @@
           {% endfor %}
         </select>
       </label>
+      <label class="gh-field" id="ghStaffRoleField">
+        <span>Staff role <em>for an ordinary staff login</em></span>
+        <select class="gh-select" name="staff_role">
+          {% for key, label in staff_roles %}
+          <option value="{{ key }}" {% if key == default_staff_role %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
       <label class="gh-field">
-        <span>Campus <em>required for staff roles</em></span>
+        <span>Campus <em>required except for group head office</em></span>
         <select class="gh-select" name="campus">
           <option value="">Group head office (every campus)</option>
           {% for campus in campuses %}
@@ -80,10 +88,21 @@
     </div>
     <div class="gh-form-actions">
       <button class="gh-btn gh-btn-teal" type="submit">Create member login</button>
-      <span class="gh-note">A group head office role always works across every campus. The group accountant, store manager and chef open their own desk for the chosen campus. A teacher gets a teacher record at the chosen campus, so the teacher portal opens. A school admin or staff login works in that school only.</span>
+      <span class="gh-note">A group head office login always works across every campus. Every other role needs a campus: the group accountant, store manager and chef get the group overview and drill into that campus, a teacher gets a teacher record so the teacher portal opens, and a school admin or staff login works in that school only. For an ordinary staff login, the staff role you pick (bursar, secretary and so on) becomes its staff record on that school.</span>
     </div>
   </form>
 </div>
+
+<script>
+(function () {
+  var role = document.querySelector('.gh-member-form select[name="role"]');
+  var field = document.getElementById('ghStaffRoleField');
+  if (!role || !field) { return; }
+  function sync() { field.style.display = role.value === 'staff' ? '' : 'none'; }
+  role.addEventListener('change', sync);
+  sync();
+})();
+</script>
 {% endif %}
 
 <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">

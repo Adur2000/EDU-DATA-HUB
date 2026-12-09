@@ -843,6 +843,21 @@ class UnreadableSecretWarningTests(BillingTestBase):
         self.assertEqual(res.status_code, 200)
         self.assertNotContains(res, "Saved payment keys cannot be read")
 
+    def test_turned_off_kcb_does_not_warn_on_the_school_dashboard(self):
+        from .models import KcbBuniSettings
+
+        KcbBuniSettings.objects.create(
+            enabled=False, merchant_code="MCH-OFF",
+            consumer_key_encrypted="not-a-valid-token",
+        )
+        admin = make_user("warn_school_admin_off", role="admin",
+                           school=self.school)
+        self.client.force_login(admin)
+
+        res = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, "Saved payment keys cannot be read")
+
     def test_sms_only_problem_does_not_warn_on_the_school_dashboard(self):
         from modules.sms.models import SmsSettings
 

@@ -1541,6 +1541,64 @@ class GroupStaffAccessTests(GroupBase):
         self.assertEqual(
             User.objects.filter(username__iexact="mary.njeri").count(), 1)
 
+    def test_head_office_adds_a_bursar_for_a_campus(self):
+        self.client.force_login(self.head())
+        self.client.post(reverse("group_members"), {
+            "action": "create", "first_name": "Bilha", "last_name": "Omondi",
+            "username": "bilha.bursar", "email": "bilha@example.com",
+            "role": "staff", "staff_role": "Accountant",
+            "campus": self.school_b.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        member = User.objects.get(username="bilha.bursar")
+        self.assertEqual(member.role, "staff")
+        self.assertEqual(member.school, self.school_b)
+        self.assertEqual(member.school_group, self.group)
+        self.assertEqual(member.staff_record.school, self.school_b)
+        self.assertEqual(member.staff_record.role, "Accountant")
+        self.assertEqual(member.staff_record.name, "Bilha Omondi")
+
+    def test_head_office_adds_a_secretary_with_the_default_untouched(self):
+        self.client.force_login(self.head())
+        self.client.post(reverse("group_members"), {
+            "action": "create", "username": "sec.one", "role": "staff",
+            "staff_role": "Secretary", "campus": self.school_a.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertEqual(
+            User.objects.get(username="sec.one").staff_record.role,
+            "Secretary")
+
+        # No staff role chosen: the ordinary Support Staff default applies.
+        self.client.post(reverse("group_members"), {
+            "action": "create", "username": "sec.two", "role": "staff",
+            "campus": self.school_a.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertEqual(
+            User.objects.get(username="sec.two").staff_record.role,
+            "Support Staff")
+
+    def test_a_bad_staff_role_is_refused(self):
+        self.client.force_login(self.head())
+        self.client.post(reverse("group_members"), {
+            "action": "create", "username": "bad.staff", "role": "staff",
+            "staff_role": "Head Teacher", "campus": self.school_a.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertFalse(User.objects.filter(username="bad.staff").exists())
+
+    def test_teacher_role_ignores_a_staff_role(self):
+        self.client.force_login(self.head())
+        self.client.post(reverse("group_members"), {
+            "action": "create", "username": "teach.one", "role": "teacher",
+            "staff_role": "Secretary", "campus": self.school_a.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertEqual(
+            User.objects.get(username="teach.one").staff_record.role,
+            "Teacher")
+
     def test_head_office_lists_the_group_staff_roles(self):
         self.client.force_login(self.head())
         response = self.client.get(reverse("group_members"))
@@ -1549,6 +1607,9 @@ class GroupStaffAccessTests(GroupBase):
         for label in ("Group head office", "Group accountant",
                       "Group store manager", "Group chef",
                       "School admin", "Staff", "Teacher"):
+            self.assertIn(label, html)
+        # Ordinary staff take a roster role such as secretary or bursar.
+        for label in ("Accountant", "Secretary", "Support Staff"):
             self.assertIn(label, html)
 
     def test_head_office_adds_group_personas_for_a_campus(self):
@@ -1611,6 +1672,36 @@ class GroupStaffAccessTests(GroupBase):
             "password": "secret123", "password_confirm": "secret123",
         })
         self.assertFalse(User.objects.filter(username="no.campus").exists())
+
+    def test_every_role_except_head_office_needs_a_campus(self):
+        self.client.force_login(self.head())
+        for index, role in enumerate(
+                ("group_store", "group_chef", "teacher", "admin", "staff")):
+            username = f"no.campus.{index}"
+            self.client.post(reverse("group_members"), {
+                "action": "create", "username": username, "role": role,
+                "password": "secret123", "password_confirm": "secret123",
+            })
+            self.assertFalse(
+                User.objects.filter(username=username).exists(), role)
+
+    def test_a_failed_teacher_record_leaves_no_half_created_login(self):
+        from unittest.mock import patch
+
+        from .models import Teacher
+
+        self.client.force_login(self.head())
+        with patch("results.models.Teacher.objects.create",
+                   side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                self.client.post(reverse("group_members"), {
+                    "action": "create", "username": "half.teacher",
+                    "role": "teacher", "campus": self.school_a.pk,
+                    "password": "secret123", "password_confirm": "secret123",
+                })
+        self.assertFalse(User.objects.filter(username="half.teacher").exists())
+        self.assertFalse(Teacher.objects.filter(
+            full_name="half.teacher").exists())
 
     def test_head_office_resets_a_members_credentials(self):
         member = User.objects.create_user(

@@ -10480,6 +10480,7 @@ def _group_member_create(request, group):
     username = (request.POST.get("username") or "").strip()
     email = (request.POST.get("email") or "").strip()
     role = (request.POST.get("role") or "").strip()
+    staff_choice = (request.POST.get("staff_role") or "").strip()
     password = request.POST.get("password") or ""
     confirm = request.POST.get("password_confirm") or ""
     campus_id = (request.POST.get("campus") or "").strip()
@@ -10490,7 +10491,11 @@ def _group_member_create(request, group):
         from .group_access import campus_queryset
 
         campus = campus_queryset(group).filter(pk=int(campus_id)).first()
-    needs_campus = role in group_office.GROUP_MEMBER_CAMPUS_ROLES
+    # Only the group head office works across every campus. Every other role
+    # holds a staff or teacher record at one school, and that record is what
+    # opens its desk.
+    needs_campus = role != "group_admin"
+    staff_role_options = {key for key, _ in group_office.GROUP_STAFF_ROSTER_ROLES}
 
     if not username:
         messages.error(request, "Choose a username for the new member.")
@@ -10505,14 +10510,22 @@ def _group_member_create(request, group):
     elif needs_campus and campus is None:
         messages.error(
             request,
-            "Choose the campus this member works in. A group accountant, "
-            "store manager, chef or teacher holds a staff record at one "
-            "school in the group.")
+            "Choose the campus this member works in. Only the group head "
+            "office works across every campus; every other role belongs to "
+            "one school in the group.")
+    elif (role == "staff" and staff_choice
+          and staff_choice not in staff_role_options):
+        messages.error(
+            request, "Choose a valid staff role for the new member.")
     elif len(password) < 6:
         messages.error(request, "The password must be at least 6 characters.")
     elif password != confirm:
         messages.error(request, "The two passwords do not match.")
     else:
+        from django.db import transaction
+
+        from .models import StaffRecord, Teacher
+
         # A group head office login works across every campus, so it is never
         # attached to one school.
         if role == "group_admin":
@@ -10521,39 +10534,46 @@ def _group_member_create(request, group):
         # opens the accountant, store or kitchen desk for them.
         login_role = (
             "staff" if role in group_office.GROUP_MEMBER_STAFF_ROLES else role)
-        member = User.objects.create_user(
-            username=username,
-            email=email,
-            password=password,
-            first_name=first_name,
-            last_name=last_name,
-            role=login_role,
-            school=campus,
-            school_group=group,
-            must_change_password=True,
-        )
         staff_role = group_office.GROUP_MEMBER_STAFF_ROLES.get(role)
-        if staff_role and campus is not None:
-            from .models import StaffRecord
-
-            StaffRecord.objects.create(
-                school=campus, user=member, role=staff_role,
-                name=member.get_full_name() or member.username,
-                email=email or None,
+        if role == "staff":
+            # Ordinary staff take the roster role the head office picked, so a
+            # bursar or secretary is listed as one on the school staff pages.
+            staff_role = (staff_choice
+                          or group_office.DEFAULT_STAFF_ROSTER_ROLE)
+        # Teacher.email is unique, so a second teacher with the same address is
+        # saved without it rather than failing the whole create.
+        email_taken = (role == "teacher" and bool(email)
+                       and Teacher.objects.filter(
+                           email__iexact=email).exists())
+        # One transaction: if the staff or teacher record cannot be written,
+        # the login is rolled back too, so no member is left half-created.
+        with transaction.atomic():
+            member = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name,
+                role=login_role,
+                school=campus,
+                school_group=group,
+                must_change_password=True,
             )
-        if role == "teacher" and campus is not None:
-            # The teacher portal resolves its Teacher record from the login.
-            # Creating it also creates the staff record and the permission
-            # row, through the model signals (`role="teacher"`).
-            from .models import Teacher
-
-            email_taken = bool(email) and Teacher.objects.filter(
-                email__iexact=email).exists()
-            Teacher.objects.create(
-                school=campus, user=member,
-                full_name=member.get_full_name() or member.username,
-                email=None if email_taken else (email or None),
-            )
+            if staff_role and campus is not None:
+                StaffRecord.objects.create(
+                    school=campus, user=member, role=staff_role,
+                    name=member.get_full_name() or member.username,
+                    email=email or None,
+                )
+            if role == "teacher" and campus is not None:
+                # The teacher portal resolves its Teacher record from the
+                # login. Creating it also creates the staff record and the
+                # permission row, through the model signals.
+                Teacher.objects.create(
+                    school=campus, user=member,
+                    full_name=member.get_full_name() or member.username,
+                    email=None if email_taken else (email or None),
+                )
         where = campus.name if campus is not None else "the group head office"
         messages.success(
             request,
@@ -10657,6 +10677,8 @@ def group_members(request):
         "members": member_list,
         "counts": counts,
         "member_roles": group_office.GROUP_MEMBER_ROLES,
+        "staff_roles": group_office.GROUP_STAFF_ROSTER_ROLES,
+        "default_staff_role": group_office.DEFAULT_STAFF_ROSTER_ROLE,
         "campuses": campus_queryset(group),
         "can_manage": is_group_head(request.user),
     })

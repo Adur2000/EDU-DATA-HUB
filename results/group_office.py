@@ -1704,13 +1704,16 @@ GROUP_MEMBER_STAFF_ROLES = {
     "staff": "Support Staff",
 }
 
-#: Roles that work inside one campus. They need a campus so their staff (or
-#: teacher) record, and therefore their desk, belongs to a real school in the
-#: group.
-GROUP_MEMBER_CAMPUS_ROLES = {
-    "group_accountant", "group_store", "group_chef", "teacher",
-}
+#: Roster roles the head office may give an ordinary staff login — a bursar
+#: (Accountant), a Secretary, Support Staff, a Mentor or a Herdsman. Teacher,
+#: store manager and chef have their own login roles above, so they are not
+#: offered here.
+GROUP_STAFF_ROSTER_ROLES = tuple(
+    (value, label) for value, label in StaffRecord.ROLE_CHOICES
+    if value not in ("Teacher", "Store Manager", "School Chef"))
 
+#: The roster role an ordinary staff login gets when none is chosen.
+DEFAULT_STAFF_ROSTER_ROLE = "Support Staff"
 
 def members(group):
     return (User.objects.filter(Q(school_group=group) |

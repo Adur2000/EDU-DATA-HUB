@@ -75,6 +75,10 @@ def unreadable_secrets():
         kcb_row = KcbBuniSettings.objects.order_by("id").first()
     except Exception:  # pragma: no cover - never block a page
         kcb_row = None
+    # A rail that is turned off is not a missing payment method, so its saved
+    # keys never raise this warning.
+    if kcb_row is not None and not kcb_row.enabled:
+        kcb_row = None
     if _unreadable(
         kcb_row,
         ("consumer_key_encrypted", "consumer_secret_encrypted",

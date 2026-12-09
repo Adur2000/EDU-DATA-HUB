@@ -204,9 +204,9 @@ function toggleSubmenu(caret) {
                     Saved payment keys cannot be read.
                 </p>
                 <p style="margin:0 0 8px;font-size:12.5px;color:#991b1b;">
-                    A payment method will show as missing until the keys are
-                    saved again. Your school's Control Tower contact must save
-                    them in Settings → Payment Settings.
+                    A payment method shows as missing until the saved keys can
+                    be read again. Your school cannot change these keys. Ask
+                    EduData Hub support to save them again.
                 </p>
                 <ul style="margin:0 0 10px;padding-left:20px;font-size:12.5px;color:#7f1d1d;">
                     {% for issue in payment_issues %}
@@ -215,7 +215,7 @@ function toggleSubmenu(caret) {
                 </ul>
                 <a href="{% url 'module_documentation:payment_settings' %}"
                    style="display:inline-block;background:#166534;color:#fff;text-decoration:none;font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:8px;">
-                    Open Payment Settings
+                    See payment status
                 </a>
             </div>
         </div>

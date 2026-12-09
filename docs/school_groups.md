@@ -79,14 +79,15 @@ system creates the record the role needs — no second step.
 | Group store manager | `staff` | StaffRecord *Store Manager* at the chosen campus | Group Store Overview (`/group/store/`) |
 | Group chef | `staff` | StaffRecord *School Chef* at the chosen campus | Group Kitchen Overview (`/group/kitchen/`) |
 | School admin | `admin` | none | School admin dashboard for that school |
-| Staff | `staff` | StaffRecord *Support Staff* at the chosen campus | Staff portal for that school |
+| Staff | `staff` | StaffRecord at the chosen campus, with the staff role you pick — *Accountant* (bursar), *Secretary*, *Support Staff*, *Mentor* or *Herdsman* | Staff portal for that school |
 | Teacher | `teacher` | Teacher record plus StaffRecord *Teacher* at the chosen campus | Teacher portal for that school |
 
-A **group accountant, group store manager, group chef or teacher must name a
-campus**. Their staff or teacher record belongs to a real school in the group,
-and that record is what opens their desk. The form refuses the save and says
-why when the campus is empty. The persona still works across the group: the
-campus selector changes the data for every page.
+Every role except **group head office** must name a campus: group accountant,
+group store manager, group chef, school admin, staff and teacher. Their staff
+or teacher record belongs to a real school in the group, and that record is
+what opens their desk. The form refuses the save and says why when the campus
+is empty. A group persona still works across the group: its overview covers
+every campus, and the campus selector drills into one school.
 
 Every new login must choose a new password on first sign-in. The head office
 can reset a member's username or password, and turn sign-in on or off, from

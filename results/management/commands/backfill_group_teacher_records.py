@@ -43,19 +43,18 @@ class Command(BaseCommand):
         apply = options["apply"]
         needle = (options["group"] or "").strip().lower()
 
-        logins = (
-            User.objects.filter(role="teacher", school__isnull=False)
+        # One query finds the gap: a teacher login with no Teacher record. Any
+        # record already linked to the login is skipped by the join.
+        missing = (
+            User.objects.filter(role="teacher", school__isnull=False,
+                                teacher__isnull=True)
             .select_related("school", "school_group")
             .order_by("school__name", "username")
         )
         if needle:
-            logins = logins.filter(
+            missing = missing.filter(
                 school_group__name__icontains=needle)
-
-        linked = set(
-            Teacher.objects.filter(user__isnull=False)
-            .values_list("user_id", flat=True))
-        missing = [user for user in logins if user.pk not in linked]
+        missing = list(missing)
 
         if not missing:
             self.stdout.write("No teacher logins are missing a Teacher record.")
