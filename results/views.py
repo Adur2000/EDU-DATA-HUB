@@ -4001,6 +4001,10 @@ def dashboard(request):
         # =============================================================
         from .models import Ledger, Expense, SchoolControl
 
+        from .integration_health import unreadable_secrets
+
+        _integration_issues = unreadable_secrets()
+
         period = request.GET.get("period", "all")
         school_filter = request.GET.get("school") or None
         _today = timezone.localdate()
@@ -4264,6 +4268,9 @@ def dashboard(request):
             request,
             "results/ceo_dashboard.html",
             {
+                # Saved integration keys that cannot be decrypted: a school
+                # cannot pay while this is broken, so it sits at the top.
+                "integration_issues": _integration_issues,
 
                 # KPIs
                 "total_schools": total_schools,
@@ -12359,29 +12366,14 @@ def settings(request):
 
     # A stored secret that decrypts to an empty string means the encryption key
     # changed or is missing: the admin must re-save the credentials below.
-    def _secrets_unreadable(row, encrypted_fields, plain_values):
-        if row is None:
-            return False
-        saved = any(getattr(row, field, "") for field in encrypted_fields)
-        readable = any(value for value in plain_values)
-        return bool(saved and not readable)
+    from .integration_health import (
+        ISSUE_KCB, ISSUE_PAYMENT, ISSUE_SMS, unreadable_secrets,
+    )
 
-    pay_secrets_unreadable = _secrets_unreadable(
-        pay_config,
-        ("consumer_key_encrypted", "consumer_secret_encrypted", "passkey_encrypted"),
-        (pay_config.consumer_key, pay_config.consumer_secret, pay_config.passkey)
-        if pay_config else (),
-    )
-    sms_secrets_unreadable = _secrets_unreadable(
-        sms_row,
-        ("partner_id_encrypted", "api_key_encrypted", "shortcode_encrypted"),
-        (sms_row.partner_id, sms_row.api_key, sms_row.shortcode),
-    )
-    kcb_secrets_unreadable = _secrets_unreadable(
-        _kcb_row,
-        ("consumer_key_encrypted", "consumer_secret_encrypted", "api_key_encrypted"),
-        (_kcb_row.consumer_key, _kcb_row.consumer_secret, _kcb_row.api_key),
-    )
+    _unreadable_keys = {issue["key"] for issue in unreadable_secrets()}
+    pay_secrets_unreadable = ISSUE_PAYMENT in _unreadable_keys
+    sms_secrets_unreadable = ISSUE_SMS in _unreadable_keys
+    kcb_secrets_unreadable = ISSUE_KCB in _unreadable_keys
 
     from modules.email.models import EmailSettings
 
@@ -12485,8 +12477,9 @@ def settings(request):
         "edusport_org_count": len(edusport_orgs),
         "school_rows": school_rows,
         "module_choices": MODULE_CHOICES,
-        "default_plans": DEFAULT_PLANS,
-        "plan_risk_json": plan_risk_json,
+                        "integration_issues": unreadable_secrets(),
+                "default_plans": DEFAULT_PLANS,
+                "plan_risk_json": plan_risk_json,
         "pay_config": pay_config,
         "pay_masked": pay_masked,
         "pay_secrets_unreadable": pay_secrets_unreadable,

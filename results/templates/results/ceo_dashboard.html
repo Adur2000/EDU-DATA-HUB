@@ -46,6 +46,30 @@
         </div>
     </div>
 
+    {% if integration_issues %}
+    <div style="border:1px solid #fecaca;border-left:4px solid #b91c1c;border-radius:12px;background:#fff7f7;padding:14px 18px;margin:0 0 16px;">
+        <div style="display:flex;align-items:flex-start;gap:10px;">
+            <span style="font-size:20px;line-height:1;">⚠️</span>
+            <div style="flex:1;min-width:0;">
+                <h3 style="margin:0 0 4px;font-size:14px;color:#991b1b;">Saved payment keys cannot be read</h3>
+                <p style="margin:0 0 8px;font-size:12.5px;color:#7f1d1d;">
+                    A school cannot pay while this is broken. The encryption key changed or is missing.
+                    Re-save the keys in Control Tower → Settings → Integrations:
+                </p>
+                <ul style="margin:0;padding-left:20px;font-size:12.5px;color:#7f1d1d;">
+                    {% for issue in integration_issues %}
+                    <li><b>{{ issue.label }}</b> — re-save the {{ issue.fields }} in the {{ issue.panel }} panel.</li>
+                    {% endfor %}
+                </ul>
+                <a href="{% url 'settings' %}?tab=integrations"
+                   style="display:inline-block;margin-top:10px;padding:7px 12px;border-radius:8px;background:#b91c1c;color:#fff;font:700 12px/1 inherit;text-decoration:none;">
+                    Open Integrations
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- ============ KPI STRIP ============ -->
     <div class="ct-kpi-grid ct-dashboard-kpis">
         <div class="ct-kpi" style="--ct-accent:#2563eb;">

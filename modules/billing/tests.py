@@ -789,6 +789,28 @@ class UnreadableSecretWarningTests(BillingTestBase):
         self.assertEqual(res.status_code, 200)
         self.assertNotContains(res, "Saved keys cannot be read.")
 
+    def test_control_tower_dashboard_shows_the_warning(self):
+        from .models import KcbBuniSettings
+
+        KcbBuniSettings.objects.create(
+            enabled=True, merchant_code="MCH-D",
+            consumer_key_encrypted="not-a-valid-token",
+        )
+        res = self.client.get(reverse("ceo_dashboard"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Saved payment keys cannot be read")
+        self.assertContains(res, "KCB Buni")
+
+    def test_control_tower_dashboard_is_clean_with_readable_keys(self):
+        from .models import KcbBuniSettings
+
+        row = KcbBuniSettings.objects.create(enabled=True, merchant_code="MCH-OK")
+        row.set_api_key("kcb-key")
+        row.save()
+        res = self.client.get(reverse("ceo_dashboard"))
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, "Saved payment keys cannot be read")
+
 
 class SchoolRenewalKcbRoutingTests(BillingTestBase):
     """Payment Settings → Pay with KCB Buni routes through the KCB adapter."""
