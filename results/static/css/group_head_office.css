@@ -968,7 +968,18 @@ body.app-shell.group-head-office .gh-kpis {
     right: 0;
     z-index: 2;
     background: #fff;
-    box-shadow: -10px 0 12px -10px rgba(15, 46, 37, .25);
+    padding-left: 10px;
+    border-left: 1px solid #e3ebe6;
+    box-shadow: -12px 0 14px -10px rgba(15, 46, 37, .35);
+}
+
+/* The campus cell also sits on top of scrolled content, so it needs the same
+   edge: a soft shadow to the right instead of a cut-off name. */
+.gh-campus-table thead th:first-child,
+.gh-campus-table tbody td:first-child,
+.gh-campus-table tfoot th:first-child {
+    border-right: 1px solid #e3ebe6;
+    box-shadow: 12px 0 14px -10px rgba(15, 46, 37, .22);
 }
 
 .gh-campus-table thead th:last-child,
@@ -978,7 +989,20 @@ body.app-shell.group-head-office .gh-kpis {
 @media (max-width: 600px) {
     .gh-campus-table th,
     .gh-campus-table td { padding-left: 8px; padding-right: 8px; }
-    .gh-campus-table td:first-child .gh-campus-name { max-width: 120px; }
+    /* Let a long campus name wrap onto a second line rather than end in an
+       ellipsis: the name must stay readable at phone width. */
+    .gh-campus-table td:first-child .gh-campus-name {
+        max-width: 150px;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.25;
+    }
+    /* Keep the campus column wide enough for a name in two lines, so it is
+       never squeezed while the figures scroll behind it. */
+    .gh-campus-table thead th:first-child,
+    .gh-campus-table tbody td:first-child,
+    .gh-campus-table tfoot th:first-child { min-width: 132px; }
     .gh-campus-table .gh-mini-btn { padding: 4px 6px; font-size: 9px; }
 }
 
@@ -1827,6 +1851,17 @@ body.group-head-office.dark-mode .gh-campus-table thead th:last-child,
 body.group-head-office.dark-mode .gh-campus-table tfoot th:last-child {
     background: #14261f;
     border-color: #24382f;
+}
+body.group-head-office.dark-mode .gh-campus-table thead th:last-child,
+body.group-head-office.dark-mode .gh-campus-table tbody td:last-child,
+body.group-head-office.dark-mode .gh-campus-table tfoot th:last-child {
+    border-left-color: #24382f;
+    box-shadow: -12px 0 14px -10px rgba(0, 0, 0, .55);
+}
+body.group-head-office.dark-mode .gh-campus-table thead th:first-child,
+body.group-head-office.dark-mode .gh-campus-table tbody td:first-child,
+body.group-head-office.dark-mode .gh-campus-table tfoot th:first-child {
+    border-right-color: #24382f;
 }
 body.group-head-office.dark-mode .gh-campus-table tbody tr:hover td:first-child,
 body.group-head-office.dark-mode .gh-campus-table tbody tr:hover td:last-child {
