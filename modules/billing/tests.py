@@ -735,6 +735,61 @@ class KcbSettingsViewTests(BillingTestBase):
         self.assertFalse(KcbBuniSettings.objects.filter(enabled=True).exists())
 
 
+class UnreadableSecretWarningTests(BillingTestBase):
+    """Control Tower settings warn when saved keys cannot be decrypted."""
+
+    def setUp(self):
+        self.ceo = make_user("warn_ceo", superuser=True)
+        self.client.force_login(self.ceo)
+        self.url = reverse("settings") + "?tab=integrations"
+
+    def test_warning_shows_for_payment_sms_and_kcb_keys(self):
+        from modules.payments.models import PlatformPaymentConfiguration
+        from modules.sms.models import SmsSettings
+
+        from .models import KcbBuniSettings
+
+        PlatformPaymentConfiguration.objects.create(
+            provider="mpesa_daraja", environment="sandbox",
+            consumer_key_encrypted="not-a-valid-token",
+            callback_url="https://example.test/modules/payments/callback/mpesa/",
+        )
+        SmsSettings.objects.create(partner_id_encrypted="not-a-valid-token")
+        KcbBuniSettings.objects.create(
+            enabled=True, merchant_code="MCH-W",
+            consumer_key_encrypted="not-a-valid-token",
+        )
+
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Saved keys cannot be read.", count=3)
+
+    def test_no_warning_when_keys_are_readable(self):
+        from modules.payments.models import PlatformPaymentConfiguration
+        from modules.sms.models import SmsSettings
+
+        from .models import KcbBuniSettings
+
+        pay = PlatformPaymentConfiguration.objects.create(
+            provider="mpesa_daraja", environment="sandbox",
+            callback_url="https://example.test/modules/payments/callback/mpesa/",
+        )
+        pay.set_consumer_key("ck")
+        pay.save()
+
+        sms = SmsSettings.objects.create()
+        sms.set_partner_id("partner")
+        sms.save()
+
+        kcb = KcbBuniSettings.objects.create(enabled=True, merchant_code="MCH-R")
+        kcb.set_api_key("kcb-key")
+        kcb.save()
+
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, "Saved keys cannot be read.")
+
+
 class SchoolRenewalKcbRoutingTests(BillingTestBase):
     """Payment Settings → Pay with KCB Buni routes through the KCB adapter."""
 

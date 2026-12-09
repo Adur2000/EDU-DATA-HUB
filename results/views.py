@@ -12337,6 +12337,32 @@ def settings(request):
     def _wa_mask(value):
         return (value[:6] + "..." + value[-4:]) if len(value or "") > 12 else ("set" if value else "")
 
+    # A stored secret that decrypts to an empty string means the encryption key
+    # changed or is missing: the admin must re-save the credentials below.
+    def _secrets_unreadable(row, encrypted_fields, plain_values):
+        if row is None:
+            return False
+        saved = any(getattr(row, field, "") for field in encrypted_fields)
+        readable = any(value for value in plain_values)
+        return bool(saved and not readable)
+
+    pay_secrets_unreadable = _secrets_unreadable(
+        pay_config,
+        ("consumer_key_encrypted", "consumer_secret_encrypted", "passkey_encrypted"),
+        (pay_config.consumer_key, pay_config.consumer_secret, pay_config.passkey)
+        if pay_config else (),
+    )
+    sms_secrets_unreadable = _secrets_unreadable(
+        sms_row,
+        ("partner_id_encrypted", "api_key_encrypted", "shortcode_encrypted"),
+        (sms_row.partner_id, sms_row.api_key, sms_row.shortcode),
+    )
+    kcb_secrets_unreadable = _secrets_unreadable(
+        _kcb_row,
+        ("consumer_key_encrypted", "consumer_secret_encrypted", "api_key_encrypted"),
+        (_kcb_row.consumer_key, _kcb_row.consumer_secret, _kcb_row.api_key),
+    )
+
     from modules.email.models import EmailSettings
 
     email_row = EmailSettings.get_solo()
@@ -12443,6 +12469,8 @@ def settings(request):
         "plan_risk_json": plan_risk_json,
         "pay_config": pay_config,
         "pay_masked": pay_masked,
+        "pay_secrets_unreadable": pay_secrets_unreadable,
+        "sms_secrets_unreadable": sms_secrets_unreadable,
         "sms_settings": sms_row,
         "sms_masked": {
             "partner_id": _sms_mask(sms_row.partner_id),
@@ -12458,6 +12486,7 @@ def settings(request):
         "wa_webhook_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/"),
         "wa_webhook_verify_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/verify/"),
         "kcb_settings": _kcb_row,
+        "kcb_secrets_unreadable": kcb_secrets_unreadable,
         "kcb_masked": {
             "consumer_key": _wa_mask(_kcb_row.consumer_key),
             "consumer_secret": _wa_mask(_kcb_row.consumer_secret),

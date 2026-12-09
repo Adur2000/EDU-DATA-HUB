@@ -629,6 +629,13 @@
                 {% else %}
                     <div class="pay-notice pay-notice--warn">No payment configuration yet.</div>
                 {% endif %}
+                {% if pay_secrets_unreadable %}
+                    <div class="pay-notice pay-notice--warn" style="margin-top:8px;">
+                        <b>Saved keys cannot be read.</b> The encryption key changed or is
+                        missing, so the stored credentials are unusable and payments will
+                        fail. Re-save the consumer key, consumer secret and passkey below.
+                    </div>
+                {% endif %}
                 <form method="post" style="margin-top:12px;">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="save_payment_config">
@@ -674,6 +681,13 @@
                 {% else %}
                     <div class="pay-notice pay-notice--warn">
                         Credentials not yet set — SMS sending shows "coming soon".
+                    </div>
+                {% endif %}
+                {% if sms_secrets_unreadable %}
+                    <div class="pay-notice pay-notice--warn" style="margin-top:8px;">
+                        <b>Saved keys cannot be read.</b> The encryption key changed or is
+                        missing, so the stored credentials are unusable and SMS will not
+                        send. Re-save the partner ID, API key and shortcode below.
                     </div>
                 {% endif %}
                 <form method="post" style="margin-top:12px;">
@@ -752,6 +766,14 @@
                     {% endif %}
                 {% else %}
                     <div class="pay-notice pay-notice--warn">Not configured yet — only M-Pesa is offered to schools.</div>
+                {% endif %}
+                {% if kcb_secrets_unreadable %}
+                    <div class="pay-notice pay-notice--warn" style="margin-top:8px;">
+                        <b>Saved keys cannot be read.</b> The encryption key changed or is
+                        missing, so the stored credentials are unusable and KCB Buni
+                        payments will fail. Re-save the consumer key, consumer secret or
+                        API key below.
+                    </div>
                 {% endif %}
                 <form method="post" style="margin-top:12px;">
                     {% csrf_token %}
