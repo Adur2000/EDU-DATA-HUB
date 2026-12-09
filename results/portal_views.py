@@ -48,6 +48,18 @@ def _home_for_role_live(user):
     # home is the Group Console — never a single school's dashboard.
     if role == "group_admin":
         return "group_console"
+    # A group accountant, store manager or chef lands on the cumulative group
+    # desk, then drills into one campus from there. A campus login keeps its
+    # own campus desk below.
+    from .group_access import group_for
+
+    if group_for(user) is not None:
+        if is_accountant(user):
+            return "group_finance"
+        if is_store_manager(user):
+            return "group_store"
+        if is_school_chef(user):
+            return "group_kitchen"
     # Tuition identities resolve BEFORE the school role ladder. This helper is
     # what the shared shell's home link, portal_login and the news redirect
     # use, so it has to agree with login_view — otherwise a tuition tutor's
@@ -104,8 +116,9 @@ def _home_for_role(user):
     account is granted or loses a tuition identity, so 60 s is safe.
     """
     from django.core.cache import cache
-    key = ("home_for_role:%s:%s:%s" % (
-        user.pk, getattr(user, "role", ""), getattr(user, "school_id", None)))
+    key = ("home_for_role:%s:%s:%s:%s" % (
+        user.pk, getattr(user, "role", ""), getattr(user, "school_id", None),
+        getattr(user, "school_group_id", None)))
     cached = cache.get(key)
     if cached is not None:
         return cached

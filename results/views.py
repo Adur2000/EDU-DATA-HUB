@@ -10281,6 +10281,49 @@ def group_finance(request):
 
 
 @login_required
+def group_store(request):
+    """The group store manager's desk: every campus store on one screen.
+
+    Stock, open purchase orders and kitchen requests are grouped across the
+    group, and each campus row opens that school's own store desk, where the
+    group store manager has the same rights as the school's store manager.
+    """
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.store_report(group, campus)
+
+    context = group_office.shell(request, group, "store", campus)
+    context.update(report)
+    context.update({"scope_campus": campus,
+                    "persona": group_office.persona(request.user)})
+    return render(request, "results/group_store.html", context)
+
+
+@login_required
+def group_kitchen(request):
+    """The group chef's desk: meals, menus and requests for every campus."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.kitchen_report(group, campus)
+
+    context = group_office.shell(request, group, "kitchen", campus)
+    context.update(report)
+    context.update({"scope_campus": campus,
+                    "persona": group_office.persona(request.user)})
+    return render(request, "results/group_kitchen.html", context)
+
+
+@login_required
 def group_reports(request):
     """One printable group report: every campus, every headline figure.
 

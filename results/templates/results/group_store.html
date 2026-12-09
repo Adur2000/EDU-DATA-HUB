@@ -1,0 +1,80 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
+  Store
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Store overview</h1>
+    <p class="gh-kicker">
+      Stock, purchase orders and kitchen requests for every campus
+      {% if scope_school %}· {{ scope_school.name }} in scope{% endif %}
+    </p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_console' %}">Group overview</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}">Group reports</a>
+  </div>
+</div>
+
+<div class="gh-kpis" id="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Campuses</span><span class="gh-kpi-value">{{ totals.campuses }}</span><span class="gh-kpi-note">{% if scope_school %}in scope{% else %}in the group{% endif %}</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Stock items</span><span class="gh-kpi-value">{{ totals.items }}</span><span class="gh-kpi-note">on the ledgers</span></div>
+  <div class="gh-kpi k-amber"><span class="gh-kpi-label">Low stock</span><span class="gh-kpi-value">{{ totals.low }}</span><span class="gh-kpi-note">at or below reorder level</span></div>
+  <div class="gh-kpi k-red"><span class="gh-kpi-label">Out of stock</span><span class="gh-kpi-value">{{ totals.out }}</span><span class="gh-kpi-note">nothing left to issue</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Open orders</span><span class="gh-kpi-value">{{ totals.orders }}</span><span class="gh-kpi-note">draft, submitted or approved</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Kitchen requests</span><span class="gh-kpi-value">{{ totals.requests }}</span><span class="gh-kpi-note">waiting on the store</span></div>
+</div>
+
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+  <div class="gh-card-head">
+    <div><h2>Every campus store</h2><p>Stock health and open work per campus. Open a desk to act on that school's store.</p></div>
+    <span class="gh-card-asof">{% if scope_school %}One campus{% else %}Consolidated{% endif %}</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Campus</th><th>Items</th><th>Low</th><th>Out</th><th>Open orders</th><th>Kitchen requests</th><th>Status</th><th>Desk</th></tr></thead>
+      <tbody>
+        {% for row in campus_rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
+          <td class="gh-mono">{{ row.items }}</td>
+          <td class="gh-mono">{{ row.low }}</td>
+          <td class="gh-mono">{{ row.out }}</td>
+          <td class="gh-mono">{{ row.orders }}</td>
+          <td class="gh-mono">{{ row.requests }}</td>
+          <td>
+            {% if row.status == 'critical' %}<span class="gh-status critical">Out of stock</span>
+            {% elif row.status == 'watch' %}<span class="gh-status watch">Low stock</span>
+            {% else %}<span class="gh-status ok">Stocked</span>{% endif %}
+          </td>
+          <td>{% if row.desk_url %}<a class="gh-mini-btn dark" href="{{ row.desk_url }}">Store desk</a>{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="gh-empty">No campuses in scope.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if campus_rows %}
+      <tfoot>
+        <tr>
+          <th>Group total</th><th>{{ totals.items }}</th><th>{{ totals.low }}</th>
+          <th>{{ totals.out }}</th><th>{{ totals.orders }}</th>
+          <th>{{ totals.requests }}</th><th></th><th></th>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+
+<p class="gh-quick-hint">
+  A campus desk opens that school's store with the same rights its own store
+  manager has: stock issues, purchases, adjustments and kitchen approvals.
+  Your choice in the Scope bar keeps that campus pinned for every page.
+</p>
+
+{% endblock %}

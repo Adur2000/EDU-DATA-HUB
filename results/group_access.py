@@ -227,16 +227,21 @@ def persona_links(user, school):
 
 
 def group_home_name(user):
-    """The dashboard a group login lands on for its persona."""
+    """The dashboard a group login lands on for its persona.
+
+    A group persona lands on its cumulative desk (the whole group), and drills
+    into one campus from there. A campus login keeps its own campus desk.
+    """
     from .portal import is_accountant, is_school_chef, is_store_manager
 
+    in_group = group_for(user) is not None
     try:
         if is_accountant(user):
-            return "accountant_dashboard"
+            return "group_finance" if in_group else "accountant_dashboard"
         if is_store_manager(user):
-            return "module_erp:store_dashboard"
+            return "group_store" if in_group else "module_erp:store_dashboard"
         if is_school_chef(user):
-            return "module_erp:chef_home"
+            return "group_kitchen" if in_group else "module_erp:chef_home"
     except Exception:
         pass
     return "group_console"

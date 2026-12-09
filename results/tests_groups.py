@@ -1296,6 +1296,75 @@ class GroupStaffAccessTests(GroupBase):
             {"campus": self.school_b.pk})
         self.assertIn(response.status_code, (200, 302))
 
+    def _group_persona(self, username, staff_role):
+        user = User.objects.create_user(
+            username=username, password="pass", role="staff",
+            school=self.school_a, school_group=self.group)
+        StaffRecord.objects.create(
+            user=user, school=self.school_a, name=staff_role, role=staff_role)
+        return user
+
+    def test_group_store_desk_lists_every_campus_and_drills_in(self):
+        manager = self._group_persona("group.store.desk", "Store Manager")
+        self.client.force_login(manager)
+
+        response = self.client.get(reverse("group_store"))
+        self.assertEqual(response.status_code, 200)
+        rows = response.context["campus_rows"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(response.context["totals"]["campuses"], 2)
+        for row in rows:
+            self.assertIn(f"campus={row['school'].pk}", row["desk_url"])
+            self.assertIn("/modules/erp/store/", row["desk_url"])
+        # The cumulative desk is the persona's home, not one campus.
+        self.assertContains(response, "Every campus store")
+
+    def test_group_kitchen_desk_lists_every_campus_and_drills_in(self):
+        chef = self._group_persona("group.kitchen.desk", "School Chef")
+        self.client.force_login(chef)
+
+        response = self.client.get(reverse("group_kitchen"))
+        self.assertEqual(response.status_code, 200)
+        rows = response.context["campus_rows"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(response.context["totals"]["campuses"], 2)
+        for row in rows:
+            self.assertIn(f"campus={row['school'].pk}", row["desk_url"])
+            self.assertIn("/modules/erp/chef/", row["desk_url"])
+        self.assertContains(response, "Every campus kitchen")
+
+    def test_group_personas_land_on_their_cumulative_desk(self):
+        from .group_access import group_home_name
+        from .portal_views import _home_for_role_live
+
+        accountant = self._group_persona("land.accountant", "Accountant")
+        manager = self._group_persona("land.store", "Store Manager")
+        chef = self._group_persona("land.chef", "School Chef")
+
+        self.assertEqual(group_home_name(accountant), "group_finance")
+        self.assertEqual(group_home_name(manager), "group_store")
+        self.assertEqual(group_home_name(chef), "group_kitchen")
+        self.assertEqual(_home_for_role_live(accountant), "group_finance")
+        self.assertEqual(_home_for_role_live(manager), "group_store")
+        self.assertEqual(_home_for_role_live(chef), "group_kitchen")
+
+    def test_group_finance_rows_open_the_campus_accountant_desk(self):
+        self.client.force_login(self.head())
+        response = self.client.get(reverse("group_finance"))
+        self.assertEqual(response.status_code, 200)
+        for row in response.context["campus_rows"]:
+            self.assertIn(f"campus={row['school'].pk}", row["desk_url"])
+            self.assertIn("/accountant/", row["desk_url"])
+
+    def test_head_office_sidebar_lists_store_and_kitchen_overviews(self):
+        self.client.force_login(self.head())
+        response = self.client.get(reverse("group_console"))
+        labels = [item["label"]
+                  for section in response.context["nav_sections"]
+                  for item in section["items"]]
+        self.assertIn("Store overview", labels)
+        self.assertIn("Kitchen overview", labels)
+
     def test_group_chef_reaches_the_kitchen_console(self):
         chef = User.objects.create_user(
             username="groupchef", password="pass", role="staff",
@@ -1488,11 +1557,11 @@ class GroupStaffAccessTests(GroupBase):
         self.client.force_login(self.head())
         cases = (
             ("acct.persona", "group_accountant", "Accountant",
-             "accountant_dashboard"),
+             "group_finance"),
             ("store.persona", "group_store", "Store Manager",
-             "module_erp:store_dashboard"),
+             "group_store"),
             ("chef.persona", "group_chef", "School Chef",
-             "module_erp:chef_home"),
+             "group_kitchen"),
         )
         for username, role, staff_role, home in cases:
             self.client.post(reverse("group_members"), {

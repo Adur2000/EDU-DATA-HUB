@@ -863,7 +863,8 @@ _SECTION_LAYOUT = (
         ("overview", "Group overview", "grid", "group_console", None, ("head", "accountant", "store", "chef")),
         ("campuses", "Campuses", "building", "group_campuses", None, ("head", "accountant", "store", "chef")),
         ("members", "Group members", "users", "group_members", None, ("head",)),
-        ("reports", "Group reports", "chart", "group_reports", None, ("head", "accountant")),
+        ("reports", "Group reports", "chart", "group_reports", None,
+         ("head", "accountant", "store", "chef")),
         ("audit", "Group audit", "shield", "group_audit", None, ("head",)),
     )),
     ("Academic & Admissions", "Daily school operations, all campuses", (
@@ -884,6 +885,8 @@ _SECTION_LAYOUT = (
     )),
     ("Finance & Administration", "Money & human resources", (
         ("finance", "Accountant Dashboard", "calc", "group_finance", None, ("head", "accountant")),
+        ("store", "Store overview", "wallet", "group_store", None, ("head", "store")),
+        ("kitchen", "Kitchen overview", "kitchen", "group_kitchen", None, ("head", "chef")),
         ("tuition", "Tuition Management", "receipt", "tuition_dashboard", None, ("head",)),
         ("payroll", "Payroll & HR", "cash", "hr_workspace", None, ("head",)),
         ("accounts", "Account Management", "lock", "account_management", None, ("head",)),
@@ -917,7 +920,8 @@ _SECTION_LAYOUT = (
 _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit",
                 "group_students", "group_staff", "group_academics",
                 "group_attendance", "group_finance", "group_campuses",
-                "group_analytics", "group_exam_results"}
+                "group_analytics", "group_exam_results", "group_store",
+                "group_kitchen"}
 
 
 #: Sidebar key -> the group plan module that must be on for the link to
@@ -931,7 +935,8 @@ _NAV_MODULE = {
     "timetable": "timetable",
     "curriculum": "curriculum", "finance": "fees",
     "tuition": "tuition", "payroll": "hr", "accounts": "accounts",
-    "erp": "erp", "library": "library", "transport": "transport",
+    "erp": "erp", "store": "erp", "kitchen": "erp",
+    "library": "library", "transport": "transport",
     "accommodation": "accommodation", "discipline": "discipline",
     "health": "health", "sports": "sports",
     "communication": "communication", "news": "communication",
@@ -1400,6 +1405,8 @@ def finance_report(group, campus=None, start=None, end=None):
             "paid": row.get("paid") or Decimal("0"),
             "balance": row.get("balance") or Decimal("0"),
             "pct": _rate(float(row.get("paid") or 0), float(row.get("billed") or 0)),
+            # Drill down: the same figures with that school's own finance desk.
+            "desk_url": _campus_desk("accountant_dashboard", school),
         })
 
     payments = (fees.select_related("student", "school")
@@ -1410,6 +1417,159 @@ def finance_report(group, campus=None, start=None, end=None):
         "campus_rows": campus_rows, "counts": counts,
         "payments": payments, "debtors": debtors,
     }
+
+
+def _campus_desk(url_name, school):
+    """A campus desk URL, pinned to that school for the request."""
+    try:
+        return f"{reverse(url_name)}?campus={school.pk}"
+    except NoReverseMatch:
+        return ""
+
+
+def _stock_states(school_ids):
+    """Per-campus item counts and low/out counts from the store ledgers.
+
+    Three grouped ledger queries for the whole group instead of three per
+    campus, so the store overview stays constant as campuses are added.
+    """
+    from .models import StoreAdjustment, StoreConsumption, StoreItem, StorePurchase
+
+    zero = Decimal("0")
+
+    def _totals(model):
+        return {(r["school_id"], r["item_id"]): r["total"] or zero
+                for r in model.objects.filter(school_id__in=school_ids)
+                .values("school_id", "item_id")
+                .annotate(total=Sum("quantity"))}
+
+    purchased = _totals(StorePurchase)
+    consumed = _totals(StoreConsumption)
+    adjusted = _totals(StoreAdjustment)
+
+    states = {}
+    for item in (StoreItem.objects.filter(school_id__in=school_ids)
+                 .values("id", "school_id", "reorder_level")):
+        key = (item["school_id"], item["id"])
+        available = (purchased.get(key, zero) + adjusted.get(key, zero)
+                     - consumed.get(key, zero))
+        state = states.setdefault(item["school_id"],
+                                  {"items": 0, "low": 0, "out": 0})
+        state["items"] += 1
+        reorder = Decimal(str(item["reorder_level"] or 0))
+        if available <= 0:
+            state["out"] += 1
+        elif reorder and available <= reorder:
+            state["low"] += 1
+    return states
+
+
+def store_report(group, campus=None):
+    """The group store manager's desk: stock, orders and kitchen requests.
+
+    One row per campus with the figures a school store manager reads, so the
+    group manager sees the whole portfolio and can open any campus desk.
+    """
+    from modules.erp.models import KitchenRequisition, PurchaseOrder
+
+    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    ids = [school.pk for school in campuses]
+    totals = {"campuses": len(campuses), "items": 0, "low": 0, "out": 0,
+              "orders": 0, "requests": 0}
+    if not ids:
+        return {"campus_rows": [], "totals": totals}
+
+    states = _stock_states(ids)
+    orders = {r["school_id"]: r["n"] for r in
+              PurchaseOrder.objects.filter(
+                  school_id__in=ids,
+                  status__in=("draft", "submitted", "approved"))
+              .values("school_id").annotate(n=Count("id"))}
+    requests = {r["school_id"]: r["n"] for r in
+                KitchenRequisition.objects.filter(
+                    school_id__in=ids,
+                    status__in=("awaiting_approval", "ready_to_issue"))
+                .values("school_id").annotate(n=Count("id"))}
+
+    rows = []
+    for school in campuses:
+        state = states.get(school.pk, {"items": 0, "low": 0, "out": 0})
+        row = {
+            "school": school,
+            "items": state["items"],
+            "low": state["low"],
+            "out": state["out"],
+            "orders": orders.get(school.pk, 0),
+            "requests": requests.get(school.pk, 0),
+            "desk_url": _campus_desk("module_erp:store_dashboard", school),
+            "status": ("critical" if state["out"] else
+                       "watch" if state["low"] else "ok"),
+        }
+        for key in ("items", "low", "out", "orders", "requests"):
+            totals[key] += row[key]
+        rows.append(row)
+    # Worst first: an empty shelf needs attention before a healthy one.
+    rows.sort(key=lambda r: (-r["out"], -r["low"], r["school"].name))
+    return {"campus_rows": rows, "totals": totals}
+
+
+def kitchen_report(group, campus=None):
+    """The group chef's desk: meals served, menus and kitchen requests."""
+    from modules.erp.models import (
+        KitchenMealService, KitchenMenu, KitchenRequisition, KitchenWasteLog,
+    )
+
+    today = date.today()
+    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    ids = [school.pk for school in campuses]
+    totals = {"campuses": len(campuses), "served": 0, "menus": 0,
+              "requests": 0, "waste": 0, "waste_value": Decimal("0")}
+    if not ids:
+        return {"campus_rows": [], "totals": totals}
+
+    served = {(r["school_id"]): r for r in
+              KitchenMealService.objects.filter(school_id__in=ids, date=today)
+              .values("school_id").annotate(
+                  students=Sum("students"), staff=Sum("staff"),
+                  boarders=Sum("boarders"))}
+    menus = {r["school_id"]: r["n"] for r in
+             KitchenMenu.objects.filter(school_id__in=ids, date=today)
+             .values("school_id").annotate(n=Count("id"))}
+    requests = {r["school_id"]: r["n"] for r in
+                KitchenRequisition.objects.filter(
+                    school_id__in=ids, status="awaiting_approval")
+                .values("school_id").annotate(n=Count("id"))}
+    waste = {r["school_id"]: r for r in
+             KitchenWasteLog.objects.filter(school_id__in=ids, date=today)
+             .values("school_id").annotate(
+                 n=Count("id"), value=Sum("estimated_value"))}
+
+    rows = []
+    for school in campuses:
+        meal = served.get(school.pk, {})
+        fed = ((meal.get("students") or 0) + (meal.get("staff") or 0)
+               + (meal.get("boarders") or 0))
+        waste_row = waste.get(school.pk, {})
+        row = {
+            "school": school,
+            "served": fed,
+            "students": meal.get("students") or 0,
+            "staff": meal.get("staff") or 0,
+            "boarders": meal.get("boarders") or 0,
+            "menus": menus.get(school.pk, 0),
+            "requests": requests.get(school.pk, 0),
+            "waste": waste_row.get("n") or 0,
+            "waste_value": waste_row.get("value") or Decimal("0"),
+            "desk_url": _campus_desk("module_erp:chef_home", school),
+            "status": ("watch" if (requests.get(school.pk, 0) or fed == 0)
+                       else "ok"),
+        }
+        for key in ("served", "menus", "requests", "waste"):
+            totals[key] += row[key]
+        totals["waste_value"] += row["waste_value"]
+        rows.append(row)
+    rows.sort(key=lambda r: (-r["requests"], r["school"].name))
+    return {"campus_rows": rows, "totals": totals}
 
 
 def campus_directory(group):

@@ -75,9 +75,9 @@ system creates the record the role needs — no second step.
 | Role in Group members | Login role | Record created | Desk it opens |
 | --- | --- | --- | --- |
 | Group head office | `group_admin` | none — never tied to one school | Group Head Office (`/group/`) |
-| Group accountant | `staff` | StaffRecord *Accountant* at the chosen campus | Accountant Dashboard |
-| Group store manager | `staff` | StaffRecord *Store Manager* at the chosen campus | Store desk |
-| Group chef | `staff` | StaffRecord *School Chef* at the chosen campus | Kitchen console |
+| Group accountant | `staff` | StaffRecord *Accountant* at the chosen campus | Group Accountant Dashboard (`/group/finance/`) |
+| Group store manager | `staff` | StaffRecord *Store Manager* at the chosen campus | Group Store Overview (`/group/store/`) |
+| Group chef | `staff` | StaffRecord *School Chef* at the chosen campus | Group Kitchen Overview (`/group/kitchen/`) |
 | School admin | `admin` | none | School admin dashboard for that school |
 | Staff | `staff` | StaffRecord *Support Staff* at the chosen campus | Staff portal for that school |
 | Teacher | `teacher` | Teacher record plus StaffRecord *Teacher* at the chosen campus | Teacher portal for that school |
@@ -100,10 +100,20 @@ the same page.
   staff, fees, accounting, ERP, library, transport) and the campus switcher in
   the header changes the data for every page.
 * **Group accountant** (`role=staff` + StaffRecord role *Accountant* + group) —
-opens the **Accountant Dashboard** for any campus; the finance gate recognises
-the accountant role even before an admin grants individual flags.
-* **Group store manager / chef** — the **Store desk** and **Kitchen console**
-open for whichever campus is selected.
+  lands on the **Group Accountant Dashboard** (`/group/finance/`): billed,
+  collected, outstanding, debtors and recent payments for every campus, one
+  row per school and a *Accountant desk* link that opens that campus's
+  Accountant Dashboard with the same rights its own accountant has. The
+  finance gate recognises the accountant role even before an admin grants
+  individual flags.
+* **Group store manager** — lands on the **Store overview** (`/group/store/`):
+  stock items, low and out-of-stock counts, open purchase orders and kitchen
+  requests across the group, with a *Store desk* link per campus that opens
+  that school's store with full store-manager rights.
+* **Group chef** — lands on **Kitchen overview** (`/group/kitchen/`): meals
+  served today, menus planned, requisitions awaiting approval and waste value
+  per campus, with a *Kitchen* link per campus that opens that school's chef
+  console with full chef rights.
 * **Group teacher** — the **Teacher portal** opens for the campus that holds the
   teacher record.
 
@@ -126,8 +136,10 @@ carries the selected campus where the work is campus-level:
   printable), `Group audit` (`/group/audit/`), `Admissions`
   (`/group/students/`, every learner), `Teachers and Staff` (`/group/staff/`),
   `Academic Hub` (`/group/academics/`), `Attendance Overview`
-  (`/group/attendance/`) and `Accountant Dashboard` (`/group/finance/`,
-  collections, debtors and recent payments).
+  (`/group/attendance/`), `Accountant Dashboard` (`/group/finance/`,
+  collections, debtors and recent payments), `Store overview`
+  (`/group/store/`, stock and open orders) and `Kitchen overview`
+  (`/group/kitchen/`, meals, menus, requests and waste).
 * **Campus tools** — timetable, teacher attendance, payroll, accounts, ERP,
   library, transport, health, sports, communication, news, calendar, alumni,
   documents, help and settings open the chosen campus desk with `?campus=<id>`.
@@ -152,8 +164,11 @@ campus (the choice is validated against the group), so the head office can
 drill from any page across every campus and back.
 
 Non-head personas see only the desks they own: the group accountant gets the
-overview, reports and the group finance desk; the store manager and chef keep
-their overview plus their campus workspaces.
+overview, reports and the group finance desk; the store manager keeps the
+store overview, reports and every campus store; the chef keeps the kitchen
+overview, reports and every campus kitchen. Head office, accountant, store
+manager and chef all carry the rights of the matching school role on the
+campus they drill into.
 
 The middleware (`results.middleware.GroupCampusMiddleware`) resolves the campus
 from `?campus=<id>` (validated against the group), the session choice, the
