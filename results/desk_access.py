@@ -95,6 +95,31 @@ def can_open_desk(user, desk):
     return False
 
 
+def desk_home_name(user):
+    """The page this login owns, used when it opens another desk.
+
+    A campus store manager is sent back to the store desk, a campus accountant
+    to the finance desk and a campus chef to the kitchen — not to a generic
+    staff hub, and never to the page they just tried to open.
+    """
+    from .group_access import group_for, group_home_name
+
+    if group_for(user) is not None:
+        return group_home_name(user)
+    from .portal import is_accountant, is_school_chef, is_store_manager
+
+    try:
+        if is_school_chef(user):
+            return "module_erp:chef_home"
+        if is_store_manager(user):
+            return "module_erp:store_dashboard"
+        if is_accountant(user):
+            return "accountant_dashboard"
+    except Exception:
+        pass
+    return "dashboard"
+
+
 def desk_required(desk):
     """Send a login that does not own this desk back to its own workspace.
 
@@ -115,11 +140,7 @@ def desk_required(desk):
                 f"{DESK_LABELS.get(desk, desk)}. Your login opens a "
                 "different desk.",
             )
-            from .group_access import group_for, group_home_name
-
-            if group_for(request.user) is not None:
-                return redirect(group_home_name(request.user))
-            return redirect("dashboard")
+            return redirect(desk_home_name(request.user))
 
         return wrapper
 

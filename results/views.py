@@ -20470,7 +20470,7 @@ _ACCOUNTANT_SIDEBAR = (
 )
 
 
-@login_required
+@desk_required("finance")
 def accountant_dashboard(request):
     from .models import (
         BankAccount, Budget, CashbookEntry, Expense, FeeStructure, PayrollRecord,

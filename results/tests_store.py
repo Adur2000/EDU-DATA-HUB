@@ -17,6 +17,7 @@ from django.urls import reverse
 from .models import (
     AuditLog,
     School,
+    StaffRecord,
     StoreAdjustment,
     StoreConsumption,
     StoreItem,
@@ -302,3 +303,69 @@ class TenantIsolationTests(StoreTestBase):
         response = self.client.get(reverse("store_dashboard"))
         self.assertEqual(response.context["total_items"], 3)
         self.assertNotContains(response, "Foreign beans")
+
+
+class CampusDeskIsolationTests(TestCase):
+    """A campus persona keeps its own desk and never opens another one."""
+
+    FINANCE_PAGES = ("fee_report", "fee_structure", "add_fee",
+                     "generate_invoice")
+
+    def setUp(self):
+        self.school = School.objects.create(name="Campus Desk Academy")
+        self.personas = {}
+        for suffix, role in (("store", "Store Manager"),
+                             ("acct", "Accountant"),
+                             ("chef", "School Chef")):
+            user = User.objects.create_user(
+                username=f"campus_{suffix}", password="x", role="staff",
+                school=self.school)
+            StaffRecord.objects.create(
+                user=user, school=self.school, name=role, role=role)
+            self.personas[suffix] = user
+
+    def test_store_manager_keeps_the_store_and_never_opens_finance(self):
+        self.client.force_login(self.personas["store"])
+        self.assertEqual(
+            self.client.get(reverse("store_dashboard")).status_code, 200)
+
+        for name in self.FINANCE_PAGES + ("accountant_dashboard",):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    response["Location"],
+                    reverse("module_erp:store_dashboard"))
+
+    def test_accountant_keeps_finance_and_never_opens_the_store(self):
+        self.client.force_login(self.personas["acct"])
+        for name in self.FINANCE_PAGES + ("accountant_dashboard",):
+            with self.subTest(page=name):
+                self.assertEqual(
+                    self.client.get(reverse(name)).status_code, 200)
+
+        for name in ("store_dashboard", "export_store_pdf"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    response["Location"], reverse("accountant_dashboard"))
+
+    def test_chef_keeps_the_kitchen_and_opens_neither_desk(self):
+        self.client.force_login(self.personas["chef"])
+
+        for name in (("store_dashboard", "export_store_pdf", "accountant_dashboard")
+                     + self.FINANCE_PAGES):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    response["Location"], reverse("module_erp:chef_home"))
+
+        # The kitchen console the chef owns stays open (a subscription gate may
+        # bounce it, but never back to a sign-in page).
+        kitchen = self.client.get(
+            reverse("module_erp:dashboard") + "?section=kitchen&tab=today")
+        self.assertIn(kitchen.status_code, (200, 302))
+        if kitchen.status_code == 302:
+            self.assertNotIn("/login", kitchen["Location"])
