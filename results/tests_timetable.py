@@ -33,7 +33,21 @@ class TimetableBreakColumnsTests(TestCase):
             )
         self.client.force_login(self.admin)
 
+    def _save_breaks(self):
+        """Give the school a saved daily rhythm, the way the editor does."""
+        for kind, start, end in (
+                ("tea", "10:00", "10:20"),
+                ("large", "12:30", "13:10"),
+                ("games", "15:00", "15:30"),
+                ("remedial", "16:00", "16:45")):
+            TimetableBreak.objects.create(
+                school=self.school, kind=kind,
+                start_time=time(*map(int, start.split(":"))),
+                end_time=time(*map(int, end.split(":"))),
+                is_active=True)
+
     def test_ten_periods_and_all_weekly_breaks_render(self):
+        self._save_breaks()
         response = self.client.get(reverse("timetable_grid"))
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -57,10 +71,27 @@ class TimetableBreakColumnsTests(TestCase):
         self.assertContains(response, "Edit break times")
 
     def test_breaks_stay_in_reading_order(self):
+        self._save_breaks()
         html = self.client.get(reverse("timetable_grid")).content.decode()
         self.assertLess(html.index('data-break="tea"'), html.index('data-break="large"'))
         self.assertLess(html.index('data-break="large"'), html.index('data-break="games"'))
         self.assertLess(html.index('data-break="games"'), html.index('data-break="remedial"'))
+
+    def test_breaks_render_only_after_the_school_saves_them(self):
+        """A derived rhythm is not the school's schedule: until the school (or
+        its head office) saves break times the grid has no break columns, and
+        the editor still offers sensible prefilled times for that first save."""
+        response = self.client.get(reverse("timetable_grid"))
+        html = response.content.decode()
+
+        self.assertNotIn('data-break="tea"', html)
+        self.assertNotIn("TEA BREAK", html)
+        self.assertContains(response, "Edit break times")
+        self.assertContains(
+            response, "No break times are saved for this campus yet")
+        # Editor prefill for the first save.
+        self.assertIn('name="start_tea"', html)
+        self.assertIn('name="active_tea"', html)
 
     def test_school_admin_can_edit_break_times_and_hide_remedial(self):
         response = self.client.post(reverse("edit_timetable_breaks"), {
@@ -162,10 +193,16 @@ class TimetableDownloadTests(TestCase):
             school=self.school, class_obj=self.class_b, stream=stream,
             subject=self.subject_b, teacher=self.teacher_b, timeslot=self.slot,
         )
-        TimetableBreak.objects.create(
-            school=self.school, kind="tea",
-            start_time=time(9, 30), end_time=time(9, 50),
-        )
+        # The downloads show the breaks the school saved, so save all four.
+        for kind, start, end in (
+                ("tea", time(9, 30), time(9, 50)),
+                ("large", time(11, 0), time(11, 30)),
+                ("games", time(13, 0), time(13, 30)),
+                ("remedial", time(16, 0), time(16, 45))):
+            TimetableBreak.objects.create(
+                school=self.school, kind=kind,
+                start_time=start, end_time=end,
+            )
         self.client.force_login(self.admin)
 
     def test_master_pdf_contains_every_lesson_in_a_shared_slot_and_breaks(self):

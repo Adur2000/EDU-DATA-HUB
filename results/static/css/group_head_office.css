@@ -959,6 +959,29 @@ body.app-shell.group-head-office .gh-kpis {
     .gh-table-campus td:nth-child(5) { display: none; }
 }
 
+/* Campus tables (store, kitchen, finance) keep the campus name on the left
+   and the Desk button on the right while the figures between them scroll. */
+.gh-campus-table thead th:last-child,
+.gh-campus-table tbody td:last-child,
+.gh-campus-table tfoot th:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: #fff;
+    box-shadow: -10px 0 12px -10px rgba(15, 46, 37, .25);
+}
+
+.gh-campus-table thead th:last-child,
+.gh-campus-table tfoot th:last-child { background: #f8fbf9; }
+.gh-campus-table tbody tr:hover td:last-child { background: #f9fcfa; }
+
+@media (max-width: 600px) {
+    .gh-campus-table th,
+    .gh-campus-table td { padding-left: 8px; padding-right: 8px; }
+    .gh-campus-table td:first-child .gh-campus-name { max-width: 120px; }
+    .gh-campus-table .gh-mini-btn { padding: 4px 6px; font-size: 9px; }
+}
+
 .gh-backdrop {
     display: none;
     position: fixed;
@@ -1796,6 +1819,19 @@ body.group-head-office.dark-mode .gh-table tbody tr:hover td:first-child {
     background: #16291f;
 }
 body.group-head-office.dark-mode .gh-table tbody tr.is-current { background: #123027; }
+body.group-head-office.dark-mode .gh-table tbody td:first-child,
+body.group-head-office.dark-mode .gh-campus-table tbody td:last-child {
+    background: #101d18;
+}
+body.group-head-office.dark-mode .gh-campus-table thead th:last-child,
+body.group-head-office.dark-mode .gh-campus-table tfoot th:last-child {
+    background: #14261f;
+    border-color: #24382f;
+}
+body.group-head-office.dark-mode .gh-campus-table tbody tr:hover td:first-child,
+body.group-head-office.dark-mode .gh-campus-table tbody tr:hover td:last-child {
+    background: #16291f;
+}
 body.group-head-office.dark-mode .gh-card-asof,
 body.group-head-office.dark-mode .gh-kicker,
 body.group-head-office.dark-mode .gh-legend,

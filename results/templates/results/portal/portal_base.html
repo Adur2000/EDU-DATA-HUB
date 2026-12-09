@@ -59,7 +59,9 @@
             padding:2px 7px;border-radius:999px;white-space:nowrap;line-height:1.5;}
         .portal-sidebar a.ps-item.active .ps-badge{background:rgba(255,255,255,.22);color:#fff;}
         /* Sub-tab rows of a role workspace (Assets → Register …) sit indented
-           under their section so the hierarchy reads at a glance. */
+           under their section so the hierarchy reads at a glance. The section
+           row is bolder, so the group reads like the other portal groups. */
+        .portal-sidebar a.ps-item.ps-section{font-weight:700;}
         .portal-sidebar a.ps-item.ps-sub{padding-left:30px;font-size:12px;position:relative;}
         .portal-sidebar a.ps-item.ps-sub::before{
             content:"";position:absolute;left:16px;top:50%;width:5px;height:5px;
@@ -225,7 +227,7 @@
                              stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </summary>
                     {% for item in g.items %}
-                    <a href="{{ item.url }}" class="ps-item{% if item.sub %} ps-sub{% endif %}{% if item.active %} active{% endif %}"
+                    <a href="{{ item.url }}" class="ps-item{% if item.sub %} ps-sub{% endif %}{% if item.section %} ps-section{% endif %}{% if item.active %} active{% endif %}"
                        data-ws="{{ item.key }}"{% if item.active %} aria-current="page"{% endif %}>
                         {% if item.icon %}
                         <span class="ps-ic-wrap">{% nav_icon item.icon %}</span>

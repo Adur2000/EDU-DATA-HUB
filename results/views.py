@@ -9989,8 +9989,25 @@ def ct_group_detail(request, group_id):
     })
 
 
+#: Pages each group desk may open. The head office runs every page; each
+#: persona opens only its own cumulative desk. A page that is not listed is
+#: head-office only, so a group accountant can never read the whole portfolio.
+GROUP_PAGE_PERSONAS = {
+    "group_finance": ("head", "accountant"),
+    "group_store": ("head", "store"),
+    "group_kitchen": ("head", "chef"),
+}
+
+
 def _group_page(request):
-    """The group a group login is working in, or a redirect response."""
+    """The group a group login is working in, or a redirect response.
+
+    Also stops one group desk from opening another desk's page: a store
+    manager who types the head-office URL is sent back to the store overview,
+    not shown enrolment, salaries or the audit trail.
+    """
+    from . import group_office
+    from .group_access import group_home_name
     from .group_office import group_or_none
 
     group = group_or_none(request)
@@ -10000,6 +10017,23 @@ def _group_page(request):
     # base.html uses this to skip the cross-campus bar inside the head office
     # itself (which has its own scope selector).
     request.is_group_office = True
+
+    who = group_office.persona(request.user)
+    url_name = getattr(getattr(request, "resolver_match", None),
+                       "url_name", "")
+    allowed = GROUP_PAGE_PERSONAS.get(url_name, ("head",))
+    if who not in allowed:
+        if who == "none":
+            messages.error(
+                request,
+                "This account runs a campus desk, not the group office. "
+                "Open your school from the menu.")
+            return None, redirect("dashboard")
+        messages.error(
+            request,
+            "That page belongs to another group desk. Your login opens the "
+            f"{who} desk only.")
+        return None, redirect(group_home_name(request.user))
     return group, None
 
 
@@ -10727,6 +10761,26 @@ def group_campus_switch(request, school_id):
     }
     target = destinations.get((request.GET.get("to") or "").strip(),
                               "group_console")
+
+    # A persona may only cross to its own campus desk: a store manager cannot
+    # use the switcher to open the accountant or admin dashboard.
+    from . import group_office
+
+    who = group_office.persona(request.user)
+    allowed = {
+        "head": set(destinations.values()),
+        "accountant": {"accountant_dashboard"},
+        "store": {"module_erp:store_dashboard"},
+        "chef": {"module_erp:chef_home"},
+    }.get(who, set())
+    if target not in allowed:
+        messages.error(
+            request, "Your login can only open its own campus desk.")
+        from .group_access import group_home_name
+
+        return redirect(group_home_name(request.user) if who != "none"
+                        else "dashboard")
+
     return redirect(target)
 
 
@@ -15614,11 +15668,13 @@ def _parse_break_time(value):
 
 
 def _timetable_break_schedule(school, timeslots):
-    """Saved break times, falling back to times derived from the school day.
+    """The break times this school has saved, plus suggested ones for the editor.
 
-    A new school has no saved break rows yet. In that case the defaults sit
-    after sensible points in its actual period sequence, so the columns are
-    useful immediately instead of all landing before the first lesson.
+    Only saved rows count as the school's schedule: a campus that has not set
+    its breaks yet gets no break columns and no legend, because a derived
+    schedule is not one the school chose. The editor still receives sensible
+    times and its optional breaks switched on, so the first save is one click
+    after reviewing them.
     """
     saved = {
         row.kind: row
@@ -15629,6 +15685,7 @@ def _timetable_break_schedule(school, timeslots):
 
     for definition in TIMETABLE_BREAK_DEFS:
         row = saved.get(definition["kind"])
+        is_saved = row is not None
         if row is not None:
             start, end = row.start_time, row.end_time
             active = row.is_active
@@ -15652,16 +15709,18 @@ def _timetable_break_schedule(school, timeslots):
             "start": start.strftime("%H:%M"),
             "end": end.strftime("%H:%M"),
             "active": active,
+            "is_saved": is_saved,
         })
 
     return schedule
 
 
 def _timetable_columns(timeslots, break_schedule):
-    """Interleave the week's active break columns with the period columns."""
+    """Interleave the week's saved, active break columns with the periods."""
     columns = []
     pending = sorted(
-        (item for item in break_schedule if item["active"]),
+        (item for item in break_schedule
+         if item["active"] and item["is_saved"]),
         key=lambda item: (item["start_time"], item["kind"]),
     )
 
@@ -15792,7 +15851,10 @@ def timetable_grid(request):
         "timeslots": timeslots,
         "timetable_columns": timetable_columns,
         "break_schedule": break_schedule,
-        "has_active_breaks": any(item["active"] for item in break_schedule),
+        "has_active_breaks": any(
+            item["active"] and item["is_saved"] for item in break_schedule),
+        "has_saved_breaks": any(
+            item["is_saved"] for item in break_schedule),
         "can_edit_breaks": has_school_admin_rights(request.user),
         "break_school": school,
         "breaks_saved": request.GET.get("breaks") == "saved",

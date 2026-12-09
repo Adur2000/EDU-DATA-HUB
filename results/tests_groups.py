@@ -1333,6 +1333,60 @@ class GroupStaffAccessTests(GroupBase):
             self.assertIn("/modules/erp/chef/", row["desk_url"])
         self.assertContains(response, "Every campus kitchen")
 
+    def test_group_store_manager_cannot_open_the_head_office(self):
+        """The store manager sees the store, never the portfolio."""
+        manager = self._group_persona("group.store.scope", "Store Manager")
+        self.client.force_login(manager)
+
+        for name in ("group_console", "group_students", "group_staff",
+                     "group_finance", "group_members", "group_audit",
+                     "group_reports"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], reverse("group_store"))
+
+        response = self.client.get(reverse("group_store"))
+        self.assertEqual(response.status_code, 200)
+        labels = [item["label"]
+                  for section in response.context["nav_sections"]
+                  for item in section["items"]]
+        self.assertIn("Store overview", labels)
+        for hidden in ("Group overview", "Group members", "Group audit",
+                       "Group reports", "Accountant Dashboard",
+                       "Kitchen overview"):
+            self.assertNotIn(hidden, labels)
+
+    def test_group_personas_only_open_their_own_desk(self):
+        cases = (
+            ("scope.acct", "Accountant", "group_finance", "group_store"),
+            ("scope.chef", "School Chef", "group_kitchen", "group_finance"),
+        )
+        for username, staff_role, own, other in cases:
+            user = self._group_persona(username, staff_role)
+            with self.subTest(role=staff_role):
+                self.client.force_login(user)
+                self.assertEqual(
+                    self.client.get(reverse(own)).status_code, 200)
+                self.assertEqual(
+                    self.client.get(reverse(other)).status_code, 302)
+                self.assertEqual(
+                    self.client.get(reverse("group_console")).status_code, 302)
+
+    def test_group_finance_explains_the_campus_desk_rights(self):
+        self.client.force_login(self.head())
+        response = self.client.get(reverse("group_finance"))
+        self.assertContains(response, "same rights")
+        self.assertContains(response, "Scope bar")
+
+    def test_group_campus_tables_keep_the_campus_and_desk_columns(self):
+        self.client.force_login(self.head())
+        for name in ("group_finance", "group_store", "group_kitchen"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(
+                    response, 'class="gh-table gh-campus-table"')
+
     def test_group_personas_land_on_their_cumulative_desk(self):
         from .group_access import group_home_name
         from .portal_views import _home_for_role_live
@@ -1736,9 +1790,11 @@ class GroupStaffAccessTests(GroupBase):
             school=self.school_a, school_group=self.group)
         self.client.force_login(accountant)
 
+        # A group member without the head-office role never reaches the
+        # member list, so no login it can create is ever offered to it.
         response = self.client.get(reverse("group_members"))
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.context["can_manage"])
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn(reverse("group_members"), response["Location"])
 
         self.client.post(reverse("group_members"), {
             "action": "create", "username": "sneaky.login", "role": "admin",

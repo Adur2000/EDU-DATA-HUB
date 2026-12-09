@@ -2,7 +2,7 @@
 {% block gh_body %}
 
 <div class="gh-crumbs">
-  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  <a href="{{ group_home_url }}">{{ group.name }}</a><span>/</span>
   {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
   Accountant
 </div>
@@ -13,7 +13,7 @@
     <p class="gh-kicker">Collections and balances · every campus together. Open a campus desk to post, receipt or correct that school's money with the same rights its accountant has.</p>
   </div>
   <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>
+    {% if persona == 'head' %}<a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>{% endif %}
     <a class="gh-btn gh-btn-teal" href="#debtors">Top debtors</a>
   </div>
 </div>
@@ -80,7 +80,7 @@
     <span class="gh-card-asof">Live balances</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-campus-table">
       <thead><tr><th>Campus</th><th>Billed</th><th>Collected</th><th>Outstanding</th><th>Collected %</th><th>Desk</th></tr></thead>
       <tbody>
         {% for row in campus_rows %}
@@ -147,5 +147,12 @@
     </div>
   </div>
 </div>
+
+<p class="gh-quick-hint">
+  A campus Desk link opens that school's accountant dashboard with the same
+  rights its own accountant has: record a payment, issue a receipt or correct
+  a ledger entry. Your choice in the Scope bar keeps that campus pinned for
+  every page.
+</p>
 
 {% endblock %}

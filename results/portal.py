@@ -703,12 +703,13 @@ def _store_manager_nav():
     workspace rows to this same sidebar (``portal_workspace``), so the portal
     has one navigation, not two.
     """
-    nav = []
-    nav += _grp([
-        {"label": "Store Dashboard", "icon": "wallet",
+    # One "Store desk" group holds the overview, the ledger and the issues,
+    # like the accountant's desk holds its own tabs. The ERP console is added
+    # as the next group (see erp.views.erp_context), so the manager's work is
+    # not split across two look-alike "Overview" headings.
+    nav = _grp([
+        {"label": "Store overview", "icon": "wallet",
          "url": _r("module_erp:store_dashboard")},
-    ], "Overview")
-    nav += _grp([
         {"label": "Stock ledger", "icon": "book",
          "url": _r("store_dashboard")},
         {"label": "Stock issues", "icon": "upload",

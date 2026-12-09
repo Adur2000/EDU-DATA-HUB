@@ -273,7 +273,13 @@ def erp_context(request):
 
         ctx.update(_portal_ctx(request.user, {}, request))
         ctx["portal_role"] = "store manager"
-        ctx["portal_workspace"] = workspace_groups(request)
+        # The store desk stays first, then the ERP console, then "My school".
+        # Passing the ERP rows as their own sidebar group (instead of appending
+        # them after everything) keeps the manager's tools together.
+        groups = workspace_groups(request)
+        sidebar = list(ctx.get("nav_grouped") or [])
+        ctx["nav_grouped"] = sidebar[:1] + groups + sidebar[1:]
+        ctx["portal_workspace"] = []
         ctx["erp_shell_template"] = "erp/erp_shell_portal.html"
     elif is_school_chef(request.user):
         # The chef sees the kitchen console inside their own portal shell. The

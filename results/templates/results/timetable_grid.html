@@ -618,6 +618,9 @@ th {
     {% if can_edit_breaks %}
     <details class="break-settings" id="break-settings" {% if breaks_saved %}open{% endif %}>
         <summary>⚙ Edit break times</summary>
+        {% if not has_saved_breaks %}
+        <p class="break-scope-note">No break times are saved for this campus yet, so the timetable shows periods only. The times below are suggestions — save them to put the breaks on the timetable.</p>
+        {% endif %}
         <form class="break-settings-form" method="post" action="{% url 'edit_timetable_breaks' %}">
             {% csrf_token %}
             {% for item in break_schedule %}

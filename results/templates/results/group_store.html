@@ -2,7 +2,7 @@
 {% block gh_body %}
 
 <div class="gh-crumbs">
-  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  <a href="{{ group_home_url }}">{{ group.name }}</a><span>/</span>
   {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
   Store
 </div>
@@ -15,10 +15,12 @@
       {% if scope_school %}· {{ scope_school.name }} in scope{% endif %}
     </p>
   </div>
+  {% if persona == 'head' %}
   <div class="gh-hero-actions">
     <a class="gh-btn" href="{% url 'group_console' %}">Group overview</a>
     <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}">Group reports</a>
   </div>
+  {% endif %}
 </div>
 
 <div class="gh-kpis" id="gh-kpis">
@@ -36,7 +38,7 @@
     <span class="gh-card-asof">{% if scope_school %}One campus{% else %}Consolidated{% endif %}</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-campus-table">
       <thead><tr><th>Campus</th><th>Items</th><th>Low</th><th>Out</th><th>Open orders</th><th>Kitchen requests</th><th>Status</th><th>Desk</th></tr></thead>
       <tbody>
         {% for row in campus_rows %}

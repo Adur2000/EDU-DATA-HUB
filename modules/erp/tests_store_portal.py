@@ -82,7 +82,7 @@ class StoreManagerPortalTests(TestCase):
         from results.portal import portal_nav
         labels = [item["label"] for item in portal_nav("staff", self.manager)]
         self.assertEqual(labels, [
-            "Store Dashboard", "Stock ledger", "Stock issues",
+            "Store overview", "Stock ledger", "Stock issues",
             "School Calendar", "Communication", "News Centre",
         ])
 
@@ -108,6 +108,23 @@ class StoreManagerPortalTests(TestCase):
         # No second navigation.
         self.assertNotIn('class="acct-side"', body)
         self.assertNotIn('class="erp-nav"', body)
+
+    def test_sidebar_puts_the_erp_group_after_the_store_desk(self):
+        """The store desk reads first, the ERP console next, school life last.
+
+        The ERP rows used to trail the whole sidebar, after "My school", so
+        the manager's own tools were split across the two ends of the menu.
+        """
+        response = self.client.get(reverse("module_erp:store_dashboard"))
+        html = response.content.decode()
+        sidebar = html[html.index('id="portalSidebar"'):]
+        sidebar = sidebar[:sidebar.index("</aside>")]
+
+        store = sidebar.index("Store desk")
+        erp = sidebar.index("ERP &amp; Operations")
+        school = sidebar.index("My school")
+        self.assertLess(store, erp)
+        self.assertLess(erp, school)
 
     def test_erp_sections_open_inside_the_same_portal_shell(self):
         response = self.client.get(

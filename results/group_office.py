@@ -89,7 +89,8 @@ def persona(user):
         # The role alone is not a head office: the login must be linked to a
         # group (see group_access.is_group_head).
         return "head" if group_for(user) is not None else "none"
-    if role in ("ceo", "super_admin") or getattr(user, "is_superuser", False):
+    if (role in ("ceo", "super_admin", "admin", "school admin")
+            or getattr(user, "is_superuser", False)):
         return "head"
     try:
         if is_accountant(user):
@@ -100,7 +101,10 @@ def persona(user):
             return "chef"
     except Exception:
         pass
-    return "head"
+    # A group member with any other role (teacher, secretary, bursar) runs a
+    # campus desk, not the head office. Defaulting to "head" here showed the
+    # whole portfolio to those logins.
+    return "none"
 
 
 def initials(user):
@@ -470,6 +474,16 @@ def page_actions(active_key, campus):
     return actions
 
 
+def group_home_url(user):
+    """The page this group login calls home: its own desk, not the overview."""
+    from .group_access import group_home_name
+
+    try:
+        return reverse(group_home_name(user))
+    except NoReverseMatch:
+        return reverse("group_console")
+
+
 def shell(request, group, active_nav, campus=None):
     """Shared context for every group head-office page (nav, scope, top bar)."""
     chosen, options, label = scope_context(request, group)
@@ -499,6 +513,9 @@ def shell(request, group, active_nav, campus=None):
         # pinned campus — the head-office reports exports.
         "scope_pk": chosen.pk if chosen is not None else "",
         "reports_menu": group_reports_menu(group),
+        # The brand and the breadcrumb go to this login's own desk, so a
+        # persona never lands on a page it may not open.
+        "group_home_url": group_home_url(request.user),
     }
 
 
@@ -860,11 +877,12 @@ def _row_links(school):
 # ---------------------------------------------------------------------------
 _SECTION_LAYOUT = (
     ("Group", "Office tools", (
-        ("overview", "Group overview", "grid", "group_console", None, ("head", "accountant", "store", "chef")),
-        ("campuses", "Campuses", "building", "group_campuses", None, ("head", "accountant", "store", "chef")),
+        # Only the head office reads the portfolio. Each group persona gets
+        # its own desk instead, so no login sees another desk's figures.
+        ("overview", "Group overview", "grid", "group_console", None, ("head",)),
+        ("campuses", "Campuses", "building", "group_campuses", None, ("head",)),
         ("members", "Group members", "users", "group_members", None, ("head",)),
-        ("reports", "Group reports", "chart", "group_reports", None,
-         ("head", "accountant", "store", "chef")),
+        ("reports", "Group reports", "chart", "group_reports", None, ("head",)),
         ("audit", "Group audit", "shield", "group_audit", None, ("head",)),
     )),
     ("Academic & Admissions", "Daily school operations, all campuses", (

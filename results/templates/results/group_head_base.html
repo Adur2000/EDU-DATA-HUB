@@ -44,7 +44,7 @@
 <div class="gh-shell">
 
   <aside class="gh-side" id="ghSide">
-    <a class="gh-brand" href="{% url 'group_console' %}">
+    <a class="gh-brand" href="{{ group_home_url|default:"/" }}">
       <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
       <span>EduData Hub</span>
     </a>

@@ -400,14 +400,14 @@ def workspace_groups(request):
         if perm and not has_perm_flag(user, perm):
             continue
         if row["key"] == "overview":
-            erp.append({"key": "erp-overview", "label": "ERP overview", "icon": "chart",
+            erp.append({"key": "erp-overview", "label": "ERP dashboard", "icon": "chart",
                         "url": section_url("overview"),
                         "active": section in ("", "overview") and not on_store_desk})
             continue
         erp.append({
             "key": f"erp-{row['key']}", "label": row["label"],
             "icon": SECTION_ICON.get(row["key"], "file"),
-            "url": section_url(row["key"]),
+            "url": section_url(row["key"]), "section": True,
             "active": section == row["key"] and not tab,
         })
         for key, label in row["tabs"]:
