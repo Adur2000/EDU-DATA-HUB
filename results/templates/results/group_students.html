@@ -106,7 +106,7 @@
   </div>
 </div>
 
-<div class="gh-card">
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Admission form links</h2><p>The Google Form each campus is using — copy it or download every link to share.</p></div>
     <a class="gh-btn gh-btn-teal" href="{% url 'group_admission_links' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Download links</a>

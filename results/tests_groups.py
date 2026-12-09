@@ -386,7 +386,7 @@ class GroupStaffAccessTests(GroupBase):
         labels = {item["label"] for section in sections
                   for item in section["items"]}
         for label in ("Admissions", "Admissions Centre", "Google Forms",
-                      "Teacher Workload", "Weekly Attendance",
+                      "Teacher Workload",
                       "Staff Permissions", "Activity Log",
                       "Teachers and Staff", "Accountant Dashboard",
                       "Tuition Management", "Payroll & HR",
@@ -1311,3 +1311,221 @@ class GroupStaffAccessTests(GroupBase):
 
         kitchen = self.client.get(response["Location"])
         self.assertEqual(kitchen.status_code, 200)
+
+    def test_quick_actions_open_the_group_page_named_by_the_button(self):
+        """Each main-dashboard button opens the desk it names for the whole
+        group — Analytics is analytics, not the academic hub — and every one
+        of those pages really renders."""
+        self.client.force_login(self.head())
+        body = self.client.get(reverse("group_console")).content.decode()
+
+        targets = {
+            "Analytics": reverse("group_analytics"),
+            "Exam Results": reverse("group_exam_results"),
+            "Teacher Records": reverse("group_staff"),
+            "Attendance Records": reverse("group_attendance") + "?tab=students",
+            "Elections": reverse("election_list"),
+            "Upload Summary": reverse("group_academics") + "#uploads",
+            "Exam Approval": reverse("group_academics") + "#approvals",
+        }
+        for label, url in targets.items():
+            with self.subTest(button=label):
+                self.assertIn(f'href="{url}"', body,
+                              f"{label} must open {url}")
+
+        for url in (reverse("group_analytics"), reverse("group_exam_results"),
+                    reverse("group_campuses"), reverse("group_staff"),
+                    reverse("group_attendance"), reverse("election_list")):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200,
+                                 f"{url} -> {response.status_code}")
+
+    def test_campuses_sidebar_opens_the_campuses_page_not_the_overview(self):
+        """Campuses is its own page: one card per school, no dashboard charts
+        to load, and the row of desks that opens each campus."""
+        from .group_office import nav_sections
+
+        head = self.head()
+        sections = nav_sections(
+            head, self.school_a, "campuses",
+            set(self.group.plan.modules or []))
+        items = {item["key"]: item for section in sections
+                 for item in section["items"]}
+        self.assertEqual(items["campuses"]["url"], reverse("group_campuses"))
+        self.assertTrue(items["campuses"]["active"])
+
+        self.client.force_login(head)
+        response = self.client.get(reverse("group_campuses"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn('id="gh-kpis"', body)
+        self.assertIn(self.school_a.name, body)
+        self.assertIn(self.school_b.name, body)
+        self.assertIn("School admin", body)
+        # The directory is not the overview: no chart bundle, no report cards.
+        self.assertNotIn("gh-chart-data", body)
+        self.assertLess(len(response.content), 120000)
+
+        one = self.client.get(
+            reverse("group_campuses"), {"campus": self.school_b.pk})
+        self.assertEqual(one.status_code, 200)
+        self.assertEqual([row["school"] for row in one.context["rows"]],
+                         [self.school_b])
+
+    def test_analytics_button_opens_the_group_analytics_page(self):
+        Student.objects.create(
+            school=self.school_b, student_id="AN-1", name="Beta Analyst")
+        self.client.force_login(self.head())
+
+        whole = self.client.get(reverse("group_analytics"))
+        self.assertEqual(whole.status_code, 200)
+        body = whole.content.decode()
+        self.assertIn("gh-chart-data", body)
+        self.assertIn("Campus comparison", body)
+        self.assertEqual(len(whole.context["campus_rows"]), 2)
+
+        one = self.client.get(
+            reverse("group_analytics"), {"campus": self.school_b.pk})
+        self.assertEqual(one.status_code, 200)
+        self.assertEqual([row["school"] for row in one.context["campus_rows"]],
+                         [self.school_b])
+
+    def test_exam_results_page_lists_approved_results_from_every_campus(self):
+        """Exam Results is a real register across campuses, with group-wide
+        filters, and only approved results appear."""
+        from .models import Exam, Result, ResultApproval, Subject
+
+        head = self.head()
+        exam_a = Exam.objects.create(name="Midterm", year=2026, school=self.school_a)
+        exam_b = Exam.objects.create(name="Midterm", year=2026, school=self.school_b)
+        maths_a = Subject.objects.create(school=self.school_a, name="Mathematics")
+        maths_b = Subject.objects.create(school=self.school_b, name="Mathematics")
+        learner_a = Student.objects.create(
+            school=self.school_a, student_id="EX-A", name="Alpha Examiner")
+        learner_b = Student.objects.create(
+            school=self.school_b, student_id="EX-B", name="Beta Examiner")
+        for learner, exam, subject, marks in (
+                (learner_a, exam_a, maths_a, 72),
+                (learner_b, exam_b, maths_b, 48)):
+            result = Result.objects.create(
+                student=learner, subject=subject, exam=exam,
+                school=learner.school, marks=marks, submitted_by=head)
+            ResultApproval.objects.create(
+                result=result, status="approved", submitted_by=head)
+
+        self.client.force_login(head)
+        response = self.client.get(reverse("group_exam_results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["entries"], 2)
+        self.assertEqual(response.context["average"], 60.0)
+        body = response.content.decode()
+        self.assertIn("Alpha Examiner", body)
+        self.assertIn("Beta Examiner", body)
+        self.assertIn("Midterm", body)
+
+        narrowed = self.client.get(
+            reverse("group_exam_results"), {"campus": self.school_b.pk})
+        self.assertEqual(narrowed.context["entries"], 1)
+        self.assertNotIn("Alpha Examiner", narrowed.content.decode())
+
+        by_subject = self.client.get(
+            reverse("group_exam_results"), {"subject": "Mathematics"})
+        self.assertEqual(by_subject.context["entries"], 2)
+
+    def test_head_office_adds_a_group_member_with_a_login(self):
+        head = self.head()
+        self.client.force_login(head)
+        response = self.client.post(reverse("group_members"), {
+            "action": "create", "first_name": "Mary", "last_name": "Njeri",
+            "username": "mary.njeri", "email": "mary@example.com",
+            "role": "admin", "campus": self.school_b.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertEqual(response.status_code, 302)
+        member = User.objects.get(username="mary.njeri")
+        self.assertEqual(member.school, self.school_b)
+        self.assertEqual(member.school_group, self.group)
+        self.assertEqual(member.role, "admin")
+        self.assertEqual(member.get_full_name(), "Mary Njeri")
+        self.assertTrue(member.must_change_password)
+        self.assertTrue(
+            self.client.login(username="mary.njeri", password="secret123"))
+
+        # A head-office login is never pinned to one campus.
+        self.client.force_login(head)
+        self.client.post(reverse("group_members"), {
+            "action": "create", "first_name": "Peter", "last_name": "Ochieng",
+            "username": "peter.ochieng", "role": "group_admin",
+            "campus": self.school_a.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        clearance = User.objects.get(username="peter.ochieng")
+        self.assertIsNone(clearance.school)
+        self.assertEqual(clearance.school_group, self.group)
+
+        # A taken username is refused, with nothing created.
+        self.client.post(reverse("group_members"), {
+            "action": "create", "username": "mary.njeri", "role": "staff",
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertEqual(
+            User.objects.filter(username__iexact="mary.njeri").count(), 1)
+
+    def test_head_office_resets_a_members_credentials(self):
+        member = User.objects.create_user(
+            username="campusadmin", password="oldpass", role="admin",
+            school=self.school_a, school_group=self.group)
+        self.client.force_login(self.head())
+
+        response = self.client.post(reverse("group_members"), {
+            "action": "credentials", "member": member.pk,
+            "new_username": "campus.admin", "new_password": "newpass123",
+            "is_active": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        member.refresh_from_db()
+        self.assertEqual(member.username, "campus.admin")
+        self.assertTrue(member.check_password("newpass123"))
+        self.assertTrue(member.must_change_password)
+        self.assertTrue(member.is_active)
+
+        # Leaving the box unticked blocks the sign-in from the same form.
+        self.client.post(reverse("group_members"), {
+            "action": "credentials", "member": member.pk,
+            "new_username": "campus.admin",
+        })
+        member.refresh_from_db()
+        self.assertFalse(member.is_active)
+        self.assertTrue(member.check_password("newpass123"))
+
+    def test_only_the_head_office_manages_group_members(self):
+        accountant = User.objects.create_user(
+            username="groupacct3", password="pass", role="staff",
+            school=self.school_a, school_group=self.group)
+        self.client.force_login(accountant)
+
+        response = self.client.get(reverse("group_members"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["can_manage"])
+
+        self.client.post(reverse("group_members"), {
+            "action": "create", "username": "sneaky.login", "role": "admin",
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        self.assertFalse(
+            User.objects.filter(username="sneaky.login").exists())
+
+        # A member of another group is never editable from this one.
+        outsider_group = SchoolGroup.objects.create(
+            name="Other Group", group_type="chain")
+        outsider = User.objects.create_user(
+            username="outsider", password="pass", role="admin",
+            school_group=outsider_group)
+        self.client.force_login(self.head())
+        self.client.post(reverse("group_members"), {
+            "action": "credentials", "member": outsider.pk,
+            "new_password": "hijacked123",
+        })
+        outsider.refresh_from_db()
+        self.assertTrue(outsider.check_password("pass"))

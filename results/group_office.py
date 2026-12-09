@@ -508,19 +508,41 @@ def shell(request, group, active_nav, campus=None):
 #: (the fifth column), so the buttons never go dead or silently pick a school.
 QUICK_ACTIONS = (
     ("analytics", "Analytics", "chart", "analytics_dashboard",
-     "group_academics"),
+     "group_analytics"),
     ("exam-results", "Exam Results", "hub", "exam_history",
-     "group_academics"),
+     "group_exam_results"),
     ("teacher-records", "Teacher Records", "users", "teacher_history",
      "group_staff"),
     ("attendance-records", "Attendance Records", "check", "attendance_list",
-     "group_attendance"),
+     "group_attendance?tab=students"),
     ("elections", "Elections", "scale", "election_list", "election_list"),
     ("upload-summary", "Upload Summary", "upload", "upload_summary",
      "group_academics#uploads"),
     ("exam-approval", "Exam Approval", "shield", "approval_dashboard",
      "group_academics#approvals"),
 )
+
+
+def group_url_for(group_target, fallback=""):
+    """Resolve a group destination that may carry ``?query`` and ``#anchor``.
+
+    The quick actions name the group page that shows the same desk, and some
+    of them need a tab (``group_attendance?tab=students``) or a card
+    (``group_academics#approvals``). Both are kept here so a button always
+    lands on the list it names instead of the top of a hub page.
+    """
+    name, _, anchor = group_target.partition("#")
+    path, _, query = name.partition("?")
+    try:
+        url = reverse(path)
+    except NoReverseMatch:
+        url = fallback
+    if query:
+        separator = "&" if "?" in url else "?"
+        url = f"{url}{separator}{query}"
+    if anchor:
+        url = f"{url}#{anchor}"
+    return url
 
 
 def quick_actions(group, campus):
@@ -531,13 +553,7 @@ def quick_actions(group, campus):
             base = reverse(target)
         except NoReverseMatch:
             continue
-        name, _, anchor = group_target.partition("#")
-        try:
-            group_url = reverse(name)
-        except NoReverseMatch:
-            group_url = base
-        if anchor:
-            group_url = f"{group_url}#{anchor}"
+        group_url = group_url_for(group_target, base)
         campus_url = f"{base}?campus={campus.pk}" if campus is not None else ""
         actions.append({
             "key": key, "label": label, "icon": icon, "base": base,
@@ -845,7 +861,7 @@ def _row_links(school):
 _SECTION_LAYOUT = (
     ("Group", "Office tools", (
         ("overview", "Group overview", "grid", "group_console", None, ("head", "accountant", "store", "chef")),
-        ("campuses", "Campuses", "building", "group_console", "#campuses", ("head", "accountant", "store", "chef")),
+        ("campuses", "Campuses", "building", "group_campuses", None, ("head", "accountant", "store", "chef")),
         ("members", "Group members", "users", "group_members", None, ("head",)),
         ("reports", "Group reports", "chart", "group_reports", None, ("head", "accountant")),
         ("audit", "Group audit", "shield", "group_audit", None, ("head",)),
@@ -856,7 +872,8 @@ _SECTION_LAYOUT = (
         ("google_forms", "Google Forms", "upload", "module_admissions:connections", None, ("head",)),
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
         ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
-        ("data_analytics", "Data Analytics", "chart", "analytics_dashboard", None, ("head",)),
+        ("exam_results", "Exam Results", "check", "group_exam_results", None, ("head",)),
+        ("data_analytics", "Data Analytics", "chart", "group_analytics", None, ("head",)),
         # One attendance hub (overview, students, teachers, weekly) instead of
         # three sidebar rows, mirroring the school admin's Attendance Overview.
         ("attendance", "Attendance Overview", "check", "group_attendance", None, ("head",)),
@@ -899,7 +916,8 @@ _SECTION_LAYOUT = (
 #: campus so the middleware pins that campus for the request.
 _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit",
                 "group_students", "group_staff", "group_academics",
-                "group_attendance", "group_finance"}
+                "group_attendance", "group_finance", "group_campuses",
+                "group_analytics", "group_exam_results"}
 
 
 #: Sidebar key -> the group plan module that must be on for the link to
@@ -1392,6 +1410,126 @@ def finance_report(group, campus=None, start=None, end=None):
         "campus_rows": campus_rows, "counts": counts,
         "payments": payments, "debtors": debtors,
     }
+
+
+def campus_directory(group):
+    """The Campuses page: one card per school, with the desks that open it.
+
+    Only the grouped portfolio queries run here (no charts), so the page a
+    group head opens to see its schools stays light however big the group is.
+    """
+    rows, totals = campus_metrics(group)
+    for row in rows:
+        school = row["school"]
+        row["links"] = _row_links(school)
+        row["desk_url"] = _campus_url("school_admin_dashboard", school)
+        row["students_url"] = _campus_url("group_students", school)
+        row["attendance_url"] = (
+            _campus_url("group_attendance", school) + "&tab=students")
+        row["analytics_url"] = _campus_url("group_analytics", school)
+        row["fees_url"] = _campus_url("group_finance", school)
+    return rows, totals
+
+
+def _campus_url(name, school):
+    """A group page carrying this campus in its scope query."""
+    try:
+        return f"{reverse(name)}?campus={school.pk}"
+    except NoReverseMatch:
+        return ""
+
+
+def analytics_report(group, campus=None):
+    """The Analytics desk: charts, comparisons and subject standings.
+
+    Same figures the group overview charts, gathered on one page per campus
+    or for the whole group, so the button that says Analytics opens analytics
+    rather than the academic hub.
+    """
+    rows, totals = campus_metrics(group)
+    if campus is not None:
+        rows = [row for row in rows if row["school"].pk == campus.pk]
+    return {
+        "charts": portfolio_charts(group, campus),
+        "academics": academics_report(group, campus),
+        "campus_rows": rows,
+        "totals": totals,
+    }
+
+
+def exam_results_register(group, campus=None, exam="", klass="",
+                          subject="", query=""):
+    """Approved exam results across the campuses in scope.
+
+    This is the group's Exam Results desk: the same approved-result register
+    a school admin reads, with the campus shown on every row and filters that
+    apply to the whole group. Filters are by name (not by a campus's own id)
+    so one choice covers the same exam, class or subject at every school.
+    """
+    from .models import Subject
+
+    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campus_ids = [school.pk for school in campuses]
+    empty = {
+        "rows": [], "entries": 0, "average": None, "pass_rate": None,
+        "learners": 0, "campuses_reporting": 0,
+        "exam_options": [], "class_options": [], "subject_options": [],
+        "exam": exam, "klass": klass, "subject": subject, "query": query,
+    }
+    if not campus_ids:
+        return empty
+
+    approved = ResultApproval.objects.filter(
+        status="approved").values_list("result_id", flat=True)
+    base = (Result.objects.filter(id__in=approved, school_id__in=campus_ids)
+            .select_related("student", "student__student_class", "school",
+                            "exam", "subject"))
+
+    filtered = base
+    if exam:
+        filtered = filtered.filter(exam__name=exam)
+    if klass:
+        filtered = filtered.filter(student__student_class__name=klass)
+    if subject:
+        filtered = filtered.filter(subject__name=subject)
+    if query:
+        filtered = filtered.filter(Q(student__name__icontains=query)
+                                   | Q(student__student_id__icontains=query))
+
+    stats = filtered.aggregate(avg=Avg("marks"), n=Count("id"))
+    entries = stats["n"] or 0
+    passed = filtered.filter(marks__gte=50).count() if entries else 0
+
+    empty.update({
+        "rows": list(filtered
+                     .order_by("-exam__year", "-exam_date", "student__name")[:300]),
+        "entries": entries,
+        "average": round(stats["avg"], 1) if stats["avg"] is not None else None,
+        "pass_rate": _rate(passed, entries),
+        "learners": filtered.values("student_id").distinct().count(),
+        "campuses_reporting": len({row["school_id"] for row in
+                                   filtered.values("school_id")}),
+        "exam_options": list(base.values_list("exam__name", flat=True)
+                             .distinct().order_by("exam__name")),
+        "class_options": list(SchoolClass.objects.filter(school_id__in=campus_ids)
+                              .values_list("name", flat=True)
+                              .distinct().order_by("name")),
+        "subject_options": list(Subject.objects.filter(school_id__in=campus_ids)
+                                .values_list("name", flat=True)
+                                .distinct().order_by("name")),
+    })
+    return empty
+
+
+#: The login roles a group head office may create for its own members.
+#: Platform-wide roles (CEO, super admin) are provisioned from the Control
+#: Tower only, so they are never offered here.
+GROUP_MEMBER_ROLES = (
+    ("group_admin", "Group head office"),
+    ("admin", "School admin"),
+    ("staff", "Staff"),
+    ("teacher", "Teacher"),
+)
 
 
 def members(group):

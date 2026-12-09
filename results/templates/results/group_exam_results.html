@@ -1,0 +1,91 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
+  Exam results
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Exam results</h1>
+    <p class="gh-kicker">Approved results · every campus, one register</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Academic hub</a>
+    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}#approvals">Pending approvals</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_analytics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Analytics</a>
+  </div>
+</div>
+
+<div class="gh-kpis" id="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Result entries</span><span class="gh-kpi-value">{{ entries }}</span><span class="gh-kpi-note">in this scope</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Learners</span><span class="gh-kpi-value">{{ learners }}</span><span class="gh-kpi-note">with approved results</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Average</span><span class="gh-kpi-value">{% if average %}{{ average }}{% else %}—{% endif %}</span><span class="gh-kpi-note">marks</span></div>
+  <div class="gh-kpi k-amber"><span class="gh-kpi-label">Pass rate</span><span class="gh-kpi-value">{% if pass_rate is not None %}{{ pass_rate }}%{% else %}—{% endif %}</span><span class="gh-kpi-note">50 marks and above</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Campuses</span><span class="gh-kpi-value">{{ campuses_reporting }}</span><span class="gh-kpi-note">with results in scope</span></div>
+</div>
+
+<form class="gh-filters" method="get" action="{{ request.path }}">
+  {% if scope_school %}<input type="hidden" name="campus" value="{{ scope_school.pk }}">{% endif %}
+  <input class="gh-input" type="search" name="q" value="{{ query }}" placeholder="Search learner name or admission no" style="min-width:240px">
+  <select class="gh-select" name="exam">
+    <option value="">Any exam</option>
+    {% for name in exam_options %}
+    <option value="{{ name }}" {% if exam == name %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <select class="gh-select" name="class">
+    <option value="">Any class</option>
+    {% for name in class_options %}
+    <option value="{{ name }}" {% if klass == name %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <select class="gh-select" name="subject">
+    <option value="">Any subject</option>
+    {% for name in subject_options %}
+    <option value="{{ name }}" {% if subject == name %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <button class="gh-btn gh-btn-teal" type="submit">Filter</button>
+  {% if query or exam or klass or subject %}
+  <a class="gh-btn" href="{{ request.path }}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Clear</a>
+  {% endif %}
+</form>
+
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+  <div class="gh-card-head">
+    <div>
+      <h2>Results register</h2>
+      <p>Only approved results appear here — the same list a school admin reads, across every campus in scope.</p>
+    </div>
+    <span class="gh-card-asof">{{ entries }} matching · up to 300 rows shown</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead>
+        <tr><th>Learner</th><th>Campus</th><th>Class</th><th>Subject</th><th>Marks</th><th>Exam</th><th>Term</th><th>Year</th><th>Date</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ row.student.name }}</span><span class="gh-campus-code">{{ row.student.student_id }}</span></td>
+          <td>{{ row.school.name }}</td>
+          <td>{{ row.student.student_class.name|default:"—" }}</td>
+          <td>{{ row.subject.name }}</td>
+          <td class="gh-mono">{{ row.marks|floatformat:"-1" }}</td>
+          <td>{{ row.exam.name }}</td>
+          <td>{{ row.exam.term|default:"—" }}</td>
+          <td class="gh-mono">{{ row.exam.year }}</td>
+          <td class="gh-muted-cell">{{ row.exam_date|date:"d M Y"|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="gh-empty">No approved results match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

@@ -9,7 +9,7 @@
 <div class="gh-hero">
   <div>
     <h1>Group members</h1>
-    <p class="gh-kicker">Logins attached to {{ group.name }}</p>
+    <p class="gh-kicker">Logins attached to {{ group.name }} · add a member and manage their credentials</p>
   </div>
   <div class="gh-hero-actions">
     <a class="gh-btn" href="{% url 'group_console' %}">Back to overview</a>
@@ -17,14 +17,83 @@
   </div>
 </div>
 
+<div class="gh-kpis" id="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Members</span><span class="gh-kpi-value">{{ counts.total }}</span><span class="gh-kpi-note">logins in this group</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Head office</span><span class="gh-kpi-value">{{ counts.head_office }}</span><span class="gh-kpi-note">work across every campus</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Campus staff</span><span class="gh-kpi-value">{{ counts.campus }}</span><span class="gh-kpi-note">attached to one school</span></div>
+  <div class="gh-kpi k-red"><span class="gh-kpi-label">Blocked</span><span class="gh-kpi-value">{{ counts.blocked }}</span><span class="gh-kpi-note">sign-in turned off</span></div>
+</div>
+
+{% if can_manage %}
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>Add a member</h2>
+      <p>One form creates the login and hands it to the person. They choose their own password on first sign-in.</p>
+    </div>
+  </div>
+  <form method="post" action="{% url 'group_members' %}" class="gh-member-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <div class="gh-form-grid">
+      <label class="gh-field">
+        <span>First name</span>
+        <input class="gh-input" type="text" name="first_name" maxlength="150" autocomplete="off">
+      </label>
+      <label class="gh-field">
+        <span>Last name</span>
+        <input class="gh-input" type="text" name="last_name" maxlength="150" autocomplete="off">
+      </label>
+      <label class="gh-field">
+        <span>Username <em>required</em></span>
+        <input class="gh-input" type="text" name="username" maxlength="150" required autocomplete="off">
+      </label>
+      <label class="gh-field">
+        <span>Email</span>
+        <input class="gh-input" type="email" name="email" maxlength="254" autocomplete="off">
+      </label>
+      <label class="gh-field">
+        <span>Login role</span>
+        <select class="gh-select" name="role">
+          {% for key, label in member_roles %}
+          <option value="{{ key }}" {% if forloop.first %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="gh-field">
+        <span>Campus</span>
+        <select class="gh-select" name="campus">
+          <option value="">Group head office (every campus)</option>
+          {% for campus in campuses %}
+          <option value="{{ campus.pk }}">{{ campus.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="gh-field">
+        <span>Password <em>at least 6 characters</em></span>
+        <input class="gh-input" type="password" name="password" minlength="6" required autocomplete="new-password">
+      </label>
+      <label class="gh-field">
+        <span>Confirm password</span>
+        <input class="gh-input" type="password" name="password_confirm" minlength="6" required autocomplete="new-password">
+      </label>
+    </div>
+    <div class="gh-form-actions">
+      <button class="gh-btn gh-btn-teal" type="submit">Create member login</button>
+      <span class="gh-note">A group head office role always works across every campus; a campus role works in that school only.</span>
+    </div>
+  </form>
+</div>
+{% endif %}
+
 <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Everyone with access</h2><p>Head office and campus staff logins in this group.</p></div>
-    <span class="gh-card-asof">{{ members|length }} member{{ members|length|pluralize }}</span>
+    <span class="gh-card-asof">{{ counts.total }} member{{ counts.total|pluralize }}</span>
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table">
-      <thead><tr><th>Member</th><th>Login role</th><th>Staff role</th><th>Campus</th><th>Email</th><th>Last login</th></tr></thead>
+      <thead><tr><th>Member</th><th>Login role</th><th>Staff role</th><th>Campus</th><th>Email</th><th>Last login</th><th>Status</th>{% if can_manage %}<th>Credentials</th>{% endif %}</tr></thead>
       <tbody>
         {% for m in members %}
         <tr>
@@ -34,9 +103,39 @@
           <td>{{ m.school.name|default:"Group head office" }}</td>
           <td>{{ m.email|default:"—" }}</td>
           <td class="gh-mono">{% if m.last_login %}{{ m.last_login|date:"d M Y H:i" }}{% else %}Never{% endif %}</td>
+          <td>{% if m.is_active %}<span class="gh-status ok">Active</span>{% else %}<span class="gh-status critical">Blocked</span>{% endif %}</td>
+          {% if can_manage %}
+          <td>
+            {% if m.is_superuser or m.role == "ceo" or m.role == "super_admin" %}
+            <span class="gh-muted-cell">Managed by the Control Tower</span>
+            {% else %}
+            <details class="gh-creds">
+              <summary class="gh-row-act">Set credentials</summary>
+              <form method="post" action="{% url 'group_members' %}" class="gh-creds-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="credentials">
+                <input type="hidden" name="member" value="{{ m.pk }}">
+                <label class="gh-field">
+                  <span>Username</span>
+                  <input class="gh-input" type="text" name="new_username" value="{{ m.username }}" maxlength="150" autocomplete="off">
+                </label>
+                <label class="gh-field">
+                  <span>New password</span>
+                  <input class="gh-input" type="password" name="new_password" minlength="6" placeholder="Leave blank to keep" autocomplete="new-password">
+                </label>
+                <label class="gh-check">
+                  <input type="checkbox" name="is_active" {% if m.is_active %}checked{% endif %}>
+                  <span>Allow sign-in</span>
+                </label>
+                <button class="gh-btn gh-btn-teal" type="submit">Save</button>
+              </form>
+            </details>
+            {% endif %}
+          </td>
+          {% endif %}
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="gh-empty">No members are attached to this group yet.</td></tr>
+        <tr><td colspan="{% if can_manage %}8{% else %}7{% endif %}" class="gh-empty">No members are attached to this group yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -1,0 +1,253 @@
+{% extends "results/group_head_base.html" %}
+{% load static %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
+  Analytics
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Analytics</h1>
+    <p class="gh-kicker">Performance, attendance and fees · {{ charts.scope }}</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Academic hub</a>
+    <a class="gh-btn" href="{% url 'group_exam_results' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Exam results</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Group reports</a>
+  </div>
+</div>
+
+<div class="gh-kpis" id="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Average score</span><span class="gh-kpi-value">{% if academics.average %}{{ academics.average }}{% else %}—{% endif %}</span><span class="gh-kpi-note">marks across every subject</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Results</span><span class="gh-kpi-value">{{ academics.results }}</span><span class="gh-kpi-note">subject entries graded</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Campuses</span><span class="gh-kpi-value">{{ campus_rows|length }}</span><span class="gh-kpi-note">in this scope</span></div>
+  <div class="gh-kpi k-amber"><span class="gh-kpi-label">Attendance</span><span class="gh-kpi-value">{% if totals.attendance_pct %}{{ totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</span><span class="gh-kpi-note">last 30 days</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Collection rate</span><span class="gh-kpi-value">{% if totals.collection_pct %}{{ totals.collection_pct|floatformat:1 }}%{% else %}—{% endif %}</span><span class="gh-kpi-note">of what was billed</span></div>
+  <div class="gh-kpi k-red"><span class="gh-kpi-label">Outstanding</span><span class="gh-kpi-value">KES {{ totals.outstanding|floatformat:0 }}</span><span class="gh-kpi-note">fees still owed</span></div>
+</div>
+
+<div class="gh-charts" id="charts">
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Subject performance</h2><p>Average marks, {{ charts.scope }}.</p></div>
+    </div>
+    {% if charts.subjects.labels %}
+    <div class="gh-chart-frame"><canvas id="ghSubjectChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No subject results published yet</div>
+    {% endif %}
+  </div>
+
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Performance trend</h2><p>Average marks across the latest exams.</p></div>
+    </div>
+    {% if charts.trend.labels %}
+    <div class="gh-chart-frame"><canvas id="ghTrendChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No exam results published yet</div>
+    {% endif %}
+  </div>
+
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Performance level distribution</h2><p>Every published result, {{ charts.scope }}.</p></div>
+    </div>
+    {% if charts.levels.total %}
+    <div class="gh-levelbar">
+      {% for row in charts.levels.rows %}{% if row.count %}
+      <span class="gh-level lvl{{ forloop.counter }}" style="width: {{ row.width }}%"
+            title="{{ row.level }}: {{ row.count }} results ({{ row.pct }}%)">{{ row.count }} · {{ row.pct }}%</span>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="gh-levellegend">
+      {% for row in charts.levels.rows %}
+      <span><i class="gh-level-dot lvl{{ forloop.counter }}"></i>{{ row.level }} <b>{{ row.count }}</b> · {{ row.pct }}%</span>
+      {% endfor %}
+    </div>
+    <p class="gh-chart-note">Out of {{ charts.levels.total }} result{{ charts.levels.total|pluralize }}</p>
+    {% else %}
+    <p class="gh-chart-empty">No published results yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Fees collection</h2><p>Paid against billed, {{ charts.scope }}.</p></div>
+    </div>
+    {% if charts.fees.pct is not None %}
+    <div class="gh-chart-frame gh-donut-frame">
+      <canvas id="ghFeesChart"></canvas>
+      <span class="gh-donut-centre"><b>{{ charts.fees.pct }}%</b><small>collected</small></span>
+    </div>
+    <p class="gh-chart-note">Collected KES {{ charts.fees.collected }} · Outstanding KES {{ charts.fees.outstanding }}</p>
+    {% else %}
+    <div class="gh-chart-frame gh-donut-frame gh-chart-no-data">No invoices billed yet</div>
+    {% endif %}
+  </div>
+
+  <div class="gh-card gh-chart-card gh-chart-wide">
+    <div class="gh-card-head">
+      <div><h2>Attendance analytics</h2><p>Present and absent marks, last 30 days, {{ charts.scope }}.</p></div>
+    </div>
+    {% if charts.attendance.total %}
+    <div class="gh-chart-frame"><canvas id="ghAttendanceChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="gh-two-col">
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+    <div class="gh-card-head">
+      <div><h2>Campus comparison</h2><p>Average score, attendance and collection, side by side.</p></div>
+      <a class="gh-att-link" href="{% url 'group_campuses' %}">All campuses →</a>
+    </div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Campus</th><th>Avg score</th><th>Attendance</th><th>Collected</th><th>Standing</th></tr></thead>
+        <tbody>
+          {% for row in campus_rows %}
+          <tr>
+            <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
+            <td class="gh-mono">{{ row.score }}</td>
+            <td class="gh-mono">{{ row.attendance }}</td>
+            <td class="gh-mono">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</td>
+            <td><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="gh-empty">No campuses in this scope yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+    <div class="gh-card-head">
+      <div><h2>Subject standings</h2><p>Best performing subjects, {{ charts.scope }}.</p></div>
+    </div>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>Subject</th><th>Entries</th><th>Average</th></tr></thead>
+        <tbody>
+          {% for row in academics.subject_rows %}
+          <tr>
+            <td>{{ row.subject|default:"Unassigned" }}</td>
+            <td class="gh-mono">{{ row.entries }}</td>
+            <td class="gh-mono">{{ row.average }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="gh-empty">No subject results yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+  <div class="gh-card-head">
+    <div><h2>Exams captured</h2><p>Average per exam across {{ charts.scope|lower }}.</p></div>
+    <a class="gh-att-link" href="{% url 'group_exam_results' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Exam results →</a>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <thead><tr><th>Exam</th><th>Term</th><th>Year</th><th>Entries</th><th>Average</th></tr></thead>
+      <tbody>
+        {% for row in academics.exam_rows %}
+        <tr>
+          <td>{{ row.exam }}</td>
+          <td>{{ row.term|default:"—" }}</td>
+          <td class="gh-mono">{{ row.year|default:"—" }}</td>
+          <td class="gh-mono">{{ row.entries }}</td>
+          <td class="gh-mono">{{ row.average }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="gh-empty">No exams captured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{ charts|json_script:"gh-chart-data" }}
+<script defer src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+  function start() {
+    var node = document.getElementById('gh-chart-data');
+    if (!node || typeof Chart === 'undefined') return;
+    var data = JSON.parse(node.textContent);
+    var muted = '#6b7f77', border = '#e1e9e4', teal = '#0f766e';
+    Chart.defaults.font.family = '"Inter", "Segoe UI", system-ui, sans-serif';
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = muted;
+    Chart.defaults.animation = false;
+    var scale = {
+      x: { grid: { display: false }, border: { color: border },
+           ticks: { color: muted, maxRotation: 45, autoSkip: true } },
+      y: { beginAtZero: true, grid: { color: border }, border: { display: false },
+           ticks: { color: muted, precision: 0 } }
+    };
+    function make(id, config) {
+      var canvas = document.getElementById(id);
+      if (canvas) new Chart(canvas, config);
+    }
+
+    make('ghSubjectChart', {
+      type: 'bar',
+      data: { labels: data.subjects.labels, datasets: [{
+        label: 'Average marks', data: data.subjects.values,
+        backgroundColor: teal, borderRadius: 4, maxBarThickness: 34 }] },
+      options: { responsive: true, maintainAspectRatio: false,
+                 plugins: { legend: { display: false } }, scales: scale }
+    });
+    make('ghTrendChart', {
+      type: 'line',
+      data: { labels: data.trend.labels, datasets: [{
+        label: 'Average marks', data: data.trend.values, borderColor: teal,
+        backgroundColor: 'rgba(15,118,110,.12)', fill: true, tension: .35,
+        pointRadius: 3, pointBackgroundColor: teal }] },
+      options: { responsive: true, maintainAspectRatio: false,
+                 plugins: { legend: { display: false } }, scales: scale }
+    });
+    if (data.fees.values.reduce(function (a, b) { return a + b; }, 0)) {
+      make('ghFeesChart', {
+        type: 'doughnut',
+        data: { labels: data.fees.labels, datasets: [{
+          data: data.fees.values,
+          backgroundColor: ['#0f766e', '#d9e6e1'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '70%',
+                   plugins: { legend: { position: 'bottom',
+                                        labels: { boxWidth: 10, usePointStyle: true } } } }
+      });
+    }
+    make('ghAttendanceChart', {
+      type: 'line',
+      data: { labels: data.attendance.labels, datasets: [
+        { label: 'Present', data: data.attendance.present, borderColor: '#0f766e',
+          backgroundColor: 'rgba(15,118,110,.14)', fill: true, tension: .3,
+          pointRadius: 0, borderWidth: 2 },
+        { label: 'Absent', data: data.attendance.absent, borderColor: '#b45309',
+          backgroundColor: 'rgba(180,83,9,.10)', fill: true, tension: .3,
+          pointRadius: 0, borderWidth: 2 }
+      ] },
+      options: { responsive: true, maintainAspectRatio: false,
+                 interaction: { mode: 'index', intersect: false },
+                 plugins: { legend: { position: 'top', align: 'end',
+                                      labels: { boxWidth: 8, usePointStyle: true } } },
+                 scales: scale }
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else { start(); }
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  Campuses
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Campuses</h1>
+    <p class="gh-kicker">
+      Every school in {{ group.name }} · {% if scope_school %}showing {{ scope_school.name }} only{% else %}all {{ totals.campuses }} campus{{ totals.campuses|pluralize }} side by side{% endif %}
+    </p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_console' %}">Group overview</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}">Group reports</a>
+  </div>
+</div>
+
+<div class="gh-kpis" id="gh-kpis">
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Campuses</span><span class="gh-kpi-value">{{ rows|length }}</span><span class="gh-kpi-note">{% if scope_school %}in scope{% else %}in the group{% endif %}</span></div>
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Students</span><span class="gh-kpi-value">{{ totals.students }}</span><span class="gh-kpi-note">enrolled</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Teachers</span><span class="gh-kpi-value">{{ totals.teachers }}</span><span class="gh-kpi-note">on the timetable</span></div>
+  <div class="gh-kpi k-amber"><span class="gh-kpi-label">Attendance</span><span class="gh-kpi-value">{% if totals.attendance_pct %}{{ totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</span><span class="gh-kpi-note">last 30 days</span></div>
+  <div class="gh-kpi k-lime"><span class="gh-kpi-label">Avg score</span><span class="gh-kpi-value">{% if totals.score %}{{ totals.score }}{% else %}—{% endif %}</span><span class="gh-kpi-note">all subjects</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Collected</span><span class="gh-kpi-value">KES {{ totals.collected|floatformat:0 }}</span><span class="gh-kpi-note">against KES {{ totals.billed|floatformat:0 }} billed</span></div>
+  <div class="gh-kpi k-red"><span class="gh-kpi-label">Outstanding</span><span class="gh-kpi-value">KES {{ totals.outstanding|floatformat:0 }}</span><span class="gh-kpi-note">still owed</span></div>
+</div>
+
+{% if rows %}
+<div class="gh-campus-grid">
+  {% for row in rows %}
+  <article class="gh-campus-card{% if row.is_active %} is-current{% endif %}">
+    <header class="gh-campus-card-head">
+      <div>
+        <h2>{{ row.school.name }}</h2>
+        <span class="gh-campus-code">{{ row.school.code }}{% if row.school.email %} · {{ row.school.email }}{% endif %}</span>
+      </div>
+      <span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span>
+    </header>
+
+    <div class="gh-campus-stats">
+      <div><span>Students</span><b>{{ row.students }}</b></div>
+      <div><span>Teachers</span><b>{{ row.teachers }}</b></div>
+      <div><span>Attendance</span><b>{{ row.attendance }}</b></div>
+      <div><span>Avg score</span><b>{{ row.score }}</b></div>
+      <div><span>Collected</span><b>KES {{ row.collected_short }}</b></div>
+      <div><span>Outstanding</span><b>KES {{ row.outstanding_short }}</b></div>
+    </div>
+
+    <div class="gh-campus-collection">
+      <span class="gh-campus-collection-label">Fees collected</span>
+      <span class="gh-bar-track"><span class="gh-bar-fill" style="width: {{ row.collection_pct|default:0 }}%"></span></span>
+      <span class="gh-bar-pct">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</span>
+    </div>
+
+    <footer class="gh-campus-actions">
+      <a class="gh-mini-btn dark" href="{{ row.desk_url }}">School admin</a>
+      <a class="gh-mini-btn" href="{{ row.students_url }}">Students</a>
+      <a class="gh-mini-btn" href="{{ row.attendance_url }}">Attendance</a>
+      <a class="gh-mini-btn" href="{{ row.analytics_url }}">Analytics</a>
+      <a class="gh-mini-btn" href="{{ row.fees_url }}">Fees</a>
+    </footer>
+  </article>
+  {% endfor %}
+</div>
+
+<p class="gh-quick-hint">
+  A campus opens its own desk: work is still done by that school's admin, exactly as the campus does it.
+  Adding or detaching a campus happens in the Control Tower → Group Portfolio.
+</p>
+{% else %}
+<div class="gh-card">
+  <p class="gh-note" style="padding:14px 16px">
+    No schools are linked to this group yet. Add them from Control Tower → Group Portfolio.
+  </p>
+</div>
+{% endif %}
+
+{% endblock %}

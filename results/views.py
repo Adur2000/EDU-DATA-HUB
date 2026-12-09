@@ -10316,16 +10316,255 @@ def group_report_export(request, report_key, fmt):
 
 
 @login_required
-def group_members(request):
-    """Everyone with a login in this group."""
+def group_campuses(request):
+    """The group's campuses: one card per school, in one place.
+
+    The sidebar used to send this button back to the overview anchor, which
+    reloaded every chart on the dashboard. This page answers the question the
+    button asks — which schools are in the group and how each one is doing —
+    with the grouped portfolio figures only.
+    """
     from . import group_office
 
     group, error = _group_page(request)
     if error is not None:
         return error
 
+    campus = group_office.scope_context(request, group)[0]
+    rows, totals = group_office.campus_directory(group)
+    if campus is not None:
+        rows = [row for row in rows if row["school"].pk == campus.pk]
+
+    context = group_office.shell(request, group, "campuses", campus)
+    context.update({"rows": rows, "totals": totals, "scope_campus": campus,
+                    "attention": group_office.attention_items(rows)})
+    return render(request, "results/group_campuses.html", context)
+
+
+@login_required
+def group_analytics(request):
+    """Analytics for every campus (or the campus in scope).
+
+    The school admin's Analytics button opens charts and comparisons; the head
+    office's version of the same desk does that for the whole group, instead
+    of opening the Academic Hub and leaving the head to hunt for the charts.
+    """
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.analytics_report(group, campus)
+
+    context = group_office.shell(request, group, "data_analytics", campus)
+    context.update(report)
+    context.update({"scope_campus": campus,
+                    "attention": group_office.attention_items(report["campus_rows"])})
+    return render(request, "results/group_analytics.html", context)
+
+
+@login_required
+def group_exam_results(request):
+    """Approved exam results, every campus, filterable across the group."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.exam_results_register(
+        group, campus,
+        exam=(request.GET.get("exam") or "").strip(),
+        klass=(request.GET.get("class") or "").strip(),
+        subject=(request.GET.get("subject") or "").strip(),
+        query=(request.GET.get("q") or "").strip())
+
+    context = group_office.shell(request, group, "exam_results", campus)
+    context.update(report)
+    context.update({"scope_campus": campus})
+    return render(request, "results/group_exam_results.html", context)
+
+
+def _group_member(group, member_id):
+    """One login that belongs to this group, or ``None``.
+
+    Only logins linked to the group can be changed from its Members page, and
+    platform owners (CEO / super admin) are never touched from a tenant.
+    """
+    from django.db.models import Q as _Q
+
+    member = (User.objects.filter(_Q(school_group=group) |
+                                  _Q(directed_school_groups=group),
+                                  pk=member_id)
+              .distinct().first())
+    if member is None:
+        return None
+    if member.is_superuser or member.role in ("ceo", "super_admin"):
+        return None
+    return member
+
+
+def _group_member_create(request, group):
+    """Create a group member with a login the head office can hand over."""
+    import re
+
+    from . import group_office
+
+    first_name = (request.POST.get("first_name") or "").strip()
+    last_name = (request.POST.get("last_name") or "").strip()
+    username = (request.POST.get("username") or "").strip()
+    email = (request.POST.get("email") or "").strip()
+    role = (request.POST.get("role") or "").strip()
+    password = request.POST.get("password") or ""
+    confirm = request.POST.get("password_confirm") or ""
+    campus_id = (request.POST.get("campus") or "").strip()
+
+    allowed_roles = {key for key, _label in group_office.GROUP_MEMBER_ROLES}
+    campus = None
+    if campus_id.isdigit():
+        from .group_access import campus_queryset
+
+        campus = campus_queryset(group).filter(pk=int(campus_id)).first()
+
+    if not username:
+        messages.error(request, "Choose a username for the new member.")
+    elif not re.match(r"^[\w.@+-]+$", username):
+        messages.error(
+            request,
+            "Usernames may contain letters, digits and @ . + - _ only.")
+    elif User.objects.filter(username__iexact=username).exists():
+        messages.error(request, f"The username '{username}' is already taken.")
+    elif role not in allowed_roles:
+        messages.error(request, "Choose a valid login role for the new member.")
+    elif len(password) < 6:
+        messages.error(request, "The password must be at least 6 characters.")
+    elif password != confirm:
+        messages.error(request, "The two passwords do not match.")
+    else:
+        # A group head office login works across every campus, so it is never
+        # attached to one school.
+        if role == "group_admin":
+            campus = None
+        member = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            role=role,
+            school=campus,
+            school_group=group,
+            must_change_password=True,
+        )
+        where = campus.name if campus is not None else "the group head office"
+        messages.success(
+            request,
+            f"{member.get_full_name() or member.username} added to {where}. "
+            f"Login — username: {username}. They will be asked to choose a new "
+            "password on first sign-in.")
+    return redirect("group_members")
+
+
+def _group_member_credentials(request, group):
+    """Change a member's username, password or access from the Members page."""
+    import re
+
+    member = _group_member(group, request.POST.get("member") or 0)
+    if member is None:
+        messages.error(request, "That member is not part of this group.")
+        return redirect("group_members")
+
+    username = (request.POST.get("new_username") or "").strip()
+    password = request.POST.get("new_password") or ""
+    is_active = request.POST.get("is_active") == "on"
+    changed = []
+
+    if username and username.lower() != member.username.lower():
+        if not re.match(r"^[\w.@+-]+$", username):
+            messages.error(
+                request,
+                "Usernames may contain letters, digits and @ . + - _ only.")
+            return redirect("group_members")
+        if User.objects.filter(username__iexact=username).exclude(
+                pk=member.pk).exists():
+            messages.error(request, f"The username '{username}' is already taken.")
+            return redirect("group_members")
+        member.username = username
+        changed.append("username")
+
+    if password:
+        if len(password) < 6:
+            messages.error(request, "The password must be at least 6 characters.")
+            return redirect("group_members")
+        member.set_password(password)
+        member.must_change_password = True
+        changed.append("password")
+
+    if member.is_active != is_active:
+        member.is_active = is_active
+        changed.append("access" if is_active else "access (sign-in blocked)")
+
+    if changed:
+        member.save()
+        messages.success(
+            request,
+            f"Updated {member.get_full_name() or member.username}: "
+            f"{', '.join(changed)}.")
+    else:
+        messages.info(request, "Nothing changed — the credentials are as they were.")
+    return redirect("group_members")
+
+
+@login_required
+def group_members(request):
+    """Everyone with a login in this group, and the tools to add or fix one.
+
+    The head office can create a member (with the login it hands over) and
+    reset an existing member's username or password, so credentials are
+    managed from the group instead of by editing a database row.
+    """
+    from . import group_office
+    from .group_access import is_group_head
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    if request.method == "POST":
+        if not is_group_head(request.user):
+            messages.error(
+                request,
+                "Only the group head office can add or change group logins.")
+            return redirect("group_members")
+        action = (request.POST.get("action") or "").strip()
+        if action == "create":
+            return _group_member_create(request, group)
+        if action == "credentials":
+            return _group_member_credentials(request, group)
+        messages.error(request, "That action is not available on this page.")
+        return redirect("group_members")
+
+    from .group_access import campus_queryset
+
+    member_list = list(group_office.members(group))
+    counts = {
+        "total": len(member_list),
+        "head_office": sum(1 for m in member_list if not m.school_id),
+        "campus": sum(1 for m in member_list if m.school_id),
+        "blocked": sum(1 for m in member_list if not m.is_active),
+    }
+
     context = group_office.shell(request, group, "members")
-    context.update({"members": group_office.members(group)})
+    context.update({
+        "members": member_list,
+        "counts": counts,
+        "member_roles": group_office.GROUP_MEMBER_ROLES,
+        "campuses": campus_queryset(group),
+        "can_manage": is_group_head(request.user),
+    })
     return render(request, "results/group_members.html", context)
 
 
