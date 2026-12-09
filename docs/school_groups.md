@@ -92,6 +92,21 @@ Every new login must choose a new password on first sign-in. The head office
 can reset a member's username or password, and turn sign-in on or off, from
 the same page.
 
+Teacher logins created before the Teacher record was added can lack that
+record, so the teacher portal cannot find them. Fix them with a one-time,
+safe command:
+
+```bash
+python manage.py backfill_group_teacher_records            # report only
+python manage.py backfill_group_teacher_records --apply    # create them
+python manage.py backfill_group_teacher_records --group "Group Of School" --apply
+```
+
+It prints each login it fixed (group, school, login handle) and a total, sets
+the email to empty when another teacher already uses it, and is safe to run
+again: a login that already has a record is skipped, and each login is saved
+in its own transaction.
+
 ### What each persona sees
 
 * **Group head (`group_admin`)** — opens the **Group Head Office** (`/group/`)

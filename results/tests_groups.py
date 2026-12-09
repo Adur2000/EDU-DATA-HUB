@@ -1669,3 +1669,96 @@ class GroupStaffAccessTests(GroupBase):
         })
         outsider.refresh_from_db()
         self.assertTrue(outsider.check_password("pass"))
+
+
+class GroupTeacherBackfillTests(GroupBase):
+    """The one-time command adds the Teacher record to older logins."""
+
+    def setUp(self):
+        super().setUp()
+        self.attach(self.group, self.school_a, self.school_b)
+
+    def _login(self, username, school=None, group=None, email=""):
+        user = User.objects.create_user(
+            username=username, password="pass", role="teacher",
+            school=school or self.school_a, school_group=group or self.group)
+        if email:
+            user.email = email
+            user.save()
+        return user
+
+    def _run(self, *args):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        out, err = StringIO(), StringIO()
+        call_command("backfill_group_teacher_records", *args,
+                     stdout=out, stderr=err)
+        return out.getvalue(), err.getvalue()
+
+    def test_dry_run_reports_and_writes_nothing(self):
+        from .models import Teacher
+
+        self._login("old.teacher")
+
+        out, _ = self._run()
+        self.assertIn("would create", out)
+        self.assertIn("old.teacher", out)
+        self.assertIn("Nothing", out)
+        self.assertEqual(Teacher.objects.count(), 0)
+
+    def test_apply_creates_the_teacher_record_and_its_rows(self):
+        from .models import StaffRecord, Teacher, TeacherPermission
+        from .portal import teacher_for_user
+
+        user = self._login("old.teacher2", email="old2@example.com",
+                           group=self.group)
+
+        out, _ = self._run("--apply")
+        self.assertIn("created:", out)
+        self.assertIn("Created 1", out)
+
+        teacher = Teacher.objects.get(user=user)
+        self.assertEqual(teacher.school, self.school_a)
+        self.assertEqual(teacher.full_name, "old.teacher2")
+        self.assertEqual(teacher.email, "old2@example.com")
+        self.assertTrue(TeacherPermission.objects.filter(
+            teacher=teacher).exists())
+        self.assertEqual(StaffRecord.objects.get(
+            school=self.school_a, teacher=teacher).role, "Teacher")
+        self.assertEqual(teacher_for_user(user), teacher)
+
+    def test_second_run_finds_nothing_to_do(self):
+        self._login("old.teacher3")
+        self._run("--apply")
+
+        out, _ = self._run("--apply")
+        self.assertIn("No teacher logins are missing", out)
+
+    def test_group_filter_leaves_other_groups_alone(self):
+        from .models import Teacher
+
+        own = self._login("group.only")
+        other_group = SchoolGroup.objects.create(
+            name="Other Group", group_type="chain")
+        outsider_school = School.objects.create(name="Outsider School")
+        other = self._login("other.group.login", school=outsider_school,
+                            group=other_group)
+
+        out, _ = self._run("--group", self.group.name, "--apply")
+        self.assertIn("group.only", out)
+        self.assertNotIn("other.group.login", out)
+        self.assertTrue(Teacher.objects.filter(user=own).exists())
+        self.assertFalse(Teacher.objects.filter(user=other).exists())
+
+    def test_taken_email_does_not_block_the_backfill(self):
+        from .models import Teacher
+
+        Teacher.objects.create(school=self.school_b, full_name="Owner",
+                               email="shared@example.com")
+        user = self._login("old.teacher4", email="shared@example.com")
+
+        _, err = self._run("--apply")
+        self.assertNotIn("failed:", err)
+        self.assertIsNone(Teacher.objects.get(user=user).email)
