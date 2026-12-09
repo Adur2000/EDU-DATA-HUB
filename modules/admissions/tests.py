@@ -98,6 +98,45 @@ class AdmissionsDashboardTests(AdmissionsTestBase):
         self.assertIn("Admissions Centre", body)
         self.assertIn("Google Forms", body)
 
+    def test_overview_copies_the_real_google_form_link(self):
+        connection = self.make_connection(
+            form_url="https://forms.gle/XyZ123AbC")
+        response = self.client.get(reverse("module_admissions:overview"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'data-copy-url="{connection.form_url}"')
+        self.assertContains(response, "Copy form link")
+        self.assertNotContains(response, "Download form links")
+
+    def test_copy_link_drops_the_google_editor_parameter(self):
+        self.make_connection(
+            form_url="https://docs.google.com/forms/d/e/1FAIpQLSdEXAMPLE/viewform?usp=header")
+        response = self.client.get(reverse("module_admissions:overview"))
+        self.assertContains(
+            response,
+            'data-copy-url="https://docs.google.com/forms/d/e/1FAIpQLSdEXAMPLE/viewform"')
+        self.assertNotContains(response, "usp=header")
+
+    def test_overview_offers_a_copy_button_for_each_connected_form(self):
+        for name, url, form_id in (
+                ("Form 1", "https://forms.gle/ONE", "FORM-ONE"),
+                ("Form 2", "https://forms.gle/TWO", "FORM-TWO")):
+            AdmissionFormConnection.objects.create(
+                school=self.school, name=name, form_url=url,
+                form_id=form_id, status="active")
+        response = self.client.get(reverse("module_admissions:overview"))
+        self.assertContains(response, 'data-copy-url="https://forms.gle/ONE"')
+        self.assertContains(response, 'data-copy-url="https://forms.gle/TWO"')
+        self.assertContains(response, "Copy a form link")
+
+    def test_overview_shows_no_copy_button_without_a_form(self):
+        response = self.client.get(reverse("module_admissions:overview"))
+        # The copy script is always on the page; no button markup is.
+        self.assertNotContains(response, "adm-btn ghost js-copy-form")
+        self.assertNotContains(response, 'data-copy-url="')
+        self.assertContains(response, "Connect a Google Form")
+
     def test_sidebar_keeps_one_admissions_entry(self):
         """The Centre is a tab inside Admissions, not a second sidebar item."""
         body = self.client.get(reverse("school_admin_dashboard")).content.decode()

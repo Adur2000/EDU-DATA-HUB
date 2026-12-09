@@ -158,6 +158,26 @@ def _scoped(request):
     return school
 
 
+def _share_form_url(url):
+    """The real Google Form link, without Google's editor helper parameter.
+
+    Copying the link from the Google Forms editor adds ``?usp=header`` (or
+    similar). It is not part of the form address, so it is dropped: the link
+    stays a working Google Form link, just shorter.
+    """
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    url = (url or "").strip()
+    if not url:
+        return ""
+    parts = urlsplit(url)
+    query = [(key, value)
+             for key, value in parse_qsl(parts.query, keep_blank_values=True)
+             if key != "usp"]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path,
+                       urlencode(query), ""))
+
+
 # ---------------------------------------------------------------------------
 # Overview
 # ---------------------------------------------------------------------------
@@ -194,6 +214,17 @@ def overview(request):
     recent = applications.select_related(
         "target_class", "academic_year", "assigned_officer")[:8]
     connections = list(AdmissionFormConnection.objects.filter(school=school))
+    # The real Google Form links, so staff can copy one and share it. A parent
+    # who opens it fills the real Google Form, and the Apps Script on that form
+    # sends the answers back into the Centre.
+    for conn in connections:
+        conn.share_url = _share_form_url(conn.form_url)
+    form_links = [
+        {"name": conn.name, "url": conn.share_url,
+         "open": conn.is_accepting_applications,
+         "closed_note": conn.applications_window_note}
+        for conn in connections if conn.share_url
+    ]
     connection_errors = [conn for conn in connections if conn.last_error]
     pending_docs = AdmissionDocument.objects.filter(
         application__school=school, status="pending").count()
@@ -295,6 +326,7 @@ def overview(request):
         "max_source": max_source,
         "recent": recent,
         "connections": connections,
+        "form_links": form_links,
         "pending_docs": pending_docs,
         "payments_pending": payments_pending,
         "ready_to_enrol": ready_to_enrol,

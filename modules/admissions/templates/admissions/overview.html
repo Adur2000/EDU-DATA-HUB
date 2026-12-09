@@ -9,7 +9,14 @@
   </form>
   <a class="adm-btn ghost" href="{% url 'module_admissions:reports' %}">Reports</a>
   <a class="adm-btn ghost" href="{% url 'module_admissions:connections' %}">Google Forms</a>
-  <a class="adm-btn ghost" href="{% url 'module_admissions:form_links' %}" title="Download every connected Google Form link to share">Download form links</a>
+  {% if form_links|length == 1 %}
+  <button type="button" class="adm-btn ghost js-copy-form"
+          data-copy-url="{{ form_links.0.url }}"
+          title="Copy this form's real Google Form link to share">Copy form link</button>
+  {% elif form_links %}
+  <a class="adm-btn ghost" href="#form-connections"
+     title="Every connected form has its own copy button">Copy a form link</a>
+  {% endif %}
   <a class="adm-btn primary" href="{% url 'module_admissions:application_new' %}">+ New application</a>
 {% endblock %}
 
@@ -199,7 +206,7 @@
       {% endif %}
     </section>
 
-    <section class="ov-card">
+    <section class="ov-card" id="form-connections">
       <div class="ov-head">
         <h2>Google Forms connections</h2>
         <a href="{% url 'module_admissions:connections' %}">Manage →</a>
@@ -219,6 +226,15 @@
             Applications:
             {% if conn.is_accepting_applications %}<b style="color:var(--sa-brand)">Open</b>
             {% else %}<b style="color:var(--sa-danger)">Closed</b>{% endif %}
+          </span>
+          <span style="flex-basis:100%">
+            {% if conn.share_url %}
+            <button type="button" class="adm-btn small ghost js-copy-form"
+                    data-copy-url="{{ conn.share_url }}"
+                    title="Copy the real Google Form link">Copy link</button>
+            {% else %}
+            <span class="ov-meta">No form link saved on this connection.</span>
+            {% endif %}
           </span>
         </div>
         {% endfor %}
@@ -241,4 +257,46 @@
     </section>
   </div>
 </div>
+
+<script>
+(function () {
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-1000px';
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(area);
+      ok ? resolve() : reject(new Error('copy failed'));
+    });
+  }
+
+  document.querySelectorAll('.js-copy-form').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var url = (button.getAttribute('data-copy-url') || '').trim();
+      if (!url) { return; }
+      var label = button.textContent;
+      copyText(url).then(function () {
+        button.textContent = 'Copied \u2713';
+        button.classList.add('is-copied');
+      }).catch(function () {
+        button.textContent = 'Press Ctrl+C';
+      }).then(function () {
+        setTimeout(function () {
+          button.textContent = label;
+          button.classList.remove('is-copied');
+        }, 2000);
+      });
+    });
+  });
+})();
+</script>
 {% endblock %}
