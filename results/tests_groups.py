@@ -334,6 +334,24 @@ class GroupStaffAccessTests(GroupBase):
         self.assertEqual(
             self.client.session["group_campus_id"], self.school_b.pk)
 
+    def test_head_office_switch_without_a_target_returns_to_the_overview(self):
+        """A bare campus switch must not trip the persona limit for the head."""
+        from django.contrib.messages import get_messages
+
+        self.client.force_login(self.head())
+        response = self.client.get(
+            reverse("group_campus_switch", args=[self.school_b.pk]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("group_console"))
+        self.assertEqual(
+            self.client.session["group_campus_id"], self.school_b.pk)
+        errors = [
+            str(message) for message in get_messages(response.wsgi_request)
+            if message.level_tag == "error"
+        ]
+        self.assertEqual(errors, [])
+
     def test_group_accountant_opens_the_finance_desk_for_every_campus(self):
         account = User.objects.create_user(
             username="groupacct", password="pass", role="staff",

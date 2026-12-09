@@ -10759,8 +10759,10 @@ def group_campus_switch(request, school_id):
         "students": "student_list",
         "staff": "teachers_and_staff",
     }
-    target = destinations.get((request.GET.get("to") or "").strip(),
-                              "group_console")
+    # No (or an unknown) `to=` lands on the group overview, so the head office
+    # can still switch campus and return to its own console.
+    home = "group_console"
+    target = destinations.get((request.GET.get("to") or "").strip(), home)
 
     # A persona may only cross to its own campus desk: a store manager cannot
     # use the switcher to open the accountant or admin dashboard.
@@ -10768,7 +10770,7 @@ def group_campus_switch(request, school_id):
 
     who = group_office.persona(request.user)
     allowed = {
-        "head": set(destinations.values()),
+        "head": set(destinations.values()) | {home},
         "accountant": {"accountant_dashboard"},
         "store": {"module_erp:store_dashboard"},
         "chef": {"module_erp:chef_home"},
