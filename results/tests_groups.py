@@ -1510,6 +1510,30 @@ class GroupStaffAccessTests(GroupBase):
             # The persona lands on its own desk, not the admin dashboard.
             self.assertEqual(group_home_name(member), home)
 
+    def test_teacher_role_creates_the_teacher_record(self):
+        from .portal import teacher_for_user
+
+        self.client.force_login(self.head())
+        self.client.post(reverse("group_members"), {
+            "action": "create", "first_name": "Tess", "last_name": "Kilonzo",
+            "username": "tess.teaches", "email": "tess@example.com",
+            "role": "teacher", "campus": self.school_b.pk,
+            "password": "secret123", "password_confirm": "secret123",
+        })
+        member = User.objects.get(username="tess.teaches")
+        self.assertEqual(member.role, "teacher")
+        self.assertEqual(member.school, self.school_b)
+        self.assertEqual(member.school_group, self.group)
+
+        teacher = member.teacher
+        self.assertEqual(teacher.school, self.school_b)
+        self.assertEqual(teacher.full_name, "Tess Kilonzo")
+        self.assertEqual(teacher.email, "tess@example.com")
+        # The model signal adds the roster row the staff pages read.
+        self.assertEqual(member.staff_record.role, "Teacher")
+        # The teacher portal finds its record from the login.
+        self.assertEqual(teacher_for_user(member), teacher)
+
     def test_group_staff_role_needs_a_campus(self):
         self.client.force_login(self.head())
         self.client.post(reverse("group_members"), {

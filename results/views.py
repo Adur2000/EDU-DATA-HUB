@@ -10451,8 +10451,8 @@ def _group_member_create(request, group):
         messages.error(
             request,
             "Choose the campus this member works in. A group accountant, "
-            "store manager or chef holds a staff record at one school in "
-            "the group.")
+            "store manager, chef or teacher holds a staff record at one "
+            "school in the group.")
     elif len(password) < 6:
         messages.error(request, "The password must be at least 6 characters.")
     elif password != confirm:
@@ -10485,6 +10485,19 @@ def _group_member_create(request, group):
                 school=campus, user=member, role=staff_role,
                 name=member.get_full_name() or member.username,
                 email=email or None,
+            )
+        if role == "teacher" and campus is not None:
+            # The teacher portal resolves its Teacher record from the login.
+            # Creating it also creates the staff record and the permission
+            # row, through the model signals (`role="teacher"`).
+            from .models import Teacher
+
+            email_taken = bool(email) and Teacher.objects.filter(
+                email__iexact=email).exists()
+            Teacher.objects.create(
+                school=campus, user=member,
+                full_name=member.get_full_name() or member.username,
+                email=None if email_taken else (email or None),
             )
         where = campus.name if campus is not None else "the group head office"
         messages.success(

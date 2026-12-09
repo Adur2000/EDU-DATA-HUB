@@ -1544,10 +1544,11 @@ GROUP_MEMBER_STAFF_ROLES = {
     "staff": "Support Staff",
 }
 
-#: Personas that work inside one campus. They need a campus so their staff
-#: record, and therefore their desk, belongs to a real school in the group.
+#: Roles that work inside one campus. They need a campus so their staff (or
+#: teacher) record, and therefore their desk, belongs to a real school in the
+#: group.
 GROUP_MEMBER_CAMPUS_ROLES = {
-    "group_accountant", "group_store", "group_chef",
+    "group_accountant", "group_store", "group_chef", "teacher",
 }
 
 
