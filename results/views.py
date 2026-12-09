@@ -1,5 +1,6 @@
 
 from django.contrib.auth.decorators import login_required
+from .desk_access import desk_required
 from django.http import FileResponse, HttpResponse, HttpResponseForbidden
 from django.http import Http404, JsonResponse, HttpResponseNotModified
 from .importers import IMPORT_FORMATS, import_workbook, make_template
@@ -5655,7 +5656,7 @@ bulk_update_staff_permissions = bulk_update_teacher_permissions
 
 from django.db.models import F
 
-@login_required
+@desk_required("finance")
 def fee_report(request):
     is_control = request.user.role == "ceo" or request.user.is_superuser
     if is_control:
@@ -7119,7 +7120,7 @@ from django.utils.dateparse import parse_datetime
 from results.models import Student, Fee, Invoice, Ledger
 
 
-@login_required
+@desk_required("finance")
 def add_fee(request):
 
     school = request.user.school
@@ -7699,7 +7700,7 @@ def _receipt_context(fee):
     }
 
 
-@login_required
+@desk_required("finance")
 def generate_receipt(request, fee_id):
     school = get_school(request.user)
     fee = (
@@ -14574,7 +14575,7 @@ from django.db.models.functions import Coalesce
 from django.contrib.auth.decorators import login_required
 
 
-@login_required
+@desk_required("finance")
 def generate_invoice(request):
 
     school = request.user.school
@@ -14682,7 +14683,7 @@ def generate_invoice(request):
     })
 
 
-@login_required
+@desk_required("finance")
 def fee_structure_view(request):
     school = request.user.school
 
@@ -14883,7 +14884,7 @@ def save_permissions(request):
 
 
 
-@login_required
+@desk_required("finance")
 def fee_structure_pdf(request):
 
     school = getattr(request.user, "school", None)
@@ -16971,7 +16972,7 @@ def generate_invoice_number():
 
     return f"INV-{unique_id}"
 
-@login_required
+@desk_required("store")
 def store_dashboard(request):
 
     school = getattr(request.user, "school", None) or get_school(request.user)
@@ -17092,7 +17093,7 @@ def store_dashboard(request):
     })
 
 
-@login_required
+@desk_required("store")
 def export_store_pdf(request):
 
     school = request.user.school
@@ -17240,7 +17241,7 @@ def store_tab_url(tab):
     return f"{reverse('store_dashboard')}?tab={tab}"
 
 
-@login_required
+@desk_required("store")
 def add_store_item(request):
 
     if request.method == "POST":
@@ -17271,7 +17272,7 @@ from django.contrib.auth.decorators import login_required
 from .models import StoreItem
 
 
-@login_required
+@desk_required("store")
 def edit_store_item(request, item_id):
 
     school = getattr(request.user, "school", None) or get_school(request.user)
@@ -17311,7 +17312,7 @@ def edit_store_item(request, item_id):
                    "unit_choices": StoreItem._meta.get_field("unit").choices})
 
 
-@login_required
+@desk_required("store")
 def delete_store_item(request, item_id):
     school = get_school(request.user)
     item = (
@@ -17389,7 +17390,7 @@ def add_purchase(request):
     return redirect(store_tab_url("purchases"))
 
 
-@login_required
+@desk_required("store")
 def store_adjustment(request):
     """A reasoned correction to an existing stock record (audited)."""
 

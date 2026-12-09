@@ -1314,6 +1314,82 @@ class GroupStaffAccessTests(GroupBase):
             {"campus": self.school_b.pk})
         self.assertIn(response.status_code, (200, 302))
 
+    def test_group_store_manager_keeps_the_store_desk_and_loses_finance(self):
+        """Typing a finance URL must not open the accountant's numbers."""
+        manager = self._group_persona("iso.store", "Store Manager")
+        self.client.force_login(manager)
+
+        self.assertEqual(self.client.get(reverse("store_dashboard")).status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse("export_store_pdf")).status_code, 200)
+
+        for name in ("fee_report", "fee_structure", "add_fee",
+                     "generate_invoice"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], reverse("group_store"))
+        receipt = self.client.get(reverse("generate_receipt", args=[1]))
+        self.assertEqual(receipt.status_code, 302)
+        self.assertEqual(receipt["Location"], reverse("group_store"))
+
+    def test_group_accountant_keeps_finance_and_loses_the_store_desk(self):
+        accountant = self._group_persona("iso.acct", "Accountant")
+        self.client.force_login(accountant)
+
+        for name in ("fee_report", "fee_structure", "add_fee",
+                     "generate_invoice", "accountant_dashboard"):
+            with self.subTest(page=name):
+                self.assertEqual(
+                    self.client.get(reverse(name)).status_code, 200)
+
+        for name in ("store_dashboard", "export_store_pdf"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], reverse("group_finance"))
+
+    def test_group_chef_loses_the_store_and_finance_desks(self):
+        chef = self._group_persona("iso.chef", "School Chef")
+        self.client.force_login(chef)
+
+        for name in ("store_dashboard", "export_store_pdf", "fee_report",
+                     "fee_structure", "add_fee", "generate_invoice"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], reverse("group_kitchen"))
+
+        # The chef keeps the kitchen console they own.
+        kitchen = self.client.get(
+            reverse("module_erp:dashboard") + "?section=kitchen&tab=today")
+        self.assertEqual(kitchen.status_code, 200)
+
+    def test_head_office_opens_the_store_and_finance_desks(self):
+        self.client.force_login(self.head())
+        for name in ("store_dashboard", "fee_report", "fee_structure",
+                     "add_fee", "generate_invoice", "accountant_dashboard"):
+            with self.subTest(page=name):
+                self.assertEqual(
+                    self.client.get(reverse(name)).status_code, 200)
+
+    def test_granted_staff_keep_the_store_desk(self):
+        """The gate decides the desk, not the persona: an admin grant counts."""
+        from .models import ModulePermission
+
+        clerk = User.objects.create_user(
+            username="iso.clerk", password="pass", role="staff",
+            school=self.school_a, school_group=self.group)
+        StaffRecord.objects.create(
+            user=clerk, school=self.school_a, name="Store Clerk",
+            role="Store Keeper")
+        ModulePermission.objects.create(
+            user=clerk, module="store", can_view=True)
+
+        self.client.force_login(clerk)
+        self.assertEqual(
+            self.client.get(reverse("store_dashboard")).status_code, 200)
+
     def _group_persona(self, username, staff_role):
         user = User.objects.create_user(
             username=username, password="pass", role="staff",
