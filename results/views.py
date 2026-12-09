@@ -13484,7 +13484,7 @@ def defaulters_view(request):
         "can_daily": has_access(request.user, "daily", "view"),
         "can_methods": has_access(request.user, "methods", "view"),
         "can_exports": has_access(request.user, "exports", "view"),
-        "can_store": has_access(request.user, "store", "view"),
+        "can_store": _can_open_store(request.user),
     })
     
 
@@ -16976,7 +16976,7 @@ def generate_invoice_number():
 def store_dashboard(request):
 
     school = getattr(request.user, "school", None) or get_school(request.user)
-    can_store = has_access(request.user, "store", "view")
+    can_store = _can_open_store(request.user)
     is_store_admin = _can_manage_store(request.user)
 
     # ================= ITEMS =================
@@ -17218,6 +17218,18 @@ def export_store_pdf(request):
 
     return response
 
+def _can_open_store(user):
+    """True when this login may open the store desk.
+
+    The store links in a template and the desk gate behind them must ask the
+    same question, so a page never offers a link that bounces the reader to
+    their own desk.
+    """
+    from .desk_access import can_open_desk
+
+    return can_open_desk(user, "store")
+
+
 def _can_manage_store(user):
     """School admins, platform owners and the store manager itself.
 
@@ -17436,7 +17448,7 @@ def store_stock_issues(request):
     return render(request, "results/store_stock_issues.html", {
         "report": report,
         "unit_choices": StoreItem._meta.get_field("unit").choices,
-        "can_store": has_access(request.user, "store", "view"),
+        "can_store": _can_open_store(request.user),
     })
 
 
@@ -20546,7 +20558,7 @@ def accountant_dashboard(request):
         "income": _any(_fees_ok, has_access(request.user, "summary", "view")),
         "daily": _any(_fees_ok, has_access(request.user, "daily", "view")),
         "methods": _any(_fees_ok, has_access(request.user, "methods", "view")),
-        "store": _any(_fees_ok, has_access(request.user, "store", "view")),
+        "store": _any(_fees_ok, _can_open_store(request.user)),
         "permissions": _is_admin,
         "defaulters": _any(_fees_ok, has_access(request.user, "summary", "view")),
         "ledger": _any(_acct_ok, has_access(request.user, "ledger", "view")),

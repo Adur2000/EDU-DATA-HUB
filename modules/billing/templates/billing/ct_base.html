@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }} — EduData Hub Control Tower</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
-<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261114">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
 </head>
 <body class="ct-body">
 
-{% include "partials/ct_sidebar.html" %}
+{% include "partials/ct_sidebar.html" with active="finance" %}
 
 <main class="ct-main">
     <div class="ct-topbar">

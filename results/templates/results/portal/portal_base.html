@@ -306,7 +306,7 @@
                         <button class="p-navbtn p-logout" type="submit" title="Log out">⏻<span class="txt">Logout</span></button>
                     </form>
                 </div>
-                {% if portal_role != 'teacher' and portal_role != 'staff' %}
+                {% if can_wa_inbox %}
                 <a class="p-bell" href="{% url 'module_communication:wa_inbox' %}" aria-label="WhatsApp inbox" title="WhatsApp messages">
                     💬
                     {% if wa_unread %}<span class="badge-count">{{ wa_unread }}</span>{% endif %}

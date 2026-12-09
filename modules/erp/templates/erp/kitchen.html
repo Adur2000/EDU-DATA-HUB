@@ -363,7 +363,6 @@
     <section class="panel">
       <div class="kt-head">
         <div><h2 class="kt-title">Needs attention</h2></div>
-        <a class="panel-link" href="{% url 'store_stock_issues' %}">Stock issues →</a>
       </div>
       {% for item in kitchen.needs_attention|slice:":6" %}
       <div class="kt-att">

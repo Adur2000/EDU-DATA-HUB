@@ -1594,3 +1594,166 @@ body.ct-body [style*="color:#5d7295"] { color: #475569 !important; }
     body.ct-body .ct-kpi { padding: 7px 9px; }
     body.ct-body .ct-kpi .k-value { font-size: 17px; }
 }
+
+/* =========================================================
+   ONE CONTROL TOWER SHELL — sidebar parity with the school admin
+   dashboard. Every CT page includes partials/ct_sidebar.html and this
+   stylesheet, so these last rules give the whole tower the same navy
+   rail, the same teal active row and the same row rhythm as the school
+   dashboard. Colours are the school admin's own tokens (#0f172a rail,
+   #1e293b hover, #0ea5a4 active, #cbd5e1 label) so a Control Tower
+   login and a school admin login see one product, not two.
+   ========================================================= */
+body.ct-body .ct-sidebar {
+    background: #0f172a;
+    border-right: 1px solid #1e293b;
+    padding: 0 0 12px;
+}
+body.ct-body .ct-brand {
+    padding: 10px 12px;
+    margin: 0 0 4px;
+    gap: 8px;
+    border-bottom: 1px solid #1e293b;
+}
+body.ct-body .ct-brand img {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border-color: #1e293b;
+}
+body.ct-body .ct-brand h2 {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+body.ct-body .ct-brand small {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: #94a3b8;
+}
+body.ct-body .ct-nav-label {
+    margin: 14px 12px 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #94a3b8;
+}
+body.ct-body .ct-nav { padding: 0 6px; }
+body.ct-body .ct-nav a,
+body.ct-body .ct-nav button {
+    margin: 1px 0;
+    padding: 5px 8px;
+    min-height: 30px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    box-shadow: none;
+    transition: background .2s ease, color .2s ease, transform .2s ease;
+}
+body.ct-body .ct-nav a > span:not(.ic):not(.cs-mini),
+body.ct-body .ct-nav button > span:not(.ic):not(.cs-mini) {
+    flex: 1 1 auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+body.ct-body .ct-nav .cs-mini { margin-left: auto; flex: 0 0 auto; }
+body.ct-body .ct-nav a:hover,
+body.ct-body .ct-nav button:hover {
+    background: #1e293b;
+    border: 0;
+    color: #fff;
+    transform: translateX(2px);
+}
+body.ct-body .ct-nav a.active {
+    background: #0ea5a4;
+    border: 0;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(14, 165, 164, .35);
+}
+body.ct-body .ct-nav .ic { width: 16px; font-size: 13px; }
+body.ct-body .ct-side-foot {
+    background: #0f172a;
+    border-top: 1px solid #1e293b;
+    margin-top: 10px;
+}
+body.ct-body .ct-side-foot .ct-who b { color: #fff; }
+body.ct-body .ct-side-foot .ct-who small { color: #94a3b8; }
+body.ct-body .ct-logout {
+    background: rgba(239, 68, 68, .10);
+    border-color: rgba(248, 113, 113, .35);
+    color: #fca5a5;
+}
+body.ct-body .ct-ticker { background: #0f172a; }
+
+/* Wide tables scroll inside their card instead of pushing the page
+   sideways. Every CT table already sits in a .ct-tbl-wrap on some pages;
+   this makes that wrapper work at every width, not just on phones. */
+.ct-tbl-wrap,
+.ct-table-wrap { overflow-x: auto; }
+.ct-main { min-width: 0; }
+.ex-sec,
+.ex-wide,
+.ct-panel { min-width: 0; }
+
+/* =========================================================
+   LEGACY INK CLEAN-UP — page-level styles that still carry the old
+   dark theme's white/grey text. On the light executive theme those
+   values paint white on white, so each one is re-inked with the same
+   tokens the rest of the tower uses. Scoped to body.ct-body so school
+   and portal pages are untouched.
+   ========================================================= */
+body.ct-body .g-name,
+body.ct-body .grp-name,
+body.ct-body .plan-opt .p-name,
+body.ct-body .role-card .r-name,
+body.ct-body .sch-head b,
+body.ct-body .stat-card .s-num,
+body.ct-body .stat-mini .v {
+    color: #0f172a !important;
+}
+body.ct-body .g-code,
+body.ct-body .grp-code,
+body.ct-body .stat-card .s-lbl,
+body.ct-body .stat-mini .l,
+body.ct-body .plan-opt .p-desc {
+    color: #64748b !important;
+}
+body.ct-body .sg-form {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .035);
+}
+body.ct-body .sg-form .ct-input,
+body.ct-body .sg-form .ct-select,
+body.ct-body .sg-form textarea {
+    background: #fff;
+    border-color: #cbd5e1;
+    color: #1e293b;
+}
+body.ct-body .sg-form .f-row label { color: #64748b; }
+body.ct-body .tip {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #475569;
+}
+body.ct-body .tip b { color: #0f172a !important; }
+body.ct-body .seat-bar { background: #e2e8f0; }
+body.ct-body .as-tab.sel,
+body.ct-body .au-tab.sel {
+    background: #f0fdfa;
+    border-color: #0f766e;
+    color: #0f172a;
+    box-shadow: 0 0 0 1px #0f766e inset;
+}
+body.ct-body .ct-badge.group {
+    background: #f0fdfa;
+    color: #0f766e;
+    border-color: #ccfbf1;
+}

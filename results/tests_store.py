@@ -337,6 +337,26 @@ class CampusDeskIsolationTests(TestCase):
                     response["Location"],
                     reverse("module_erp:store_dashboard"))
 
+    def test_wrong_desk_message_names_both_desks(self):
+        from django.contrib.messages import get_messages
+
+        self.client.force_login(self.personas["store"])
+        response = self.client.get(reverse("fee_report"))
+        self.assertEqual(response.status_code, 302)
+        said = " ".join(
+            str(message) for message in get_messages(response.wsgi_request))
+        self.assertIn("belongs to the finance desk", said)
+        self.assertIn("fees, invoices and receipts", said)
+        self.assertIn("opens the store desk", said)
+        self.assertIn("sent back there", said)
+
+        self.client.force_login(self.personas["chef"])
+        response = self.client.get(reverse("store_dashboard"))
+        said = " ".join(
+            str(message) for message in get_messages(response.wsgi_request))
+        self.assertIn("belongs to the store desk", said)
+        self.assertIn("opens the kitchen console", said)
+
     def test_accountant_keeps_finance_and_never_opens_the_store(self):
         self.client.force_login(self.personas["acct"])
         for name in self.FINANCE_PAGES + ("accountant_dashboard",):
@@ -369,3 +389,44 @@ class CampusDeskIsolationTests(TestCase):
         self.assertIn(kitchen.status_code, (200, 302))
         if kitchen.status_code == 302:
             self.assertNotIn("/login", kitchen["Location"])
+
+
+class NoDeadDeskLinkTests(CampusDeskIsolationTests):
+    """A page must not offer a link that sends the reader to another desk.
+
+    The store and the fee desk cross-link in several templates. A persona who
+    clicks such a link lands on a redirect, not on the page named by the link,
+    so those links are removed or pointed at the reader's own desk.
+    """
+
+    def test_accountant_fee_page_has_no_store_or_admin_link(self):
+        self.client.force_login(self.personas["acct"])
+        body = self.client.get(reverse("fee_report")).content.decode()
+
+        self.assertNotIn('/store/"', body)
+        self.assertNotIn("/fees/defaulters/", body.replace(
+            reverse("accountant_dashboard"), ""))
+        self.assertIn(reverse("accountant_dashboard"), body)
+        self.assertNotIn("/modules/communication/whatsapp/inbox/", body)
+
+    def test_accountant_fee_page_offers_no_store_pane(self):
+        self.client.force_login(self.personas["acct"])
+        # The page may ask for a fee structure before it renders; whatever it
+        # shows, it must not offer the store pane.
+        response = self.client.get(reverse("defaulters"), follow=True)
+        self.assertNotIn("Open Store Dashboard", response.content.decode())
+
+    def test_chef_kitchen_page_offers_no_store_link(self):
+        self.client.force_login(self.personas["chef"])
+        response = self.client.get(
+            reverse("module_erp:dashboard") + "?section=kitchen&tab=today")
+        if response.status_code != 200:
+            self.skipTest("kitchen console not open for this test school")
+
+        self.assertNotIn('/store/"', response.content.decode())
+
+    def test_store_manager_page_still_links_its_own_desk(self):
+        self.client.force_login(self.personas["store"])
+        response = self.client.get(reverse("store_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(reverse("export_store_pdf"), response.content.decode())

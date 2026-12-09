@@ -157,6 +157,13 @@ def _portal_ctx(user, data, request=None):
         "portal_role": role,
         "unread": data.get("unread", 0) if isinstance(data, dict) else 0,
         "home_url": home_url,
+        # The WhatsApp inbox is a school-admin screen. A chef, a store manager
+        # or an accountant who clicks the bell is sent to the admin desk,
+        # which sends them back again, so the bell is hidden for them here.
+        "can_wa_inbox": bool(
+            getattr(user, "is_superuser", False)
+            or role in ("admin", "ceo", "group_admin")
+        ),
         "sidebar_perms": sidebar_perms,
     }
 

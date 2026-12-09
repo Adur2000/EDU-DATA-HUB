@@ -24,10 +24,22 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect
 
-#: Desk key -> the sentence shown when a login opens the wrong desk.
+#: Desk key -> the desk named in the message when a login opens it wrongly.
 DESK_LABELS = {
-    "finance": "finance desk (fees, invoices and receipts)",
-    "store": "store desk (stock, purchases and issues)",
+    "finance": "the finance desk (fees, invoices and receipts)",
+    "store": "the store desk (stock, purchases and issues)",
+}
+
+#: Landing page name -> the page named in the message the login gets back.
+HOME_LABELS = {
+    "accountant_dashboard": "the finance desk",
+    "module_erp:store_dashboard": "the store desk",
+    "module_erp:chef_home": "the kitchen console",
+    "group_store": "the group store page",
+    "group_finance": "the group finance page",
+    "group_kitchen": "the group kitchen page",
+    "group_console": "the group overview",
+    "dashboard": "your dashboard",
 }
 
 
@@ -134,13 +146,15 @@ def desk_required(desk):
         def wrapper(request, *args, **kwargs):
             if can_open_desk(request.user, desk):
                 return view(request, *args, **kwargs)
+            home = desk_home_name(request.user)
             messages.error(
                 request,
-                "That page belongs to the "
-                f"{DESK_LABELS.get(desk, desk)}. Your login opens a "
-                "different desk.",
+                "That page belongs to "
+                f"{DESK_LABELS.get(desk, desk).lower()}. Your login opens "
+                f"{HOME_LABELS.get(home, 'your own page').lower()}, so it "
+                "was sent back there.",
             )
-            return redirect(desk_home_name(request.user))
+            return redirect(home)
 
         return wrapper
 

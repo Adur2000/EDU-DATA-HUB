@@ -949,12 +949,16 @@ canvas{
     </div>
 </div>
 <!-- ================= STORE TAB ================= -->
+{# Only a login that may open the store desk gets the store pane; the desk
+   gate would send everyone else back to their own page. #}
+{% if can_store %}
 <div id="store" class="tab">
             <a href="{% url 'store_dashboard' %}" class="btn btn-primary">
                 ➕ Open Store Dashboard
             </a>
 
         </div>
+{% endif %}
 
        
 

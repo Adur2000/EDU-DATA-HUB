@@ -88,7 +88,7 @@
         <div style="display:flex;gap:9px;padding:7px 0;border-bottom:1px solid #e2e8f0;">
           <span>🔔</span>
           <div style="font-size:11.5px;color:#475569;">
-            <b style="color:#e2e8f0;">{{ e.action }}</b><br>
+            <b style="color:#0f172a;">{{ e.action }}</b><br>
             <span style="color:#64748b;">{{ e.actor_label|default:"System" }} · {{ e.created_at|naturaltime }}
             {% if e.case %} · <a href="{% url 'onboarding:application_detail' e.case.pk %}">{{ e.case.legal_name }}</a>{% endif %}</span>
           </div>

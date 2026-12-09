@@ -75,6 +75,10 @@
     <div style="margin-top:20px;">
         {% if request.user.role == "ceo" or request.user.is_superuser %}
             <a href="{% url 'dashboard' %}" class="back-btn">← Back to CEO Dashboard</a>
+        {% elif request.user.role == "staff" %}
+            {# The finance desk is where an accountant came from; the school admin
+               dashboard would send them back to the staff hub. #}
+            <a href="{% url 'accountant_dashboard' %}" class="back-btn">← Back to Accountant Dashboard</a>
         {% else %}
             <a href="{% url 'school_admin_dashboard' %}" class="back-btn">← Back to School Admin Dashboard</a>
         {% endif %}

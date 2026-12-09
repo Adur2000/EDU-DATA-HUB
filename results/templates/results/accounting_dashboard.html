@@ -435,7 +435,9 @@ td.left{text-align:left;}
 </div>
 </div>
 
-<a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
+{# The finance desk, not the school admin desk: an accountant who lands on
+   this page must not be sent to a screen their login cannot open. #}
+<a href="{% url 'accountant_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
 </div>
 
 <!-- ─── MODALS ─────────────────────────────────────────────── -->
