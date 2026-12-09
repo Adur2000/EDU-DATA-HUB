@@ -61,10 +61,38 @@ immediately; they are ordinary catalogue rows and can be edited or disabled:
 Prices must stay unique across active plans because the payment detector
 matches by amount.
 
-## Group staff access (head office, accountant, store, kitchen)
+## Group staff access (head office, accountant, store, kitchen, teacher)
 
 A login linked to a `SchoolGroup` works across every campus of that group with
-the same screens a campus user gets:
+the same screens a campus user gets.
+
+### Roles in Group members
+
+The **Group members** page (`/group/members/`) offers these login roles. The
+head office picks the role, names a campus where the role needs one, and the
+system creates the record the role needs — no second step.
+
+| Role in Group members | Login role | Record created | Desk it opens |
+| --- | --- | --- | --- |
+| Group head office | `group_admin` | none — never tied to one school | Group Head Office (`/group/`) |
+| Group accountant | `staff` | StaffRecord *Accountant* at the chosen campus | Accountant Dashboard |
+| Group store manager | `staff` | StaffRecord *Store Manager* at the chosen campus | Store desk |
+| Group chef | `staff` | StaffRecord *School Chef* at the chosen campus | Kitchen console |
+| School admin | `admin` | none | School admin dashboard for that school |
+| Staff | `staff` | StaffRecord *Support Staff* at the chosen campus | Staff portal for that school |
+| Teacher | `teacher` | Teacher record plus StaffRecord *Teacher* at the chosen campus | Teacher portal for that school |
+
+A **group accountant, group store manager, group chef or teacher must name a
+campus**. Their staff or teacher record belongs to a real school in the group,
+and that record is what opens their desk. The form refuses the save and says
+why when the campus is empty. The persona still works across the group: the
+campus selector changes the data for every page.
+
+Every new login must choose a new password on first sign-in. The head office
+can reset a member's username or password, and turn sign-in on or off, from
+the same page.
+
+### What each persona sees
 
 * **Group head (`group_admin`)** — opens the **Group Head Office** (`/group/`)
   with the whole-group overview, and the ordinary **School Admin Dashboard**
@@ -76,6 +104,8 @@ opens the **Accountant Dashboard** for any campus; the finance gate recognises
 the accountant role even before an admin grants individual flags.
 * **Group store manager / chef** — the **Store desk** and **Kitchen console**
 open for whichever campus is selected.
+* **Group teacher** — the **Teacher portal** opens for the campus that holds the
+  teacher record.
 
 ## Group head office
 
