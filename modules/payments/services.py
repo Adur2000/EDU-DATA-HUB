@@ -51,6 +51,73 @@ def get_active_platform_config(provider="mpesa_daraja"):
     return config
 
 
+def subscription_payment_rails():
+    """The two rails a school can pay its subscription with.
+
+    Each rail says whether it is *ready* (its credentials can be read and
+    used) and, when it is not, why. A saved but incomplete rail stays in the
+    picker on purpose: hiding it made the whole "Pay with" choice disappear
+    whenever a key could not be read, and left the school with no way to pay.
+    """
+    rails = {
+        "daraja": {
+            "ready": False, "label": "M-Pesa (Daraja)", "value": "mpesa_stk",
+            "reason": "M-Pesa is not set up yet.",
+        },
+        "kcb": {
+            "ready": False, "label": "KCB Buni", "value": "kcb_stk",
+            "reason": "KCB Buni is not set up yet.",
+        },
+    }
+
+    try:
+        config = (PlatformPaymentConfiguration.objects
+                  .filter(is_active=True, provider="mpesa_daraja")
+                  .order_by("id").first())
+    except Exception:  # pragma: no cover - never block the settings page
+        config = None
+    if config is None:
+        rails["daraja"]["reason"] = (
+            "M-Pesa is not configured. Ask the platform owner to save the "
+            "Daraja credentials in Control Tower → Settings → Integrations.")
+    elif not config.is_complete:
+        rails["daraja"]["reason"] = (
+            "M-Pesa credentials are incomplete or cannot be read. Re-save the "
+            "consumer key, consumer secret, passkey and callback URL in "
+            "Control Tower → Settings → Integrations.")
+    else:
+        rails["daraja"]["ready"] = True
+        rails["daraja"]["reason"] = ""
+
+    try:
+        from modules.billing.models import KcbBuniSettings
+
+        kcb_row = KcbBuniSettings.objects.order_by("id").first()
+    except Exception:  # pragma: no cover - never block the settings page
+        kcb_row = None
+    if kcb_row is None:
+        rails["kcb"]["reason"] = (
+            "KCB Buni is not configured. Ask the platform owner to save it in "
+            "Control Tower → Settings → Integrations.")
+    else:
+        if kcb_row.account_kind != "bank_account":
+            rails["kcb"]["label"] = f"KCB Buni ({kcb_row.get_account_kind_display()})"
+        if not kcb_row.enabled:
+            rails["kcb"]["reason"] = (
+                "KCB Buni is turned off in Control Tower → Settings → Integrations.")
+        elif not kcb_row.is_configured:
+            rails["kcb"]["reason"] = (
+                "KCB Buni credentials are incomplete or cannot be read. Re-save "
+                "the merchant code and the OAuth2 key/secret or API key in "
+                "Control Tower → Settings → Integrations.")
+        else:
+            rails["kcb"]["ready"] = True
+            rails["kcb"]["reason"] = ""
+
+    rails["any_ready"] = bool(rails["daraja"]["ready"] or rails["kcb"]["ready"])
+    return rails
+
+
 def get_school_settings(school, provider="mpesa_daraja"):
     settings_row, _ = SchoolPaymentSettings.objects.get_or_create(
         school=school, defaults={"provider": provider},

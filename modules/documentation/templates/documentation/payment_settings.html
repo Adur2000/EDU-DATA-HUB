@@ -274,8 +274,8 @@
         <h2>Renew subscription</h2>
         <p>Pay securely through M-Pesa or your configured bank rail. Your plan dates update automatically once the payment confirms.</p>
       </div>
-      <span class="ps-chip {% if daraja_available or kcb_available %}ok{% else %}warn{% endif %}">
-        {% if daraja_available or kcb_available %}Payment rail ready{% else %}Payment rail not configured{% endif %}
+      <span class="ps-chip {% if rails.any_ready %}ok{% else %}warn{% endif %}">
+        {% if rails.any_ready %}Payment rail ready{% else %}Payment rail not configured{% endif %}
       </span>
     </div>
 
@@ -284,15 +284,16 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="renew">
         <div class="ps-form-grid">
-          {% if daraja_available or kcb_available %}
           <div class="ps-field full">
             <label for="psMethod">Pay with</label>
             <select id="psMethod" name="payment_method">
-              {% if daraja_available %}<option value="mpesa_stk" selected>M-Pesa STK push</option>{% endif %}
-              {% if kcb_available %}<option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }} STK push</option>{% endif %}
+              <option value="mpesa_stk" {% if daraja_available %}selected{% endif %}>M-Pesa (Daraja){% if not daraja_available %} — not ready{% endif %}</option>
+              <option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }}{% if not kcb_available %} — not ready{% endif %}</option>
             </select>
+            {% if not rails.any_ready %}
+            <p class="ps-hint">{{ rails.daraja.reason }} {{ rails.kcb.reason }}</p>
+            {% endif %}
           </div>
-          {% endif %}
           <div class="ps-field">
             <label for="psPhone">Phone number for the payment prompt</label>
             <input id="psPhone" type="text" name="phone_number" value="{{ renewal_settings.phone_number }}" placeholder="07XX XXX XXX" required>

@@ -90,12 +90,13 @@
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="renew">
-          {% if daraja_available or kcb_available %}
           <label class="set-label" for="payMethod">Pay with</label>
           <select class="set-select" id="payMethod" name="payment_method">
-            {% if daraja_available %}<option value="mpesa_stk" selected>M-Pesa STK push</option>{% endif %}
-            {% if kcb_available %}<option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }} STK push</option>{% endif %}
+            <option value="mpesa_stk" {% if daraja_available %}selected{% endif %}>M-Pesa (Daraja){% if not daraja_available %} — not ready{% endif %}</option>
+            <option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }}{% if not kcb_available %} — not ready{% endif %}</option>
           </select>
+          {% if not rails.any_ready %}
+          <p class="set-hint">{{ rails.daraja.reason }} {{ rails.kcb.reason }}</p>
           {% endif %}
           <div class="set-row">
             <div>

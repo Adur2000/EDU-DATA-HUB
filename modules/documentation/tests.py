@@ -349,3 +349,55 @@ class DocumentationSystemTests(TestCase):
         self.assertEqual(
             SchoolPaymentSettings.objects.get(
                 school=self.other_admin.school).paybill_number, "999999")
+
+
+class SubscriptionRailPickerTests(TestCase):
+    """Payment Settings always offers both subscription methods.
+
+    The picker used to drop a rail when its credentials looked incomplete or
+    could not be read, which left the school with no way to pay at all.
+    """
+
+    def setUp(self):
+        self.school = School.objects.create(name="Rails School")
+        self.admin = User.objects.create_user(
+            username="rails-admin", password="test-password", role="admin",
+            school=self.school,
+        )
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"is_active": True, "end_date": date.today() + timedelta(days=30)},
+        )
+        self.url = reverse("module_documentation:payment_settings")
+
+    def test_picker_lists_both_methods_when_no_rail_is_ready(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="mpesa_stk"')
+        self.assertContains(response, 'value="kcb_stk"')
+        self.assertContains(response, "not ready")
+
+    def test_picker_marks_both_rails_ready_when_configured(self):
+        from modules.billing.models import KcbBuniSettings
+        from modules.payments.models import PlatformPaymentConfiguration
+
+        kcb_row = KcbBuniSettings.objects.create(enabled=True, merchant_code="MCH-1")
+        kcb_row.set_api_key("kcb-key")
+        kcb_row.save()
+
+        config = PlatformPaymentConfiguration.objects.create(
+            provider="mpesa_daraja", environment="sandbox",
+            callback_url="https://example.test/modules/payments/callback/mpesa/",
+        )
+        config.set_consumer_key("ck")
+        config.set_consumer_secret("cs")
+        config.set_passkey("pk")
+        config.save()
+
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="mpesa_stk"')
+        self.assertContains(response, 'value="kcb_stk"')
+        self.assertNotContains(response, "— not ready")

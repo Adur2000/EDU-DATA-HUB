@@ -31,34 +31,14 @@ _HISTORY_ROWS = 10
 
 
 def _payment_rails():
-    """Which provider rails are actually usable right now.
+    """Both provider rails with a ready/not-ready reason for each.
 
-    A stale form or default selection must never fail on an incomplete rail;
-    the view falls back to one that is configured.
+    Shared with the school admin's Payment Settings page, so the tuition room
+    offers exactly the same two choices (M-Pesa Daraja or KCB Buni).
     """
-    kcb_available, kcb_label = False, "KCB Buni"
-    try:
-        from modules.billing.models import KcbBuniSettings
+    from modules.payments.services import subscription_payment_rails
 
-        row = KcbBuniSettings.objects.first()
-        kcb_available = bool(row and row.enabled and row.is_configured)
-        if kcb_available:
-            kcb_label = ("KCB Buni" if row.account_kind == "bank_account"
-                         else row.get_account_kind_display())
-    except Exception:  # pragma: no cover - never block the settings page
-        kcb_available = False
-
-    daraja_available = False
-    try:
-        from modules.payments.models import PlatformPaymentConfiguration
-
-        row = PlatformPaymentConfiguration.objects.filter(
-            is_active=True, provider="mpesa_daraja").first()
-        daraja_available = bool(row and row.is_complete)
-    except Exception:  # pragma: no cover - never block the settings page
-        daraja_available = False
-
-    return daraja_available, kcb_available, kcb_label
+    return subscription_payment_rails()
 
 
 def tuition_settings(request):
@@ -89,7 +69,10 @@ def tuition_settings(request):
             _renew(request, school, subscription, renewal_settings)
             return redirect("tuition_settings")
 
-    daraja_available, kcb_available, kcb_label = _payment_rails()
+    rails = _payment_rails()
+    daraja_available = rails["daraja"]["ready"]
+    kcb_available = rails["kcb"]["ready"]
+    kcb_label = rails["kcb"]["label"]
     plan = getattr(subscription, "plan", None)
 
     history = (SubscriptionPayment.objects.filter(school=school)
@@ -118,6 +101,7 @@ def tuition_settings(request):
         "renewal_settings": renewal_settings,
         "client_settings": client_settings,
         "providers": SchoolPaymentSettings.PROVIDER_CHOICES,
+        "rails": rails,
         "history": history,
         "default_amount": getattr(plan, "price", None) or "",
         "daraja_available": daraja_available,
@@ -167,20 +151,22 @@ def _renew(request, school, subscription, renewal_settings):
         messages.error(request, "Enter the phone number that should receive the prompt.")
         return
 
-    from modules.payments.models import PlatformPaymentConfiguration
-    from modules.billing.models import KcbBuniSettings
-
-    daraja_available = bool(PlatformPaymentConfiguration.objects.filter(
-        is_active=True, provider="mpesa_daraja").first())
-    kcb_available = bool(KcbBuniSettings.objects.first())
+    rails = _payment_rails()
 
     method = (request.POST.get("payment_method") or "mpesa_stk").strip()
     if method not in ("mpesa_stk", "kcb_stk"):
         method = "mpesa_stk"
-    if method == "mpesa_stk" and not daraja_available and kcb_available:
-        method = "kcb_stk"
-    elif method == "kcb_stk" and not kcb_available and daraja_available:
-        method = "mpesa_stk"
+    # Use the other rail when it is ready; if neither is, say what to fix.
+    chosen = "daraja" if method == "mpesa_stk" else "kcb"
+    other = "kcb" if chosen == "daraja" else "daraja"
+    note = ""
+    if not rails[chosen]["ready"] and rails[other]["ready"]:
+        method = rails[other]["value"]
+        note = (f" {rails[chosen]['label']} is not ready, so we used"
+                f" {rails[other]['label']}.")
+    elif not rails[chosen]["ready"] and not rails[other]["ready"]:
+        messages.error(request, rails[chosen]["reason"])
+        return
 
     try:
         invoice = SubscriptionInvoice.create_for(
@@ -207,7 +193,7 @@ def _renew(request, school, subscription, renewal_settings):
         messages.success(
             request,
             f"A {channel} was sent to {phone}. Approve it to renew "
-            f"(invoice {invoice.invoice_number}).",
+            f"(invoice {invoice.invoice_number}).{note}",
         )
     else:
         messages.error(request, result.get("message", "Payment could not be started."))
