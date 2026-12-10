@@ -18,11 +18,10 @@ import logging
 from decimal import Decimal
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from results.desk_access import desk_required
+from results.desk_access import desk_required, school_must_renew
 from results.models import SchoolSubscription, School
 
 from .models import SubscriptionPayment, SubscriptionRenewalSettings
@@ -34,8 +33,7 @@ def _is_control(user):
     return user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
 
 
-@desk_required("finance")
-@login_required
+@desk_required("finance", exempt=school_must_renew)
 def payment_settings(request):
     school = getattr(request.user, "school", None)
     if school is None and _is_control(request.user):

@@ -18,6 +18,7 @@ from .desk_access import OFFICE_PATHS
 from .models import (
     AuditLog,
     School,
+    SchoolSubscription,
     StaffRecord,
     StoreAdjustment,
     StoreConsumption,
@@ -396,6 +397,31 @@ class CampusDeskIsolationTests(TestCase):
                 self.assertEqual(
                     response["Location"], reverse("module_erp:chef_home"))
 
+    def test_expired_school_can_still_open_payment_settings(self):
+        """The renewal page must stay open when the plan gate blocks the desk.
+
+        PlanLimitMiddleware sends an expired school to Payment Settings and
+        blocks the store and kitchen pages. If the finance gate also sent the
+        reader back to its desk, the two gates would loop forever.
+        """
+        from datetime import date, timedelta
+
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "trial", "is_active": True,
+                      "end_date": date.today() - timedelta(days=10)})
+        for suffix, home in (("store", "module_erp:store_dashboard"),
+                             ("chef", "module_erp:chef_home")):
+            with self.subTest(persona=suffix):
+                self.client.force_login(self.personas[suffix])
+                page = self.client.get(
+                    reverse("module_documentation:payment_settings"))
+                self.assertEqual(page.status_code, 200)
+                # The desk home is blocked, which is why the page must open.
+                blocked = self.client.get(reverse(home))
+                self.assertEqual(blocked.status_code, 302)
+                self.assertIn("payment-settings", blocked["Location"])
+
     def test_store_manager_and_chef_are_sent_back_from_pay_fees(self):
         for suffix, home in (("store", "module_erp:store_dashboard"),
                              ("chef", "module_erp:chef_home")):
@@ -406,14 +432,16 @@ class CampusDeskIsolationTests(TestCase):
                 self.assertEqual(response.status_code, 302)
                 self.assertEqual(response["Location"], reverse(home))
 
-    def test_parent_still_opens_the_pay_fees_page(self):
-        parent = User.objects.create_user(
-            username="campus_parent", password="x", role="parent",
-            school=self.school)
-        self.client.force_login(parent)
-        response = self.client.get(
-            reverse("module_payments:parent_payment_home"))
-        self.assertEqual(response.status_code, 200)
+    def test_parent_and_student_still_open_the_pay_fees_page(self):
+        for role in ("parent", "student"):
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    username=f"campus_{role}", password="x", role=role,
+                    school=self.school)
+                self.client.force_login(user)
+                response = self.client.get(
+                    reverse("module_payments:parent_payment_home"))
+                self.assertEqual(response.status_code, 200)
 
     def test_chef_keeps_the_kitchen_and_opens_neither_desk(self):
         self.client.force_login(self.personas["chef"])

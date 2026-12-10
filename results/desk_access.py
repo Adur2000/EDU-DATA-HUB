@@ -23,6 +23,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect
+from django.utils import timezone
 
 #: Desk key -> the desk named in the message when a login opens it wrongly.
 DESK_LABELS = {
@@ -92,6 +93,25 @@ def _store_rights(user):
                     or has_perm_flag(user, "can_manage_assets"))
     except Exception:
         return False
+
+
+def school_must_renew(user):
+    """True when the login's school is past its subscription.
+
+    PlanLimitMiddleware sends an expired school to Payment Settings and blocks
+    every other page. The renewal page must therefore stay open to every
+    school login, or the desk gate and the plan gate bounce the reader between
+    the two pages forever.
+    """
+    school = getattr(user, "school", None)
+    if school is None:
+        return False
+    sub = getattr(school, "schoolsubscription", None)
+    if sub is None:
+        return False
+    end = getattr(sub, "end_date", None)
+    return (not getattr(sub, "is_active", True)) or (
+        end is not None and end < timezone.localdate())
 
 
 def _owns_another_desk(user):

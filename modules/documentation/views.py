@@ -587,7 +587,6 @@ def _clean_colour(value):
 
 
 @desk_required("finance")
-@login_required
 def branding_settings(request):
     school = getattr(request.user, "school", None)
     if school is None:

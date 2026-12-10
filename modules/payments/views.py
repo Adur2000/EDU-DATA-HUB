@@ -68,11 +68,11 @@ def _is_accountant(user):
 def _pay_fees_audience(user):
     """The Pay Fees page belongs to parents and students; a store manager or
     chef who opens it is sent back to their own desk by the finance gate."""
-    return getattr(user, "role", None) in ("parent", "student")
+    role = (getattr(user, "role", "") or "").strip().lower()
+    return role in ("parent", "student")
 
 
 @desk_required("finance", exempt=_pay_fees_audience)
-@login_required
 def parent_payment_home(request):
     """Parent-facing payment page. Shows status; the Pay button surfaces a
     professional "coming soon" modal until payments are enabled."""
