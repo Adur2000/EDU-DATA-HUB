@@ -197,7 +197,51 @@ OFFICE_NAMESPACES = frozenset({
     "module_library",
     "module_alumni",
     "module_boardroom",
+    "module_curriculum",
+    "module_discipline",
 })
+
+#: App namespaces that are not the school office: the desks a specialist
+#: login may use, plus platform and public areas. This is an allowlist of
+#: exceptions. Any other namespace — including a brand-new app area — is
+#: treated as office, so a new office page is closed to the store, finance and
+#: kitchen logins without a code change. Add a name here only when the area
+#: is not office records.
+NON_OFFICE_NAMESPACES = frozenset({
+    "admin",
+    "admissions_public",
+    "edusport",
+    "onboarding",
+    "website",
+    "module_accommodation",
+    "module_admissions",
+    "module_billing",
+    "module_communication",
+    "module_documentation",
+    "module_email",
+    "module_erp",
+    "module_example",
+    "module_health",
+    "module_payments",
+    "module_promotion",
+    "module_sms",
+    "module_sports",
+    "module_transport",
+})
+
+
+def is_office_namespace(namespace):
+    """True when a URL namespace belongs to the school office.
+
+    A known office app is office. A listed exception is not. Anything else is
+    office by default: a new app area that nobody has classified must stay
+    closed to the specialist desks rather than silently open.
+    """
+    if not namespace:
+        return False
+    if namespace in OFFICE_NAMESPACES:
+        return True
+    return namespace not in NON_OFFICE_NAMESPACES
 
 #: Office pages inside an app that also serves other desks (mail and news
 #: are shared with the Control Tower). Matched as ``namespace:url_name`` so a
@@ -402,7 +446,9 @@ def is_office_path(path):
                 or qualified in SHARED_SCHOOL_LIFE_NAMES
                 or match.url_name in SHARED_SCHOOL_LIFE_NAMES):
             return False
-        if match.namespace in OFFICE_NAMESPACES:
+        # A brand-new app area has no entry in any list here. Fail closed:
+        # an office page must never be open just because nobody classified it.
+        if is_office_namespace(match.namespace):
             return True
         if qualified in OFFICE_QUALIFIED_NAMES:
             return True

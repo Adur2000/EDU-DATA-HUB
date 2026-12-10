@@ -18,7 +18,8 @@ from django.urls import get_resolver, reverse
 from django.urls.resolvers import URLPattern, URLResolver
 
 from .desk_access import (
-    OFFICE_NAMESPACES, OFFICE_PATHS, OFFICE_PREFIXES, is_office_path,
+    OFFICE_NAMESPACES, OFFICE_PATHS, OFFICE_PREFIXES, is_office_namespace,
+    is_office_path,
 )
 from .models import (
     AuditLog,
@@ -591,6 +592,30 @@ class OfficeDeskGateTests(TestCase):
                     self.assertEqual(
                         response.status_code, 302,
                         f"{path} is open to a {suffix} login")
+                    self.assertEqual(response["Location"], reverse(home))
+
+    def test_a_new_app_area_is_office_until_it_says_otherwise(self):
+        """The gate must not depend on a list knowing the area first."""
+        self.assertTrue(is_office_namespace("module_library"))
+        self.assertTrue(is_office_namespace("brand_new_office"))
+        self.assertFalse(is_office_namespace("module_erp"))
+        self.assertFalse(is_office_namespace("module_payments"))
+
+    def test_a_brand_new_office_area_is_gated_with_no_list_entry(self):
+        """Prove it with a real URL area the lists never name."""
+        from django.test import override_settings
+
+        with override_settings(ROOT_URLCONF="results.tests_guard_urls"):
+            path = "/brand-new-office/page/"
+            self.assertTrue(is_office_path(path))
+
+            for suffix, home in (("store", "module_erp:store_dashboard"),
+                                 ("acct", "accountant_dashboard"),
+                                 ("chef", "module_erp:chef_home")):
+                with self.subTest(persona=suffix):
+                    self.client.force_login(self.personas[suffix])
+                    response = self.client.get(path)
+                    self.assertEqual(response.status_code, 302)
                     self.assertEqual(response["Location"], reverse(home))
 
     def test_new_detail_page_in_an_office_app_needs_no_list_entry(self):
