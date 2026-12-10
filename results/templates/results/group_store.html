@@ -48,12 +48,12 @@
         {% for row in campus_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">{{ row.items }}</td>
-          <td class="gh-mono">{{ row.low }}</td>
-          <td class="gh-mono">{{ row.out }}</td>
-          <td class="gh-mono">{{ row.orders }}</td>
-          <td class="gh-mono">{{ row.requests }}</td>
-          <td>
+          <td class="gh-mono" data-label="Items">{{ row.items }}</td>
+          <td class="gh-mono" data-label="Low">{{ row.low }}</td>
+          <td class="gh-mono" data-label="Out">{{ row.out }}</td>
+          <td class="gh-mono" data-label="Open orders">{{ row.orders }}</td>
+          <td class="gh-mono" data-label="Kitchen requests">{{ row.requests }}</td>
+          <td data-label="Status">
             {% if row.status == 'critical' %}<span class="gh-status critical">Out of stock</span>
             {% elif row.status == 'watch' %}<span class="gh-status watch">Low stock</span>
             {% else %}<span class="gh-status ok">Stocked</span>{% endif %}

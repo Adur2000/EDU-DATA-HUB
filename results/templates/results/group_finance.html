@@ -90,10 +90,10 @@
         {% for row in campus_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">KES {{ row.billed|floatformat:0 }}</td>
-          <td class="gh-mono">KES {{ row.paid|floatformat:0 }}</td>
-          <td class="gh-mono">KES {{ row.balance|floatformat:0 }}</td>
-          <td class="gh-mono">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td>
+          <td class="gh-mono" data-label="Billed">KES {{ row.billed|floatformat:0 }}</td>
+          <td class="gh-mono" data-label="Collected">KES {{ row.paid|floatformat:0 }}</td>
+          <td class="gh-mono" data-label="Outstanding">KES {{ row.balance|floatformat:0 }}</td>
+          <td class="gh-mono" data-label="Collected %">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td>
           <td>{% if row.desk_url %}<a class="gh-mini-btn dark" href="{{ row.desk_url }}">Accountant desk</a>{% else %}—{% endif %}</td>
         </tr>
         {% empty %}
