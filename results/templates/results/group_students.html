@@ -79,7 +79,7 @@
     <span class="gh-card-asof">{{ counts.total }} matching</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead>
         <tr><th>Student</th><th>Admission no</th><th>Campus</th><th>Class</th><th>Type</th><th>Status</th><th>Parent contact</th><th>Actions</th></tr>
       </thead>
@@ -87,13 +87,13 @@
         {% for s in rows %}
         <tr>
           <td><span class="gh-campus-name">{{ s.name }}</span><span class="gh-campus-code">{{ s.gender|default:"—" }}</span></td>
-          <td class="gh-mono">{{ s.student_id }}</td>
-          <td>{{ s.school.name }}</td>
-          <td>{{ s.student_class.name|default:"—" }}</td>
-          <td><span class="gh-tag{% if s.student_type != 'Day Scholar' %} boarder{% endif %}">{{ s.student_type }}</span></td>
-          <td><span class="gh-tag{% if s.enrolment_state == 'active' %} active{% elif s.enrolment_state == 'withdrawn' %} left{% endif %}">{{ s.get_enrolment_state_display }}</span></td>
-          <td>{{ s.parent_phone|default:"—" }}</td>
-          <td><span class="gh-row-acts">
+          <td class="gh-mono" data-label="Admission no">{{ s.student_id }}</td>
+          <td data-label="Campus">{{ s.school.name }}</td>
+          <td data-label="Class">{{ s.student_class.name|default:"—" }}</td>
+          <td data-label="Type"><span class="gh-tag{% if s.student_type != 'Day Scholar' %} boarder{% endif %}">{{ s.student_type }}</span></td>
+          <td data-label="Status"><span class="gh-tag{% if s.enrolment_state == 'active' %} active{% elif s.enrolment_state == 'withdrawn' %} left{% endif %}">{{ s.get_enrolment_state_display }}</span></td>
+          <td data-label="Parent contact">{{ s.parent_phone|default:"—" }}</td>
+          <td data-label="Actions"><span class="gh-row-acts">
             <a class="gh-row-act" href="{% url 'edit_student' s.pk %}?campus={{ s.school_id }}" title="Edit this learner on {{ s.school.name }}">Edit</a>
             <a class="gh-row-act" href="{% url 'school_admin_dashboard' %}?campus={{ s.school_id }}" title="Open {{ s.school.name }}'s admin desk">Campus</a>
           </span></td>
@@ -112,16 +112,16 @@
     <a class="gh-btn gh-btn-teal" href="{% url 'group_admission_links' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Download links</a>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Campus</th><th>Form</th><th>Category</th><th>Status</th><th>Link</th></tr></thead>
       <tbody>
         {% for form in admission_forms %}
         <tr>
           <td><span class="gh-campus-name">{{ form.school.name }}</span><span class="gh-campus-code">{{ form.school.code }}</span></td>
-          <td>{{ form.name }}</td>
-          <td>{{ form.category|default:"Admissions" }}</td>
-          <td>{% if form.applications_open %}<span class="gh-status ok">Open</span>{% else %}<span class="gh-status watch">Closed</span>{% endif %}</td>
-          <td>
+          <td data-label="Form">{{ form.name }}</td>
+          <td data-label="Category">{{ form.category|default:"Admissions" }}</td>
+          <td data-label="Status">{% if form.applications_open %}<span class="gh-status ok">Open</span>{% else %}<span class="gh-status watch">Closed</span>{% endif %}</td>
+          <td data-label="Link">
             <span class="gh-row-acts">
               <a class="gh-row-act" href="{{ form.form_url }}" target="_blank" rel="noopener">Open</a>
               <button type="button" class="gh-row-act" data-copy-link="{{ form.form_url }}">Copy link</button>

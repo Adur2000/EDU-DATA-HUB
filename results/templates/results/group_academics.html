@@ -31,15 +31,15 @@
     <span class="gh-card-asof">All subjects, all exams</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Campus</th><th>Result entries</th><th>Average marks</th><th>Standing</th></tr></thead>
       <tbody>
         {% for row in campus_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">{{ row.entries }}</td>
-          <td class="gh-mono">{% if row.average is not None %}{{ row.average }}{% else %}—{% endif %}</td>
-          <td>
+          <td class="gh-mono" data-label="Result entries">{{ row.entries }}</td>
+          <td class="gh-mono" data-label="Average marks">{% if row.average is not None %}{{ row.average }}{% else %}—{% endif %}</td>
+          <td data-label="Standing">
             {% if row.average is None %}<span class="gh-status">No results</span>
             {% elif row.average >= 65 %}<span class="gh-status ok">Strong</span>
             {% elif row.average >= 50 %}<span class="gh-status watch">Average</span>
@@ -58,11 +58,11 @@
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Subject performance</h2><p>Group averages across every campus.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Subject</th><th>Entries</th><th>Average</th></tr></thead>
         <tbody>
           {% for row in subject_rows %}
-          <tr><td>{{ row.subject }}</td><td class="gh-mono">{{ row.entries }}</td><td class="gh-mono">{{ row.average }}</td></tr>
+          <tr><td>{{ row.subject }}</td><td class="gh-mono" data-label="Entries">{{ row.entries }}</td><td class="gh-mono" data-label="Average">{{ row.average }}</td></tr>
           {% empty %}
           <tr><td colspan="3" class="gh-empty">No subject results yet.</td></tr>
           {% endfor %}
@@ -74,11 +74,11 @@
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Recent exams</h2><p>Average per exam across the group.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Exam</th><th>Term</th><th>Year</th><th>Entries</th><th>Average</th></tr></thead>
         <tbody>
           {% for row in exam_rows %}
-          <tr><td>{{ row.exam }}</td><td>{{ row.term|default:"—" }}</td><td class="gh-mono">{{ row.year|default:"—" }}</td><td class="gh-mono">{{ row.entries }}</td><td class="gh-mono">{{ row.average }}</td></tr>
+          <tr><td>{{ row.exam }}</td><td data-label="Term">{{ row.term|default:"—" }}</td><td class="gh-mono" data-label="Year">{{ row.year|default:"—" }}</td><td class="gh-mono" data-label="Entries">{{ row.entries }}</td><td class="gh-mono" data-label="Average">{{ row.average }}</td></tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No exams captured yet.</td></tr>
           {% endfor %}
@@ -95,15 +95,15 @@
       <span class="gh-card-asof">{{ pending_approvals|length }} shown</span>
     </div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Campus</th><th>Learner</th><th>Exam</th><th>Submitted by</th></tr></thead>
         <tbody>
           {% for row in pending_approvals %}
           <tr>
             <td>{{ row.result.school.name }}</td>
-            <td>{{ row.result.student.name }}</td>
-            <td>{{ row.result.exam.name|default:"—" }}</td>
-            <td>{{ row.submitted_by.get_full_name|default:row.submitted_by.username }}</td>
+            <td data-label="Learner">{{ row.result.student.name }}</td>
+            <td data-label="Exam">{{ row.result.exam.name|default:"—" }}</td>
+            <td data-label="Submitted by">{{ row.submitted_by.get_full_name|default:row.submitted_by.username }}</td>
           </tr>
           {% empty %}
           <tr><td colspan="4" class="gh-empty">No exam results are waiting for approval.</td></tr>
@@ -119,16 +119,16 @@
       <span class="gh-card-asof">{{ recent_uploads|length }} shown</span>
     </div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Campus</th><th>Exam</th><th>File</th><th>Saved</th><th>When</th></tr></thead>
         <tbody>
           {% for row in recent_uploads %}
           <tr>
             <td>{{ row.school.name }}</td>
-            <td>{% if row.exam_name %}{{ row.exam_name }}{% elif row.exam %}{{ row.exam.name }}{% else %}—{% endif %}</td>
-            <td class="gh-muted-cell" title="{{ row.original_filename }}">{{ row.original_filename|default:"—" }}</td>
-            <td class="gh-mono">{{ row.saved_count }}</td>
-            <td class="gh-muted-cell">{{ row.created_at|date:"d M Y H:i" }}</td>
+            <td data-label="Exam">{% if row.exam_name %}{{ row.exam_name }}{% elif row.exam %}{{ row.exam.name }}{% else %}—{% endif %}</td>
+            <td class="gh-muted-cell" title="{{ row.original_filename }}" data-label="File">{{ row.original_filename|default:"—" }}</td>
+            <td class="gh-mono" data-label="Saved">{{ row.saved_count }}</td>
+            <td class="gh-muted-cell" data-label="When">{{ row.created_at|date:"d M Y H:i" }}</td>
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No results workbooks have been uploaded yet.</td></tr>

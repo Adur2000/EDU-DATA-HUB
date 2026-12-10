@@ -63,7 +63,7 @@
     <span class="gh-card-asof">{{ entries }} matching · up to 300 rows shown</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead>
         <tr><th>Learner</th><th>Campus</th><th>Class</th><th>Subject</th><th>Marks</th><th>Exam</th><th>Term</th><th>Year</th><th>Date</th></tr>
       </thead>
@@ -71,14 +71,14 @@
         {% for row in rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.student.name }}</span><span class="gh-campus-code">{{ row.student.student_id }}</span></td>
-          <td>{{ row.school.name }}</td>
-          <td>{{ row.student.student_class.name|default:"—" }}</td>
-          <td>{{ row.subject.name }}</td>
-          <td class="gh-mono">{{ row.marks|floatformat:"-1" }}</td>
-          <td>{{ row.exam.name }}</td>
-          <td>{{ row.exam.term|default:"—" }}</td>
-          <td class="gh-mono">{{ row.exam.year }}</td>
-          <td class="gh-muted-cell">{{ row.exam_date|date:"d M Y"|default:"—" }}</td>
+          <td data-label="Campus">{{ row.school.name }}</td>
+          <td data-label="Class">{{ row.student.student_class.name|default:"—" }}</td>
+          <td data-label="Subject">{{ row.subject.name }}</td>
+          <td class="gh-mono" data-label="Marks">{{ row.marks|floatformat:"-1" }}</td>
+          <td data-label="Exam">{{ row.exam.name }}</td>
+          <td data-label="Term">{{ row.exam.term|default:"—" }}</td>
+          <td class="gh-mono" data-label="Year">{{ row.exam.year }}</td>
+          <td class="gh-muted-cell" data-label="Date">{{ row.exam_date|date:"d M Y"|default:"—" }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="9" class="gh-empty">No approved results match this filter.</td></tr>

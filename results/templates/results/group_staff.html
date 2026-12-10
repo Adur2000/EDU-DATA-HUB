@@ -47,18 +47,18 @@
     <span class="gh-card-asof">{{ counts.total }} matching</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Name</th><th>Role</th><th>Campus</th><th>Department</th><th>Email</th><th>Phone</th><th>Actions</th></tr></thead>
       <tbody>
         {% for r in rows %}
         <tr>
           <td><span class="gh-campus-name">{{ r.name }}</span>{% if r.additional_roles %}<span class="gh-campus-code">{{ r.additional_role_labels|join:", " }}</span>{% endif %}</td>
-          <td><span class="gh-tag">{{ r.role }}</span></td>
-          <td>{{ r.school.name }}</td>
-          <td>{{ r.department.name|default:"—" }}</td>
-          <td>{{ r.email|default:"—" }}</td>
-          <td>{{ r.phone|default:"—" }}</td>
-          <td><span class="gh-row-acts">
+          <td data-label="Role"><span class="gh-tag">{{ r.role }}</span></td>
+          <td data-label="Campus">{{ r.school.name }}</td>
+          <td data-label="Department">{{ r.department.name|default:"—" }}</td>
+          <td data-label="Email">{{ r.email|default:"—" }}</td>
+          <td data-label="Phone">{{ r.phone|default:"—" }}</td>
+          <td data-label="Actions"><span class="gh-row-acts">
             {% if r.teacher_id %}
             <a class="gh-row-act" href="{% url 'edit_teacher' r.teacher_id %}?campus={{ r.school_id }}" title="Edit this teacher on {{ r.school.name }}">Edit</a>
             {% else %}

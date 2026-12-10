@@ -249,16 +249,16 @@
       <a class="gh-att-link" href="{% url 'group_staff' %}">All teachers →</a>
     </div>
     <div class="gh-table-wrap">
-      <table class="gh-table gh-table-workload">
+      <table class="gh-table gh-table-workload gh-stack-table">
         <thead><tr><th>Teacher</th><th>Campus</th><th>Classes</th><th>Subjects</th><th>Lessons</th></tr></thead>
         <tbody>
           {% for row in charts.workload %}
           <tr>
             <td><span class="gh-campus-name" title="{{ row.name }}">{{ row.name }}</span></td>
-            <td class="gh-muted-cell" title="{{ row.school }}">{{ row.school }}</td>
-            <td class="gh-mono">{{ row.classes }}</td>
-            <td class="gh-mono">{{ row.subjects }}</td>
-            <td class="gh-mono">{{ row.lessons }}</td>
+            <td class="gh-muted-cell" title="{{ row.school }}" data-label="Campus">{{ row.school }}</td>
+            <td class="gh-mono" data-label="Classes">{{ row.classes }}</td>
+            <td class="gh-mono" data-label="Subjects">{{ row.subjects }}</td>
+            <td class="gh-mono" data-label="Lessons">{{ row.lessons }}</td>
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No timetable lessons recorded yet.</td></tr>
@@ -358,7 +358,7 @@
     <span class="gh-card-asof">As of today {{ as_of|date:"H:i" }}</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table gh-table-campus">
+    <table class="gh-table gh-table-campus gh-stack-table">
       <thead>
         <tr>
           <th>Campus</th><th>Students</th><th>Teachers</th><th>Attendance</th>
@@ -372,16 +372,16 @@
             <span class="gh-campus-name">{{ row.school.name }}</span>
             <span class="gh-campus-code">{{ row.school.code }}</span>
           </td>
-          <td class="gh-mono">{{ row.students }}</td>
-          <td class="gh-mono">{{ row.teachers }}</td>
-          <td class="gh-mono">{{ row.attendance }}</td>
-          <td class="gh-mono">{{ row.score }}</td>
-          <td class="gh-mono">KES {{ row.collected_short }}</td>
-          <td class="gh-mono">KES {{ row.outstanding_short }}</td>
-          <td>
+          <td class="gh-mono" data-label="Students">{{ row.students }}</td>
+          <td class="gh-mono" data-label="Teachers">{{ row.teachers }}</td>
+          <td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>
+          <td class="gh-mono" data-label="Avg score">{{ row.score }}</td>
+          <td class="gh-mono" data-label="Collected">KES {{ row.collected_short }}</td>
+          <td class="gh-mono" data-label="Outstanding">KES {{ row.outstanding_short }}</td>
+          <td data-label="Status">
             <span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span>
           </td>
-          <td>
+          <td data-label="Open">
             <div class="gh-row-actions">
               {% for link in row.links %}
               <a class="gh-mini-btn {{ link.class }}" href="{{ link.url }}">{{ link.label }}</a>

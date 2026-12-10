@@ -51,18 +51,18 @@
     <span class="gh-card-asof">{{ days }} day window</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Campus</th><th>Marks</th><th>Present</th><th>Late</th><th>Absent</th><th>Rate</th><th>Status</th></tr></thead>
       <tbody>
         {% for row in campus_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">{{ row.total }}</td>
-          <td class="gh-mono">{{ row.present }}</td>
-          <td class="gh-mono">{{ row.late }}</td>
-          <td class="gh-mono">{{ row.absent }}</td>
-          <td class="gh-mono">{% if row.pct %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td>
-          <td>
+          <td class="gh-mono" data-label="Marks">{{ row.total }}</td>
+          <td class="gh-mono" data-label="Present">{{ row.present }}</td>
+          <td class="gh-mono" data-label="Late">{{ row.late }}</td>
+          <td class="gh-mono" data-label="Absent">{{ row.absent }}</td>
+          <td class="gh-mono" data-label="Rate">{% if row.pct %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td>
+          <td data-label="Status">
             {% if row.pct and row.pct < target %}<span class="gh-status watch">Below target</span>
             {% elif row.pct %}<span class="gh-status ok">On track</span>
             {% else %}<span class="gh-status">No data</span>{% endif %}
@@ -83,11 +83,11 @@
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Classes needing a check</h2><p>Lowest attendance rates across the group.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Class</th><th>Campus</th><th>Marks</th><th>Rate</th></tr></thead>
         <tbody>
           {% for row in class_rows|slice:":12" %}
-          <tr><td>{{ row.label }}</td><td>{{ row.campus }}</td><td class="gh-mono">{{ row.total }}</td><td class="gh-mono">{% if row.pct %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td></tr>
+          <tr><td>{{ row.label }}</td><td data-label="Campus">{{ row.campus }}</td><td class="gh-mono" data-label="Marks">{{ row.total }}</td><td class="gh-mono" data-label="Rate">{% if row.pct %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td></tr>
           {% empty %}
           <tr><td colspan="4" class="gh-empty">No class-level attendance yet.</td></tr>
           {% endfor %}
@@ -99,15 +99,15 @@
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Learners under 75%</h2><p>At least five marks recorded in the window.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Learner</th><th>Campus</th><th>Attended</th><th>Rate</th></tr></thead>
         <tbody>
           {% for row in chronic %}
           <tr>
             <td><span class="gh-campus-name">{{ row.name }}</span><span class="gh-campus-code">{{ row.student_id }}</span></td>
-            <td>{{ row.campus }}</td>
-            <td class="gh-mono">{{ row.present }}/{{ row.total }}</td>
-            <td class="gh-mono">{{ row.pct|floatformat:1 }}%</td>
+            <td data-label="Campus">{{ row.campus }}</td>
+            <td class="gh-mono" data-label="Attended">{{ row.present }}/{{ row.total }}</td>
+            <td class="gh-mono" data-label="Rate">{{ row.pct|floatformat:1 }}%</td>
           </tr>
           {% empty %}
           <tr><td colspan="4" class="gh-empty">No learner is below 75% in this scope.</td></tr>
@@ -167,16 +167,16 @@
     {% csrf_token %}
     <input type="hidden" name="mark_class" value="{{ mark_class_obj.pk }}">
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Learner</th><th>Admission</th><th>Present</th><th>Absent</th><th>Late</th></tr></thead>
         <tbody>
           {% for st in marking_students %}
           <tr>
             <td>{{ st.name }}</td>
-            <td class="gh-mono">{{ st.student_id }}</td>
-            <td><label class="gh-radio"><input type="radio" name="status_{{ st.id }}" value="Present" {% if existing_marks|get_item:st.id == 'Present' %}checked{% endif %}> Present</label></td>
-            <td><label class="gh-radio"><input type="radio" name="status_{{ st.id }}" value="Absent" {% if existing_marks|get_item:st.id == 'Absent' %}checked{% endif %}> Absent</label></td>
-            <td><label class="gh-radio"><input type="radio" name="status_{{ st.id }}" value="Late" {% if existing_marks|get_item:st.id == 'Late' %}checked{% endif %}> Late</label></td>
+            <td class="gh-mono" data-label="Admission">{{ st.student_id }}</td>
+            <td data-label="Present"><label class="gh-radio"><input type="radio" name="status_{{ st.id }}" value="Present" {% if existing_marks|get_item:st.id == 'Present' %}checked{% endif %}> Present</label></td>
+            <td data-label="Absent"><label class="gh-radio"><input type="radio" name="status_{{ st.id }}" value="Absent" {% if existing_marks|get_item:st.id == 'Absent' %}checked{% endif %}> Absent</label></td>
+            <td data-label="Late"><label class="gh-radio"><input type="radio" name="status_{{ st.id }}" value="Late" {% if existing_marks|get_item:st.id == 'Late' %}checked{% endif %}> Late</label></td>
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No learners in this class.</td></tr>
@@ -194,15 +194,15 @@
 <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
   <div class="gh-card-head"><div><h2>Marks for {{ day|date:"d M Y" }}</h2><p>Latest {{ student_rows|length }} record(s) in scope.</p></div></div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Learner</th><th>Campus</th><th>Class</th><th>Status</th></tr></thead>
       <tbody>
         {% for row in student_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.student.name }}</span><span class="gh-campus-code">{{ row.student.student_id }}</span></td>
-          <td>{{ row.student.school.name }}</td>
-          <td>{{ row.student.student_class.name|default:"—" }}</td>
-          <td><span class="gh-status{% if row.status == 'Absent' %} watch{% elif row.status %} ok{% endif %}">{{ row.status }}</span></td>
+          <td data-label="Campus">{{ row.student.school.name }}</td>
+          <td data-label="Class">{{ row.student.student_class.name|default:"—" }}</td>
+          <td data-label="Status"><span class="gh-status{% if row.status == 'Absent' %} watch{% elif row.status %} ok{% endif %}">{{ row.status }}</span></td>
         </tr>
         {% empty %}
         <tr><td colspan="4" class="gh-empty">No attendance marked on {{ day|date:"d M Y" }} for this scope.</td></tr>
@@ -215,17 +215,17 @@
 <div class="gh-card">
   <div class="gh-card-head"><div><h2>By campus</h2><p>Attendance recorded on {{ day|date:"d M Y" }}.</p></div></div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Campus</th><th>Marks</th><th>Present</th><th>Late</th><th>Absent</th><th>Rate</th></tr></thead>
       <tbody>
         {% for row in student_campus_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">{{ row.total }}</td>
-          <td class="gh-mono">{{ row.present }}</td>
-          <td class="gh-mono">{{ row.late }}</td>
-          <td class="gh-mono">{{ row.absent }}</td>
-          <td class="gh-mono">{% if row.pct %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td>
+          <td class="gh-mono" data-label="Marks">{{ row.total }}</td>
+          <td class="gh-mono" data-label="Present">{{ row.present }}</td>
+          <td class="gh-mono" data-label="Late">{{ row.late }}</td>
+          <td class="gh-mono" data-label="Absent">{{ row.absent }}</td>
+          <td class="gh-mono" data-label="Rate">{% if row.pct %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</td>
         </tr>
         {% empty %}
         <tr><td colspan="6" class="gh-empty">No campuses in scope.</td></tr>
@@ -258,17 +258,17 @@
     </form>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Teacher</th><th>Campus</th><th>Status</th><th>Login</th><th>Logout</th><th>Reason</th></tr></thead>
       <tbody>
         {% for row in teacher_rows %}
         <tr>
           <td>{{ row.name }}</td>
-          <td>{{ row.campus }}</td>
-          <td><span class="gh-status{% if row.status == 'Absent' %} watch{% else %} ok{% endif %}">{{ row.status }}</span></td>
-          <td class="gh-mono">{{ row.login|time:"H:i"|default:"—" }}</td>
-          <td class="gh-mono">{{ row.logout|time:"H:i"|default:"—" }}</td>
-          <td>{{ row.reason|default:"—" }}</td>
+          <td data-label="Campus">{{ row.campus }}</td>
+          <td data-label="Status"><span class="gh-status{% if row.status == 'Absent' %} watch{% else %} ok{% endif %}">{{ row.status }}</span></td>
+          <td class="gh-mono" data-label="Login">{{ row.login|time:"H:i"|default:"—" }}</td>
+          <td class="gh-mono" data-label="Logout">{{ row.logout|time:"H:i"|default:"—" }}</td>
+          <td data-label="Reason">{{ row.reason|default:"—" }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="6" class="gh-empty">No teacher attendance recorded on {{ day|date:"d M Y" }} in this scope.</td></tr>
@@ -281,16 +281,16 @@
 <div class="gh-card">
   <div class="gh-card-head"><div><h2>By campus</h2><p>Staff on duty per campus on {{ day|date:"d M Y" }}.</p></div></div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Campus</th><th>Present</th><th>Absent</th><th>Off duty</th><th>Records</th></tr></thead>
       <tbody>
         {% for row in teacher_campus_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">{{ row.present }}</td>
-          <td class="gh-mono">{{ row.absent }}</td>
-          <td class="gh-mono">{{ row.off }}</td>
-          <td class="gh-mono">{{ row.total }}</td>
+          <td class="gh-mono" data-label="Present">{{ row.present }}</td>
+          <td class="gh-mono" data-label="Absent">{{ row.absent }}</td>
+          <td class="gh-mono" data-label="Off duty">{{ row.off }}</td>
+          <td class="gh-mono" data-label="Records">{{ row.total }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="5" class="gh-empty">No campuses in scope.</td></tr>
@@ -316,7 +316,7 @@
     </form>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead>
         <tr><th>Campus</th>{% for d in week_days %}<th>{{ d|date:"D d M" }}</th>{% endfor %}</tr>
       </thead>
@@ -325,7 +325,7 @@
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
           {% for cell in row.cells %}
-          <td class="gh-mono">{% if cell.pct %}{{ cell.pct|floatformat:0 }}%<span class="gh-campus-code">{{ cell.present }}/{{ cell.total }}</span>{% else %}—{% endif %}</td>
+          <td class="gh-mono" data-label="{{ cell.day|date:'D d M' }}">{% if cell.pct %}{{ cell.pct|floatformat:0 }}%<span class="gh-campus-code">{{ cell.present }}/{{ cell.total }}</span>{% else %}—{% endif %}</td>
           {% endfor %}
         </tr>
         {% empty %}

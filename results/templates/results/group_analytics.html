@@ -108,16 +108,16 @@
       <a class="gh-att-link" href="{% url 'group_campuses' %}">All campuses →</a>
     </div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Campus</th><th>Avg score</th><th>Attendance</th><th>Collected</th><th>Standing</th></tr></thead>
         <tbody>
           {% for row in campus_rows %}
           <tr>
             <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-            <td class="gh-mono">{{ row.score }}</td>
-            <td class="gh-mono">{{ row.attendance }}</td>
-            <td class="gh-mono">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</td>
-            <td><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
+            <td class="gh-mono" data-label="Avg score">{{ row.score }}</td>
+            <td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>
+            <td class="gh-mono" data-label="Collected">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</td>
+            <td data-label="Standing"><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No campuses in this scope yet.</td></tr>
@@ -132,14 +132,14 @@
       <div><h2>Subject standings</h2><p>Best performing subjects, {{ charts.scope }}.</p></div>
     </div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Subject</th><th>Entries</th><th>Average</th></tr></thead>
         <tbody>
           {% for row in academics.subject_rows %}
           <tr>
             <td>{{ row.subject|default:"Unassigned" }}</td>
-            <td class="gh-mono">{{ row.entries }}</td>
-            <td class="gh-mono">{{ row.average }}</td>
+            <td class="gh-mono" data-label="Entries">{{ row.entries }}</td>
+            <td class="gh-mono" data-label="Average">{{ row.average }}</td>
           </tr>
           {% empty %}
           <tr><td colspan="3" class="gh-empty">No subject results yet.</td></tr>
@@ -156,16 +156,16 @@
     <a class="gh-att-link" href="{% url 'group_exam_results' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Exam results →</a>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Exam</th><th>Term</th><th>Year</th><th>Entries</th><th>Average</th></tr></thead>
       <tbody>
         {% for row in academics.exam_rows %}
         <tr>
           <td>{{ row.exam }}</td>
-          <td>{{ row.term|default:"—" }}</td>
-          <td class="gh-mono">{{ row.year|default:"—" }}</td>
-          <td class="gh-mono">{{ row.entries }}</td>
-          <td class="gh-mono">{{ row.average }}</td>
+          <td data-label="Term">{{ row.term|default:"—" }}</td>
+          <td class="gh-mono" data-label="Year">{{ row.year|default:"—" }}</td>
+          <td class="gh-mono" data-label="Entries">{{ row.entries }}</td>
+          <td class="gh-mono" data-label="Average">{{ row.average }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="5" class="gh-empty">No exams captured yet.</td></tr>

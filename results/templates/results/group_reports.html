@@ -86,19 +86,19 @@
 <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head"><div><h2>Campus scorecard</h2><p>Every campus at a glance{% if range_label %} · {{ range_label }}{% else %} · all time{% endif %}.</p></div></div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Campus</th><th>Students</th><th>Teachers</th><th>Attendance</th><th>Avg score</th><th>Collected</th><th>Outstanding</th><th>Status</th></tr></thead>
       <tbody>
         {% for row in metrics.rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">{{ row.students }}</td>
-          <td class="gh-mono">{{ row.teachers }}</td>
-          <td class="gh-mono">{{ row.attendance }}</td>
-          <td class="gh-mono">{{ row.score }}</td>
-          <td class="gh-mono">KES {{ row.collected_short }}</td>
-          <td class="gh-mono">KES {{ row.outstanding_short }}</td>
-          <td><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
+          <td class="gh-mono" data-label="Students">{{ row.students }}</td>
+          <td class="gh-mono" data-label="Teachers">{{ row.teachers }}</td>
+          <td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>
+          <td class="gh-mono" data-label="Avg score">{{ row.score }}</td>
+          <td class="gh-mono" data-label="Collected">KES {{ row.collected_short }}</td>
+          <td class="gh-mono" data-label="Outstanding">KES {{ row.outstanding_short }}</td>
+          <td data-label="Status"><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
         </tr>
         {% empty %}
         <tr><td colspan="8" class="gh-empty">No campuses in this group yet.</td></tr>
@@ -115,11 +115,11 @@
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Academic averages</h2><p>Mean marks by campus.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Campus</th><th>Entries</th><th>Average</th></tr></thead>
         <tbody>
           {% for row in academics.campus_rows %}
-          <tr><td>{{ row.school.name }}</td><td class="gh-mono">{{ row.entries }}</td><td class="gh-mono">{% if row.average is not None %}{{ row.average }}{% else %}—{% endif %}</td></tr>
+          <tr><td>{{ row.school.name }}</td><td class="gh-mono" data-label="Entries">{{ row.entries }}</td><td class="gh-mono" data-label="Average">{% if row.average is not None %}{{ row.average }}{% else %}—{% endif %}</td></tr>
           {% empty %}
           <tr><td colspan="3" class="gh-empty">No results recorded.</td></tr>
           {% endfor %}
@@ -131,11 +131,11 @@
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Finance by campus</h2><p>Billed, collected and outstanding.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Campus</th><th>Billed</th><th>Collected</th><th>Outstanding</th></tr></thead>
         <tbody>
           {% for row in finance.campus_rows %}
-          <tr><td>{{ row.school.name }}</td><td class="gh-mono">KES {{ row.billed|floatformat:0 }}</td><td class="gh-mono">KES {{ row.paid|floatformat:0 }}</td><td class="gh-mono">KES {{ row.balance|floatformat:0 }}</td></tr>
+          <tr><td>{{ row.school.name }}</td><td class="gh-mono" data-label="Billed">KES {{ row.billed|floatformat:0 }}</td><td class="gh-mono" data-label="Collected">KES {{ row.paid|floatformat:0 }}</td><td class="gh-mono" data-label="Outstanding">KES {{ row.balance|floatformat:0 }}</td></tr>
           {% empty %}
           <tr><td colspan="4" class="gh-empty">No invoices recorded.</td></tr>
           {% endfor %}
@@ -148,16 +148,16 @@
 <div class="gh-card" style="margin-top:14px" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head"><div><h2>Subscription</h2><p>What this group pays for.</p></div></div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Plan</th><th>Status</th><th>Campuses used</th><th>Seats allowed</th><th>Paid period</th><th>Last payment</th></tr></thead>
       <tbody>
         <tr>
           <td>{{ group.plan.name|default:"No plan assigned" }}</td>
-          <td><span class="gh-status {% if group.effective_status == 'active' %}ok{% elif group.effective_status == 'trial' %}watch{% else %}critical{% endif %}">{{ group.effective_status|title }}</span></td>
-          <td class="gh-mono">{{ metrics.totals.campuses }}</td>
-          <td class="gh-mono">{{ metrics.kpis.seat_limit_display }}</td>
-          <td class="gh-mono">{% if group.start_date %}{{ group.start_date|date:"d M Y" }}{% else %}—{% endif %} → {% if group.end_date %}{{ group.end_date|date:"d M Y" }}{% else %}—{% endif %}</td>
-          <td class="gh-mono">{% if group.last_payment_amount %}KES {{ group.last_payment_amount|floatformat:0 }}{% else %}—{% endif %}</td>
+          <td data-label="Status"><span class="gh-status {% if group.effective_status == 'active' %}ok{% elif group.effective_status == 'trial' %}watch{% else %}critical{% endif %}">{{ group.effective_status|title }}</span></td>
+          <td class="gh-mono" data-label="Campuses used">{{ metrics.totals.campuses }}</td>
+          <td class="gh-mono" data-label="Seats allowed">{{ metrics.kpis.seat_limit_display }}</td>
+          <td class="gh-mono" data-label="Paid period">{% if group.start_date %}{{ group.start_date|date:"d M Y" }}{% else %}—{% endif %} → {% if group.end_date %}{{ group.end_date|date:"d M Y" }}{% else %}—{% endif %}</td>
+          <td class="gh-mono" data-label="Last payment">{% if group.last_payment_amount %}KES {{ group.last_payment_amount|floatformat:0 }}{% else %}—{% endif %}</td>
         </tr>
       </tbody>
     </table>

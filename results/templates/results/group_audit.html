@@ -23,16 +23,16 @@
     <span class="gh-card-asof">{{ entries|length }} entries</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>When</th><th>Campus</th><th>Who</th><th>Action</th><th>Module</th></tr></thead>
       <tbody>
         {% for e in entries %}
         <tr>
           <td class="gh-mono">{{ e.timestamp|date:"d M Y H:i" }}</td>
-          <td>{{ e.school.name|default:"—" }}</td>
-          <td>{{ e.user|display_name|default:"System" }}</td>
-          <td>{{ e.action }}{% if e.action_details %}<span class="gh-campus-code">{{ e.action_details }}</span>{% endif %}</td>
-          <td>{% if e.module %}<span class="gh-tag">{{ e.module }}</span>{% else %}—{% endif %}</td>
+          <td data-label="Campus">{{ e.school.name|default:"—" }}</td>
+          <td data-label="Who">{{ e.user|display_name|default:"System" }}</td>
+          <td data-label="Action">{{ e.action }}{% if e.action_details %}<span class="gh-campus-code">{{ e.action_details }}</span>{% endif %}</td>
+          <td data-label="Module">{% if e.module %}<span class="gh-tag">{{ e.module }}</span>{% else %}—{% endif %}</td>
         </tr>
         {% empty %}
         <tr><td colspan="5" class="gh-empty">No activity has been recorded for this group yet.</td></tr>

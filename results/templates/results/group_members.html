@@ -111,20 +111,20 @@
     <span class="gh-card-asof">{{ counts.total }} member{{ counts.total|pluralize }}</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Member</th><th>Login role</th><th>Staff role</th><th>Campus</th><th>Email</th><th>Last login</th><th>Status</th>{% if can_manage %}<th>Credentials</th>{% endif %}</tr></thead>
       <tbody>
         {% for m in members %}
         <tr>
           <td><span class="gh-campus-name">{{ m|display_name }}</span><span class="gh-campus-code">@{{ m.username }}</span></td>
-          <td><span class="gh-tag">{{ m.get_role_display }}</span></td>
-          <td>{{ m.staff_record.role|default:"—" }}</td>
-          <td>{{ m.school.name|default:"Group head office" }}</td>
-          <td>{{ m.email|default:"—" }}</td>
-          <td class="gh-mono">{% if m.last_login %}{{ m.last_login|date:"d M Y H:i" }}{% else %}Never{% endif %}</td>
-          <td>{% if m.is_active %}<span class="gh-status ok">Active</span>{% else %}<span class="gh-status critical">Blocked</span>{% endif %}</td>
+          <td data-label="Login role"><span class="gh-tag">{{ m.get_role_display }}</span></td>
+          <td data-label="Staff role">{{ m.staff_record.role|default:"—" }}</td>
+          <td data-label="Campus">{{ m.school.name|default:"Group head office" }}</td>
+          <td data-label="Email">{{ m.email|default:"—" }}</td>
+          <td class="gh-mono" data-label="Last login">{% if m.last_login %}{{ m.last_login|date:"d M Y H:i" }}{% else %}Never{% endif %}</td>
+          <td data-label="Status">{% if m.is_active %}<span class="gh-status ok">Active</span>{% else %}<span class="gh-status critical">Blocked</span>{% endif %}</td>
           {% if can_manage %}
-          <td>
+          <td data-label="Credentials">
             {% if m.is_superuser or m.role == "ceo" or m.role == "super_admin" %}
             <span class="gh-muted-cell">Managed by the Control Tower</span>
             {% else %}
