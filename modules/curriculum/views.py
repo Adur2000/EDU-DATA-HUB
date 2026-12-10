@@ -127,7 +127,17 @@ def _scoped(queryset, request):
     school = _school(request)
     # Platform-wide records (school=NULL) are visible to every school —
     # that is how Control Tower pushes built documents down to schools.
-    queryset = queryset.filter(Q(school=school) | Q(school__isnull=True))
+    # A scheme entry has no school column of its own; it belongs to the
+    # school of its scheme. Filtering it on "school" raised
+    # FieldError: Cannot resolve keyword 'school' when a school admin
+    # clicked “Generate lesson plan” on a scheme row.
+    fields = {field.name for field in queryset.model._meta.get_fields()}
+    if "school" in fields:
+        queryset = queryset.filter(Q(school=school) | Q(school__isnull=True))
+    elif "scheme" in fields:
+        queryset = queryset.filter(
+            Q(scheme__school=school) | Q(scheme__school__isnull=True)
+        )
     permissions = getattr(request, "curriculum_permissions", {})
     if not permissions.get("manage") and hasattr(queryset.model, "teacher"):
         queryset = queryset.filter(

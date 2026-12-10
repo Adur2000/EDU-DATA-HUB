@@ -214,6 +214,29 @@ class CurriculumPermissionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "School Curriculum Dashboard")
 
+    def test_generate_lesson_from_a_scheme_entry_opens_the_builder(self):
+        """A scheme row's "Generate lesson plan" link must not crash.
+
+        The dashboard scopes SchemeEntry by its scheme's school; the entry
+        has no school column, which used to raise FieldError.
+        """
+        entry = SchemeEntry.objects.create(
+            scheme=self.own_scheme, sequence=1, strand="Plants",
+            learning_outcomes="Name the parts of a plant.",
+        )
+        admin = User.objects.create_user(
+            username="lesson-builder-admin", password="test-password",
+            role="admin", school=self.school,
+        )
+        self.client.force_login(admin)
+        response = self.client.get(
+            reverse("module_curriculum:dashboard"), {"entry": entry.pk}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["lesson_form"].initial["scheme_entry"], entry
+        )
+
     def test_control_tower_can_open_global_dashboard_without_school(self):
         ceo = User.objects.create_user(
             username="control-tower", password="test-password", role="ceo"
