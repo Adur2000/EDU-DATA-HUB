@@ -1467,11 +1467,15 @@ class GroupStaffAccessTests(GroupBase):
                 self.assertEqual(
                     self.client.get(reverse("group_console")).status_code, 302)
 
-    def test_group_finance_explains_the_campus_desk_rights(self):
+    def test_each_cumulative_page_explains_the_campus_desk_rights(self):
+        """The Desk links act like the campus's own desk; say so in the page."""
         self.client.force_login(self.head())
-        response = self.client.get(reverse("group_finance"))
-        self.assertContains(response, "same rights")
-        self.assertContains(response, "Scope bar")
+        for name in ("group_store", "group_kitchen", "group_finance"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, "same rights")
+                self.assertContains(response, "Each campus")
+                self.assertContains(response, "Scope bar")
 
     def test_group_campus_tables_keep_the_campus_and_desk_columns(self):
         self.client.force_login(self.head())
