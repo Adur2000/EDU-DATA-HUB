@@ -1,0 +1,35 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}EduSport{% endblock %} — Control Tower · EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
+<style>
+  /* .ct-main already pads the page; drop the console's own page padding so
+     its edges line up with every other Control Tower page. */
+  .ct-main .es-scope { max-width: none; padding: 0; }
+</style>
+{% include "partials/app_splash_styles.html" %}
+</head>
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="edusport" %}
+
+<main class="ct-main">
+    {% if messages %}
+        {% for message in messages %}
+        <div class="ct-msg {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% include "edusport/_tokens.html" %}
+    <div class="es-scope">
+        {% block ct_content %}{% endblock %}
+    </div>
+</main>
+</body>
+</html>

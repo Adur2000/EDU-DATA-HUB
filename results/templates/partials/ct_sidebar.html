@@ -43,7 +43,10 @@
         <a href="{% url 'add_user' %}"{% if active == 'add_user' %} class="active"{% endif %}><span class="ic">👤</span><span>Add User</span></a>
         <a href="{% url 'ceo_pdf_report' %}"{% if active == 'executive_report' %} class="active"{% endif %}><span class="ic">📄</span><span>Executive Report</span></a>
         <a href="{% url 'ct_templates' %}"{% if active == 'templates' %} class="active"{% endif %}><span class="ic">🗂️</span><span>Templates</span></a>
+        {# Compose SMS needs a school; a Control Tower login has none. #}
+        {% if user.school_id %}
         <a href="{% url 'module_sms:compose' %}"{% if active == 'bulk_sms' %} class="active"{% endif %}><span class="ic">📩</span><span>Bulk SMS</span></a>
+        {% endif %}
     </nav>
     <div class="ct-side-foot">
         <div class="ct-who">

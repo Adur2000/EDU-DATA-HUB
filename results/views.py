@@ -13488,6 +13488,7 @@ def defaulters_view(request):
     })
     
 
+@desk_required("finance")
 @login_required
 def defaulters_pdf(request):
 

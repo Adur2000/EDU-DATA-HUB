@@ -9,6 +9,7 @@ class that used to shadow AuditMiddleware is gone.
 from django.utils.cache import patch_vary_headers
 from django.utils.timezone import now as _now
 
+from .desk_access import OFFICE_PATHS, can_open_desk, refuse_desk
 from .models import SystemEvent
 from .models import ActiveSession
 from . import audit
@@ -33,6 +34,27 @@ class FeatureAccessCacheMiddleware:
             return self.get_response(request)
         finally:
             feature_access.reset_cache(token)
+
+
+class OfficeDeskMiddleware:
+    """Keep the store, finance and kitchen logins out of the school office.
+
+    The office pages (learner and staff records, attendance, exams, library,
+    alumni, boardroom and mail) belong to the school office. A specialist
+    login that opens one is sent to its own desk with the same message the
+    view-level desk gate uses, whichever method it used (GET or POST).
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if (user is not None and user.is_authenticated
+                and request.path in OFFICE_PATHS
+                and not can_open_desk(user, "office")):
+            return refuse_desk(request, "office")
+        return self.get_response(request)
 
 
 class NoStoreHTMLMiddleware:

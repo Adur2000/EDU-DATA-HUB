@@ -1,6 +1,7 @@
-{% extends "edusport/base_edusport.html" %}
+{% extends "edusport/ct_platform_base.html" %}
 
-{% block es_content %}
+{% block title %}{{ organisation.name }}{% endblock %}
+{% block ct_content %}
 <div class="es-head">
   <div>
     <p class="es-kicker">Control Tower · {{ organisation.get_org_type_display }}</p>

@@ -2537,6 +2537,13 @@ class SubscriptionStatusTests(TestCase):
         # PlanLimitMiddleware funnels expired schools to Payment Settings.
         self.assertIn("payment-settings", resp.url)
 
+    def test_subscription_expired_page_renders(self):
+        """The gate page itself must load — it used to raise a 500 because
+        results/subscription_expired.html was missing."""
+        resp = self.client.get(reverse("subscription_expired"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "subscription has expired")
+
 
 class DataImportOnboardingTests(TestCase):
     """Upload Data: new schools import their existing records from Excel

@@ -5,116 +5,132 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if article %}Edit: {{ article.title }}{% else %}New Article{% endif %} · Documentation</title>
-  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
-    :root{--navy:var(--brand-blue-dark);--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:#fff;padding:18px 4vw}
-    .top a{color:#fff}.top h1{margin:10px 0 0;font-size:26px}
-    .wrap{max-width:1280px;margin:auto;padding:20px}
-    .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
-    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 5px 18px #16345a0c;margin-bottom:14px}
-    .card h2{margin:0 0 12px;font-size:17px}
-    label{display:block;font-size:12px;font-weight:700;color:#40516c;margin:10px 0 4px}
-    input[type=text],select,textarea{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff;font:inherit}
-    textarea.md{min-height:420px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.55}
-    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
-    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
-    .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
-    .btn.save{background:#10804a}
-    .pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;background:#e8efff;color:#254f9d}
-    .pill.published{background:#e5f6ec;color:var(--ok)}.pill.draft{background:#fff3dc;color:var(--warn)}
-    .preview{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;max-height:560px;overflow:auto}
-    .preview h1,.preview h2,.preview h3{margin:.6em 0 .35em}
-    .preview pre{background:#0f1b33;color:#dbe7ff;padding:12px;border-radius:9px;overflow:auto}
-    .preview code{background:#eef2fb;padding:1px 5px;border-radius:5px}
-    .preview pre code{background:transparent;padding:0}
-    .preview table{border-collapse:collapse}.preview th,.preview td{border:1px solid var(--line);padding:6px 9px}
-    .preview blockquote{border-left:4px solid var(--blue);margin:0;padding-left:12px;color:var(--muted)}
-    .toggle{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
-    .versions table{width:100%}.versions td,.versions th{padding:7px;border-bottom:1px solid var(--line);font-size:13px}
-    .stats{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px}
-    @media(max-width:960px){.cols{grid-template-columns:1fr}}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
+  <style>
+    .doc-edit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
+    @media(max-width:1100px){.doc-edit{grid-template-columns:1fr}}
+    .doc-edit .ct-panel{margin-bottom:14px}
+    .doc-field{display:block;margin-top:10px}
+    .doc-field > span{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;
+      text-transform:uppercase;color:#475569;margin-bottom:4px}
+    .md{width:100%;min-height:420px;font-family:ui-monospace,Menlo,Consolas,monospace;
+      font-size:13px;line-height:1.55;resize:vertical}
+    .doc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+    .doc-toggle{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#334155}
+    .doc-toggle label{display:flex;align-items:center;gap:7px;margin:0}
+    .doc-preview{border:1px solid #e2e8f0;border-radius:10px;padding:16px;background:#fff;
+      max-height:560px;overflow:auto;color:#0f172a}
+    .doc-preview h1,.doc-preview h2,.doc-preview h3{margin:.6em 0 .35em}
+    .doc-preview pre{background:#0f1b33;color:#dbe7ff;padding:12px;border-radius:9px;overflow:auto}
+    .doc-preview code{background:#eef2fb;padding:1px 5px;border-radius:5px}
+    .doc-preview pre code{background:transparent;padding:0}
+    .doc-preview table{border-collapse:collapse}
+    .doc-preview th,.doc-preview td{border:1px solid #e2e8f0;padding:6px 9px}
+    .doc-preview blockquote{border-left:4px solid #0f766e;margin:0;padding-left:12px;color:#475569}
+    .doc-stats{display:flex;gap:16px;flex-wrap:wrap;color:#64748b;font-size:13px;margin-bottom:10px}
   </style>
+  {% include "partials/app_splash_styles.html" %}
 </head>
-<body>
-<header class="top">
-  <a href="{% url 'module_documentation:manager_home' %}">← Documentation Manager</a>
-  <h1>{% if article %}Edit article <span class="pill {{ article.status }}">{{ article.get_status_display }} · v{{ article.version }}</span>{% else %}New article{% endif %}</h1>
-</header>
-<main class="wrap">
-  {% if messages %}{% for message in messages %}<div class="card" style="padding:10px 14px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="docs" %}
 
-  <div class="cols">
+<main class="ct-main">
+  <div class="ct-topbar">
     <div>
-      <div class="card">
-        <h2>Editor (Markdown)</h2>
+      <h1>{% if article %}Edit article{% else %}New article{% endif %}
+        {% if article %}<span class="ct-badge {% if article.status == 'published' %}active{% else %}trial{% endif %}">{{ article.get_status_display }} · v{{ article.version }}</span>{% endif %}
+      </h1>
+      <p class="sub">Markdown editor, version history and the preview schools will read.</p>
+    </div>
+    <div class="ct-tools">
+      <a class="ct-btn ghost" href="{% url 'module_documentation:manager_home' %}">← Documentation Manager</a>
+    </div>
+  </div>
+
+  {% if messages %}{% for message in messages %}<div class="ct-msg {{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
+
+  <div class="doc-edit">
+    <div>
+      <div class="ct-panel">
+        <h3>Editor (Markdown)</h3>
         <form method="post" id="editor-form">
           {% csrf_token %}
-          <label>Title</label>
-          <input type="text" name="title" id="title-input" value="{{ article.title|default:'' }}" placeholder="e.g. How to record attendance" required>
+          <label class="doc-field"><span>Title</span>
+            <input class="ct-input" type="text" name="title" id="title-input" value="{{ article.title|default:'' }}" placeholder="e.g. How to record attendance" required>
+          </label>
 
-          <label>Module</label>
-          <select name="module">
-            {% for key, label in modules %}<option value="{{ key }}" {% if article.module == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-          </select>
+          <label class="doc-field"><span>Module</span>
+            <select class="ct-select" name="module">
+              {% for key, label in modules %}<option value="{{ key }}" {% if article.module == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
 
-          <label>Sort order within module</label>
-          <input type="text" name="order" value="{{ article.order|default:0 }}">
+          <label class="doc-field"><span>Sort order within module</span>
+            <input class="ct-input" type="text" name="order" value="{{ article.order|default:0 }}">
+          </label>
 
-          <label>Content (Markdown — headings build the reader TOC)</label>
-          <textarea name="content" id="md-editor" class="md">{{ article.content|default:'' }}</textarea>
+          <label class="doc-field"><span>Content (Markdown — headings build the reader TOC)</span>
+            <textarea name="content" id="md-editor" class="ct-input md">{{ article.content|default:'' }}</textarea>
+          </label>
 
           {% if article %}
-          <div class="toggle">
-            <label style="margin:0">
+          <div class="doc-toggle">
+            <label>
               <input type="checkbox" name="status" value="published" {% if article.status == 'published' %}checked{% endif %} onchange="const s=this.closest('form').querySelector('[name=status_hidden]'); s.value=this.checked?'published':'draft'">
               Published
             </label>
             <input type="hidden" name="status_hidden" value="{{ article.status }}">
-            <label style="margin:0">
+            <label>
               <input type="checkbox" name="visible_to_schools" {% if article.visible_to_schools %}checked{% endif %} {% if article.status != 'published' %}disabled{% endif %}>
-              Visible to schools <small style="color:var(--muted)">(published only)</small>
+              Visible to schools <small style="color:#64748b">(published only)</small>
             </label>
           </div>
           {% endif %}
 
-          <div class="row">
-            <button class="btn save" name="save" value="1">Save {% if article %}(keeps status){% else %}as Draft{% endif %}</button>
-            {% if not article %}<button class="btn" name="publish" value="1">Save &amp; Publish</button>{% endif %}
-            <a class="btn ghost" href="{% if article %}{% url 'module_documentation:article_edit' article.pk %}{% else %}{% url 'module_documentation:manager_home' %}{% endif %}">Refresh preview</a>
-            <span id="save-hint" style="color:var(--muted)"></span>
+          <div class="doc-row">
+            <button class="ct-btn gold" name="save" value="1">Save {% if article %}(keeps status){% else %}as Draft{% endif %}</button>
+            {% if not article %}<button class="ct-btn" name="publish" value="1">Save &amp; Publish</button>{% endif %}
+            <a class="ct-btn ghost" href="{% if article %}{% url 'module_documentation:article_edit' article.pk %}{% else %}{% url 'module_documentation:manager_home' %}{% endif %}">Refresh preview</a>
+            <span id="save-hint" style="color:#64748b"></span>
           </div>
         </form>
       </div>
 
       {% if versions %}
-      <div class="card versions">
-        <h2>Version history</h2>
-        <table>
-          <tr><th>Version</th><th>Saved content</th><th>By</th><th>When</th><th></th></tr>
-          {% for v in versions %}
-          <tr>
-            <td>v{{ v.version_number }}</td>
-            <td>{{ v.content_snapshot|truncatechars:60 }}</td>
-            <td>{% if v.edited_by %}{{ v.edited_by.get_full_name|default:v.edited_by.username }}{% else %}—{% endif %}</td>
-            <td>{{ v.created_at|date:"Y-m-d H:i" }}</td>
-            <td>
-              <form method="post" action="{% url 'module_documentation:version_restore' article.pk v.pk %}" onsubmit="return confirm('Restore content from v{{ v.version_number }}?')">
-                {% csrf_token %}<button class="mini">Restore</button>
-              </form>
-            </td>
-          </tr>
-          {% endfor %}
-        </table>
-        <p style="color:var(--muted);font-size:12px">Editing a published article snapshots its content here automatically before applying changes.</p>
+      <div class="ct-panel">
+        <h3>Version history</h3>
+        <div class="ct-table-wrap">
+          <table class="ct-table">
+            <thead><tr><th>Version</th><th>Saved content</th><th>By</th><th>When</th><th></th></tr></thead>
+            <tbody>
+            {% for v in versions %}
+            <tr>
+              <td>v{{ v.version_number }}</td>
+              <td>{{ v.content_snapshot|truncatechars:60 }}</td>
+              <td>{% if v.edited_by %}{{ v.edited_by.get_full_name|default:v.edited_by.username }}{% else %}—{% endif %}</td>
+              <td>{{ v.created_at|date:"Y-m-d H:i" }}</td>
+              <td>
+                <form method="post" action="{% url 'module_documentation:version_restore' article.pk v.pk %}" style="margin:0" onsubmit="return confirm('Restore content from v{{ v.version_number }}?')">
+                  {% csrf_token %}<button class="ct-btn ghost" type="submit">Restore</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p style="color:#64748b;font-size:12px;margin:10px 0 0">Editing a published article snapshots its content here automatically before applying changes.</p>
       </div>
       {% endif %}
     </div>
 
     <div>
-      <div class="card">
-        <h2>School-side preview</h2>
-        <div class="stats" style="margin-bottom:10px">
+      <div class="ct-panel">
+        <h3>School-side preview</h3>
+        <div class="doc-stats">
           {% if article %}
             <span>👁 {{ view_count }} views</span>
             <span>👍 {{ feedback_stats.helpful|default:0 }}</span>
@@ -123,8 +139,8 @@
             <span>Live preview of your Markdown below.</span>
           {% endif %}
         </div>
-        <div class="preview" id="live-preview">
-          {% if rendered %}{{ rendered }}{% else %}<p style="color:var(--muted)">Start typing Markdown on the left — a live render appears here.</p>{% endif %}
+        <div class="doc-preview" id="live-preview">
+          {% if rendered %}{{ rendered }}{% else %}<p style="color:#64748b">Start typing Markdown on the left — a live render appears here.</p>{% endif %}
         </div>
       </div>
     </div>

@@ -24,6 +24,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from results.desk_access import desk_required
 from results.help_reachout import get_help_reachout
 from results.models import AuditLog, School, User
 
@@ -585,6 +586,7 @@ def _clean_colour(value):
     return value if _BRAND_COLOUR.match(value) else None
 
 
+@desk_required("finance")
 @login_required
 def branding_settings(request):
     school = getattr(request.user, "school", None)

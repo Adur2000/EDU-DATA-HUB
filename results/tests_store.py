@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from .desk_access import OFFICE_PATHS
 from .models import (
     AuditLog,
     School,
@@ -311,6 +312,11 @@ class CampusDeskIsolationTests(TestCase):
     FINANCE_PAGES = ("fee_report", "fee_structure", "add_fee",
                      "generate_invoice")
 
+    #: Finance-only pages the audit found open to a store or kitchen login.
+    FINANCE_ONLY_PAGES = ("export_defaulters_pdf",
+                          "module_documentation:payment_settings",
+                          "module_documentation:branding_settings")
+
     def setUp(self):
         self.school = School.objects.create(name="Campus Desk Academy")
         self.personas = {}
@@ -371,6 +377,44 @@ class CampusDeskIsolationTests(TestCase):
                 self.assertEqual(
                     response["Location"], reverse("accountant_dashboard"))
 
+    def test_store_manager_is_sent_back_from_the_finance_only_pages(self):
+        self.client.force_login(self.personas["store"])
+        for name in self.FINANCE_ONLY_PAGES:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    response["Location"],
+                    reverse("module_erp:store_dashboard"))
+
+    def test_chef_is_sent_back_from_the_finance_only_pages(self):
+        self.client.force_login(self.personas["chef"])
+        for name in self.FINANCE_ONLY_PAGES:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    response["Location"], reverse("module_erp:chef_home"))
+
+    def test_store_manager_and_chef_are_sent_back_from_pay_fees(self):
+        for suffix, home in (("store", "module_erp:store_dashboard"),
+                             ("chef", "module_erp:chef_home")):
+            with self.subTest(persona=suffix):
+                self.client.force_login(self.personas[suffix])
+                response = self.client.get(
+                    reverse("module_payments:parent_payment_home"))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], reverse(home))
+
+    def test_parent_still_opens_the_pay_fees_page(self):
+        parent = User.objects.create_user(
+            username="campus_parent", password="x", role="parent",
+            school=self.school)
+        self.client.force_login(parent)
+        response = self.client.get(
+            reverse("module_payments:parent_payment_home"))
+        self.assertEqual(response.status_code, 200)
+
     def test_chef_keeps_the_kitchen_and_opens_neither_desk(self):
         self.client.force_login(self.personas["chef"])
 
@@ -389,6 +433,73 @@ class CampusDeskIsolationTests(TestCase):
         self.assertIn(kitchen.status_code, (200, 302))
         if kitchen.status_code == 302:
             self.assertNotIn("/login", kitchen["Location"])
+
+
+class OfficeDeskGateTests(TestCase):
+    """The school office pages belong to the office, not to another desk.
+
+    The audit found 58 office pages open to a campus or group store manager,
+    accountant and chef. Each one now sends those three logins back to their
+    own desk, and the message names both desks. Record-changing pages are
+    first in ``OFFICE_PATHS``.
+    """
+
+    def setUp(self):
+        self.school = School.objects.create(name="Office Gate Academy")
+        self.personas = {}
+        for suffix, role in (("store", "Store Manager"),
+                             ("acct", "Accountant"),
+                             ("chef", "School Chef")):
+            user = User.objects.create_user(
+                username=f"office_{suffix}", password="x", role="staff",
+                school=self.school)
+            StaffRecord.objects.create(
+                user=user, school=self.school, name=role, role=role)
+            self.personas[suffix] = user
+
+    def _assert_sent_back(self, persona, home_name):
+        self.client.force_login(self.personas[persona])
+        for path in sorted(OFFICE_PATHS):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], reverse(home_name))
+
+    def test_store_manager_is_sent_back_from_every_office_page(self):
+        self._assert_sent_back("store", "module_erp:store_dashboard")
+
+    def test_accountant_is_sent_back_from_every_office_page(self):
+        self._assert_sent_back("acct", "accountant_dashboard")
+
+    def test_chef_is_sent_back_from_every_office_page(self):
+        self._assert_sent_back("chef", "module_erp:chef_home")
+
+    def test_office_page_refusal_names_both_desks(self):
+        from django.contrib.messages import get_messages
+
+        self.client.force_login(self.personas["store"])
+        response = self.client.get("/students/")
+        said = " ".join(
+            str(message) for message in get_messages(response.wsgi_request))
+        self.assertIn("belongs to the school office desk", said)
+        self.assertIn("opens the store desk", said)
+
+    def test_teacher_still_opens_the_office_pages(self):
+        teacher = User.objects.create_user(
+            username="office_teacher", password="x", role="teacher",
+            school=self.school)
+        StaffRecord.objects.create(
+            user=teacher, school=self.school, name="Office Teacher",
+            role="Teacher")
+        self.client.force_login(teacher)
+        desk_homes = {reverse("module_erp:store_dashboard"),
+                      reverse("module_erp:chef_home"),
+                      reverse("accountant_dashboard")}
+        for path in ("/students/", "/teachers/", "/modules/email/compose/",
+                     "/calendar/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertNotIn(response.get("Location", ""), desk_homes)
 
 
 class NoDeadDeskLinkTests(CampusDeskIsolationTests):

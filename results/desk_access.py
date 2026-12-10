@@ -28,6 +28,8 @@ from django.shortcuts import redirect
 DESK_LABELS = {
     "finance": "the finance desk (fees, invoices and receipts)",
     "store": "the store desk (stock, purchases and issues)",
+    "office": "the school office desk (learner and staff records, exams, "
+              "library and mail)",
 }
 
 #: Landing page name -> the page named in the message the login gets back.
@@ -92,6 +94,21 @@ def _store_rights(user):
         return False
 
 
+def _owns_another_desk(user):
+    """True for the three specialist school logins: store, finance, kitchen.
+
+    These jobs have their own pages. Every other school login (admin, teacher,
+    staff, parent) keeps the office pages it already had.
+    """
+    from .portal import is_accountant, is_school_chef, is_store_manager
+
+    try:
+        return bool(is_accountant(user) or is_school_chef(user)
+                    or is_store_manager(user))
+    except Exception:  # a portal lookup must never break a page load
+        return False
+
+
 def can_open_desk(user, desk):
     """True when this login may open that desk's pages."""
     if user is None or not getattr(user, "is_authenticated", False):
@@ -104,6 +121,8 @@ def can_open_desk(user, desk):
         return _finance_rights(user)
     if desk == "store":
         return _store_rights(user)
+    if desk == "office":
+        return not _owns_another_desk(user)
     return False
 
 
@@ -132,29 +151,116 @@ def desk_home_name(user):
     return "dashboard"
 
 
-def desk_required(desk):
+def refuse_desk(request, desk):
+    """Send the signed-in login to its own page with the shared message.
+
+    Shared by the view decorator and the office-page middleware, so a page
+    guarded in either place refuses in exactly the same words.
+    """
+    home = desk_home_name(request.user)
+    messages.error(
+        request,
+        "That page belongs to "
+        f"{DESK_LABELS.get(desk, desk).lower()}. Your login opens "
+        f"{HOME_LABELS.get(home, 'your own page').lower()}, so it "
+        "was sent back there.",
+    )
+    return redirect(home)
+
+
+#: School office pages: learner and staff records, attendance, exams,
+#: timetable, grading, library, alumni, boardroom, mail and the calendar.
+#: Record-changing pages are listed first. A login that owns the store,
+#: finance or kitchen desk is sent back to its own page from every one.
+OFFICE_PATHS = frozenset({
+    # Records and setup (pages that create or change rows)
+    "/school-admin/classes/add/",
+    "/school-admin/exams/add/",
+    "/streams/add/",
+    "/subjects/add/",
+    "/school-admin/teachers/add/",
+    "/school-admin/export/",
+    "/students/",
+    "/teachers/",
+    "/school-admin/classes/",
+    "/academics/",
+    "/academic-hub/",
+    "/students/pdf/",
+    # Attendance, exams, timetable and grading
+    "/attendance/",
+    "/attendance/list/export/excel/",
+    "/attendance/list/export/pdf/",
+    "/attendance/report/",
+    "/examinations/",
+    "/timetable/list/",
+    "/grading/",
+    "/grading/rules/",
+    "/report-cards/students/",
+    "/report-cards/print/",
+    # Library desk
+    "/modules/library/academic/",
+    "/modules/library/analytics/",
+    "/modules/library/catalog/",
+    "/modules/library/checkout/",
+    "/modules/library/digital/",
+    "/modules/library/fines/",
+    "/modules/library/kiosk/",
+    "/modules/library/loans/",
+    "/modules/library/reports/",
+    "/modules/library/reports/annual.pdf",
+    "/modules/library/reports/borrowings.xlsx",
+    "/modules/library/reports/overdue.pdf",
+    "/modules/library/reservations/",
+    "/modules/library/resources/",
+    "/modules/library/returns/",
+    "/modules/library/settings/",
+    # Alumni desk
+    "/modules/alumni/alumni/",
+    "/modules/alumni/alumni/create/",
+    "/modules/alumni/analytics/",
+    "/modules/alumni/engagement/",
+    "/modules/alumni/fundraising/",
+    "/modules/alumni/legacy/",
+    "/modules/alumni/mentorship/",
+    # Boardroom
+    "/modules/boardroom/",
+    "/modules/boardroom/new/",
+    # Communication and mail
+    "/communication/",
+    "/modules/email/compose/",
+    "/teacher/communication/",
+    "/teacher/hr-services/",
+    "/modules/communication/news/read/",
+    "/modules/communication/news/read/bookmarks/",
+    # Other office desks
+    "/discipline/pdf/",
+    "/teacher-attendance/export-pdf/",
+    "/calendar/",
+    "/calendar/events/",
+    "/modules/transport/tracking/approximate/",
+})
+
+
+def desk_required(desk, exempt=None):
     """Send a login that does not own this desk back to its own workspace.
 
     The redirect uses the login's own landing page, so a group store manager
     who types a finance URL lands on the group store page — never on a login
     screen, and never on somebody else's numbers.
+
+    ``exempt`` is an optional callable for a page that serves an audience
+    outside the desk, such as a parent on the Pay Fees page. It returns True
+    for a login that may stay even though it has no finance rights.
     """
 
     def decorate(view):
         @wraps(view)
         @login_required
         def wrapper(request, *args, **kwargs):
-            if can_open_desk(request.user, desk):
+            if can_open_desk(request.user, desk) or (
+                    exempt is not None and exempt(request.user)):
                 return view(request, *args, **kwargs)
-            home = desk_home_name(request.user)
-            messages.error(
-                request,
-                "That page belongs to "
-                f"{DESK_LABELS.get(desk, desk).lower()}. Your login opens "
-                f"{HOME_LABELS.get(home, 'your own page').lower()}, so it "
-                "was sent back there.",
-            )
-            return redirect(home)
+            return refuse_desk(request, desk)
 
         return wrapper
 

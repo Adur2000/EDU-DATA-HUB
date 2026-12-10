@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from results.desk_access import desk_required
 from results.models import AuditLog, School, TeacherPermission
 
 from . import services
@@ -64,6 +65,13 @@ def _is_accountant(user):
 # Parent portal
 # ---------------------------------------------------------------------------
 
+def _pay_fees_audience(user):
+    """The Pay Fees page belongs to parents and students; a store manager or
+    chef who opens it is sent back to their own desk by the finance gate."""
+    return getattr(user, "role", None) in ("parent", "student")
+
+
+@desk_required("finance", exempt=_pay_fees_audience)
 @login_required
 def parent_payment_home(request):
     """Parent-facing payment page. Shows status; the Pay button surfaces a

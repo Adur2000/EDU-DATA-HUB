@@ -189,6 +189,9 @@ MIDDLEWARE = [
     'results.password_policy.ForcePasswordChangeMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',     # required
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # The store, finance and kitchen logins keep their own desks and never
+    # open the school office pages (records, exams, library, mail).
+    'results.middleware.OfficeDeskMiddleware',
     # Subscription enforcement: expired plans get redirected to Payment
     # Settings; request.school_plan is attached for module gating.
     'modules.billing.middleware.plan_limit.PlanLimitMiddleware',

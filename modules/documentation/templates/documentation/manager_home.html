@@ -5,79 +5,52 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation Manager · EduData Hub</title>
-  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
-    :root{--navy:#0b2b39;--blue:#0f766e;--green:#115e59;--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:#fff;padding:20px 4vw 48px}
-    .topin,.wrap{max-width:1280px;margin:auto}
-    .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .top h1{margin:20px 0 4px;font-size:clamp(24px,3.2vw,36px)}.top p{margin:0;color:#dbeafe}
-    .btn{display:inline-block;text-decoration:none;border:1px solid #ffffff55;border-radius:9px;padding:8px 12px;background:#ffffff12;color:#fff}
-    .wrap{padding:0 20px 60px}
-    .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:-22px 0 16px}
-    .tabs a{text-decoration:none;border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:10px;font-weight:600;color:#40516c;box-shadow:0 4px 14px #16345a10}
-    .tabs a.active{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border-color:transparent}
-    .tabs .badge{background:#eef2fb;border-radius:99px;padding:1px 8px;margin-left:5px;font-size:12px}
-    .tabs a.active .badge{background:#ffffff33}
-    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 5px 18px #16345a0c}
-    .filters{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-    .filters input,.filters select{border:1px solid #cbd7e6;border-radius:9px;padding:9px;background:#fff}
-    .filters button{border:0;border-radius:9px;padding:9px 15px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
-    .filters a.reset{font-size:13px;color:var(--muted)}
-    .table-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
-    table{width:100%;min-width:720px;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
-    @media(max-width:640px){.wrap{padding:0 12px 40px}.top{padding:16px 12px 42px}.filters input,.filters select{flex:1 1 100%;width:100%}.tabs a{font-size:12.5px}}
-    .pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;background:#e8efff;color:#254f9d}
-    .pill.draft{background:#fff3dc;color:var(--warn)}.pill.published{background:#e5f6ec;color:var(--ok)}.pill.archived{background:#e9edf3;color:#5b6779}
-    .actions{display:flex;gap:6px;flex-wrap:wrap}
-    .mini{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:5px 9px;border-radius:7px;background:#f8faff;cursor:pointer;color:inherit}
-    .mini.primary{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border:0;font-weight:600}
-    .mini.danger{color:var(--bad);border-color:#f3c1c1;background:#fff7f7}
-    .empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
-    .pager{display:flex;gap:6px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
-    .pager a,.pager span{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:13px;text-decoration:none;background:#fff}
-    .pager .current{background:var(--navy);color:#fff;border-color:var(--navy)}
-    form.inline{display:inline}
-  </style>
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
+  {% include "partials/app_splash_styles.html" %}
 </head>
-<body>
-<header class="top"><div class="topin">
-  <div class="topbar"><strong>📚 Documentation Manager</strong>
-    <div class="actions">
-      <form method="post" action="{% url 'module_documentation:manager_publish_all' %}" style="display:inline"
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="docs" %}
+
+<main class="ct-main">
+  <div class="ct-topbar">
+    <div>
+      <h1>📚 Documentation Manager</h1>
+      <p class="sub">Draft, edit, version and publish the guides every school reads. Schools only see published guides marked visible.</p>
+    </div>
+    <div class="ct-tools">
+      <form method="post" action="{% url 'module_documentation:manager_publish_all' %}" style="display:inline;margin:0"
             onsubmit="return confirm('Publish every non-archived guide to all schools now?');">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <button class="btn" type="submit">🚀 Publish all to schools</button>
+        <button class="ct-btn gold" type="submit">🚀 Publish all to schools</button>
       </form>
-      <a class="btn" href="{% url 'dashboard' %}">← Main dashboard</a>
+      <a class="ct-btn ghost" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
     </div>
   </div>
-  <h1>Help articles for every school</h1>
-  <p>Draft, edit, version and publish documentation. Schools only ever see published guides marked visible — <strong>Publish all to schools</strong> releases every non-archived guide in one action.</p>
-</div></header>
-<main class="wrap">
-  {% if messages %}{% for message in messages %}<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}
 
-  <nav class="tabs">
-    <a href="{% url 'module_documentation:manager_home' %}" {% if not fixed_status %}class="active"{% endif %}>All Documentation <span class="badge">{{ status_counts.draft|default:0 }} drafts · {{ status_counts.published|default:0 }} published · {{ status_counts.archived|default:0 }} archived</span></a>
-    <a href="{% url 'module_documentation:manager_drafts' %}" {% if fixed_status == 'draft' %}class="active"{% endif %}>Drafts <span class="badge">{{ status_counts.draft|default:0 }}</span></a>
-    <a href="{% url 'module_documentation:manager_published' %}" {% if fixed_status == 'published' %}class="active"{% endif %}>Published <span class="badge">{{ status_counts.published|default:0 }}</span></a>
-    <a href="{% url 'module_documentation:manager_archived' %}" {% if fixed_status == 'archived' %}class="active"{% endif %}>Archived <span class="badge">{{ status_counts.archived|default:0 }}</span></a>
-    <a href="{% url 'module_documentation:article_create' %}" style="background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border-color:transparent">+ Create New</a>
+  {% if messages %}{% for message in messages %}<div class="ct-msg {{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
+
+  <nav class="ct-tabs" aria-label="Documentation sections">
+    <a class="ct-tab {% if not fixed_status %}active{% endif %}" href="{% url 'module_documentation:manager_home' %}">All Documentation <span style="opacity:.75;font-weight:600">{{ status_counts.draft|default:0 }} drafts · {{ status_counts.published|default:0 }} published · {{ status_counts.archived|default:0 }} archived</span></a>
+    <a class="ct-tab {% if fixed_status == 'draft' %}active{% endif %}" href="{% url 'module_documentation:manager_drafts' %}">Drafts <span style="opacity:.75;font-weight:600">{{ status_counts.draft|default:0 }}</span></a>
+    <a class="ct-tab {% if fixed_status == 'published' %}active{% endif %}" href="{% url 'module_documentation:manager_published' %}">Published <span style="opacity:.75;font-weight:600">{{ status_counts.published|default:0 }}</span></a>
+    <a class="ct-tab {% if fixed_status == 'archived' %}active{% endif %}" href="{% url 'module_documentation:manager_archived' %}">Archived <span style="opacity:.75;font-weight:600">{{ status_counts.archived|default:0 }}</span></a>
+    <a class="ct-tab" href="{% url 'module_documentation:article_create' %}">+ Create New</a>
   </nav>
 
-  <div class="card">
-    <form class="filters" method="get">
-      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search title or content…">
-      <select name="module">
+  <div class="ct-panel">
+    <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+      <input class="ct-input" type="search" name="q" value="{{ request.GET.q }}" placeholder="Search title or content…">
+      <select class="ct-select" name="module">
         <option value="">— All modules —</option>
         {% for key, label in modules %}<option value="{{ key }}" {% if request.GET.module == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
       {% if not fixed_status %}
-      <select name="status">
+      <select class="ct-select" name="status">
         <option value="">— All statuses —</option>
-        {% for key, label in status_choices|default:'' %}{% endfor %}
         <option value="draft" {% if request.GET.status == 'draft' %}selected{% endif %}>Draft</option>
         <option value="published" {% if request.GET.status == 'published' %}selected{% endif %}>Published</option>
         <option value="archived" {% if request.GET.status == 'archived' %}selected{% endif %}>Archived</option>
@@ -85,41 +58,49 @@
       {% else %}
       <input type="hidden" name="status" value="{{ fixed_status }}">
       {% endif %}
-      <button>Apply filters</button>
-      <a class="reset" href="{% if fixed_status == 'draft' %}{% url 'module_documentation:manager_drafts' %}{% elif fixed_status == 'published' %}{% url 'module_documentation:manager_published' %}{% elif fixed_status == 'archived' %}{% url 'module_documentation:manager_archived' %}{% else %}{% url 'module_documentation:manager_home' %}{% endif %}">Reset</a>
+      <button class="ct-btn" type="submit">Apply filters</button>
+      <a class="ct-btn ghost" href="{% if fixed_status == 'draft' %}{% url 'module_documentation:manager_drafts' %}{% elif fixed_status == 'published' %}{% url 'module_documentation:manager_published' %}{% elif fixed_status == 'archived' %}{% url 'module_documentation:manager_archived' %}{% else %}{% url 'module_documentation:manager_home' %}{% endif %}">Reset</a>
     </form>
 
-    <div class="table-scroll">
-    <table>
-      <tr><th>Title</th><th>Module</th><th>Status</th><th>v</th><th>Last updated</th><th>Actions</th></tr>
-      {% for article in articles %}
-        <tr>
-          <td><b>{{ article.title }}</b><br><small style="color:var(--muted)">/{{ article.slug }}/{% if article.visible_to_schools %} · visible to schools{% endif %}</small></td>
-          <td>{{ article.get_module_display }}</td>
-          <td><span class="pill {{ article.status }}">{{ article.get_status_display }}</span></td>
-          <td>v{{ article.version }}</td>
-          <td>{{ article.updated_at|date:"Y-m-d H:i" }}</td>
-          <td>
-            <div class="actions">
-              <a class="mini primary" href="{% url 'module_documentation:article_edit' article.pk %}">Edit</a>
-              {% if article.status != 'published' %}<form class="inline" method="post" action="{% url 'module_documentation:article_status' article.pk %}">{% csrf_token %}<input type="hidden" name="action" value="publish"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini">Publish</button></form>{% endif %}
-              {% if article.status == 'published' %}<form class="inline" method="post" action="{% url 'module_documentation:article_status' article.pk %}">{% csrf_token %}<input type="hidden" name="action" value="archive"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini">Archive</button></form>{% endif %}
-              {% if article.status == 'archived' %}<form class="inline" method="post" action="{% url 'module_documentation:article_status' article.pk %}">{% csrf_token %}<input type="hidden" name="action" value="unarchive"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="mini">To draft</button></form>{% endif %}
-              <form class="inline" method="post" action="{% url 'module_documentation:article_status' article.pk %}" onsubmit="return confirm('Delete “{{ article.title|escapejs }}” permanently?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="mini danger">Delete</button></form>
-            </div>
-          </td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="6"><div class="empty">No articles here yet — run <code>python manage.py seed_documentation</code> or create one.</div></td></tr>
-      {% endfor %}
-    </table>
+    <div class="ct-table-wrap">
+      <table class="ct-table">
+        <thead>
+          <tr><th>Title</th><th>Module</th><th>Status</th><th>v</th><th>Last updated</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for article in articles %}
+          <tr>
+            <td><b>{{ article.title }}</b><br><small style="color:var(--ct-muted)">/{{ article.slug }}/{% if article.visible_to_schools %} · visible to schools{% endif %}</small></td>
+            <td>{{ article.get_module_display }}</td>
+            <td>
+              {% if article.status == 'published' %}<span class="ct-badge active">Published</span>
+              {% elif article.status == 'archived' %}<span class="ct-badge neutral">Archived</span>
+              {% else %}<span class="ct-badge trial">Draft</span>{% endif %}
+            </td>
+            <td>v{{ article.version }}</td>
+            <td>{{ article.updated_at|date:"Y-m-d H:i" }}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <a class="ct-btn gold" href="{% url 'module_documentation:article_edit' article.pk %}">Edit</a>
+                {% if article.status != 'published' %}<form method="post" action="{% url 'module_documentation:article_status' article.pk %}" style="display:inline;margin:0">{% csrf_token %}<input type="hidden" name="action" value="publish"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="ct-btn ghost" type="submit">Publish</button></form>{% endif %}
+                {% if article.status == 'published' %}<form method="post" action="{% url 'module_documentation:article_status' article.pk %}" style="display:inline;margin:0">{% csrf_token %}<input type="hidden" name="action" value="archive"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="ct-btn ghost" type="submit">Archive</button></form>{% endif %}
+                {% if article.status == 'archived' %}<form method="post" action="{% url 'module_documentation:article_status' article.pk %}" style="display:inline;margin:0">{% csrf_token %}<input type="hidden" name="action" value="unarchive"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="ct-btn ghost" type="submit">To draft</button></form>{% endif %}
+                <form method="post" action="{% url 'module_documentation:article_status' article.pk %}" style="display:inline;margin:0" onsubmit="return confirm('Delete “{{ article.title|escapejs }}” permanently?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="ct-btn red" type="submit">Delete</button></form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" style="padding:22px;color:var(--ct-muted)">No articles here yet — run <code>python manage.py seed_documentation</code> or create one.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
 
     {% if page_obj.paginator.num_pages > 1 %}
-    <div class="pager">
-      {% if page_obj.has_previous %}<a href="?{{ querystring }}&page=1">First</a><a href="?{{ querystring }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
-      <span class="current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-      {% if page_obj.has_next %}<a href="?{{ querystring }}&page={{ page_obj.next_page_number }}">Next</a><a href="?{{ querystring }}&page={{ page_obj.paginator.num_pages }}">Last</a>{% endif %}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;">
+      {% if page_obj.has_previous %}<a class="ct-btn ghost" href="?{{ querystring }}&page=1">First</a><a class="ct-btn ghost" href="?{{ querystring }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+      <span class="ct-badge">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="ct-btn ghost" href="?{{ querystring }}&page={{ page_obj.next_page_number }}">Next</a><a class="ct-btn ghost" href="?{{ querystring }}&page={{ page_obj.paginator.num_pages }}">Last</a>{% endif %}
     </div>
     {% endif %}
   </div>
