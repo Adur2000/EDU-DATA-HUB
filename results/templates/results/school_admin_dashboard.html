@@ -74,7 +74,11 @@
       <li><a href="{% url 'teacher_attendance' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav-label">Teachers Attendance</span></a></li>
       {% endif %}{% endif %}
       {% if sidebar_perms.timetable %}<li><a href="{% url 'timetable_grid' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav-label">Timetable Dashboard</span></a></li>{% endif %}
+      {% if sidebar_perms.curriculum %}
       <li><a href="{% url 'module_curriculum:dashboard' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-bulb"/></svg><span class="nav-label">Curriculum &amp; Planning</span></a></li>
+      {% else %}
+      <li class="locked-module" title="Curriculum &amp; Planning is switched off for this school. Ask the Control Tower to enable it under School Features."><a href="{% url 'module_locked' 'curriculum' %}" class="locked-link"><svg class="nav-ic" aria-hidden="true"><use href="#i-bulb"/></svg><span class="nav-label">Curriculum &amp; Planning</span> <span class="lock-ic">🔒</span></a></li>
+      {% endif %}
       <li><a href="{% url 'school_admin_templates' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Upload Templates</span></a></li>
 
       <li class="nav-group">

@@ -204,6 +204,35 @@ class CurriculumPermissionTests(TestCase):
         response = self.client.get(reverse("module_curriculum:dashboard"))
         self.assertEqual(response.status_code, 302)
 
+    def test_module_switch_off_opens_the_locked_page_not_the_dashboard(self):
+        """A switched-off module explains itself instead of bouncing home."""
+        self.feature.curriculum = False
+        self.feature.save(update_fields=["curriculum"])
+        admin = User.objects.create_user(
+            username="locked-curriculum-admin", password="test-password",
+            role="admin", school=self.school,
+        )
+        self.client.force_login(admin)
+        response = self.client.get(reverse("module_curriculum:dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("module_locked", args=["curriculum"]),
+        )
+
+    def test_dashboard_sidebar_locks_curriculum_when_switched_off(self):
+        self.feature.curriculum = False
+        self.feature.save(update_fields=["curriculum"])
+        admin = User.objects.create_user(
+            username="locked-sidebar-admin", password="test-password",
+            role="admin", school=self.school,
+        )
+        self.client.force_login(admin)
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn(reverse("module_locked", args=["curriculum"]), body)
+        self.assertNotIn(
+            'href="' + reverse("module_curriculum:dashboard") + '"', body)
+
     def test_school_admin_can_open_school_dashboard(self):
         admin = User.objects.create_user(
             username="school-admin", password="test-password", role="admin",

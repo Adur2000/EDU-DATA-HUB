@@ -74,6 +74,17 @@ def curriculum_required(*, manage=False, control=False):
             if allowed:
                 request.curriculum_permissions = permissions
                 return view_func(request, *args, **kwargs)
+            # Say why. A switched-off module is not a personal permission
+            # problem, and sending the reader back to the home dashboard made
+            # the button look broken: it bounced with no way forward.
+            school = getattr(request.user, "school", None)
+            if school is not None and not _school_feature_enabled(request.user):
+                messages.error(
+                    request,
+                    "Curriculum & Planning is switched off for this school. "
+                    "Ask the Control Tower to enable it under School Features.",
+                )
+                return redirect("module_locked", key="curriculum")
             messages.error(
                 request,
                 "You do not have permission to access this Curriculum Intelligence area.",
