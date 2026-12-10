@@ -2492,9 +2492,10 @@ class AccountManagementPrivacyTests(TestCase):
 
 
 class SubscriptionStatusTests(TestCase):
-    """The school admin dashboard shows a live subscription chip: plan type,
-    days remaining and a color status, while expired schools are bounced to
-    the subscription-expired page before they can see the dashboard."""
+    """An active subscription opens the school dashboard; expired schools are
+    bounced before they can see it. The subscription details themselves live
+    on Payment Settings now, not in the dashboard sidebar (see
+    ``tests_layout_integrity``), so these only pin access."""
 
     def setUp(self):
         from datetime import timedelta
@@ -2505,26 +2506,22 @@ class SubscriptionStatusTests(TestCase):
         self.admin.save()
         self.client.force_login(self.admin)
 
-    def test_dashboard_shows_plan_and_days_left(self):
+    def test_active_subscription_opens_the_dashboard(self):
         from datetime import date, timedelta
         sub = self.school.schoolsubscription
         sub.plan_type = "paid"
         sub.end_date = date.today() + timedelta(days=45)
         sub.save()
-        body = self.client.get(reverse("dashboard")).content.decode()
-        self.assertIn("Paid Plan", body)
-        self.assertIn("45 days left", body)
-        self.assertIn("sub-ok", body)
-        self.assertIn("Live countdown", body)
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200)
 
-    def test_expiring_subscription_shows_warning(self):
+    def test_expiring_subscription_still_opens_the_dashboard(self):
         from datetime import date, timedelta
         sub = self.school.schoolsubscription
         sub.end_date = date.today() + timedelta(days=10)
         sub.save()
-        body = self.client.get(reverse("dashboard")).content.decode()
-        self.assertIn("sub-warn", body)
-        self.assertIn("10 days left", body)
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200)
 
     def test_expired_subscription_redirects_away(self):
         from datetime import date, timedelta

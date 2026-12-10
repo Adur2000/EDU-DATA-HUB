@@ -175,13 +175,15 @@ is the correct signal, but it must not stay that way.
 | `results.tests.SidebarPermissionsTests.test_permission_table_has_all_sidebar_columns` | expects an "Accounting" column; the dashboard card is now a granted-count summary |
 | `results.tests.SidebarPermissionsTests.test_sidebar_perms_map_reflects_grants` | `_sidebar_perms(user)["transport"]` is False after a `TeacherPermission` grant |
 | `results.tests.StaffPermissionsTests.test_permission_table_lists_teachers_and_staff` | expects "Perm Teacher"/"Perm Staff" rows on the dashboard card (now empty state + Manage Permissions link) |
-| `results.tests.SubscriptionStatusTests.test_dashboard_shows_plan_and_days_left` | expects "Paid Plan", "45 days left", `sub-ok`, "Live countdown" |
-| `results.tests.SubscriptionStatusTests.test_expiring_subscription_shows_warning` | expects `sub-warn` and "10 days left" |
 | `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_in_stale_token_gets_a_recoverable_page` | expects 403; same-site tolerance now accepts the POST (200) |
 | `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_out_stale_token_returns_to_a_fresh_login` | expects a redirect to `/login/`, gets the dashboard |
 | `results.tests_help_ui.HelpReachoutSettingsTests.test_empty_directory_shows_guidance_not_cards` | expects "has not published reachout details" |
 | `results.tests_help_ui.HelpReachoutSettingsTests.test_help_page_is_two_in_page_tabs_with_documentation` | expects "1 article" in the new tabbed help page |
 | `results.tests_isolation.TenantIsolationTests.test_dashboard_shows_only_the_callers_school_data` | expects the learner name "Alpha Learner" in the dashboard body |
+
+The two `SubscriptionStatusTests` rows were cleared on 10 Dec 2026: the
+dashboard chip was removed on purpose (subscription details live on Payment
+Settings), so those tests now pin dashboard access instead of chip text.
 
 Each needs a decision, not a sed: is the current UI intended, or is this a real
 regression? Fix the product where the test encodes a requirement; update the
