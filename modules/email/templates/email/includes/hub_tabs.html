@@ -41,6 +41,7 @@
 </div>
 
 <div class="em-pane" id="em-pane-sms">
+  {% if user.school_id %}
   {% if user.role == "admin" or user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
   <div class="em-card">
     <h4>📱 Bulk SMS</h4>
@@ -49,6 +50,9 @@
     </p>
     <a href="{% url 'module_sms:compose' %}" class="em-btn">📩 Open Bulk SMS Composer</a>
   </div>
+  {% else %}
+  <div class="em-card"><p style="margin:0;color:#64748b;font-size:.86rem;">SMS composing is available to school admins.</p></div>
+  {% endif %}
   {% else %}
   <div class="em-card"><p style="margin:0;color:#64748b;font-size:.86rem;">SMS composing is available to school admins.</p></div>
   {% endif %}

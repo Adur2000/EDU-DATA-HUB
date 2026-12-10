@@ -113,7 +113,8 @@
                 {% if q or school_id %}<a href="{% url 'module_communication:ceo_dashboard' %}" class="ct-btn ghost">Clear</a>{% endif %}
                 <a href="{% url 'module_communication:wa_inbox' %}" class="ct-btn gold" style="white-space:nowrap;">📲 WhatsApp Inbox</a>
                 <a href="{% url 'module_communication:wa_tower_compose' %}" class="ct-btn gold" style="white-space:nowrap;">✍️ WhatsApp Schools</a>
-                <a href="{% url 'module_sms:compose' %}" class="ct-btn gold" style="white-space:nowrap;">📩 Bulk SMS</a>
+                {# Compose SMS needs a school; a Control Tower login has none. #}
+                {% if user.school_id %}<a href="{% url 'module_sms:compose' %}" class="ct-btn gold" style="white-space:nowrap;">📩 Bulk SMS</a>{% endif %}
                 <a href="{% url 'module_communication:communication_report' %}" class="ct-btn gold" style="white-space:nowrap;">📊 Communication Report</a>
             </form>
         </div>

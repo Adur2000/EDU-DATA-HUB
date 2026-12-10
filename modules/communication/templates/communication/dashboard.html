@@ -148,10 +148,12 @@
         <span class="ico">🎛️</span><span><b>Contact Control Tower</b><small>Platform support channel</small></span><span class="arrow">›</span>
       </button>
     </form>
+    {% if user.school_id %}
     {% if user.role == "admin" or user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
     <a class="svc" href="{% url 'module_sms:compose' %}">
       <span class="ico">📩</span><span><b>Bulk SMS</b><small>Send SMS to parents/staff</small></span><span class="arrow">›</span>
     </a>
+    {% endif %}
     {% endif %}
     {% if email_enabled %}
     <a class="svc" href="{% url 'module_email:compose' %}">

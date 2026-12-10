@@ -134,6 +134,21 @@ class CustomerCareSettingsEndpointTests(TestCase):
         self.assertIn("/login/", resp["Location"])
         self.assertEqual(HelpReachoutSettings.load().whatsapp_number, "")
 
+    def test_school_less_ceo_is_not_offered_bulk_sms(self):
+        """Compose SMS needs a school; the link only bounced the CEO back."""
+        self.client.force_login(self.ceo)
+        body = self.client.get(
+            reverse("module_communication:ceo_dashboard")
+        ).content.decode()
+        self.assertNotIn(reverse("module_sms:compose"), body)
+
+    def test_school_admin_still_sees_bulk_sms(self):
+        self.client.force_login(self.admin)
+        body = self.client.get(
+            reverse("module_communication:dashboard")
+        ).content.decode()
+        self.assertIn(reverse("module_sms:compose"), body)
+
     def test_ceo_dashboard_renders_the_editor(self):
         self.client.force_login(self.ceo)
         body = self.client.get(
