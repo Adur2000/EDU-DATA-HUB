@@ -23,6 +23,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect
+from django.urls import Resolver404, resolve
 from django.utils import timezone
 
 #: Desk key -> the desk named in the message when a login opens it wrongly.
@@ -188,6 +189,90 @@ def refuse_desk(request, desk):
     return redirect(home)
 
 
+#: Whole apps that are the school office. Every page whose URL resolves into
+#: one of these namespaces is gated, so a new list, detail or edit page in the
+#: library, alumni or boardroom app needs no change here to stay closed to the
+#: store, finance and kitchen logins.
+OFFICE_NAMESPACES = frozenset({
+    "module_library",
+    "module_alumni",
+    "module_boardroom",
+})
+
+#: Office pages inside an app that also serves other desks (mail and news
+#: are shared with the Control Tower). Matched as ``namespace:url_name`` so a
+#: same-named page elsewhere is not caught.
+OFFICE_QUALIFIED_NAMES = frozenset({
+    "module_communication:dashboard",
+    "module_email:compose",
+    "module_transport:approximate_tracking",
+})
+
+#: Private school-life pages that every school role keeps, specialist desks
+#: included: the calendar, the shared Communication page and the News Centre
+#: reader. They are not office records, so the office gate lets them through.
+SHARED_SCHOOL_LIFE_NAMES = frozenset({
+    "school_calendar",
+    "calendar_events",
+    "teacher_communication",
+})
+
+SHARED_SCHOOL_LIFE_QUALIFIED = frozenset({
+    "module_communication:news_home",
+    "module_communication:news_bookmarks",
+    "module_communication:news_detail",
+    "module_communication:news_toggle_bookmark",
+})
+
+#: School-side pages in the results app, matched by URL name as well as by
+#: path. A name is more stable than a path: it survives a moved URL, and it
+#: covers a detail route such as ``edit_student`` without a second entry.
+OFFICE_URL_NAMES = frozenset({
+    # Dashboards and records
+    "dashboard",
+    "class_list", "add_class", "edit_class", "class_dashboard",
+    "academics", "academic_hub",
+    "student_list", "students", "add_student", "student_detail",
+    "student_id_format", "edit_student", "delete_student",
+    "download_students_pdf",
+    "teacher_list", "teachers", "add_teacher", "teacher_detail",
+    "edit_teacher", "delete_teacher", "teacher_history",
+    "export_selection_page", "id_cards",
+    "stream_list", "add_stream", "delete_stream",
+    "subject_list", "add_subject", "delete_subject",
+    # Attendance, exams, timetable and grading
+    "attendance", "attendance_list", "attendance_list_excel",
+    "attendance_list_pdf", "attendance_report", "mark_attendance",
+    "examinations", "create_exam", "manage_exams", "exam_history",
+    "add_exam", "add_result", "upload_marks", "download_marks_template",
+    "school_admin_templates", "upload_summary", "upload_history_file",
+    "timetable_list", "timetable_grid", "add_timetable", "move_timetable",
+    "auto_schedule", "edit_timetable_breaks",
+    "timeslot_list", "add_timeslot", "edit_timeslot", "delete_timeslot",
+    "grading_home", "grading_rules_view",
+    "report_cards_bulk_students", "report_cards_bulk_print",
+    "teacher_attendance", "export_teacher_attendance_pdf",
+    "teacher_attendance_tabs", "teacher_self_attendance",
+    "teacher_student_attendance",
+    "admin_attendance_overview", "admin_weekly_attendance",
+    "admin_marks_entry", "admin_marks_batch_action",
+    "admin_marks_bulk_approve", "admin_publish_results",
+    "admin_publish_confirm", "admin_send_notifications",
+    "admin_retry_notifications", "admin_unpublish",
+    # Teacher workspace, communication and discipline
+    "teacher_materials", "teacher_material_download",
+    "teacher_marks_entry", "teacher_marks_results",
+    "teacher_report_cards", "teacher_report_card_pdf",
+    "teacher_report_card_zip", "teacher_report_card_print",
+    "teacher_hr_services",
+    "communication", "discipline_pdf", "update_discipline_status",
+    "upload_material", "download_material",
+    # School-admin setup pages
+    "admin_teacher_workload", "admin_staff_permissions",
+    "admin_activity_log", "update_teacher_permissions",
+    "bulk_update_teacher_permissions", "bulk_update_staff_permissions",
+})
+
 #: School office pages: learner and staff records, attendance, exams,
 #: timetable, grading, library, alumni, boardroom, mail and the calendar.
 #: Record-changing pages are listed first. A login that owns the store,
@@ -248,15 +333,10 @@ OFFICE_PATHS = frozenset({
     # Communication and mail
     "/communication/",
     "/modules/email/compose/",
-    "/teacher/communication/",
     "/teacher/hr-services/",
-    "/modules/communication/news/read/",
-    "/modules/communication/news/read/bookmarks/",
     # Other office desks
     "/discipline/pdf/",
     "/teacher-attendance/export-pdf/",
-    "/calendar/",
-    "/calendar/events/",
     "/modules/transport/tracking/approximate/",
 })
 
@@ -265,12 +345,12 @@ OFFICE_PATHS = frozenset({
 #: belongs to the office just as much as the list page, so the gate matches the
 #: root and not only the exact path.
 OFFICE_PREFIXES = (
-    "/school-admin/classes/",
-    "/school-admin/exams/",
-    "/school-admin/teachers/",
-    "/school-admin/export/",
+    "/school-admin/",
+    "/classes/",
+    "/exams/",
     "/streams/",
     "/subjects/",
+    "/timeslots/",
     "/students/",
     "/teachers/",
     "/academics/",
@@ -280,18 +360,55 @@ OFFICE_PREFIXES = (
     "/timetable/",
     "/grading/",
     "/report-cards/",
+    "/results/summary/",
+    "/upload-material/",
+    "/teacher/",
+    "/teacher-attendance/",
     "/modules/library/",
     "/modules/alumni/",
     "/modules/boardroom/",
-    "/modules/communication/news/read/",
     "/modules/discipline/",
+    "/modules/transport/tracking/",
     "/communication/",
-    "/teacher/communication/",
-    "/teacher/hr-services/",
     "/discipline/",
-    "/teacher-attendance/",
-    "/calendar/",
 )
+
+
+def is_office_path(path):
+    """True when this URL is a school office page.
+
+    The URL is resolved first, so the gate follows the URL name and the app
+    namespace instead of a hand-kept path list:
+
+    * every page in the library, alumni and boardroom apps is office,
+    * ``module_communication:news_detail`` and its siblings are office even
+      though the news app also serves the Control Tower,
+    * the results names in ``OFFICE_URL_NAMES`` are office, whatever path
+      they are mounted on.
+
+    The path sets stay as a fallback for a URL that does not resolve (a 404
+    still gets the desk message) and for pages mounted outside the resolver.
+    """
+    try:
+        match = resolve(path)
+    except Resolver404:
+        match = None
+    if match is not None:
+        qualified = (f"{match.namespace}:{match.url_name}"
+                     if match.namespace else match.url_name)
+        # Shared school-life pages are for every role; check them first, or
+        # the /teacher/ and /calendar/ prefixes below would refuse them.
+        if (qualified in SHARED_SCHOOL_LIFE_QUALIFIED
+                or qualified in SHARED_SCHOOL_LIFE_NAMES
+                or match.url_name in SHARED_SCHOOL_LIFE_NAMES):
+            return False
+        if match.namespace in OFFICE_NAMESPACES:
+            return True
+        if qualified in OFFICE_QUALIFIED_NAMES:
+            return True
+        if not match.namespace and match.url_name in OFFICE_URL_NAMES:
+            return True
+    return path in OFFICE_PATHS or path.startswith(OFFICE_PREFIXES)
 
 
 def desk_required(desk, exempt=None):

@@ -10,11 +10,16 @@ These cover the rules the kitchen relies on:
 """
 from decimal import Decimal
 
+import re
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import get_resolver, reverse
+from django.urls.resolvers import URLPattern, URLResolver
 
-from .desk_access import OFFICE_PATHS
+from .desk_access import (
+    OFFICE_NAMESPACES, OFFICE_PATHS, OFFICE_PREFIXES, is_office_path,
+)
 from .models import (
     AuditLog,
     School,
@@ -466,10 +471,14 @@ class CampusDeskIsolationTests(TestCase):
 class OfficeDeskGateTests(TestCase):
     """The school office pages belong to the office, not to another desk.
 
-    The audit found 58 office pages open to a campus or group store manager,
+    The audit found office pages open to a campus or group store manager,
     accountant and chef. Each one now sends those three logins back to their
-    own desk, and the message names both desks. Record-changing pages are
-    first in ``OFFICE_PATHS``.
+    own desk, and the message names both desks.
+
+    The gate resolves the URL and follows its name and app namespace, so a
+    new library, alumni or boardroom page is gated without a list entry. The
+    path sets remain a fallback, and the URL-conf walk below covers every
+    page that carries an ID.
     """
 
     def setUp(self):
@@ -514,6 +523,83 @@ class OfficeDeskGateTests(TestCase):
                     response = self.client.get(path)
                     self.assertEqual(response.status_code, 302)
                     self.assertEqual(response["Location"], reverse(home))
+
+    @staticmethod
+    def _concrete(pattern):
+        """A requestable path from a URL pattern, with every value filled."""
+        samples = {"int": "1", "slug": "sample", "str": "sample",
+                   "uuid": "0" * 32}
+
+        def swap(match):
+            kind = match.group(1).split(":", 1)[0]
+            return samples.get(kind, "sample")
+
+        path = re.sub(r"<([^>]+)>", swap, str(pattern))
+        return path if path.startswith("/") else "/" + path
+
+    @classmethod
+    def _office_area_paths(cls):
+        """Every office URL the router knows, including pages with an ID.
+
+        This walks the real URL conf, so a new detail or edit page under an
+        office area is part of the audit without being added to a test list.
+        """
+        paths = set()
+
+        def walk(patterns, prefix=""):
+            for entry in patterns:
+                if isinstance(entry, URLResolver):
+                    walk(entry.url_patterns, prefix + str(entry.pattern))
+                elif isinstance(entry, URLPattern):
+                    path = cls._concrete(prefix + str(entry.pattern))
+                    if "(" in path or "^" in path:
+                        continue  # regex mount such as media/
+                    paths.add(path)
+
+        walk(get_resolver().url_patterns)
+        office = []
+        for path in sorted(paths):
+            if path.startswith("/teacher/communication/"):
+                continue  # private school life, open to every role
+            if path.startswith(OFFICE_PREFIXES):
+                office.append(path)
+                continue
+            try:
+                from django.urls import resolve
+
+                match = resolve(path)
+            except Exception:
+                continue
+            if match.namespace in OFFICE_NAMESPACES:
+                office.append(path)
+        return office
+
+    def test_every_office_route_with_an_id_is_gated(self):
+        """Walk the URL conf, IDs included, for all three specialist logins."""
+        paths = self._office_area_paths()
+        self.assertIn("/modules/library/book/1/", paths)
+        self.assertIn("/school-admin/students/1/edit/", paths)
+        self.assertIn("/students/1/", paths)
+
+        for suffix, home in (("store", "module_erp:store_dashboard"),
+                             ("acct", "accountant_dashboard"),
+                             ("chef", "module_erp:chef_home")):
+            self.client.force_login(self.personas[suffix])
+            for path in paths:
+                with self.subTest(persona=suffix, path=path):
+                    response = self.client.get(path)
+                    self.assertEqual(
+                        response.status_code, 302,
+                        f"{path} is open to a {suffix} login")
+                    self.assertEqual(response["Location"], reverse(home))
+
+    def test_new_detail_page_in_an_office_app_needs_no_list_entry(self):
+        """The app namespace gates a route the path list never named."""
+        for path in ("/modules/library/revision/1/",
+                     "/modules/alumni/alumni/1/verify/",
+                     "/modules/boardroom/1/room/"):
+            with self.subTest(path=path):
+                self.assertTrue(is_office_path(path))
 
     def test_store_manager_is_sent_back_from_every_office_page(self):
         self._assert_sent_back("store", "module_erp:store_dashboard")

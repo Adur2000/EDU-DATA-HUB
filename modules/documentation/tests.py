@@ -157,6 +157,23 @@ class DocumentationSystemTests(TestCase):
             200,
         )
 
+    def test_article_edit_shows_the_real_view_count(self):
+        article = DocumentationArticle.objects.create(
+            title="View Count Guide", slug="view-count-guide", module="finance",
+            content="# Views", status="published", visible_to_schools=True,
+        )
+        DocumentationView.objects.create(
+            article=article, school=self.school, viewed_by=self.teacher)
+        DocumentationView.objects.create(
+            article=article, school=self.school, viewed_by=self.admin)
+
+        self.client.force_login(self.ceo)
+        response = self.client.get(
+            reverse("module_documentation:article_edit", args=[article.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["view_count"], 2)
+        self.assertContains(response, "👁 2 views")
+
     def test_editing_published_article_snapshots_and_versions(self):
         article = DocumentationArticle.objects.create(
             title="Fees Guide", slug="fees-guide", module="finance",
