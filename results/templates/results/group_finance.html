@@ -112,16 +112,16 @@
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Recent payments</h2><p>Latest receipts across every campus.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Learner</th><th>Campus</th><th>Amount</th><th>Method</th><th>Paid</th></tr></thead>
         <tbody>
           {% for p in payments %}
           <tr>
-            <td>{{ p.student.name }}</td>
-            <td>{{ p.school.name }}</td>
-            <td class="gh-mono">KES {{ p.amount|floatformat:0 }}</td>
-            <td><span class="gh-tag">{{ p.payment_method }}</span></td>
-            <td class="gh-mono">{{ p.date_paid|date:"d M H:i" }}</td>
+            <td><span class="gh-campus-name">{{ p.student.name }}</span></td>
+            <td data-label="Campus">{{ p.school.name }}</td>
+            <td class="gh-mono" data-label="Amount">KES {{ p.amount|floatformat:0 }}</td>
+            <td data-label="Method"><span class="gh-tag">{{ p.payment_method }}</span></td>
+            <td class="gh-mono" data-label="Paid">{{ p.date_paid|date:"d M H:i" }}</td>
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No payments recorded yet.</td></tr>
@@ -134,15 +134,15 @@
   <div class="gh-card" id="debtors" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head"><div><h2>Top debtors</h2><p>Largest unpaid invoice balances.</p></div></div>
     <div class="gh-table-wrap">
-      <table class="gh-table">
+      <table class="gh-table gh-stack-table">
         <thead><tr><th>Learner</th><th>Campus</th><th>Invoice</th><th>Balance</th></tr></thead>
         <tbody>
           {% for d in debtors %}
           <tr>
-            <td>{{ d.student.name }}</td>
-            <td>{{ d.school.name }}</td>
-            <td class="gh-mono">{{ d.invoice_number }}</td>
-            <td class="gh-mono">KES {{ d.balance|floatformat:0 }}</td>
+            <td><span class="gh-campus-name">{{ d.student.name }}</span></td>
+            <td data-label="Campus">{{ d.school.name }}</td>
+            <td class="gh-mono" data-label="Invoice">{{ d.invoice_number }}</td>
+            <td class="gh-mono" data-label="Balance">KES {{ d.balance|floatformat:0 }}</td>
           </tr>
           {% empty %}
           <tr><td colspan="4" class="gh-empty">No outstanding balances in this scope.</td></tr>
