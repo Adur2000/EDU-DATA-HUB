@@ -493,6 +493,28 @@ class OfficeDeskGateTests(TestCase):
                 self.assertEqual(response.status_code, 302)
                 self.assertEqual(response["Location"], reverse(home_name))
 
+    #: Detail and edit URLs under the same areas. The rows do not exist, but the
+    #: middleware answers before the view, so a missing row still proves the gate.
+    DETAIL_PATHS = (
+        "/modules/library/book/1/",
+        "/modules/library/book/1/copy/add/",
+        "/modules/alumni/alumni/1/",
+        "/modules/alumni/alumni/1/edit/",
+        "/students/1/",
+        "/school-admin/teachers/1/edit/",
+    )
+
+    def test_detail_and_edit_pages_are_sent_back(self):
+        for suffix, home in (("store", "module_erp:store_dashboard"),
+                             ("acct", "accountant_dashboard"),
+                             ("chef", "module_erp:chef_home")):
+            self.client.force_login(self.personas[suffix])
+            for path in self.DETAIL_PATHS:
+                with self.subTest(persona=suffix, path=path):
+                    response = self.client.get(path)
+                    self.assertEqual(response.status_code, 302)
+                    self.assertEqual(response["Location"], reverse(home))
+
     def test_store_manager_is_sent_back_from_every_office_page(self):
         self._assert_sent_back("store", "module_erp:store_dashboard")
 

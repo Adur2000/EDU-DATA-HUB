@@ -260,6 +260,39 @@ OFFICE_PATHS = frozenset({
     "/modules/transport/tracking/approximate/",
 })
 
+#: Area roots for the same office pages. A detail or edit URL under one of
+#: these (``/modules/library/book/7/``, ``/modules/alumni/alumni/3/edit/``)
+#: belongs to the office just as much as the list page, so the gate matches the
+#: root and not only the exact path.
+OFFICE_PREFIXES = (
+    "/school-admin/classes/",
+    "/school-admin/exams/",
+    "/school-admin/teachers/",
+    "/school-admin/export/",
+    "/streams/",
+    "/subjects/",
+    "/students/",
+    "/teachers/",
+    "/academics/",
+    "/academic-hub/",
+    "/attendance/",
+    "/examinations/",
+    "/timetable/",
+    "/grading/",
+    "/report-cards/",
+    "/modules/library/",
+    "/modules/alumni/",
+    "/modules/boardroom/",
+    "/modules/communication/news/read/",
+    "/modules/discipline/",
+    "/communication/",
+    "/teacher/communication/",
+    "/teacher/hr-services/",
+    "/discipline/",
+    "/teacher-attendance/",
+    "/calendar/",
+)
+
 
 def desk_required(desk, exempt=None):
     """Send a login that does not own this desk back to its own workspace.

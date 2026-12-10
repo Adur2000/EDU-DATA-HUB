@@ -9,7 +9,7 @@ class that used to shadow AuditMiddleware is gone.
 from django.utils.cache import patch_vary_headers
 from django.utils.timezone import now as _now
 
-from .desk_access import OFFICE_PATHS, can_open_desk, refuse_desk
+from .desk_access import OFFICE_PATHS, OFFICE_PREFIXES, can_open_desk, refuse_desk
 from .models import SystemEvent
 from .models import ActiveSession
 from . import audit
@@ -50,8 +50,10 @@ class OfficeDeskMiddleware:
 
     def __call__(self, request):
         user = getattr(request, "user", None)
+        is_office = (request.path in OFFICE_PATHS
+                     or request.path.startswith(OFFICE_PREFIXES))
         if (user is not None and user.is_authenticated
-                and request.path in OFFICE_PATHS
+                and is_office
                 and not can_open_desk(user, "office")):
             return refuse_desk(request, "office")
         return self.get_response(request)
