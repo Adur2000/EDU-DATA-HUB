@@ -2172,6 +2172,59 @@ a.gh-avatar img {
     .gh-campus-table .gh-status { margin-top: 2px; }
     .gh-campus-table .gh-mini-btn { padding: 5px 8px; font-size: 10px; }
 
+    /* A campus table without a Desk button (Finance "Operations across
+       campuses") gets the same card shape; every figure is labelled. */
+    .gh-stack-table thead,
+    .gh-stack-table tfoot { display: none; }
+    .gh-stack-table,
+    .gh-stack-table tbody,
+    .gh-stack-table tr,
+    .gh-stack-table td { display: block; width: auto; }
+    .gh-stack-table tr {
+        padding: 11px 12px 10px;
+        border-bottom: 1px solid #e3ebe6;
+        background: #fff;
+    }
+    .gh-stack-table tr:last-child { border-bottom: 0; }
+    .gh-stack-table tr:hover { background: #f9fcfa; }
+    .gh-stack-table td {
+        border: 0;
+        padding: 0;
+        white-space: normal;
+        background: transparent;
+        box-shadow: none;
+    }
+    .gh-stack-table td:not(:first-child) {
+        display: inline-block;
+        margin: 7px 12px 0 0;
+        font-size: 11px;
+        line-height: 1.2;
+    }
+    .gh-stack-table td:first-child .gh-campus-name {
+        max-width: none;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.3;
+    }
+    .gh-stack-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 1px;
+        color: #8a9d95;
+        font-size: 8.5px;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    body.group-head-office.dark-mode .gh-stack-table tr {
+        background: #101d18;
+    }
+    body.group-head-office.dark-mode .gh-stack-table tr:hover {
+        background: #16291f;
+    }
+
     body.group-head-office.dark-mode .gh-campus-table tr,
     body.group-head-office.dark-mode .gh-campus-table td:first-child,
     body.group-head-office.dark-mode .gh-campus-table td:last-child {

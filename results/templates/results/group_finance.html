@@ -10,7 +10,7 @@
 <div class="gh-hero">
   <div>
     <h1>Accountant dashboard</h1>
-    <p class="gh-kicker">Collections and balances · every campus together. Open a campus desk to post, receipt or correct that school's money with the same rights its accountant has.</p>
+    <p class="gh-kicker">Collections and balances · every campus together.</p>
   </div>
   <div class="gh-hero-actions">
     {% if persona == 'head' %}<a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>{% endif %}
@@ -36,19 +36,19 @@
     <span class="gh-card-asof">Consolidated</span>
   </div>
   <div class="gh-table-wrap">
-    <table class="gh-table">
+    <table class="gh-table gh-stack-table">
       <thead><tr><th>Campus</th><th>Learners</th><th>Attendance</th><th>Average score</th><th>Collected %</th><th>Outstanding</th><th>Approvals</th><th>Status</th></tr></thead>
       <tbody>
         {% for row in ops_rows %}
         <tr>
           <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono">{{ row.students }}</td>
-          <td class="gh-mono">{{ row.attendance }}</td>
-          <td class="gh-mono">{{ row.score }}</td>
-          <td class="gh-mono">{% if row.collection_pct is not None %}{{ row.collection_pct|floatformat:1 }}%{% else %}—{% endif %}</td>
-          <td class="gh-mono">KES {{ row.outstanding|floatformat:0 }}</td>
-          <td class="gh-mono">{{ row.pending_approvals }}</td>
-          <td>
+          <td class="gh-mono" data-label="Learners">{{ row.students }}</td>
+          <td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>
+          <td class="gh-mono" data-label="Average score">{{ row.score }}</td>
+          <td class="gh-mono" data-label="Collected %">{% if row.collection_pct is not None %}{{ row.collection_pct|floatformat:1 }}%{% else %}—{% endif %}</td>
+          <td class="gh-mono" data-label="Outstanding">KES {{ row.outstanding|floatformat:0 }}</td>
+          <td class="gh-mono" data-label="Approvals">{{ row.pending_approvals }}</td>
+          <td data-label="Status">
             {% if row.status == 'watch' %}<span class="gh-status watch">Watch</span>
             {% elif row.status == 'ok' %}<span class="gh-status ok">On track</span>
             {% else %}<span class="gh-status">No data</span>{% endif %}
@@ -81,7 +81,8 @@
   </div>
   <p class="gh-note" style="padding:0 16px 10px">
     Each campus <strong>Desk</strong> link gives the same rights as that
-    school's own accountant desk.
+    school's own accountant desk: record a payment, issue a receipt or correct
+    a ledger entry. The Scope bar keeps the chosen campus for every page.
   </p>
   <div class="gh-table-wrap">
     <table class="gh-table gh-campus-table">
@@ -151,12 +152,5 @@
     </div>
   </div>
 </div>
-
-<p class="gh-quick-hint">
-  A campus Desk link opens that school's accountant dashboard with the same
-  rights its own accountant has: record a payment, issue a receipt or correct
-  a ledger entry. Your choice in the Scope bar keeps that campus pinned for
-  every page.
-</p>
 
 {% endblock %}
