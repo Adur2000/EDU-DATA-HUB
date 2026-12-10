@@ -2226,7 +2226,10 @@ class ControlTowerGovernanceTests(TestCase):
             "Curriculum Centre", "Revision Materials", "School Audit",
             "Boardroom &amp; Meetings", "Activity Log", "Docs",
             "System Settings", "Add School", "Add User",
-            "Executive Report", "Templates", "Bulk SMS",
+            "Executive Report", "Templates",
+            # Bulk SMS is not listed here: it needs a school, and this login
+            # has none, so the sidebar hides it (see tests in
+            # modules.communication.tests).
         ):
             self.assertIn(sidebar_label, body)
 
