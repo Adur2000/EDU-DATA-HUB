@@ -20,7 +20,26 @@
   .acc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;}
   .acc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:8px 0 4px;}
   .acc-inline{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:14px;margin-bottom:16px;}
-  .acc-inline .acc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;}
+  /* Two clean columns: the name on the left, the description on the right.
+     The button row sits under both, so nothing hangs off the bottom edge. */
+  .acc-form-grid{display:grid;grid-template-columns:minmax(180px,0.8fr) minmax(0,1.8fr);
+    gap:12px;align-items:start;}
+  .acc-form-grid .acc-span{grid-column:1 / -1;}
+  .acc-inline textarea.acc-input{min-height:76px;resize:vertical;font-family:inherit;
+    line-height:1.45;display:block;}
+  .acc-form-actions{display:flex;justify-content:flex-end;align-items:center;
+    gap:8px;margin-top:12px;flex-wrap:wrap;}
+  .acc-form-actions .btn-teal{width:auto;}
+  .btn-cancel{background:#fff;border:1px solid #cbd5e1;color:#334155;border-radius:7px;
+    padding:9px 14px;font-weight:600;font-size:9.5pt;text-decoration:none;}
+  .btn-cancel:hover{background:#f1f5f9;}
+  .acc-chip{background:#ecfdf5;color:#0f766e;border:1px solid #99f6e4;border-radius:999px;
+    padding:4px 10px;font-size:8.5pt;font-weight:700;}
+  @media(max-width:700px){
+    .acc-form-grid{grid-template-columns:1fr;}
+    .acc-main{padding:14px;}
+    .acc-card{padding:14px;}
+  }
   .acc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
   .acc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
   .acc-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
@@ -35,19 +54,49 @@
 <div class="acc-layout">
     <main class="acc-main">
         <div class="acc-card">
-            <div class="acc-hdr"><h2>🏷️ Bed Types</h2></div>
+            <div class="acc-hdr">
+                <h2>🏷️ Bed Types</h2>
+                {% if edit_obj %}<span class="acc-chip">Editing “{{ edit_obj.name }}”</span>{% endif %}
+            </div>
 
-            <details class="acc-add" {% if not types %}open{% endif %}>
-                <summary><span class="btn-teal" style="display:inline-block;">+ Add Bed Type</span></summary>
-                <form method="post" action="{% url 'module_accommodation:bedtype_add' %}" class="acc-inline">
+            <div id="bedtype-form">
+            {% if edit_obj %}
+                <form method="post" action="{% url 'module_accommodation:bedtype_edit' edit_obj.id %}" class="acc-inline">
                     {% csrf_token %}
-                    <div class="acc-grid">
-                        <div><label class="acc-label">Name</label>{{ form.name }}{{ form.name.errors }}</div>
-                        <div style="grid-column:span 2;"><label class="acc-label">Description</label>{{ form.description }}</div>
-                        <div><button type="submit" class="btn-teal" style="width:100%;">Save Bed Type</button></div>
+                    <div class="acc-form-grid">
+                        <div>
+                            <label class="acc-label" for="id_name">Name</label>
+                            {{ form.name }}{{ form.name.errors }}
+                        </div>
+                        <div>
+                            <label class="acc-label" for="id_description">Description</label>
+                            {{ form.description }}{{ form.description.errors }}
+                        </div>
+                    </div>
+                    <div class="acc-form-actions">
+                        <a class="btn-cancel" href="{% url 'module_accommodation:bedtype_list' %}">Cancel</a>
+                        <button type="submit" class="btn-teal">Save changes</button>
                     </div>
                 </form>
-            </details>
+            {% else %}
+                <form method="post" action="{% url 'module_accommodation:bedtype_add' %}" class="acc-inline">
+                    {% csrf_token %}
+                    <div class="acc-form-grid">
+                        <div>
+                            <label class="acc-label" for="id_name">Name</label>
+                            {{ form.name }}{{ form.name.errors }}
+                        </div>
+                        <div>
+                            <label class="acc-label" for="id_description">Description</label>
+                            {{ form.description }}{{ form.description.errors }}
+                        </div>
+                    </div>
+                    <div class="acc-form-actions">
+                        <button type="submit" class="btn-teal">Add bed type</button>
+                    </div>
+                </form>
+            {% endif %}
+            </div>
 
             {% if types %}
             <div style="overflow-x:auto;">
@@ -57,20 +106,10 @@
                     {% for t in types %}
                     <tr>
                         <td>{{ t.name }}</td>
-                        <td>{{ t.description|default:"—" }}</td>
+                        <td style="max-width:52ch;">{{ t.description|default:"—" }}</td>
                         <td>{{ t.bed_total }}</td>
                         <td style="white-space:nowrap;">
-                            <details class="acc-add" style="display:inline-block;">
-                                <summary class="btn-xs btn-edit" style="display:inline-block;">Edit</summary>
-                                <form method="post" action="{% url 'module_accommodation:bedtype_edit' t.id %}" class="acc-inline" style="position:absolute;z-index:20;min-width:320px;box-shadow:0 10px 30px rgba(0,0,0,.15);">
-                                    {% csrf_token %}
-                                    <div class="acc-grid" style="grid-template-columns:1fr;">
-                                        <div><label class="acc-label">Name</label><input class="acc-input" name="name" value="{{ t.name }}"></div>
-                                        <div><label class="acc-label">Description</label><textarea class="acc-input" name="description" rows="2">{{ t.description }}</textarea></div>
-                                        <div><button type="submit" class="btn-teal" style="width:100%;">Update</button></div>
-                                    </div>
-                                </form>
-                            </details>
+                            <a class="btn-xs btn-edit" href="{% url 'module_accommodation:bedtype_list' %}?edit={{ t.id }}#bedtype-form">Edit</a>
                             <form method="post" action="{% url 'module_accommodation:bedtype_delete' t.id %}" style="display:inline;" onsubmit="return confirm('Delete bed type {{ t.name }}?');">
                                 {% csrf_token %}
                                 <button type="submit" class="btn-xs btn-danger">Delete</button>
