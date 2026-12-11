@@ -12,6 +12,7 @@ urlpatterns = [
     path("invitation/<int:pk>/<str:action>/", views.answer_invitation,
          name="answer_invitation"),
     path("word/", views.daily_word, name="daily_word"),
+    path("play/bot/<str:game>/", views.play_bot, name="play_bot"),
     path("play/<int:pk>/", views.play, name="play"),
     path("play/<int:pk>/move/", views.move, name="move"),
     path("play/<int:pk>/resign/", views.resign, name="resign"),

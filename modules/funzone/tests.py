@@ -379,3 +379,104 @@ class FunZonePortalSidebarTests(TestCase):
         page = self.client.get(reverse("funzone:home"))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, self.school.name)
+
+
+class FunZoneComputerTests(FunZoneBase):
+    """A single member can play Chess and Connect Four against the system."""
+
+    def _start(self, game):
+        self.client.force_login(self.teacher)
+        return self.client.post(reverse("funzone:play_bot", args=[game]))
+
+    def test_a_computer_game_needs_no_colleague(self):
+        response = self._start("chess")
+        match = Match.objects.get()
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(match.vs_computer)
+        self.assertIsNone(match.opponent)
+        self.assertEqual(match.status, "active")
+        self.assertEqual(match.turn, self.teacher)
+
+    def test_the_computer_answers_a_chess_move(self):
+        self._start("chess")
+        match = Match.objects.get()
+        self.client.post(reverse("funzone:move", args=[match.pk]),
+                         {"from": "e2", "to": "e4"})
+        match.refresh_from_db()
+        self.assertEqual(match.status, "active")
+        self.assertEqual(match.turn, self.teacher)
+        self.assertEqual(match.state["history"][0], "e2–e4")
+        self.assertEqual(len(match.state["history"]), 2)
+
+    def test_the_computer_answers_a_connect_four_drop(self):
+        self._start("connect4")
+        match = Match.objects.get()
+        self.client.post(reverse("funzone:move", args=[match.pk]), {"col": "4"})
+        match.refresh_from_db()
+        self.assertEqual(sum(len(c) for c in match.state["cells"]), 2)
+        self.assertEqual(match.state["cells"][3][0], "r")
+        self.assertEqual(match.turn, self.teacher)
+
+    def test_home_still_renders_with_a_computer_game(self):
+        self._start("chess")
+        response = self.client.get(reverse("funzone:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "The computer")
+
+    def test_a_computer_win_is_not_a_school_score(self):
+        self._start("connect4")
+        match = Match.objects.get()
+        match.status = "finished"
+        match.winner = self.teacher
+        match.result = "four in a row"
+        match.save()
+        response = self.client.get(reverse("funzone:leaderboard"))
+        self.assertEqual(response.context["rows"], [])
+
+    def test_a_student_or_parent_cannot_start_a_computer_game(self):
+        for user in (self.student, self.parent):
+            self.client.force_login(user)
+            response = self.client.post(
+                reverse("funzone:play_bot", args=["chess"]))
+            self.assertEqual(response.status_code, 403)
+        self.assertFalse(Match.objects.exists())
+
+
+class FunZoneBlockedRoleTests(FunZoneBase):
+    """Students and parents get no FunZone route and no sidebar link."""
+
+    def test_every_funzone_route_refuses_students_and_parents(self):
+        self.challenge()
+        match = Match.objects.get()
+        routes = [
+            reverse("funzone:home"),
+            reverse("funzone:challenge"),
+            reverse("funzone:invitations"),
+            reverse("funzone:leaderboard"),
+            reverse("funzone:daily_word"),
+            reverse("funzone:play", args=[match.pk]),
+            reverse("funzone:panel", args=[match.pk]),
+            reverse("funzone:state", args=[match.pk]),
+        ]
+        posts = [
+            (reverse("funzone:move", args=[match.pk]), {"col": "1"}),
+            (reverse("funzone:resign", args=[match.pk]), {}),
+            (reverse("funzone:draw", args=[match.pk]), {}),
+            (reverse("funzone:rematch", args=[match.pk]), {}),
+            (reverse("funzone:play_bot", args=["chess"]), {}),
+        ]
+        for user in (self.student, self.parent):
+            self.client.force_login(user)
+            for url in routes:
+                self.assertEqual(self.client.get(url).status_code, 403, url)
+            for url, data in posts:
+                self.assertEqual(
+                    self.client.post(url, data).status_code, 403, url)
+
+    def test_student_and_parent_sidebars_hide_funzone(self):
+        from results.portal import portal_nav
+        for role, user in (("student", self.student), ("parent", self.parent)):
+            labels = [item["label"] for item in portal_nav(role, user)]
+            self.assertNotIn("FunZone", labels)
+            self.assertNotIn("funzone", " ".join(
+                str(item.get("url") or "") for item in portal_nav(role, user)))

@@ -33,6 +33,8 @@ class Match(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
         related_name="funzone_matches_joined", null=True, blank=True)
     status = models.CharField(max_length=12, choices=STATUS, default="pending")
+    #: True when the opponent is the FunZone computer, not a colleague.
+    vs_computer = models.BooleanField(default=False)
     state = models.JSONField(default=dict, blank=True)
     turn = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,

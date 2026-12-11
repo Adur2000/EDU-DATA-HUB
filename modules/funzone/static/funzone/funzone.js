@@ -61,14 +61,19 @@
     var busy = false;
     var typing = false;
     var lastHtml = panel.innerHTML;
-    var wordInput = document.querySelector(".fz-word-form input");
-    if (wordInput) {
-      wordInput.addEventListener("focus", function () { typing = true; });
-      wordInput.addEventListener("blur", function () { typing = false; });
-    }
+    // Focus can land on a fresh input after a redraw, so watch the document.
+    document.addEventListener("focusin", function (event) {
+      if (event.target && event.target.matches && event.target.matches(".fz-word-form input")) typing = true;
+    });
+    document.addEventListener("focusout", function (event) {
+      if (event.target && event.target.matches && event.target.matches(".fz-word-form input")) typing = false;
+    });
 
     function tick() {
       if (busy || document.hidden || typing) return;
+      // A solo Daily Word never changes from another player, and redrawing it
+      // would wipe the letters being typed. Leave that panel alone.
+      if (document.querySelector(".fz-word")) return;
       // Never redraw under a player who has already picked a piece.
       if (document.querySelector(".fz-board .fz-sq.selected")) return;
       busy = true;
@@ -80,11 +85,15 @@
           if (document.querySelector(".fz-board .fz-sq.selected")) return;
           lastHtml = html;
           var focused = document.activeElement;
-          var restore = focused && focused.id === "fz-guess";
+          var wasWord = !!(focused && focused.id === "fz-guess");
+          var typed = wasWord ? focused.value : "";
           panel.innerHTML = html;
-          if (restore) {
+          if (wasWord) {
             var input = document.getElementById("fz-guess");
-            if (input) input.focus();
+            if (input) {
+              input.value = typed;
+              input.focus();
+            }
           }
           // The header line sits outside the panel, so keep it in step with
           // the turn the server just sent for the two live board games.

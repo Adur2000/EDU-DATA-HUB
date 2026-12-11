@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import chess, games
+from . import bot, chess, games
 from .models import Match
 from .permissions import (
     FUNZONE_SCHOOL_KEY,
@@ -177,7 +177,7 @@ def _finish(match, winner, reason):
 
 def _clock_tick(match):
     """Finish a chess game whose side to move ran out of time."""
-    if match.game != "chess" or match.status != "active":
+    if match.game != "chess" or match.status != "active" or match.vs_computer:
         return False
     state = match.state or {}
     tick_at = state.get("tick_at")
@@ -216,9 +216,10 @@ def _clock_status(match):
     return clocks
 
 
-def _create_match(school, game, creator, opponent=None, seconds=DEFAULT_CHESS_SECONDS):
+def _create_match(school, game, creator, opponent=None, seconds=DEFAULT_CHESS_SECONDS,
+                  vs_computer=False):
     match = Match(school=school, game=game, creator=creator, opponent=opponent,
-                  status="pending", turn=creator)
+                  status="pending", turn=creator, vs_computer=vs_computer)
     if game == "chess":
         match.state = chess.new_state(seconds)
     elif game == "connect4":
@@ -249,7 +250,8 @@ def _score_row(user, matches):
 
 
 def _leaderboard(school, game=None, period="all"):
-    qs = Match.objects.filter(school=school, status="finished")
+    # Games against the computer do not score on the school leaderboard.
+    qs = Match.objects.filter(school=school, status="finished", vs_computer=False)
     if game:
         qs = qs.filter(game=game)
     now = timezone.now()
@@ -303,8 +305,9 @@ def _activity(request):
     recent = list(mine.filter(status="finished").order_by("-finished_at")[:5])
     return {
         # A solo Daily Word has no opponent; it is shown by its own card.
-        "current": mine.filter(opponent__isnull=False, status="active").order_by(
-            "-updated_at")[:5],
+        "current": mine.filter(
+            Q(opponent__isnull=False) | Q(vs_computer=True), status="active"
+        ).order_by("-updated_at")[:5],
         "outgoing": mine.filter(
             creator=user, opponent__isnull=False,
             status="pending").order_by("-created_at")[:5],
@@ -519,6 +522,25 @@ def leaderboard(request):
 
 
 @funzone_required
+@require_POST
+def play_bot(request, game):
+    """Start a game against the computer, with no colleague needed."""
+    if game not in ("chess", "connect4"):
+        messages.error(request, "The computer plays Chess and Connect Four.")
+        return redirect("funzone:home")
+    match = _create_match(_school(request), game, request.user, vs_computer=True)
+    match.status = "active"
+    match.started_at = timezone.now()
+    match.turn = request.user
+    if game == "chess":
+        state = match.state
+        state["tick_at"] = timezone.now().isoformat()
+        match.state = state
+    match.save()
+    return redirect("funzone:play", pk=match.pk)
+
+
+@funzone_required
 @require_GET
 def daily_word(request):
     user = request.user
@@ -553,8 +575,12 @@ def play(request, pk):
         "match": match,
         "game_name": match.get_game_display(),
         "opponent": match.other_player(user),
-        "opponent_name": _display_name(match.other_player(user)) if match.other_player(user) else "",
-        "opponent_initials": _initials(match.other_player(user)) if match.other_player(user) else "",
+        "opponent_name": ("The computer" if match.vs_computer else
+                          _display_name(match.other_player(user))
+                          if match.other_player(user) else ""),
+        "opponent_initials": ("AI" if match.vs_computer else
+                              _initials(match.other_player(user))
+                              if match.other_player(user) else ""),
         "clock": _clock_status(match),
     })
     return render(request, "funzone/play.html", context)
@@ -640,7 +666,7 @@ def _panel_context(request, match):
         "match": match, "state": state, "board": board, "me": user,
         "viewer_white": viewer_white,
         "flip": not viewer_white,
-        "is_my_turn": match.turn_id == user.pk,
+        "is_my_turn": (match.turn_id == user.pk) or match.vs_computer,
         "clock": _clock_status(match),
         "draw_offer": state.get("draw_offer"),
         "connect_rows": connect_rows,
@@ -656,11 +682,39 @@ def _panel_context(request, match):
         "word_guesses": state.get("guesses", []),
         "word_tries_left": max(0, state.get("max", 6) - len(state.get("guesses", []))),
         "history": history,
-        "opponent_name": (_display_name(match.other_player(user))
+        "opponent_name": ("The computer" if match.vs_computer else
+                          _display_name(match.other_player(user))
                           if match.other_player(user) else ""),
         "me_name": _display_name(user),
         "my_word": state.get("over") and state.get("winner") == str(user.pk),
     }
+
+
+def _apply_bot(match, state):
+    """Let the computer answer the player's move.
+
+    The computer is black (or yellow): a win for it is a loss for the player.
+    """
+    if match.game == "chess":
+        choice = bot.chess_move(state)
+        if choice is None:
+            return state
+        frm, to = choice
+        after = chess.move(state, chess.sq_name(frm), chess.sq_name(to))
+        history = state.get("history") or []
+        last = after.get("last") or {}
+        letter = _PIECE_LETTERS.get(last.get("piece", ""), "")
+        history.append(f"{letter}{last.get('from', '')}–{last.get('to', '')}")
+        after["history"] = history
+        after["clocks"] = state.get("clocks", {})
+        after["tick_at"] = timezone.now().isoformat()
+        return after
+    if match.game == "connect4":
+        col = bot.connect4_move(state, "y")
+        if col is None:
+            return state
+        return games.connect4_drop(state, col, "y")
+    return state
 
 
 _PIECE_LETTERS = {
@@ -687,6 +741,7 @@ def move(request, pk):
         return redirect("funzone:play", pk=match.pk)
     user = request.user
     state = match.state or {}
+    is_bot = match.vs_computer
     try:
         if match.game == "chess":
             if match.turn_id != user.pk:
@@ -703,6 +758,8 @@ def move(request, pk):
                 except (TypeError, ValueError):
                     elapsed = 0
             clocks = state.setdefault("clocks", {})
+            if is_bot:
+                elapsed = 0
             clocks[side] = max(0, clocks.get(side, DEFAULT_CHESS_SECONDS) - elapsed)
             if clocks[side] <= 0:
                 _finish(match, match.other_player(user), "timeout")
@@ -719,18 +776,20 @@ def move(request, pk):
             new_state["clocks"] = clocks
             new_state["tick_at"] = timezone.now().isoformat()
             new_state.pop("draw_offer", None)
+            if is_bot and not new_state.get("over"):
+                new_state = _apply_bot(match, new_state)
             match.state = new_state
             if new_state.get("over"):
                 if new_state.get("winner") == "w":
                     winner = match.creator
-                elif new_state.get("winner") == "b":
+                elif new_state.get("winner") == "b" and not is_bot:
                     winner = match.opponent
                 else:
                     winner = None
                 match.save()
                 _finish(match, winner, new_state.get("reason") or "finished")
             else:
-                match.turn = match.other_player(user)
+                match.turn = match.creator if is_bot else match.other_player(user)
                 match.save()
             return redirect("funzone:play", pk=match.pk)
 
@@ -743,14 +802,16 @@ def move(request, pk):
             except (TypeError, ValueError):
                 raise games.BadMove("Choose a column from 1 to 7.")
             state = games.connect4_drop(state, col, colour)
+            if is_bot and not state["over"]:
+                state = _apply_bot(match, state)
             match.state = state
             if state["over"]:
                 match.save()
                 winner = match.creator if state.get("winner") == "r" else (
-                    match.opponent if state.get("winner") == "y" else None)
+                    match.opponent if state.get("winner") == "y" and not is_bot else None)
                 _finish(match, winner, state.get("reason") or "finished")
             else:
-                match.turn = match.other_player(user)
+                match.turn = match.creator if is_bot else match.other_player(user)
                 match.save()
             return redirect("funzone:play", pk=match.pk)
 
@@ -814,6 +875,9 @@ def draw(request, pk):
     except PermissionDeniedMatch:
         return redirect("funzone:home")
     state = match.state or {}
+    if match.vs_computer:
+        messages.info(request, "The computer does not accept draws.")
+        return redirect("funzone:play", pk=match.pk)
     if match.game != "chess" or match.status != "active":
         messages.info(request, "A draw is only offered in an active chess game.")
         return redirect("funzone:play", pk=match.pk)
@@ -864,7 +928,23 @@ def rematch(request, pk):
         match = _get_match(request, pk)
     except PermissionDeniedMatch:
         return redirect("funzone:home")
-    if match.status != "finished" or match.opponent_id is None:
+    if match.status != "finished":
+        messages.info(request, "Only a finished game can be replayed.")
+        return redirect("funzone:play", pk=match.pk)
+    if match.vs_computer:
+        new = _create_match(match.school, match.game, request.user,
+                            vs_computer=True)
+        new.status = "active"
+        new.started_at = timezone.now()
+        new.turn = request.user
+        if new.game == "chess":
+            state = new.state
+            state["tick_at"] = timezone.now().isoformat()
+            new.state = state
+        new.save()
+        messages.success(request, "A new game against the computer started.")
+        return redirect("funzone:play", pk=new.pk)
+    if match.opponent_id is None:
         messages.info(request, "Only a finished duel can be replayed.")
         return redirect("funzone:play", pk=match.pk)
     oppose = match.other_player(request.user)
