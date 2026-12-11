@@ -18900,6 +18900,18 @@ def add_leave_request(request):
     return redirect("hr_dashboard")
 
 
+def _hr_return_url(request, default="hr_dashboard"):
+    """Where a leave decision goes back to: the page that sent it.
+
+    The HR workspace approves inside its Leave Management tab; the classic HR
+    dashboard keeps its own page. Only local paths are followed.
+    """
+    nxt = (request.POST.get("next") or "").strip()
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return nxt
+    return default
+
+
 @login_required
 @require_perm("can_manage_hr")
 def approve_leave(request, pk):
@@ -18939,7 +18951,7 @@ def approve_leave(request, pk):
         ),
     )
     messages.success(request, f"Leave for {lr.user.get_full_name()} approved.")
-    return redirect("hr_dashboard")
+    return redirect(_hr_return_url(request))
 
 
 @login_required
@@ -18952,7 +18964,7 @@ def reject_leave(request, pk):
     reason = request.POST.get("rejection_reason", "").strip()
     if not reason:
         messages.error(request, "A rejection reason is required.")
-        return redirect("hr_dashboard")
+        return redirect(_hr_return_url(request))
     lr.status           = "rejected"
     lr.approved_by      = request.user
     lr.rejection_reason = reason
@@ -18968,7 +18980,7 @@ def reject_leave(request, pk):
         ),
     )
     messages.warning(request, f"Leave for {lr.user.get_full_name()} rejected.")
-    return redirect("hr_dashboard")
+    return redirect(_hr_return_url(request))
 
 
 @login_required

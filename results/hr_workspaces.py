@@ -502,29 +502,95 @@ def _departments(school):
     }
 
 
-def _leave(school):
+def _leave(school, request=None):
+    """Leave policy, every staff member's balance, approvals and OffDuty.
+
+    The policy days are the single source the staff portal reads; the staff
+    table derives taken days from approved requests and OffDuty days from the
+    attendance register, so no number here is stored twice.
+    """
+    from . import hr_leave
+
     today = timezone.localdate()
-    pending = LeaveRequest.objects.filter(school=school, status="pending").select_related("user").order_by("-created_at")
+    year = today.year
+    if request is not None:
+        raw = (request.GET.get("year") or "").strip()
+        if raw.isdigit() and 2000 <= int(raw) <= 2100:
+            year = int(raw)
+
+    pending = (
+        LeaveRequest.objects.filter(school=school, status="pending")
+        .select_related("user").order_by("-created_at")
+    )
     on_leave = LeaveRequest.objects.filter(
         school=school, status="approved", start_date__lte=today, end_date__gte=today,
     ).select_related("user")
-    balances = LeaveEntitlement.objects.filter(school=school, year=today.year).order_by("leave_type")
-    approved_month = LeaveRequest.objects.filter(
-        school=school, status="approved", start_date__year=today.year, start_date__month=today.month,
-    ).count()
+    summary = hr_leave.staff_leave_rows(school, year)
+    configured = hr_leave.configured_entitlements(school, year)
+    policy = [
+        {"key": key, "label": label, "days": days}
+        for key, label, days in hr_leave.leave_types(school, year)
+    ]
     return {
         "title": "Leave Management",
-        "subtitle": "Approvals, availability and balances",
+        "subtitle": "Policy days, staff balances, approvals and OffDuty",
         "cards": [
             _kpi("Pending applications", pending.count(), "Awaiting a decision", "warn"),
             _kpi("On leave today", on_leave.count(), "Approved cover", "brand"),
-            _kpi("Approved this month", approved_month, "Calendar month"),
-            _kpi("Leave types", balances.values("leave_type").distinct().count(), f"Balances for {today.year}"),
+            _kpi("Days off-duty", summary["totals"].get("offduty", 0), f"Recorded in {year}", "ok"),
+            _kpi("Leave types", len(policy), f"Policy for {year}"),
         ],
         "pending": pending[:15],
         "on_leave": on_leave[:15],
-        "balances": balances,
+        "summary": summary,
+        "staff_total": len(summary["rows"]),
+        "policy": policy,
+        "policy_configured": bool(configured),
+        "offduty": hr_leave.offduty_register(school, year),
+        "year": year,
     }
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_leave_policy(request):
+    """Save the school's leave days for the year — one row per leave type."""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    from django.urls import reverse
+
+    workspace = reverse("hr_workspace_slug", args=["leave-management"])
+    if request.method != "POST":
+        return redirect(workspace)
+    school = get_school(request.user)
+    if school is None:
+        messages.error(request, "Choose a school before setting leave days.")
+        return redirect(workspace)
+
+    today = timezone.localdate()
+    raw_year = (request.POST.get("year") or "").strip()
+    year = int(raw_year) if raw_year.isdigit() and 2000 <= int(raw_year) <= 2100 else today.year
+
+    saved = 0
+    for key, _label in LeaveRequest.LEAVE_TYPE_CHOICES:
+        raw = request.POST.get(f"days_{key}")
+        if raw is None:
+            continue
+        try:
+            days = max(int(raw), 0)
+        except (TypeError, ValueError):
+            continue
+        LeaveEntitlement.objects.update_or_create(
+            school=school, leave_type=key, year=year,
+            defaults={"days": days},
+        )
+        saved += 1
+
+    messages.success(
+        request,
+        f"Leave days saved for {year}: {saved} leave type{'' if saved == 1 else 's'}.",
+    )
+    return redirect(f"{workspace}?year={year}")
 
 
 def _advances(school):
@@ -626,7 +692,7 @@ BUILDERS = {
     "employees": _employees,
     "performance-reviews": lambda school, request: _performance(school),
     "departments": lambda school, request: _departments(school),
-    "leave-management": lambda school, request: _leave(school),
+    "leave-management": _leave,
     "exits": _exits,
     "salary-advances": lambda school, request: _advances(school),
     "suggestions-feedback": lambda school, request: _feedback(school),

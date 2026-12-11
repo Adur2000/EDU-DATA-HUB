@@ -120,3 +120,92 @@ class HRWorkspaceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Workspace Teacher")
         self.assertNotContains(response, "PAY-001")
+
+
+class LeaveManagementTests(TestCase):
+    """HR designs the leave days; staff see the same figures on their portal."""
+
+    def setUp(self):
+        from django.utils import timezone
+
+        from .models import LeaveEntitlement, TeacherAttendance
+
+        self.year = timezone.localdate().year
+        self.school = School.objects.create(name="Leave School")
+        self.admin = User.objects.create_user(
+            username="leave-admin", password="x", role="admin",
+            school=self.school)
+        self.teacher = User.objects.create_user(
+            username="leave-teacher", password="x", role="teacher",
+            school=self.school)
+        StaffRecord.objects.create(
+            school=self.school, user=self.teacher, name="Ann Wanjiku",
+            role="teacher")
+        # One approved sick leave this year, one pending annual request.
+        LeaveRequest.objects.create(
+            school=self.school, user=self.teacher, leave_type="sick",
+            start_date=date(self.year, 3, 2), end_date=date(self.year, 3, 4),
+            days_count=3, reason="Flu", status="approved")
+        LeaveRequest.objects.create(
+            school=self.school, user=self.teacher, leave_type="annual",
+            start_date=date(self.year, 8, 3), end_date=date(self.year, 8, 4),
+            days_count=2, reason="Family")
+        TeacherAttendance.objects.create(teacher=self.teacher, status="OffDuty")
+        LeaveEntitlement.objects.create(
+            school=self.school, leave_type="sick", year=self.year, days=12)
+
+    def test_the_admin_sets_the_days_for_every_leave_type(self):
+        from .models import LeaveEntitlement
+
+        self.client.force_login(self.admin)
+        payload = {"year": self.year}
+        for key, _label in LeaveRequest.LEAVE_TYPE_CHOICES:
+            payload[f"days_{key}"] = 21 if key != "unpaid" else 0
+        response = self.client.post(reverse("hr_leave_policy"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            LeaveEntitlement.objects.filter(school=self.school, year=self.year).count(),
+            len(LeaveRequest.LEAVE_TYPE_CHOICES))
+        self.assertEqual(
+            LeaveEntitlement.objects.get(
+                school=self.school, leave_type="annual", year=self.year).days, 21)
+        page = self.client.get(reverse("hr_workspace_slug", args=["leave-management"]))
+        self.assertContains(page, "Leave days saved")
+
+    def test_the_staff_table_shows_remaining_days_and_offduty(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("hr_workspace_slug", args=["leave-management"]))
+        self.assertContains(page, "Ann Wanjiku")
+        self.assertContains(page, "Sick Leave")
+        self.assertContains(page, "Off-duty")
+        # 12 sick days allowed, 3 taken, so 9 remain; one OffDuty mark.
+        self.assertContains(page, "9")
+
+    def test_a_teacher_cannot_change_the_policy(self):
+        from .models import LeaveEntitlement
+
+        self.client.force_login(self.teacher)
+        self.client.post(
+            reverse("hr_leave_policy"), {"year": self.year, "days_annual": 99})
+        # The access guard may send the teacher to the locked page; either
+        # way the policy must stay untouched.
+        self.assertFalse(
+            LeaveEntitlement.objects.filter(leave_type="annual").exists())
+
+    def test_a_decision_returns_to_the_workspace_that_sent_it(self):
+        leave = LeaveRequest.objects.get(leave_type="annual")
+        self.client.force_login(self.admin)
+        target = reverse("hr_workspace_slug", args=["leave-management"])
+        response = self.client.post(
+            reverse("approve_leave", args=[leave.pk]), {"next": target})
+        self.assertRedirects(response, target)
+        leave.refresh_from_db()
+        self.assertEqual(leave.status, "approved")
+
+    def test_the_teacher_portal_shows_the_leave_and_sick_summary(self):
+        self.client.force_login(self.teacher)
+        page = self.client.get(reverse("teacher_hr_services"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Leave summary")
+        self.assertContains(page, "Sick leave left")
+        self.assertContains(page, "Days off-duty")

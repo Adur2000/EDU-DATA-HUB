@@ -1,21 +1,115 @@
-<section class="hrw-grid">
-  <div class="hrw-card">
-    <h2>Pending applications</h2>
-    {% if pending %}
-    <table class="hrw-table">
-      <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th class="num">Days</th></tr></thead>
+<section class="hrw-card">
+  <h2>Leave policy days <span class="hrw-muted">{{ year }} · every leave type</span>
+    <span class="hrw-year">
+      <a href="?year={{ year|add:'-1' }}">‹ {{ year|add:"-1" }}</a>
+      <a href="?year={{ year|add:'1' }}">{{ year|add:"1" }} ›</a>
+    </span>
+  </h2>
+  <p class="hrw-note" style="margin:0 0 10px;">Set how many days each leave type allows this year. Staff see the same
+  numbers on their portal, and every balance is calculated from them.</p>
+  <form method="post" action="{% url 'hr_leave_policy' %}">
+    {% csrf_token %}
+    <input type="hidden" name="year" value="{{ year }}">
+    <div class="hrw-form-grid">
+      {% for type in policy %}
+        <label>{{ type.label }}
+          <input type="number" name="days_{{ type.key }}" min="0" max="366"
+                 value="{{ type.days }}" inputmode="numeric" required>
+        </label>
+      {% endfor %}
+      <div class="hrw-form-actions">
+        <button class="hrw-btn" type="submit">Save leave days</button>
+      </div>
+    </div>
+  </form>
+  {% if not policy_configured %}
+    <p class="hrw-note">These are the standard days. Save them to make this school's own policy.</p>
+  {% endif %}
+</section>
+
+<section class="hrw-card">
+  <h2>Staff leave status <span class="hrw-muted">{{ staff_total }} staff · remaining per leave type</span></h2>
+  <div style="overflow-x:auto;">
+    <table class="hrw-table" style="min-width:680px;">
+      <thead>
+        <tr>
+          <th>Staff</th>
+          <th>Status</th>
+          {% for type in summary.types %}<th class="num" title="Remaining / allowed days">{{ type.1 }}</th>{% endfor %}
+          <th class="num" title="OffDuty days recorded this year">Off-duty</th>
+        </tr>
+      </thead>
       <tbody>
-      {% for row in pending %}
-        <tr><td>{{ row.user.get_full_name|default:row.user.username }}</td><td>{{ row.get_leave_type_display }}</td>
-        <td>{{ row.start_date|date:"d M" }} – {{ row.end_date|date:"d M Y" }}</td><td class="num">{{ row.days_count }}</td></tr>
+      {% for row in summary.rows %}
+        <tr>
+          <td><strong>{{ row.name }}</strong><br><span class="hrw-note">{{ row.role }}</span></td>
+          <td>
+            {% if row.on_leave %}
+              <span class="hrw-pill info">On leave</span>
+              <br><span class="hrw-note">{{ row.active.get_leave_type_display }} · until {{ row.active.end_date|date:"d M" }}</span>
+            {% elif row.no_account %}
+              <span class="hrw-pill muted">No login</span>
+            {% elif row.pending %}
+              <span class="hrw-pill wait">Pending</span>
+            {% else %}
+              <span class="hrw-pill ok">Available</span>
+            {% endif %}
+          </td>
+          {% for cell in row.cells %}
+            <td class="num">
+              <strong>{{ cell.remaining }}</strong> <span class="hrw-note">/ {{ cell.entitled }}</span>
+              {% if cell.taken %}<br><span class="hrw-note">{{ cell.taken }} taken</span>{% endif %}
+            </td>
+          {% endfor %}
+          <td class="num"><strong>{{ row.offduty }}</strong></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="{{ summary.types|length|add:3 }}" class="hrw-empty">No staff records yet.</td></tr>
       {% endfor %}
       </tbody>
     </table>
-    {% else %}<p class="hrw-empty">No leave applications are waiting.</p>{% endif %}
-    <div class="hrw-toolbar" style="margin-top:12px"><a class="hrw-btn" href="{% url 'hr_dashboard' %}">Review and approve</a></div>
   </div>
+  <p class="hrw-note">Each leave column reads remaining / allowed days for {{ year }}. Off-duty counts attendance
+  marks set to OffDuty after an approved leave.</p>
+</section>
 
-  <div class="hrw-card">
+<section class="hrw-card">
+    <h2>Pending applications</h2>
+    {% if pending %}
+    <div style="overflow-x:auto;">
+    <table class="hrw-table">
+      <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th class="num">Days</th><th>Decision</th></tr></thead>
+      <tbody>
+      {% for row in pending %}
+        <tr>
+          <td>{{ row.user.get_full_name|default:row.user.username }}</td>
+          <td>{{ row.get_leave_type_display }}</td>
+          <td>{{ row.start_date|date:"d M" }} – {{ row.end_date|date:"d M Y" }}</td>
+          <td class="num">{{ row.days_count }}</td>
+          <td>
+            <div class="hrw-decision">
+              <form method="post" action="{% url 'approve_leave' row.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'hr_workspace_slug' 'leave-management' %}">
+                <button class="hrw-btn small" type="submit">Approve</button>
+              </form>
+              <form method="post" action="{% url 'reject_leave' row.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'hr_workspace_slug' 'leave-management' %}">
+                <input class="hrw-input" type="text" name="rejection_reason" placeholder="Reason" required>
+                <button class="hrw-btn ghost small" type="submit">Reject</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="hrw-empty">No leave applications are waiting.</p>{% endif %}
+</section>
+
+<section class="hrw-card">
     <h2>On leave today</h2>
     {% if on_leave %}
     <table class="hrw-table">
@@ -26,14 +120,26 @@
       </tbody>
     </table>
     {% else %}<p class="hrw-empty">Full staff availability today.</p>{% endif %}
-  </div>
 </section>
 
-{% if balances %}
 <section class="hrw-card">
-  <h2>Leave policy days <span class="hrw-muted">this year</span></h2>
-  <table class="hrw-table">
-    <tbody>{% for row in balances %}<tr><td>{{ row.leave_type }}</td><td class="num">{{ row.days }} days</td></tr>{% endfor %}</tbody>
-  </table>
+  <h2>Off-duty taken <span class="hrw-muted">{{ summary.totals.offduty }} day(s) this year</span></h2>
+  {% if offduty %}
+  <div style="overflow-x:auto;">
+    <table class="hrw-table">
+      <thead><tr><th>Staff</th><th>Date</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% for row in offduty %}
+        <tr>
+          <td>{{ row.teacher.get_full_name|default:row.teacher.username }}</td>
+          <td>{{ row.date|date:"d M Y" }}</td>
+          <td><span class="hrw-note">{{ row.reason|default:"—"|truncatechars:60 }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="hrw-empty">No OffDuty days are recorded for {{ year }} yet.</p>
+  {% endif %}
 </section>
-{% endif %}
