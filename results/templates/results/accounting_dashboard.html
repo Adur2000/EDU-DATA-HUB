@@ -435,8 +435,9 @@ td.left{text-align:left;}
 </div>
 </div>
 
-{# The finance desk, not the school admin desk: an accountant who lands on
-   this page must not be sent to a screen their login cannot open. #}
+{% comment %}The finance desk, not the school admin desk: an accountant who
+   lands on this page must not be sent to a screen their login cannot open.
+   {% endcomment %}
 <a href="{% url 'accountant_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
 </div>
 

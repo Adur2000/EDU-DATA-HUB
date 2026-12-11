@@ -54,7 +54,7 @@ class AppShellThemeTests(TestCase):
             resp = self.client.get(reverse(name))
             self.assertEqual(resp.status_code, 200, name)
             body = resp.content.decode()
-            self.assertIn("css/app_shell_theme.css?v=20261114", body, name)
+            self.assertIn("css/app_shell_theme.css?v=20261211", body, name)
             # The shell may carry extra classes (e.g. the shared school theme),
             # so match the base class rather than the whole attribute.
             self.assertIn('class="app-shell', body, name)
