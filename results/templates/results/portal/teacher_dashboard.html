@@ -1,5 +1,5 @@
 {% extends "results/portal/portal_base.html" %}
-{% load portal_icons %}
+{% load portal_icons custom_tags %}
 
 {# Teacher hub — layout: teal hero · 6 KPI tiles · 6 quick actions · paired cards · #}
 {# single-line cards · HR strip · quote. Same view, same links, same permission #}
@@ -143,8 +143,12 @@
   <section class="tb-hero">
     <div class="tb-hero-id">
       <span class="tb-hero-av">
-        {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">
-        {% else %}{{ request.user.first_name|default:request.user.username|first|upper }}{% endif %}
+        {# One source for the picture: the avatar endpoint also finds a photo
+           saved on the teacher record, and never renders a broken file. #}
+        {% with avatar=request.user|user_avatar_url %}
+          {% if avatar %}<img src="{{ avatar }}" alt="{{ request.user|display_name }}">
+          {% else %}{{ request.user.first_name|default:request.user.username|first|upper }}{% endif %}
+        {% endwith %}
       </span>
       <div>
         <h1>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h1>

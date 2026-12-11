@@ -1,5 +1,5 @@
 {% extends "results/portal/portal_base.html" %}
-{% load static %}
+{% load static custom_tags %}
 {% block portal_content %}
 <style>
   .pf-wrap{max-width:760px;margin:0 auto;}
@@ -25,11 +25,15 @@
   <div class="card">
     <h3>My Profile</h3>
     <div style="display:flex;gap:18px;align-items:center;margin-bottom:8px;">
-      {% if teacher.photo %}
+      {% with avatar=request.user|user_avatar_url %}
+      {% if avatar %}
+        <img class="avatar" src="{{ avatar }}" alt="Profile photo">
+      {% elif teacher.photo %}
         <img class="avatar" src="{{ teacher.photo.url }}" alt="Profile photo">
       {% else %}
         <div class="avatar-ph">{{ request.user.first_name|default:request.user.username|first|upper }}</div>
       {% endif %}
+      {% endwith %}
       <div>
         <b style="font-size:12pt;color:#1e293b;">{{ request.user.get_full_name|default:request.user.username }}</b>
         <div style="color:#64748b;font-size:9pt;">Teacher · {{ request.user.school.name|default:"" }}</div>

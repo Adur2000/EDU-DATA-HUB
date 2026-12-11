@@ -10794,7 +10794,11 @@ def user_list(request):
     # own users live under Account Management (already school-scoped).
     # The directory renders user.school.name for every row; fetching the
     # school with each user keeps that to one query instead of one per login.
-    directory = User.objects.select_related("school")
+    # The avatar lookup reads the profile and the person's record photo, so
+    # they are joined in one query instead of three per row.
+    directory = User.objects.select_related(
+        "school", "userprofile", "teacher", "staff_record", "student_profile",
+    )
     role_choices = User.ROLES
     valid_roles = {value for value, _label in role_choices}
 
@@ -12797,20 +12801,15 @@ def attendance_reports(request):
 
 
 
-@login_required
-def my_avatar(request):
-    """Serve the signed-in user's profile picture.
-
-    Pages link here instead of inlining the file as a base64 data URI: a
-    120 KB photo used to add ~160 KB to every single response because base64
-    is incompressible, and the browser now downloads it once and reuses it.
-    """
+def _avatar_response(request, user):
+    """Stream one person's picture with a validator and a cache header."""
     from .avatars import avatar_thumbnail, avatar_version
-    found = avatar_thumbnail(request.user)
+
+    found = avatar_thumbnail(user)
     if not found:
         raise Http404("No profile picture")
     payload, mime = found
-    etag = '"%s"' % (avatar_version(request.user) or "none")
+    etag = '"%s"' % (avatar_version(user) or "none")
     # A versioned URL plus a validator means a repeat visit costs a 304 and a
     # fresh upload is picked up immediately instead of after the old hour-long
     # cache expired (which also served the previous account's photo here).
@@ -12822,6 +12821,42 @@ def my_avatar(request):
     response["ETag"] = etag
     response["Cache-Control"] = "private, max-age=604800"
     return response
+
+
+@login_required
+def my_avatar(request):
+    """Serve the signed-in user's profile picture.
+
+    Pages link here instead of inlining the file as a base64 data URI: a
+    120 KB photo used to add ~160 KB to every single response because base64
+    is incompressible, and the browser now downloads it once and reuses it.
+    """
+    return _avatar_response(request, request.user)
+
+
+@login_required
+def user_avatar(request, pk):
+    """Serve any user's profile picture, for lists that show other people.
+
+    The plain ``/profile/avatar/`` URL always streams the *signed-in* user,
+    so a staff list that used it showed the viewer's face on every row (or a
+    broken image when the viewer had no photo). This endpoint names the
+    person. A caller may read a picture only inside their own school, or from
+    the head office.
+    """
+    from django.shortcuts import get_object_or_404 as _get_or_404
+
+    target = _get_or_404(User, pk=pk)
+    if target.pk != request.user.pk:
+        same_school = (
+            target.school_id is not None
+            and target.school_id == getattr(request.user, "school_id", None)
+        )
+        head_office = request.user.is_superuser or getattr(
+            request.user, "role", "") in ("ceo", "super_admin")
+        if not (same_school or head_office):
+            raise Http404("No profile picture")
+    return _avatar_response(request, target)
 
 
 @login_required
@@ -17633,6 +17668,8 @@ _ROLE_LABELS = {
 @require_perm("can_manage_accounts")
 def account_management(request):
 
+    from .avatars import avatar_url, person_photo_url
+
     school = request.user.school
 
     # =========================================================
@@ -17693,6 +17730,8 @@ def account_management(request):
             "role_label": _ROLE_LABELS.get(role, role.title()),
             "school_name": user_school.name if user_school else "-",
             "last_login": u.last_login,
+            # The person's own picture, never the viewer's.
+            "avatar": avatar_url(u),
         })
 
     # --- TEACHERS
@@ -17717,6 +17756,7 @@ def account_management(request):
             "role_label": _ROLE_LABELS.get("Teacher", "Teacher"),
             "school_name": t.school.name if t.school else "-",
             "last_login": None,
+            "avatar": person_photo_url(t),
         })
 
     # =========================================================

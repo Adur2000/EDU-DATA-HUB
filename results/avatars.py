@@ -19,6 +19,23 @@ MIME_BY_SUFFIX = {
 }
 
 
+def _record_photos(user):
+    """Photos stored on the person's teacher, staff or student record.
+
+    The same person can be saved from three screens (Edit Profile, Add
+    Teacher, Add Staff) and each one keeps its own picture field. The profile
+    picture therefore falls back to the record before giving up.
+    """
+    for accessor in ("teacher", "staff_record", "student_profile"):
+        try:
+            person = getattr(user, accessor)
+        except Exception:
+            continue
+        field = getattr(person, "photo", None)
+        if field:
+            yield field
+
+
 def avatar_field(user):
     """The first populated ImageField for ``user``, or ``None``."""
     if not user:
@@ -28,6 +45,7 @@ def avatar_field(user):
         candidates.append(getattr(getattr(user, "userprofile"), "image", None))
     except Exception:
         pass
+    candidates.extend(_record_photos(user))
     for field in candidates:
         if not field:
             continue
@@ -71,6 +89,23 @@ def avatar_version(user):
         return hashlib.md5(str(field.name).encode("utf-8")).hexdigest()[:16]
 
 
+def avatar_url(user):
+    """Cacheable URL that streams *this* user's picture, or "".
+
+    One helper for the template filter and for views that build a list of
+    people, so a list never falls back to the signed-in user's photo.
+    """
+    if user is None or not getattr(user, "pk", None):
+        return ""
+    if avatar_field(user) is None:
+        return ""
+    from django.urls import reverse
+
+    version = avatar_version(user)
+    url = reverse("user_avatar", args=[user.pk])
+    return f"{url}?v={version}" if version else url
+
+
 def _existing_image(field):
     """The ImageField itself when its file really exists, else ``None``."""
     if not field:
@@ -98,6 +133,15 @@ def person_photo_field(person):
     if hasattr(person, "username"):
         return avatar_field(person)
     return None
+
+
+def person_avatar_url(person):
+    """Picture URL for a person who may be a login, a teacher or a staff row."""
+    if hasattr(person, "username"):
+        url = avatar_url(person)
+        if url:
+            return url
+    return person_photo_url(person)
 
 
 def person_photo_url(person):

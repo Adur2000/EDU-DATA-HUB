@@ -172,7 +172,7 @@
                     <tr>
                         <td>
                             <div class="um-person">
-                                {% with avatar=user|user_avatar_url %}
+                                {% with avatar=user|person_avatar_url %}
                                     <span class="um-initials"{% if avatar %} style="display:none"{% endif %}>{{ user.username|first|upper }}</span>
                                     {% if avatar %}
                                     <img class="um-avatar" src="{{ avatar }}" alt="{{ user.username }}"
