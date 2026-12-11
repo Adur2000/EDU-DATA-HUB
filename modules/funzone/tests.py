@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from results.models import School, User
 
-from . import chess, games
+from . import bot, chess, games
 from .models import Match
 
 
@@ -33,6 +33,31 @@ class ChessRulesTests(TestCase):
         state = chess.move(state, "e1", "g1")
         self.assertEqual(state["board"][62], "wK")
         self.assertEqual(state["board"][61], "wR")
+
+
+class ChessBotTests(TestCase):
+    """The computer looks at the reply, not just at its own next move."""
+
+    def _state(self, fen, turn="w"):
+        state = chess.new_state()
+        state.update(board=chess._from_fen(fen), turn=turn, castling="", ep=None)
+        return state
+
+    def test_takes_a_free_piece(self):
+        # White knight d3 can take the undefended black pawn on e5.
+        state = self._state("4k3/8/8/4p3/8/3N4/8/4K3")
+        move = bot.chess_move(state)
+        self.assertIsNotNone(move)
+        self.assertEqual(
+            (chess.sq_name(move[0]), chess.sq_name(move[1])), ("d3", "e5"))
+
+    def test_does_not_grab_a_pawn_that_is_defended(self):
+        # Knight c3 could take the d5 pawn, but the e6 pawn takes it back.
+        state = self._state("4k3/8/4p3/3p4/8/2N5/8/4K3")
+        move = bot.chess_move(state)
+        self.assertIsNotNone(move)
+        self.assertNotEqual(
+            (chess.sq_name(move[0]), chess.sq_name(move[1])), ("c3", "d5"))
 
 
 class ConnectFourRulesTests(TestCase):
