@@ -1,0 +1,33 @@
+{% extends "funzone/base.html" %}
+{% block funzone %}
+<section class="fz-hero">
+  <div class="fz-hero-glow" aria-hidden="true"></div>
+  <div class="fz-hero-copy">
+    <span class="fz-eyebrow">Staff recreation centre</span>
+    <h1>Choose a school.<br><em>Then play.</em></h1>
+    <p>FunZone keeps every game, challenge and leaderboard inside one school. Pick the campus you want to open. You can change it later.</p>
+  </div>
+</section>
+
+<section class="fz-section">
+  <div class="fz-section-head">
+    <div><h2>Schools</h2><p>Open the FunZone of one school.</p></div>
+  </div>
+  <div class="fz-games">
+    {% for s in schools %}
+    <article class="fz-game">
+      <div class="fz-game-body">
+        <h3>{{ s.name }}</h3>
+        <form method="post" action="{% url 'funzone:home' %}">
+          {% csrf_token %}
+          <input type="hidden" name="school" value="{{ s.pk }}">
+          <button type="submit" class="fz-btn fz-btn-primary fz-btn-sm">Open FunZone</button>
+        </form>
+      </div>
+    </article>
+    {% empty %}
+    <p class="fz-empty-sm">No school is available yet.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -51,7 +51,7 @@ class AccountantPortalTests(TestCase):
         labels = [item["label"] for item in portal_nav("staff", self.accountant)]
         self.assertEqual(labels, [
             "Accountant Dashboard", "School Calendar", "Communication",
-            "News Centre",
+            "News Centre", "FunZone",
         ])
         for forbidden in ("Dashboard", "My Classes", "Marks Entry",
                           "Attendance", "Timetable", "Academic Hub",

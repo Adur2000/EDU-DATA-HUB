@@ -563,6 +563,9 @@
     <a href="{% url 'tuition_certificate_verify_lookup' %}" {% if section == 'certificate_verify' %}class="active"{% endif %}><i class="bi bi-qr-code-scan"></i><span>Certificate Verification</span></a>
     <a href="{% url 'tuition_certificate_settings' %}" {% if section == 'certificate_settings' %}class="active"{% endif %}><i class="bi bi-patch-check"></i><span>Certificate Settings</span></a>
 
+    <div class="tr-nav-label">Staff life</div>
+    <a href="{% url 'funzone:home' %}"><i class="bi bi-controller"></i><span>FunZone</span><span class="tr-lock" style="background:#e7f7ec;color:#17653a;font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px">NEW</span></a>
+
     <div class="tr-nav-label">Administration</div>
     {% if tuition_sections.admin %}
     <a href="{% url 'tuition_settings' %}" {% if section == 'settings' %}class="active"{% endif %}><i class="bi bi-gear"></i><span>Settings</span></a>

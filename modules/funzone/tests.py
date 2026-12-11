@@ -303,3 +303,79 @@ class FunZoneLeaderboardTests(FunZoneBase):
         body = self.client.get(reverse("funzone:leaderboard")).content.decode()
         self.assertIn(self.teacher.get_full_name() or self.teacher.username, body)
         self.assertNotIn(self.outsider.username, body)
+
+
+class FunZonePortalSidebarTests(TestCase):
+    """FunZone appears in every staff portal, and never in a student's."""
+
+    def setUp(self):
+        from results.models import SchoolGroup, StaffRecord
+        self.group = SchoolGroup.objects.create(name="Sidebar Group")
+        self.school = School.objects.create(name="Sidebar School", group=self.group)
+        self.campus = School.objects.create(name="Sidebar Campus", group=self.group)
+        self.ceo = User.objects.create_user(
+            username="fz_ceo_sidebar", password="pass", role="ceo")
+        self.accountant = User.objects.create_user(
+            username="fz_acct_sidebar", password="pass", role="staff",
+            school=self.school)
+        StaffRecord.objects.create(
+            school=self.school, user=self.accountant, name="Sidebar Bursar",
+            role="Accountant", email="bursar@sidebar.test")
+        self.head = User.objects.create_user(
+            username="fz_head_sidebar", password="pass", role="group_admin",
+            school=self.school, school_group=self.group)
+
+    def _labels(self, nav):
+        return [item["label"] for item in nav]
+
+    def test_accountant_portal_offers_funzone(self):
+        from results.portal import portal_nav
+        labels = self._labels(portal_nav("staff", self.accountant))
+        self.assertIn("FunZone", labels)
+
+    def test_ceo_control_tower_offers_funzone(self):
+        from django.template.loader import render_to_string
+        html = render_to_string(
+            "partials/ct_sidebar.html",
+            {"user": self.ceo, "active": "control_tower"})
+        self.assertIn(reverse("funzone:home"), html)
+
+    def test_hr_sidebar_offers_funzone(self):
+        from django.template.loader import render_to_string
+        html = render_to_string(
+            "results/hr_includes/sub_sidebar.html", {"active": "dashboard"})
+        self.assertIn(reverse("funzone:home"), html)
+
+    def test_tuition_admin_sidebar_offers_funzone(self):
+        from django.contrib.sessions.backends.db import SessionStore
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+        request = RequestFactory().get("/tuition/")
+        request.user = self.accountant
+        request.session = SessionStore()
+        html = render_to_string("results/tuition/base.html", {}, request=request)
+        self.assertIn(reverse("funzone:home"), html)
+
+    def test_group_head_office_offers_funzone(self):
+        from results import group_office
+        sections = group_office.nav_sections(
+            self.head, self.school, "overview")
+        items = [item for section in sections for item in section["items"]]
+        row = next(item for item in items if item["label"] == "FunZone")
+        self.assertIn(reverse("funzone:home"), row["url"])
+        self.assertIn(f"campus={self.school.pk}", row["url"])
+
+    def test_ceo_picks_one_school_before_playing(self):
+        self.client.force_login(self.ceo)
+        page = self.client.get(reverse("funzone:home"))
+        self.assertContains(page, "Choose a school")
+        # Other pages wait for the choice instead of failing.
+        before = self.client.get(reverse("funzone:leaderboard"))
+        self.assertEqual(before.status_code, 302)
+        self.assertEqual(before["Location"], reverse("funzone:home"))
+        self.client.post(reverse("funzone:home"), {"school": self.school.pk})
+        self.assertEqual(
+            self.client.session["funzone_school_id"], self.school.pk)
+        page = self.client.get(reverse("funzone:home"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, self.school.name)

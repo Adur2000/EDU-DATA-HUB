@@ -19,6 +19,7 @@
       <a href="{% url 'funzone:leaderboard' %}"{% if active == 'leaderboard' %} class="on"{% endif %}>Leaderboard</a>
     </nav>
     <div class="fz-top-right">
+      {% if can_switch_school %}<a class="fz-back" href="{% url 'funzone:home' %}?switch=1">Change school</a>{% endif %}
       <a class="fz-back" href="{% url 'funzone:challenge' %}">Challenge a colleague</a>
       <span class="fz-avatar" title="{{ me_name }}">{{ me_initials }}</span>
     </div>

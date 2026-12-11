@@ -18,7 +18,13 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import chess, games
 from .models import Match
-from .permissions import funzone_required, staff_school
+from .permissions import (
+    FUNZONE_SCHOOL_KEY,
+    funzone_required,
+    may_pick_school,
+    staff_school,
+    working_school,
+)
 
 GAME_CATALOGUE = [
     {
@@ -50,7 +56,13 @@ STAFF_ROLES = ("ceo", "super_admin", "group_admin", "admin", "teacher", "staff")
 
 # ── small helpers ────────────────────────────────────────────────────────────
 def _school(request):
-    return staff_school(request.user)
+    """The school this request works in, cached for the request.
+
+    A Control Tower login has no school, so its session campus is used.
+    """
+    if not hasattr(request, "funzone_school"):
+        request.funzone_school = working_school(request)
+    return request.funzone_school
 
 
 def _display_name(user):
@@ -329,14 +341,38 @@ def _base_context(request, active="home"):
         "me": request.user,
         "me_name": _display_name(request.user),
         "me_initials": _initials(request.user),
+        "can_switch_school": (may_pick_school(request.user)
+                              and staff_school(request.user) is None),
     }
 
 
 # ── dashboard ────────────────────────────────────────────────────────────────
 @funzone_required
-@require_GET
 def home(request):
     user = request.user
+    # A Control Tower login owns every school, so it first picks the campus
+    # whose games and leaderboard it wants to open.
+    if may_pick_school(user) and staff_school(user) is None:
+        if request.GET.get("switch"):
+            request.session.pop(FUNZONE_SCHOOL_KEY, None)
+            request.funzone_school = None
+        elif request.method == "POST":
+            from results.models import School
+            chosen = School.objects.filter(pk=request.POST.get("school")).first()
+            if chosen is not None:
+                request.session[FUNZONE_SCHOOL_KEY] = chosen.pk
+                return redirect("funzone:home")
+        if _school(request) is None:
+            from results.models import School
+            context = _base_context(request, "home")
+            context.update({
+                "schools": School.objects.order_by("name"),
+                "stats": {"total": 0, "played": 0, "wins": 0, "open": 0},
+                "activity": [],
+                "leaderboard": [],
+                "my_word": None,
+            })
+            return render(request, "funzone/choose_school.html", context)
     school = _school(request)
     context = _base_context(request, "home")
     context.update({
