@@ -14596,40 +14596,119 @@ def generate_invoice(request):
     # ================= CREATE INVOICE =================
     if request.method == "POST":
 
-        student = get_object_or_404(Student, id=request.POST["student"], school=school)
+        # One student, one class or the whole school. A batch gives every
+        # student the same amounts; anyone already invoiced for the term is
+        # left alone, so a second click never bills a family twice.
+        scope = request.POST.get("scope") or "student"
+        if scope not in ("student", "class", "school"):
+            scope = "student"
 
-        tuition = Decimal(request.POST.get("tuition") or 0)
-        transport = Decimal(request.POST.get("transport") or 0)
-        other_fees = Decimal(request.POST.get("other_fees") or 0)
+        def _amount(name):
+            try:
+                return Decimal(str(request.POST.get(name) or 0))
+            except (TypeError, ValueError, ArithmeticError):
+                return Decimal("0.00")
 
+        tuition = _amount("tuition")
+        transport = _amount("transport")
+        other_fees = _amount("other_fees")
         total = tuition + transport + other_fees
 
-        # ================= TERM (NEW) =================
+        # ================= TERM / YEAR / DUE DATE =================
         term = request.POST.get("term", "Term 1")
+        academic_year = timezone.now().year
+        try:
+            due_date = date.fromisoformat(request.POST.get("due_date") or "")
+        except (TypeError, ValueError):
+            due_date = date.today()
 
-        invoice = Invoice.objects.create(
-            student=student,
-            school=school,
-            term=term,   # 🔥 ADDED
-            invoice_number=generate_invoice_number(),
-            tuition=tuition,
-            transport=transport,
-            other_fees=other_fees,
-            grand_total=total,
-            due_date=date.today()
-        )
+        # ================= WHO GETS THE INVOICE =================
+        targets = Student.objects.none()
+        scope_label = ""
 
-        # ================= LEDGER ENTRY =================
-        Ledger.objects.create(
-            school=school,
-            student=student,
-            invoice=invoice,
-            transaction_type="INVOICE",
-            amount=total,
-            description=f"Invoice {invoice.invoice_number} - {term}"
-        )
+        if scope == "class":
+            class_id = (request.POST.get("student_class") or "").strip()
+            student_class = (
+                SchoolClass.objects.filter(pk=class_id, school=school).first()
+                if class_id.isdigit() else None
+            )
+            if student_class is None:
+                messages.error(request, "Choose a class for this batch.")
+                return redirect("generate_invoice")
+            targets = Student.objects.filter(school=school, student_class=student_class)
+            scope_label = f"class {student_class.name}"
+        elif scope == "school":
+            targets = Student.objects.filter(school=school)
+            scope_label = "the whole school"
+        else:
+            student = Student.objects.filter(
+                pk=request.POST.get("student"), school=school).first()
+            if student is None:
+                messages.error(request, "Choose a student for this invoice.")
+                return redirect("generate_invoice")
+            targets = Student.objects.filter(pk=student.pk)
+            scope_label = student.name
 
-        messages.success(request, "Invoice created successfully!")
+        if total <= 0:
+            messages.error(request, "Enter an amount above zero.")
+            return redirect("generate_invoice")
+
+        targets = list(targets.order_by("name"))
+        if not targets:
+            messages.error(
+                request,
+                f"There are no students to invoice for {scope_label}.")
+            return redirect("generate_invoice")
+
+        created = skipped = 0
+        with transaction.atomic():
+            for student in targets:
+                if Invoice.objects.filter(
+                    student=student, term=term, academic_year=academic_year
+                ).exists():
+                    skipped += 1
+                    continue
+
+                invoice = Invoice.objects.create(
+                    student=student,
+                    school=school,
+                    term=term,
+                    academic_year=academic_year,
+                    invoice_number=generate_invoice_number(),
+                    tuition=tuition,
+                    transport=transport,
+                    other_fees=other_fees,
+                    grand_total=total,
+                    due_date=due_date,
+                )
+
+                # ================= LEDGER ENTRY =================
+                Ledger.objects.create(
+                    school=school,
+                    student=student,
+                    invoice=invoice,
+                    transaction_type="INVOICE",
+                    amount=total,
+                    description=(
+                        f"Invoice {invoice.invoice_number} - {term} "
+                        f"({academic_year})"
+                    ),
+                )
+                created += 1
+
+        noun = "student" if created == 1 else "students"
+        if created:
+            messages.success(
+                request,
+                f"Invoice{'' if created == 1 else 's'} created for {created} "
+                f"{noun} — {scope_label} · {term}.")
+        if skipped:
+            messages.info(
+                request,
+                f"{skipped} student{'' if skipped == 1 else 's'} already "
+                f"had an invoice for {term} and {'was' if skipped == 1 else 'were'} skipped.")
+        if not created and not skipped:
+            messages.info(request, "No invoice was created.")
         return redirect("generate_invoice")
 
     # ================= ENRICH INVOICES =================
@@ -14674,6 +14753,7 @@ def generate_invoice(request):
     # ================= RENDER =================
     return render(request, "results/invoice.html", {
         "all_students": students,
+        "classes": SchoolClass.objects.filter(school=school).order_by("name"),
         "invoices": enriched,
         "total_billed": total_billed,
         "total_paid": total_paid,

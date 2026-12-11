@@ -1,11 +1,19 @@
 {% extends "base.html" %}{% block content %}
 
 <style>
+/* Batch result notice: a class or school run must say what it did. */
 /* ── Invoice Management Centre ────────────────────────────────────────
    Compact tiles and a dense two-column layout: the form, the flow guide
    and the invoice register fit on one screen without oversized cards. */
 body{background:#f0f2f5;}
 .inv-wrap{max-width:1440px;margin:0 auto;padding:16px 16px 34px;}
+
+/* Batch result notice */
+.inv-msg{border-radius:9px;padding:10px 13px;margin-bottom:10px;font-size:9pt;
+  font-weight:600;border:1px solid transparent;}
+.inv-msg.success{background:#dcfce7;border-color:#86efac;color:#14532d;}
+.inv-msg.info{background:#e0f2fe;border-color:#7dd3fc;color:#075985;}
+.inv-msg.error{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d;}
 
 /* Header */
 .inv-hdr{background:linear-gradient(135deg,#0f2a5f,#1e4fa0 60%,#2a6bc8);
@@ -47,6 +55,7 @@ body{background:#f0f2f5;}
   text-transform:uppercase;color:#8494a8;margin-bottom:4px;}
 .inv-form input,.inv-form select{width:100%;padding:7px 10px;border:1px solid #d7e0ec;
   border-radius:8px;font-size:9pt;color:#12233f;background:#fbfcfe;box-sizing:border-box;}
+.inv-form .hint{display:block;margin-top:3px;font-size:7.6pt;color:#9aa9bc;}
 .inv-form input:focus,.inv-form select:focus{outline:none;border-color:#0ca678;
   box-shadow:0 0 0 3px rgba(12,166,120,.14);background:#fff;}
 .inv-form .submit{display:flex;justify-content:flex-end;gap:8px;}
@@ -125,6 +134,12 @@ td.actions .btn + .btn{margin-left:5px;}
     </div>
   </div>
 
+  {% if messages %}
+    {% for message in messages %}
+      <div class="inv-msg {{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
   <div class="inv-kpis">
     <div class="kpi blue">
       <span>Total invoices</span>
@@ -149,11 +164,19 @@ td.actions .btn + .btn{margin-left:5px;}
     <!-- Generate invoice -->
     <div class="card">
       <h3>➕ Generate Invoice</h3>
-      <p class="sub">Raise a term invoice; its total is added to the student's balance immediately.</p>
+      <p class="sub">Raise a term invoice for one student, a whole class or the whole school. The amount is added to each student's balance at once.</p>
       <form method="POST">
         {% csrf_token %}
         <div class="inv-form">
           <div class="full">
+            <label for="invScope">Create for</label>
+            <select name="scope" id="invScope">
+              <option value="student">One student</option>
+              <option value="class">A whole class</option>
+              <option value="school">The whole school</option>
+            </select>
+          </div>
+          <div class="full" id="invStudentRow">
             <label for="invStudent">Student</label>
             <select name="student" id="invStudent" required>
               <option value="">Select Student</option>
@@ -161,6 +184,19 @@ td.actions .btn + .btn{margin-left:5px;}
                 <option value="{{ s.id }}">{{ s.name }} — {{ s.student_class.name }}</option>
               {% endfor %}
             </select>
+          </div>
+          <div class="full" id="invClassRow" hidden>
+            <label for="invClass">Class</label>
+            <select name="student_class" id="invClass">
+              <option value="">Select Class</option>
+              {% for c in classes %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="full" id="invBatchNote" hidden>
+            <p class="sub" style="margin:0;">Every student in this batch gets the same amounts.
+            A student who already has an invoice for the chosen term is skipped, never billed twice.</p>
           </div>
           <div>
             <label for="invTerm">Term</label>
@@ -172,7 +208,8 @@ td.actions .btn + .btn{margin-left:5px;}
           </div>
           <div>
             <label for="invDue">Due date</label>
-            <input type="date" name="due_date" id="invDue" required>
+            <input type="date" name="due_date" id="invDue">
+            <small class="hint">Leave empty to use today's date.</small>
           </div>
           <div>
             <label for="invTuition">Tuition</label>
@@ -191,6 +228,27 @@ td.actions .btn + .btn{margin-left:5px;}
           </div>
         </div>
       </form>
+      <script>
+        (function () {
+          var scope = document.getElementById('invScope');
+          if (!scope) return;
+          var studentRow = document.getElementById('invStudentRow');
+          var classRow = document.getElementById('invClassRow');
+          var note = document.getElementById('invBatchNote');
+          var studentSel = document.getElementById('invStudent');
+          var classSel = document.getElementById('invClass');
+          function sync() {
+            var batch = scope.value !== 'student';
+            studentRow.hidden = scope.value !== 'student';
+            classRow.hidden = scope.value !== 'class';
+            note.hidden = !batch;
+            studentSel.required = scope.value === 'student';
+            classSel.required = scope.value === 'class';
+          }
+          scope.addEventListener('change', sync);
+          sync();
+        })();
+      </script>
     </div>
 
     <!-- How billing flows -->
