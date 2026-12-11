@@ -2,10 +2,10 @@
 
   {% if match.status == 'finished' %}
   <div class="fz-result">
-    <span class="fz-result-icon" aria-hidden="true">{% if match.winner_id == me.pk %}🏆{% elif computer_won %}🖥️{% elif match.winner_id %}🤝{% else %}⚖️{% endif %}</span>
+    <span class="fz-result-icon" aria-hidden="true">{% if match.winner_id == me.pk %}🏆{% elif match.computer_won %}🖥️{% elif match.winner_id %}🤝{% else %}⚖️{% endif %}</span>
     <div>
-      <h2>{% if match.winner_id == me.pk %}{{ me_name }} wins{% elif computer_won %}The computer wins{% elif match.winner_id %}{{ match.winner.get_full_name|default:match.winner.username }} wins{% else %}A draw{% endif %}</h2>
-      <p>{{ result_detail|capfirst }}{% if match.finished_at %} · {{ match.finished_at|date:"d M Y, H:i" }}{% endif %}</p>
+      <h2>{% if match.winner_id == me.pk %}{{ me_name }} wins{% elif match.computer_won %}The computer wins{% elif match.winner_id %}{{ match.winner.get_full_name|default:match.winner.username }} wins{% else %}A draw{% endif %}</h2>
+      <p>{{ match.result_detail|capfirst }}{% if match.finished_at %} · {{ match.finished_at|date:"d M Y, H:i" }}{% endif %}</p>
     </div>
     {% if match.opponent_id or match.vs_computer %}
     <form method="post" action="{% url 'funzone:rematch' match.pk %}">

@@ -136,7 +136,7 @@ def staff_leave_rows(school, year=None):
     attendance register gives OffDuty days. Nothing is stored twice.
     """
     if school is None:
-        return {"rows": [], "types": [], "totals": {}}
+        return {"rows": [], "types": [], "offduty_total": 0}
     year = year or timezone.localdate().year
     today = timezone.localdate()
     types = leave_types(school, year)
@@ -168,7 +168,7 @@ def staff_leave_rows(school, year=None):
     )
 
     rows = []
-    totals = {"taken": 0, "offduty": 0}
+    offduty_total = 0
     for member in StaffRecord.objects.filter(school=school).select_related("user").order_by("name"):
         # A staff record without a login cannot hold a leave request; it stays
         # in the table, marked, so nobody disappears from the register.
@@ -182,9 +182,8 @@ def staff_leave_rows(school, year=None):
                 "taken": taken,
                 "remaining": max(entitled - taken, 0),
             })
-            totals["taken"] += taken
         duty = offduty.get(member.user_id, 0)
-        totals["offduty"] += duty
+        offduty_total += duty
         active = on_leave.get(member.user_id)
         rows.append({
             "member": member,
@@ -197,7 +196,7 @@ def staff_leave_rows(school, year=None):
             "pending": member.user_id in pending_users,
             "no_account": member.user_id is None,
         })
-    return {"rows": rows, "types": types, "totals": totals, "year": year}
+    return {"rows": rows, "types": types, "offduty_total": offduty_total}
 
 
 def offduty_register(school, year=None, limit=12):

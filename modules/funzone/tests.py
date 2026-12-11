@@ -555,7 +555,7 @@ class FunZoneQuizComputerTests(FunZoneBase):
     def test_a_computer_quiz_win_says_so(self):
         self.match.status = "finished"
         self.match.winner = None
-        self.match.result = "computer by higher score"
+        self.match.result = "higher score"
         self.match.save()
         page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
         self.assertContains(page, "The computer wins")
@@ -579,7 +579,7 @@ class FunZoneComputerResignTests(FunZoneBase):
         self.client.post(reverse("funzone:resign", args=[self.match.pk]))
         self.match.refresh_from_db()
         self.assertEqual(self.match.status, "finished")
-        self.assertEqual(self.match.result, "computer by resign")
+        self.assertEqual(self.match.result, "resign")
         self.assertIsNone(self.match.winner)
         page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
         self.assertContains(page, "The computer wins")

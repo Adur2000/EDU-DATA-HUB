@@ -63,6 +63,24 @@ class Match(models.Model):
     def players(self):
         return [p for p in (self.creator, self.opponent) if p is not None]
 
+    @property
+    def computer_won(self):
+        """The computer won: a finished solo game with no user winner.
+
+        A draw keeps ``result = "draw"``, so a draw is never read as a win.
+        """
+        return bool(
+            self.vs_computer
+            and self.status == "finished"
+            and self.winner_id is None
+            and (self.result or "") != "draw"
+        )
+
+    @property
+    def result_detail(self):
+        """The result text, without the old "computer by " prefix."""
+        return (self.result or "").replace("computer by ", "", 1)
+
     def other_player(self, user):
         if user.pk == self.creator_id:
             return self.opponent

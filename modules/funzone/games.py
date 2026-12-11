@@ -183,13 +183,13 @@ def quiz_answered(state, user_id):
         return False
 
 
-def quiz_bot_answer(state, player_id, bot_id=QUIZ_BOT_ID):
+def quiz_bot_answer(state, player_id):
     """Let the computer answer the round the player has just answered.
 
     It waits for the player, so the two answers always belong to the same
     round. Its answer is right about two times in three.
     """
-    if state.get("over") or quiz_answered(state, bot_id):
+    if state.get("over") or quiz_answered(state, QUIZ_BOT_ID):
         return state
     if not quiz_answered(state, player_id):
         return state
@@ -198,7 +198,7 @@ def quiz_bot_answer(state, player_id, bot_id=QUIZ_BOT_ID):
         choice = question["answer"]
     else:
         choice = random.choice([i for i in range(4) if i != question["answer"]])
-    return quiz_answer(state, bot_id, choice, player_id, bot_id)
+    return quiz_answer(state, QUIZ_BOT_ID, choice, player_id, QUIZ_BOT_ID)
 
 
 # ── Daily Word ───────────────────────────────────────────────────────────────

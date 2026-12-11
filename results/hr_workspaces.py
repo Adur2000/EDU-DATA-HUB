@@ -69,6 +69,13 @@ def _money(value) -> Decimal:
     return value if value is not None else ZERO
 
 
+def _existing_photo(person):
+    """The record's photo field when its file exists, else ``None``."""
+    from .avatars import _existing_image
+
+    return _existing_image(getattr(person, "photo", None))
+
+
 def _contracts(school):
     """Active contracts for the school, keyed by user id."""
     rows = Contract.objects.filter(school=school, is_active=True).select_related("user")
@@ -106,7 +113,7 @@ def _staff_rows(school, contracts, limit=30):
             "job_title": (getattr(contract, "job_title", "") or ""),
             "status": "Active" if contract else "No active contract",
             "active": bool(contract),
-            "photo": member.photo,
+            "photo": _existing_photo(member),
         })
     return rows
 
@@ -401,13 +408,16 @@ def _employees(school, request):
         rows.append({
             "staff_id": member.pk,
             "name": member.name,
+            "user": member.user,
             "payroll_number": member.payroll_number or "—",
             "payroll_number_raw": member.payroll_number or "",
             "department": getattr(contract, "department", "") or "Unassigned",
             "job_title": getattr(contract, "job_title", "") or "—",
             "status": "Active" if contract else "No active contract",
             "active": bool(contract),
-            "photo": member.photo,
+            # Only a photo whose file really exists, so a row never shows a
+            # broken image after an upload was deleted from the disk.
+            "photo": _existing_photo(member),
             "started": getattr(contract, "start_date", None),
         })
     return {
@@ -537,7 +547,7 @@ def _leave(school, request=None):
         "cards": [
             _kpi("Pending applications", pending.count(), "Awaiting a decision", "warn"),
             _kpi("On leave today", on_leave.count(), "Approved cover", "brand"),
-            _kpi("Days off-duty", summary["totals"].get("offduty", 0), f"Recorded in {year}", "ok"),
+            _kpi("Days off-duty", summary["offduty_total"], f"Recorded in {year}", "ok"),
             _kpi("Leave types", len(policy), f"Policy for {year}"),
         ],
         "pending": pending[:15],
