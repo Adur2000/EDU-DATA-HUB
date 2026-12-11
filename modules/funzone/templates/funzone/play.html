@@ -9,9 +9,9 @@
     <span class="fz-game-name">{{ game_name }}</span>
     <span class="fz-status" data-status-url="{% url 'funzone:state' match.pk %}">
       {% if match.status == 'finished' %}
-        {% if match.winner_id == me.pk %}You won{% elif match.winner_id %}You lost{% else %}Draw{% endif %} · {{ match.result }}
+        {% if match.winner_id == me.pk %}You won{% elif computer_won %}You lost to the computer{% elif match.winner_id %}You lost{% else %}Draw{% endif %} · {{ result_detail }}
       {% elif match.game == 'quiz' %}
-        {% if quiz_answered %}Waiting for your colleague{% else %}Answer the question{% endif %}
+        {% if quiz_answered %}Waiting for the other player{% else %}Answer the question{% endif %}
       {% elif match.vs_computer %}Your turn
       {% elif not match.opponent_id %}Solo puzzle
       {% elif is_my_turn %}Your turn{% else %}Opponent's turn{% endif %}

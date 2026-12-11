@@ -520,3 +520,67 @@ class FunZoneBlockedRoleTests(FunZoneBase):
             self.assertNotIn("FunZone", labels)
             self.assertNotIn("funzone", " ".join(
                 str(item.get("url") or "") for item in portal_nav(role, user)))
+
+
+class FunZoneQuizComputerTests(FunZoneBase):
+    """One member can play the Staff Quiz Duel against the computer."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:play_bot", args=["quiz"]))
+        self.match = Match.objects.get()
+
+    def test_a_quiz_game_starts_without_a_colleague(self):
+        self.assertTrue(self.match.vs_computer)
+        self.assertIsNone(self.match.opponent)
+        self.assertEqual(self.match.status, "active")
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "The computer")
+
+    def test_the_computer_answers_every_round(self):
+        for _ in range(games.QUIZ_ROUNDS):
+            self.client.post(reverse("funzone:move", args=[self.match.pk]),
+                             {"choice": "0"})
+        self.match.refresh_from_db()
+        state = self.match.state
+        self.assertTrue(state["over"])
+        self.assertEqual(
+            len(state["answers"][str(self.teacher.pk)]), games.QUIZ_ROUNDS)
+        self.assertEqual(
+            len(state["answers"][str(games.QUIZ_BOT_ID)]), games.QUIZ_ROUNDS)
+        self.assertEqual(self.match.status, "finished")
+
+    def test_a_computer_quiz_win_says_so(self):
+        self.match.status = "finished"
+        self.match.winner = None
+        self.match.result = "computer by higher score"
+        self.match.save()
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertContains(page, "The computer wins")
+        self.assertContains(page, "Higher score")
+
+
+class FunZoneComputerResignTests(FunZoneBase):
+    """A computer game can be resigned and the result is shown."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:play_bot", args=["chess"]))
+        self.match = Match.objects.get()
+
+    def test_the_resign_button_is_shown_for_a_computer_game(self):
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertContains(page, reverse("funzone:resign", args=[self.match.pk]))
+
+    def test_resigning_finishes_the_game_for_the_computer(self):
+        self.client.post(reverse("funzone:resign", args=[self.match.pk]))
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.status, "finished")
+        self.assertEqual(self.match.result, "computer by resign")
+        self.assertIsNone(self.match.winner)
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertContains(page, "The computer wins")
+        self.assertContains(page, "You lost to the computer")

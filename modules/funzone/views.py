@@ -525,8 +525,8 @@ def leaderboard(request):
 @require_POST
 def play_bot(request, game):
     """Start a game against the computer, with no colleague needed."""
-    if game not in ("chess", "connect4"):
-        messages.error(request, "The computer plays Chess and Connect Four.")
+    if game not in ("chess", "connect4", "quiz"):
+        messages.error(request, "The computer plays Chess, Connect Four and the Quiz Duel.")
         return redirect("funzone:home")
     match = _create_match(_school(request), game, request.user, vs_computer=True)
     match.status = "active"
@@ -662,6 +662,11 @@ def _panel_context(request, match):
                   "options": [{"index": i, "text": opt} for i, opt in enumerate(q["options"])]}
     answered = (match.game == "quiz"
                 and games.quiz_answered(state, user.pk)) if state else False
+    other = match.other_player(user)
+    other_key = str(other.pk) if other else str(games.QUIZ_BOT_ID)
+    result_text = match.result or ""
+    # A computer win has no user row, so its result starts with "computer".
+    computer_won = bool(match.vs_computer and result_text.startswith("computer"))
     return {
         "match": match, "state": state, "board": board, "me": user,
         "viewer_white": viewer_white,
@@ -673,8 +678,10 @@ def _panel_context(request, match):
         "quiz_q": quiz_q, "quiz_answered": answered,
         "scores": state.get("scores", {}),
         "my_score": (state.get("scores") or {}).get(str(user.pk), 0),
-        "opp_score": (state.get("scores") or {}).get(
-            str(match.other_player(user).pk), 0) if match.other_player(user) else 0,
+        "opp_score": (state.get("scores") or {}).get(other_key, 0),
+        "computer_won": computer_won,
+        "result_detail": (result_text.replace("computer by ", "", 1)
+                          if computer_won else result_text),
         "word_rows": [
             {"cells": [{"ch": ch, "mark": mark}
                        for ch, mark in zip(g["word"], g["marks"])]}
@@ -682,6 +689,7 @@ def _panel_context(request, match):
         "word_guesses": state.get("guesses", []),
         "word_tries_left": max(0, state.get("max", 6) - len(state.get("guesses", []))),
         "history": history,
+        "quiz_vs_computer": bool(match.vs_computer and match.game == "quiz"),
         "opponent_name": ("The computer" if match.vs_computer else
                           _display_name(match.other_player(user))
                           if match.other_player(user) else ""),
@@ -714,6 +722,8 @@ def _apply_bot(match, state):
         if col is None:
             return state
         return games.connect4_drop(state, col, "y")
+    if match.game == "quiz":
+        return games.quiz_bot_answer(state, match.creator_id)
     return state
 
 
@@ -820,15 +830,25 @@ def move(request, pk):
                 choice = int(request.POST.get("choice", ""))
             except (TypeError, ValueError):
                 raise games.BadMove("Choose an answer.")
+            opponent_id = match.opponent_id or games.QUIZ_BOT_ID
             state = games.quiz_answer(state, user.pk, choice,
-                                      match.creator_id, match.opponent_id)
+                                      match.creator_id, opponent_id)
+            if is_bot and not state["over"]:
+                state = _apply_bot(match, state)
             match.state = state
             if state["over"]:
                 match.save()
                 wid = state.get("winner")
-                winner = match.creator if str(match.creator_id) == wid else (
-                    match.opponent if str(match.opponent_id) == wid else None)
-                _finish(match, winner, state.get("reason") or "finished")
+                if str(match.creator_id) == wid:
+                    winner = match.creator
+                elif match.opponent_id and str(match.opponent_id) == wid:
+                    winner = match.opponent
+                else:
+                    winner = None
+                reason = state.get("reason") or "finished"
+                if is_bot and str(games.QUIZ_BOT_ID) == wid:
+                    reason = "computer by " + reason
+                _finish(match, winner, reason)
             else:
                 match.save(update_fields=["state", "updated_at"])
             return redirect("funzone:play", pk=match.pk)
@@ -859,8 +879,15 @@ def resign(request, pk):
         match = _get_match(request, pk)
     except PermissionDeniedMatch:
         return redirect("funzone:home")
-    if match.status != "active" or match.opponent_id is None:
+    if match.status != "active" or (match.opponent_id is None
+                                    and not match.vs_computer):
         messages.info(request, "This game cannot be resigned.")
+        return redirect("funzone:play", pk=match.pk)
+    if match.vs_computer:
+        # The computer has no account, so the win is carried by the result
+        # text. "A draw" would hide what really happened.
+        _finish(match, None, "computer by resign")
+        messages.info(request, "You resigned. The computer wins.")
         return redirect("funzone:play", pk=match.pk)
     _finish(match, match.other_player(request.user), "resign")
     messages.info(request, "You resigned the game.")

@@ -127,6 +127,10 @@ QUIZ_BANK = [
 ]
 QUIZ_ROUNDS = 5
 QUIZ_OPTIONS = ["A", "B", "C", "D"]
+#: The computer player in a solo quiz duel. It has no user account.
+QUIZ_BOT_ID = 0
+#: How often the computer answers a question correctly.
+QUIZ_BOT_SKILL = 0.65
 
 
 def quiz_new(creator_id, opponent_id, rounds=QUIZ_ROUNDS):
@@ -177,6 +181,24 @@ def quiz_answered(state, user_id):
         return len(state["answers"][str(user_id)]) > state["round"]
     except (KeyError, IndexError):
         return False
+
+
+def quiz_bot_answer(state, player_id, bot_id=QUIZ_BOT_ID):
+    """Let the computer answer the round the player has just answered.
+
+    It waits for the player, so the two answers always belong to the same
+    round. Its answer is right about two times in three.
+    """
+    if state.get("over") or quiz_answered(state, bot_id):
+        return state
+    if not quiz_answered(state, player_id):
+        return state
+    question = state["questions"][state["round"]]
+    if random.random() < QUIZ_BOT_SKILL:
+        choice = question["answer"]
+    else:
+        choice = random.choice([i for i in range(4) if i != question["answer"]])
+    return quiz_answer(state, bot_id, choice, player_id, bot_id)
 
 
 # ── Daily Word ───────────────────────────────────────────────────────────────
