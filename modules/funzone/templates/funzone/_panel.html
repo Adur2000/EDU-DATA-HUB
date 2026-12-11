@@ -15,6 +15,10 @@
   </div>
   {% endif %}
 
+  {% if bot_skill_label %}
+  <p class="fz-bot-skill">Computer skill: <b>{{ bot_skill_label }}</b></p>
+  {% endif %}
+
   {% if match.game == 'chess' %}{% include "funzone/_panel_chess.html" %}
   {% elif match.game == 'connect4' %}{% include "funzone/_panel_connect4.html" %}
   {% elif match.game == 'quiz' %}{% include "funzone/_panel_quiz.html" %}
