@@ -66,6 +66,11 @@ Shared HR & Payroll sub-sidebar. One include for every HR/payroll page
             <span class="hr-nav-glyph" aria-hidden="true">⇅</span> Imports / Exports
         </a>
 
+        <div class="hr-sub-group">Staff life</div>
+        <a href="{% url 'funzone:home' %}" class="hr-sub-nav {% if active == 'funzone' %}hr-active{% endif %}">
+            <span class="hr-nav-glyph" aria-hidden="true">🎮</span> FunZone
+        </a>
+
         <a href="{% url 'school_admin_dashboard' %}" class="hr-sub-nav hr-back">
             <span class="hr-nav-glyph" aria-hidden="true">←</span> Back to dashboard
         </a>

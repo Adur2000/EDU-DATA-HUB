@@ -1,0 +1,24 @@
+{% if match.status == 'active' %}<p class="fz-turnline" role="status">{% if is_my_turn %}<span class="fz-live"></span>Your turn — move a piece.{% else %}Waiting for {{ opponent_name }} to move.{% endif %}</p>{% endif %}
+<div class="fz-chess-wrap">
+  <div class="fz-board" role="grid" aria-label="Chess board" data-locked="{% if match.status == 'active' and is_my_turn %}0{% else %}1{% endif %}">
+    {% for row in board %}{% for s in row %}
+    <button type="button" role="gridcell"
+            class="fz-sq{% if s.light %} light{% else %} dark{% endif %}{% if s.piece and s.piece.0 == 'w' %} mine{% endif %}"
+            data-sq="{{ s.square }}" data-piece="{{ s.piece }}"
+            aria-label="{{ s.square }}{% if s.piece %} {{ s.piece }}{% endif %}">{{ s.glyph }}</button>
+    {% endfor %}{% endfor %}
+  </div>
+  <div class="fz-chess-side">
+    <h3>Move history</h3>
+    {% if history %}
+    <ol class="fz-moves">{% for h in history %}<li>{{ h }}</li>{% endfor %}</ol>
+    {% else %}<p class="fz-empty-sm">No moves yet. White starts.</p>{% endif %}
+    <p class="fz-hint">Tap a piece, then tap its square. Promotion is automatic (queen).</p>
+  </div>
+</div>
+<form id="fz-chess-form" method="post" action="{% url 'funzone:move' match.pk %}" class="fz-sr">
+  {% csrf_token %}
+  <input type="hidden" name="from" id="fz-from" value="">
+  <input type="hidden" name="to" id="fz-to" value="">
+  <button type="submit">Move</button>
+</form>

@@ -30,6 +30,7 @@
         <a href="{% url 'module_communication:communication_report' %}"{% if active == 'communication_report' %} class="active"{% endif %}><span class="ic">📊</span><span>Communication Report</span></a>
         <a href="{% url 'website:ct_home' %}"{% if active == 'website' %} class="active"{% endif %}><span class="ic">🌐</span><span>Website Management</span></a>
         <a href="{% url 'module_curriculum:control_centre' %}"{% if active == 'curriculum' %} class="active"{% endif %}><span class="ic">🧬</span><span>Curriculum Centre</span></a>
+        <a href="{% url 'funzone:home' %}"{% if active == 'funzone' %} class="active"{% endif %}><span class="ic">🎮</span><span>FunZone</span><span class="cs-mini">new</span></a>
         <a href="{% url 'module_library:ct_revision_materials' %}"{% if active == 'revision_materials' %} class="active"{% endif %}><span class="ic">🎓</span><span>Revision Materials</span></a>
         <a href="{% url 'audit_overview' %}"{% if active == 'audit' %} class="active"{% endif %}><span class="ic">🛰️</span><span>School Audit</span></a>
         <a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span><span class="cs-mini">soon</span></a>

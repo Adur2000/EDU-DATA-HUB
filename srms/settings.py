@@ -142,6 +142,7 @@ INSTALLED_APPS = [
     'modules.promotion.apps.PromotionConfig',
     'modules.documentation.apps.DocumentationConfig',
     'modules.onboarding.apps.OnboardingConfig',
+    'modules.funzone.apps.FunzoneConfig',
     # Public marketing website + Control Tower website-management module
     'website.apps.WebsiteConfig',
 ]

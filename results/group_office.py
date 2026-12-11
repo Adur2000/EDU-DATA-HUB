@@ -884,6 +884,9 @@ _SECTION_LAYOUT = (
         ("members", "Group members", "users", "group_members", None, ("head",)),
         ("reports", "Group reports", "chart", "group_reports", None, ("head",)),
         ("audit", "Group audit", "shield", "group_audit", None, ("head",)),
+        # Staff recreation: every head-office persona with a campus context.
+        ("funzone", "FunZone", "gamepad", "funzone:home", None,
+         ("head", "accountant", "store", "chef")),
     )),
     ("Academic & Admissions", "Daily school operations, all campuses", (
         ("students", "Admissions", "userplus", "group_students", None, ("head",)),

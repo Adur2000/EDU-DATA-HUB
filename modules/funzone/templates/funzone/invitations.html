@@ -1,0 +1,91 @@
+{% extends "funzone/base.html" %}
+{% block funzone %}
+<section class="fz-page-head">
+  <div>
+    <span class="fz-eyebrow">Your games</span>
+    <h1>Challenges and invitations</h1>
+    <p>Incoming and sent challenges, live games and finished matches.</p>
+  </div>
+  <a class="fz-btn fz-btn-primary" href="{% url 'funzone:challenge' %}">Challenge a colleague</a>
+</section>
+
+<nav class="fz-pills" aria-label="Invitation tabs">
+  <a href="?tab=incoming"{% if tab == 'incoming' %} class="on"{% endif %}>Incoming invitations</a>
+  <a href="?tab=sent"{% if tab == 'sent' %} class="on"{% endif %}>Sent invitations</a>
+  <a href="?tab=accepted"{% if tab == 'accepted' %} class="on"{% endif %}>Accepted challenges</a>
+  <a href="?tab=completed"{% if tab == 'completed' %} class="on"{% endif %}>Completed challenges</a>
+</nav>
+
+{% if tab == 'incoming' %}
+  {% for m in incoming %}
+  <article class="fz-invite">
+    <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+    <div class="fz-invite-main">
+      <b>{{ m.creator.get_full_name|default:m.creator.username }}</b> invited you to
+      <strong>{{ m.get_game_display }}</strong>
+      <small>{{ m.created_at|date:"d M Y, H:i" }}{% if m.game == 'chess' %} · {{ m.state.clocks.w|floatformat:0 }} min per player{% endif %}</small>
+    </div>
+    <form method="post" action="{% url 'funzone:answer_invitation' m.pk 'accept' %}">
+      {% csrf_token %}<button class="fz-btn fz-btn-primary fz-btn-sm" type="submit">Accept</button>
+    </form>
+    <form method="post" action="{% url 'funzone:answer_invitation' m.pk 'decline' %}">
+      {% csrf_token %}<button class="fz-btn fz-btn-sm" type="submit">Decline</button>
+    </form>
+  </article>
+  {% empty %}
+  <div class="fz-empty">
+    <p class="fz-empty-title">You're all caught up. No pending challenges.</p>
+    <p>When a colleague challenges you, it will appear here and in your notifications.</p>
+    <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:challenge' %}">Challenge someone</a>
+  </div>
+  {% endfor %}
+
+{% elif tab == 'sent' %}
+  {% for m in sent %}
+  <article class="fz-invite">
+    <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+    <div class="fz-invite-main">
+      Waiting for <b>{{ m.opponent.get_full_name|default:m.opponent.username }}</b> to answer
+      <strong>{{ m.get_game_display }}</strong>
+      <small>Sent {{ m.created_at|date:"d M Y, H:i" }}</small>
+    </div>
+    <span class="fz-tag">Waiting</span>
+  </article>
+  {% empty %}
+  <div class="fz-empty">
+    <p class="fz-empty-title">No challenges sent yet.</p>
+    <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:challenge' %}">Send one</a>
+  </div>
+  {% endfor %}
+
+{% elif tab == 'accepted' %}
+  {% for m in accepted %}
+  <article class="fz-invite">
+    <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+    <div class="fz-invite-main">
+      <strong>{{ m.get_game_display }}</strong>
+      with {% if m.creator_id == me.pk %}{{ m.opponent.get_full_name|default:m.opponent.username }}{% else %}{{ m.creator.get_full_name|default:m.creator.username }}{% endif %}
+      <small>{% if m.turn_id == me.pk %}Your turn{% elif m.turn_id %}Opponent's turn{% else %}Round in progress{% endif %} · started {{ m.started_at|date:"d M H:i" }}</small>
+    </div>
+    <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:play' m.pk %}">Open game</a>
+  </article>
+  {% empty %}
+  <div class="fz-empty"><p class="fz-empty-title">No games in play.</p><p>Accept an invitation to start one.</p></div>
+  {% endfor %}
+
+{% else %}
+  {% for m in completed %}
+  <article class="fz-invite">
+    <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+    <div class="fz-invite-main">
+      <strong>{{ m.get_game_display }}</strong>
+      with {% if m.creator_id == me.pk %}{{ m.opponent.get_full_name|default:m.opponent.username }}{% else %}{{ m.creator.get_full_name|default:m.creator.username }}{% endif %}
+      <small>{{ m.finished_at|date:"d M Y, H:i" }} · {{ m.result|default:"finished" }}</small>
+    </div>
+    {% if m.winner_id == me.pk %}<span class="fz-tag win">Won</span>{% elif m.winner_id %}<span class="fz-tag loss">Lost</span>{% else %}<span class="fz-tag">Draw</span>{% endif %}
+  </article>
+  {% empty %}
+  <div class="fz-empty"><p class="fz-empty-title">No completed games yet.</p></div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

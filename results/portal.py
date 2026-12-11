@@ -653,6 +653,19 @@ CHEF_KITCHEN_TABS = (
 )
 
 
+def _funzone_item():
+    """One shared FunZone row for every staff portal sidebar.
+
+    Students and parents never get it: the backend gate refuses them even if
+    they type the URL, and their role branches below never add this item.
+    """
+    url = _r("funzone:home")
+    if not url:
+        return []
+    return [{"label": "FunZone", "icon": "gamepad", "url": url,
+             "badge": "NEW", "group": "School life"}]
+
+
 def _chef_nav():
     """The chef's portal: the kitchen console plus their school life.
 
@@ -675,7 +688,7 @@ def _chef_nav():
          "url": _r("module_communication:news_home")},
     ]
     return (_grp(kitchen, "Kitchen")
-            + _grp(_items(school), "My school"))
+            + _grp(_items(school) + _funzone_item(), "My school"))
 
 
 def is_store_manager(user):
@@ -722,7 +735,7 @@ def _store_manager_nav():
          "url": _r("teacher_communication")},
         {"label": "News Centre", "icon": "news",
          "url": _r("module_communication:news_home")},
-    ], "My school")
+    ] + _funzone_item(), "My school")
     return nav
 
 
@@ -742,7 +755,7 @@ def _accountant_nav():
          "url": _r("teacher_communication")},
         {"label": "News Centre", "icon": "news",
          "url": _r("module_communication:news_home")},
-    ], "Overview")
+    ] + _funzone_item(), "Overview")
 
 
 def portal_nav(role, user=None):
@@ -1047,6 +1060,8 @@ def portal_nav(role, user=None):
                 })
         except Exception:
             pass
+    if role in ("teacher", "staff", "admin"):
+        nav += _funzone_item()
     return _items(_arrange_portal_nav(_with_communication_badge(nav, user, role), role))
 
 

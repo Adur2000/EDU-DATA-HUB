@@ -1,0 +1,47 @@
+<div id="fz-panel-inner" class="fz-panel-inner" data-status="{{ match.status }}" data-turn="{{ match.turn_id|default:'' }}" data-me="{{ me.pk }}">
+
+  {% if match.status == 'finished' %}
+  <div class="fz-result">
+    <span class="fz-result-icon" aria-hidden="true">{% if match.winner_id == me.pk %}🏆{% elif match.winner_id %}🤝{% else %}⚖️{% endif %}</span>
+    <div>
+      <h2>{% if match.winner_id == me.pk %}{{ me_name }} wins{% elif match.winner_id %}{{ match.winner.get_full_name|default:match.winner.username }} wins{% else %}A draw{% endif %}</h2>
+      <p>{{ match.result|capfirst }}{% if match.finished_at %} · {{ match.finished_at|date:"d M Y, H:i" }}{% endif %}</p>
+    </div>
+    {% if match.opponent_id %}
+    <form method="post" action="{% url 'funzone:rematch' match.pk %}">
+      {% csrf_token %}<button class="fz-btn fz-btn-primary fz-btn-sm" type="submit">Rematch</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if match.game == 'chess' %}{% include "funzone/_panel_chess.html" %}
+  {% elif match.game == 'connect4' %}{% include "funzone/_panel_connect4.html" %}
+  {% elif match.game == 'quiz' %}{% include "funzone/_panel_quiz.html" %}
+  {% elif match.game == 'word' %}{% include "funzone/_panel_word.html" %}
+  {% endif %}
+
+  {% if match.status == 'active' and match.opponent_id %}
+  <div class="fz-actions">
+    <form method="post" action="{% url 'funzone:resign' match.pk %}" data-confirm="Resign this game?">
+      {% csrf_token %}<button class="fz-btn fz-btn-sm fz-btn-quiet" type="submit">Resign</button>
+    </form>
+    {% if match.game == 'chess' %}
+      {% if draw_offer and draw_offer != me.pk %}
+      <form method="post" action="{% url 'funzone:draw_answer' match.pk 'accept' %}">
+        {% csrf_token %}<button class="fz-btn fz-btn-sm fz-btn-primary" type="submit">Accept draw</button>
+      </form>
+      <form method="post" action="{% url 'funzone:draw_answer' match.pk 'decline' %}">
+        {% csrf_token %}<button class="fz-btn fz-btn-sm" type="submit">Decline draw</button>
+      </form>
+      {% elif draw_offer %}
+      <span class="fz-wait">Draw offered · waiting for your colleague</span>
+      {% else %}
+      <form method="post" action="{% url 'funzone:draw' match.pk %}">
+        {% csrf_token %}<button class="fz-btn fz-btn-sm" type="submit">Offer draw</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

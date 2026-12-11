@@ -1,0 +1,112 @@
+{% extends "funzone/base.html" %}
+{% block funzone %}
+<section class="fz-hero">
+  <div class="fz-hero-glow" aria-hidden="true"></div>
+  <div class="fz-hero-copy">
+    <span class="fz-eyebrow">Staff recreation centre</span>
+    <h1>Take a break. <em>Play a colleague.</em></h1>
+    <p>Challenge your colleagues to a friendly game, keep a school leaderboard and enjoy a quiet Daily Word. FunZone is optional recreation for staff — never a performance measure.</p>
+    <div class="fz-hero-actions">
+      <a class="fz-btn fz-btn-primary" href="#games">Explore games</a>
+      <a class="fz-btn" href="{% url 'funzone:challenge' %}">Challenge a colleague</a>
+    </div>
+  </div>
+  <div class="fz-hero-art" aria-hidden="true">
+    <div class="fz-art-board">
+      <span class="p1">♜</span><span class="p2">♞</span><span class="p3">♛</span>
+      <span class="p4">♟</span><span class="p5">♚</span>
+      <span class="p6">◉</span><span class="p7">A</span>
+    </div>
+  </div>
+</section>
+
+<section class="fz-stats" aria-label="Your FunZone statistics">
+  <div class="fz-stat"><span class="fz-stat-k">Games played</span><b>{{ stats.played }}</b><small>{% if stats.this_week %}{{ stats.this_week }} this week{% else %}no games yet{% endif %}</small></div>
+  <div class="fz-stat"><span class="fz-stat-k">Active challenges</span><b>{{ stats.active }}</b><small>{% if stats.active %}in play now{% else %}nothing on the board{% endif %}</small></div>
+  <div class="fz-stat"><span class="fz-stat-k">Pending invitations</span><b>{{ stats.pending }}</b><small>{% if stats.pending %}waiting for you{% else %}you're all caught up{% endif %}</small></div>
+  <div class="fz-stat"><span class="fz-stat-k">Colleagues online</span><b>{{ stats.online }}</b><small>in {{ school.name|default:"your school" }}</small></div>
+  <div class="fz-stat"><span class="fz-stat-k">Tournament activity</span><b>{{ stats.tournament }}</b><small>{% if stats.tournament %}running now{% else %}no tournaments yet{% endif %}</small></div>
+</section>
+
+<section id="games" class="fz-section">
+  <div class="fz-section-head">
+    <div><h2>Available games</h2><p>Four ways to take a short, friendly break.</p></div>
+  </div>
+  <div class="fz-games">
+    {% for g in catalogue %}
+    <article class="fz-game{% if g.key == 'chess' %} fz-game-flagship{% endif %}" data-game="{{ g.key }}">
+      <div class="fz-game-art a-{{ g.key }}" aria-hidden="true"><span>{{ g.icon }}</span></div>
+      <div class="fz-game-body">
+        <span class="fz-chip">{{ g.category }}</span>
+        <h3>{{ g.name }}{% if g.key == 'chess' %}<span class="fz-flag">Flagship</span>{% endif %}</h3>
+        <p>{{ g.description }}</p>
+        <span class="fz-modes">{{ g.modes }}</span>
+        <div class="fz-game-actions">
+          {% if g.key == 'word' %}
+            <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:daily_word' %}">{% if my_word %}Continue today's puzzle{% else %}Play now{% endif %}</a>
+          {% else %}
+            <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:challenge' %}?game={{ g.key }}">Challenge a colleague</a>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="fz-split">
+  <section class="fz-card">
+    <div class="fz-card-head"><div><h2>My gaming activity</h2><p>Your games, challenges and small wins.</p></div><a class="fz-link" href="{% url 'funzone:invitations' %}">All games →</a></div>
+
+    <h3 class="fz-sub">Current games</h3>
+    {% for m in activity.current %}
+      <a class="fz-row" href="{% url 'funzone:play' m.pk %}">
+        <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+        <span class="fz-row-main"><b>{{ m.get_game_display }}</b><small>vs {% if m.creator_id == me.pk %}{{ m.opponent.get_full_name|default:m.opponent.username }}{% else %}{{ m.creator.get_full_name|default:m.creator.username }}{% endif %}</small></span>
+        <span class="fz-tag live">In play</span>
+      </a>
+    {% empty %}<p class="fz-empty-sm">You don't have any active games yet. Challenge a colleague to get started.</p>{% endfor %}
+
+    <h3 class="fz-sub">Pending challenges</h3>
+    {% for m in activity.incoming %}
+      <a class="fz-row" href="{% url 'funzone:invitations' %}">
+        <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+        <span class="fz-row-main"><b>{{ m.creator.get_full_name|default:m.creator.username }}</b><small>{{ m.get_game_display }} · {{ m.created_at|date:"d M H:i" }}</small></span>
+        <span class="fz-tag offer">Answer</span>
+      </a>
+    {% empty %}<p class="fz-empty-sm">You're all caught up. No pending challenges.</p>{% endfor %}
+
+    {% if activity.outgoing %}
+    <h3 class="fz-sub">Waiting for a reply</h3>
+    {% for m in activity.outgoing %}
+      <div class="fz-row">
+        <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+        <span class="fz-row-main"><b>{{ m.opponent.get_full_name|default:m.opponent.username }}</b><small>{{ m.get_game_display }} · sent {{ m.created_at|date:"d M H:i" }}</small></span>
+        <span class="fz-tag">Sent</span>
+      </div>
+    {% endfor %}
+    {% endif %}
+
+    <h3 class="fz-sub">Recent results</h3>
+    {% for m in activity.recent %}
+      <a class="fz-row" href="{% url 'funzone:play' m.pk %}">
+        <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
+        <span class="fz-row-main"><b>{{ m.get_game_display }}</b><small>{{ m.finished_at|date:"d M" }} · {{ m.result|default:"finished" }}</small></span>
+        {% if m.winner_id == me.pk %}<span class="fz-tag win">Won</span>{% elif m.winner_id %}<span class="fz-tag loss">Lost</span>{% else %}<span class="fz-tag">Draw</span>{% endif %}
+      </a>
+    {% empty %}<p class="fz-empty-sm">No finished games yet. Your first result will appear here.</p>{% endfor %}
+
+    {% if activity.achievements %}
+    <h3 class="fz-sub">Recent achievements</h3>
+    <div class="fz-badges">
+      {% for a in activity.achievements %}<span class="fz-badge" title="{{ a.note }}">🏅 {{ a.title }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="fz-card" id="leaderboard">
+    <div class="fz-card-head"><div><h2>School leaderboard</h2><p>{{ school.name|default:"Your school" }} staff only.</p></div><a class="fz-link" href="{% url 'funzone:leaderboard' %}">Full board →</a></div>
+    {% include "funzone/_leaderboard_table.html" with rows=leaderboard %}
+  </section>
+</div>
+{% endblock %}

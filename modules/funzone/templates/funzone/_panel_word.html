@@ -1,0 +1,30 @@
+{% if match.status == 'active' %}
+<p class="fz-turnline">Guess the five-letter word. {{ word_tries_left }} attempt{{ word_tries_left|pluralize }} left.</p>
+{% endif %}
+<div class="fz-word" role="grid" aria-label="Your guesses">
+  {% for row in word_rows %}
+  <div class="fz-word-row">
+    {% for cell in row.cells %}
+    <span class="fz-tile {{ cell.mark }}">{{ cell.ch|upper }}</span>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% if match.status == 'active' %}
+  <div class="fz-word-row empty-row">
+    {% for i in "12345"|make_list %}<span class="fz-tile"></span>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% if match.status == 'active' %}
+<form method="post" action="{% url 'funzone:move' match.pk %}" class="fz-word-form">
+  {% csrf_token %}
+  <label class="fz-sr" for="fz-guess">Your five-letter guess</label>
+  <input id="fz-guess" name="guess" maxlength="5" minlength="5" pattern="[A-Za-z]{5}"
+         autocomplete="off" autocapitalize="characters" spellcheck="false" required
+         placeholder="WORD">
+  <button class="fz-btn fz-btn-primary fz-btn-sm" type="submit">Guess</button>
+</form>
+{% else %}
+<p class="fz-empty-sm">The word was <b>{{ state.word|upper }}</b>.</p>
+{% endif %}
+<p class="fz-hint">Green = right place. Amber = in the word, wrong place.</p>

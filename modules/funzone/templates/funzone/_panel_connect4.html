@@ -1,0 +1,22 @@
+{% if match.status == 'active' %}<p class="fz-turnline" role="status">{% if is_my_turn %}<span class="fz-live"></span>Your turn — drop a disc.{% else %}Waiting for {{ opponent_name }}.{% endif %}</p>{% endif %}
+{% if match.status != 'finished' %}
+<div class="fz-columns" aria-label="Drop a disc">
+  {% for i in "1234567"|make_list %}
+  <form method="post" action="{% url 'funzone:move' match.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="col" value="{{ forloop.counter }}">
+    <button class="fz-colbtn" type="submit"{% if not is_my_turn %} disabled{% endif %} aria-label="Drop in column {{ forloop.counter }}">▼</button>
+  </form>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="fz-c4" role="grid" aria-label="Connect Four board">
+  {% for row in connect_rows %}
+  <div class="fz-c4-row">
+    {% for cell in row %}
+    <span class="fz-c4-cell{% if cell.colour == 'r' %} red{% elif cell.colour == 'y' %} yellow{% endif %}" role="gridcell" aria-label="column {{ cell.col | add:1 }}"></span>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<p class="fz-hint">You play {% if viewer_white %}red{% else %}yellow{% endif %}. Line up four discs in any direction.</p>

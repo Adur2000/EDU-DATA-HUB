@@ -5,6 +5,7 @@
 <nav class="tr-nav">
   <div class="tr-nav-label">Overview</div>
   <a href="{% url 'tuition_dashboard' %}" {% if section == 'dashboard' %}class="active"{% endif %}><i class="bi bi-grid-1x2"></i><span>My Dashboard</span></a>
+  <a href="{% url 'funzone:home' %}"><i class="bi bi-controller"></i><span>FunZone</span><span class="tr-lock" style="background:#e7f7ec;color:#17653a;font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px">NEW</span></a>
 
   <div class="tr-nav-label">My Teaching</div>
   {% if tuition_sections.subjects %}

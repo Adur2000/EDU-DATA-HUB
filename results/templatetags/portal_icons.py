@@ -21,6 +21,10 @@ _SVG = (
 )
 
 ICONS = {
+    # FunZone staff recreation
+    "gamepad": '<path d="M6 11h4M8 9v4M15 11h.01M18 13h.01"/>'
+               '<path d="M17.3 5H6.7A4.7 4.7 0 0 0 2 9.7v4.6A4.7 4.7 0 0 0 '
+               '6.7 19h10.6a4.7 4.7 0 0 0 4.7-4.7V9.7A4.7 4.7 0 0 0 17.3 5z"/>',
     # Overview
     "home": '<path d="M3 10.6 12 3l9 7.6"/><path d="M5.5 9.6V21h13V9.6"/>'
             '<path d="M9.8 21v-6h4.4v6"/>',

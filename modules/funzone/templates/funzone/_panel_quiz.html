@@ -1,0 +1,26 @@
+{% if match.status == 'active' %}
+<div class="fz-quiz-head">
+  <span class="fz-chip">Question {{ quiz_q.number }} of {{ quiz_q.total }}</span>
+  <span class="fz-scores">
+    <span>{{ me_name }} <b>{{ my_score }}</b></span>
+    <span>{{ opponent_name }} <b>{{ opp_score }}</b></span>
+  </span>
+</div>
+{% if quiz_q %}
+<h2 class="fz-question">{{ quiz_q.text }}</h2>
+{% if quiz_answered %}
+<p class="fz-wait"><span class="fz-live"></span>Answer sent. Waiting for {{ opponent_name }} to finish this round.</p>
+{% else %}
+<form method="post" action="{% url 'funzone:move' match.pk %}" class="fz-answers">
+  {% csrf_token %}
+  {% for o in quiz_q.options %}
+  <button class="fz-answer" type="submit" name="choice" value="{{ o.index }}">
+    <span>{{ o.text }}</span>
+  </button>
+  {% endfor %}
+</form>
+{% endif %}
+{% endif %}
+{% else %}
+<p class="fz-empty-sm">The rounds are complete. The result is above.</p>
+{% endif %}

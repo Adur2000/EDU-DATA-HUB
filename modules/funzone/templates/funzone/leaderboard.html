@@ -1,0 +1,30 @@
+{% extends "funzone/base.html" %}
+{% block funzone %}
+<section class="fz-page-head">
+  <div>
+    <span class="fz-eyebrow">School competition</span>
+    <h1>Leaderboard</h1>
+    <p>Only staff of {{ school.name|default:"your school" }} are ranked. Other schools are never shown.</p>
+  </div>
+</section>
+
+<form class="fz-filters" method="get" aria-label="Leaderboard filters">
+  <div class="fz-filter-group">
+    <span class="fz-sr">Game</span>
+    <a href="?game=&amp;period={{ period }}"{% if not game %} class="on"{% endif %}>All games</a>
+    <a href="?game=chess&amp;period={{ period }}"{% if game == 'chess' %} class="on"{% endif %}>Chess</a>
+    <a href="?game=connect4&amp;period={{ period }}"{% if game == 'connect4' %} class="on"{% endif %}>Connect Four</a>
+    <a href="?game=quiz&amp;period={{ period }}"{% if game == 'quiz' %} class="on"{% endif %}>Staff Quiz Duel</a>
+    <a href="?game=word&amp;period={{ period }}"{% if game == 'word' %} class="on"{% endif %}>Daily Word</a>
+  </div>
+  <div class="fz-filter-group">
+    <a href="?game={{ game }}&amp;period=week"{% if period == 'week' %} class="on"{% endif %}>Weekly</a>
+    <a href="?game={{ game }}&amp;period=month"{% if period == 'month' %} class="on"{% endif %}>Monthly</a>
+    <a href="?game={{ game }}&amp;period=all"{% if period == 'all' %} class="on"{% endif %}>All time</a>
+  </div>
+</form>
+
+<section class="fz-card">
+  {% include "funzone/_leaderboard_table.html" with rows=rows %}
+</section>
+{% endblock %}

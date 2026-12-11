@@ -1,0 +1,57 @@
+{% extends "funzone/base.html" %}
+{% block funzone %}
+<section class="fz-page-head">
+  <div>
+    <span class="fz-eyebrow">Friendly competition</span>
+    <h1>Challenge a colleague</h1>
+    <p>Only staff of {{ school.name|default:"your school" }} appear here. Nobody outside your school can be invited.</p>
+  </div>
+  <a class="fz-btn" href="{% url 'funzone:home' %}">← FunZone</a>
+</section>
+
+<form class="fz-search" method="get" role="search">
+  <label for="fz-q" class="fz-sr">Search colleagues</label>
+  <input id="fz-q" type="search" name="q" value="{{ q }}" placeholder="Search by name, username or email">
+  <select name="game" aria-label="Game">
+    <option value="">Any game</option>
+    {% for g in games %}<option value="{{ g.key }}"{% if selected_game == g.key %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+  </select>
+  <button class="fz-btn fz-btn-primary" type="submit">Search</button>
+</form>
+
+{% if rows %}
+<div class="fz-people">
+  {% for row in rows %}
+  <article class="fz-person">
+    <span class="fz-avatar">{{ row.initials }}</span>
+    <div class="fz-person-id">
+      <b>{{ row.name }}</b>
+      <small>{{ row.role }}</small>
+      <span class="fz-presence {% if row.online %}on{% endif %}">{% if row.online %}Online now{% else %}Away · you can still send a challenge{% endif %}</span>
+    </div>
+    <form method="post" action="{% url 'funzone:send_challenge' %}" class="fz-person-form">
+      {% csrf_token %}
+      <input type="hidden" name="opponent" value="{{ row.user.pk }}">
+      <label class="fz-sr" for="g-{{ row.user.pk }}">Game</label>
+      <select id="g-{{ row.user.pk }}" name="game">
+        {% for g in games %}<option value="{{ g.key }}"{% if selected_game == g.key %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+      </select>
+      <label class="fz-sr" for="m-{{ row.user.pk }}">Chess time</label>
+      <select id="m-{{ row.user.pk }}" name="minutes" title="Chess time control">
+        <option value="5">Chess 5 min</option>
+        <option value="10" selected>Chess 10 min</option>
+        <option value="15">Chess 15 min</option>
+      </select>
+      <button class="fz-btn fz-btn-primary fz-btn-sm" type="submit">Send challenge</button>
+    </form>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="fz-empty">
+  <p class="fz-empty-title">No colleague matches that search.</p>
+  <p>Clear the search to see every member of staff in your school.</p>
+  <a class="fz-btn" href="{% url 'funzone:challenge' %}">Clear search</a>
+</div>
+{% endif %}
+{% endblock %}

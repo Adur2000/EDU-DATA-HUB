@@ -104,6 +104,9 @@ urlpatterns = [
     path("", include("results.urls")),
 
     # Feature modules (each module owns its own urls.py)
+    # FunZone: staff recreation, mounted on its own clean path.
+    path("funzone/", include("modules.funzone.urls")),
+
     path("modules/example/", include("modules.example.urls")),
     path("modules/transport/", include("modules.transport.urls")),
     path("modules/health/", include("modules.health.urls")),

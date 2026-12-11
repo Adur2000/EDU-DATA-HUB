@@ -1,0 +1,29 @@
+{% if rows %}
+<div class="fz-table-wrap">
+  <table class="fz-table">
+    <thead><tr><th>#</th><th>Colleague</th><th>Played</th><th>Wins</th><th>Points</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr{% if r.user.pk == me.pk %} class="me"{% endif %}>
+        <td class="fz-pos">{{ forloop.counter }}</td>
+        <td>
+          <span class="fz-who">
+            <span class="fz-avatar sm">{{ r.initials }}</span>
+            <span><b>{{ r.name }}</b><small>{{ r.user.get_role_display }}</small></span>
+          </span>
+        </td>
+        <td class="fz-mono">{{ r.games }}</td>
+        <td class="fz-mono">{{ r.wins }}</td>
+        <td class="fz-mono fz-points">{{ r.points }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="fz-empty">
+  <p class="fz-empty-title">No games on the board yet.</p>
+  <p>The first friendly match will put your school on the leaderboard.</p>
+  <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:challenge' %}">Challenge a colleague</a>
+</div>
+{% endif %}

@@ -1,0 +1,76 @@
+"""FunZone: private staff recreation and friendly competition per school.
+
+Every match belongs to exactly one school. Players are staff accounts of
+that school; the database enforces that by scoping every query through the
+caller's ``school`` in the views. Students and parents never reach this app.
+"""
+from django.conf import settings
+from django.db import models
+
+
+class Match(models.Model):
+    GAMES = [
+        ("chess", "Chess"),
+        ("connect4", "Connect Four"),
+        ("quiz", "Staff Quiz Duel"),
+        ("word", "Daily Word"),
+    ]
+    STATUS = [
+        ("pending", "Waiting for opponent"),
+        ("active", "In play"),
+        ("finished", "Finished"),
+        ("declined", "Declined"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="funzone_matches")
+    game = models.CharField(max_length=20, choices=GAMES)
+    creator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="funzone_matches_created")
+    opponent = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="funzone_matches_joined", null=True, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS, default="pending")
+    state = models.JSONField(default=dict, blank=True)
+    turn = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="funzone_turns", null=True, blank=True)
+    winner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="funzone_wins", null=True, blank=True)
+    result = models.CharField(max_length=30, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["school", "game", "status"]),
+            models.Index(fields=["school", "creator"]),
+            models.Index(fields=["school", "opponent"]),
+        ]
+
+    def __str__(self):
+        return f"{self.get_game_display()} · {self.school_id} · {self.status}"
+
+    @property
+    def players(self):
+        return [p for p in (self.creator, self.opponent) if p is not None]
+
+    def other_player(self, user):
+        if user.pk == self.creator_id:
+            return self.opponent
+        if self.opponent_id and user.pk == self.opponent_id:
+            return self.creator
+        return None
+
+    def is_player(self, user):
+        return user.pk in {self.creator_id, self.opponent_id}
+
+    def open_for(self, user):
+        """True when this user sees the match as a live/pending item."""
+        return self.is_player(user) and self.status in ("pending", "active")

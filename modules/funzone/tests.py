@@ -1,0 +1,305 @@
+"""FunZone tests: rules, access control, invitations and isolation."""
+from django.test import TestCase
+from django.urls import reverse
+
+from results.models import School, User
+
+from . import chess, games
+from .models import Match
+
+
+class ChessRulesTests(TestCase):
+    def test_starting_position_has_twenty_legal_moves(self):
+        self.assertEqual(len(chess.legal_moves(chess.new_state())), 20)
+
+    def test_illegal_move_is_refused(self):
+        state = chess.new_state()
+        with self.assertRaises(chess.IllegalMove):
+            chess.move(state, "e2", "e5")
+
+    def test_fools_mate_is_checkmate_for_black(self):
+        state = chess.new_state()
+        for frm, to in (("f2", "f3"), ("e7", "e5"), ("g2", "g4"), ("d8", "h4")):
+            state = chess.move(state, frm, to)
+        self.assertTrue(state["over"])
+        self.assertEqual(state["winner"], "b")
+        self.assertEqual(state["reason"], "checkmate")
+
+    def test_castling_is_legal_once_the_path_is_clear(self):
+        state = chess.new_state()
+        for frm, to in (("e2", "e4"), ("e7", "e5"), ("g1", "f3"),
+                        ("b8", "c6"), ("f1", "c4"), ("g8", "f6")):
+            state = chess.move(state, frm, to)
+        state = chess.move(state, "e1", "g1")
+        self.assertEqual(state["board"][62], "wK")
+        self.assertEqual(state["board"][61], "wR")
+
+
+class ConnectFourRulesTests(TestCase):
+    def test_four_in_a_column_wins(self):
+        state = games.connect4_new()
+        for col, colour in ((0, "r"), (1, "y"), (0, "r"), (1, "y"),
+                            (0, "r"), (1, "y"), (0, "r")):
+            state = games.connect4_drop(state, col, colour)
+        self.assertTrue(state["over"])
+        self.assertEqual(state["winner"], "r")
+
+    def test_full_column_is_refused(self):
+        state = games.connect4_new()
+        state["cells"][0] = ["r"] * games.ROWS
+        with self.assertRaises(games.BadMove):
+            games.connect4_drop(state, 0, "r")
+
+
+class QuizRulesTests(TestCase):
+    def test_five_correct_answers_win_the_duel(self):
+        state = games.quiz_new(1, 2)
+        for _ in range(games.QUIZ_ROUNDS):
+            answer = state["questions"][state["round"]]["answer"]
+            state = games.quiz_answer(state, 1, answer, 1, 2)
+            wrong = (answer + 1) % 4
+            state = games.quiz_answer(state, 2, wrong, 1, 2)
+        self.assertTrue(state["over"])
+        self.assertEqual(state["winner"], "1")
+        self.assertEqual(state["scores"]["1"], games.QUIZ_ROUNDS)
+
+
+class WordRulesTests(TestCase):
+    def test_marks_find_hits_and_near_letters(self):
+        self.assertEqual(games.word_feedback("apple", "alien"),
+                         ["hit", "near", "miss", "near", "miss"])
+
+    def test_solving_finishes_the_puzzle(self):
+        state = games.word_new()
+        state = games.word_guess(state, state["word"], 5)
+        self.assertTrue(state["over"])
+        self.assertEqual(state["winner"], "5")
+
+    def test_wrong_guesses_end_after_six_tries(self):
+        state = games.word_new()
+        state["word"] = "zebra"
+        for _ in range(6):
+            state = games.word_guess(state, "apple", 5)
+        self.assertTrue(state["over"])
+        self.assertIsNone(state["winner"])
+
+
+class FunZoneBase(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Fun School")
+        self.other_school = School.objects.create(name="Other School")
+        self.admin = User.objects.create_user(
+            username="fz_admin", password="pass", role="admin",
+            school=self.school)
+        self.teacher = User.objects.create_user(
+            username="fz_teacher", password="pass", role="teacher",
+            school=self.school)
+        self.colleague = User.objects.create_user(
+            username="fz_colleague", password="pass", role="teacher",
+            school=self.school)
+        self.outsider = User.objects.create_user(
+            username="fz_outsider", password="pass", role="teacher",
+            school=self.other_school)
+        self.student = User.objects.create_user(
+            username="fz_student", password="pass", role="student",
+            school=self.school)
+        self.parent = User.objects.create_user(
+            username="fz_parent", password="pass", role="parent",
+            school=self.school)
+
+    def challenge(self, game="chess", opponent=None):
+        self.client.force_login(self.teacher)
+        return self.client.post(reverse("funzone:send_challenge"), {
+            "game": game, "opponent": (opponent or self.colleague).pk,
+            "minutes": "10"})
+
+
+class FunZoneAccessTests(FunZoneBase):
+    def test_staff_can_open_the_dashboard(self):
+        self.client.force_login(self.teacher)
+        response = self.client.get(reverse("funzone:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "FunZone")
+
+    def test_student_and_parent_are_refused_by_the_backend(self):
+        for user in (self.student, self.parent):
+            self.client.force_login(user)
+            for name in ("funzone:home", "funzone:challenge",
+                         "funzone:leaderboard"):
+                self.assertEqual(
+                    self.client.get(reverse(name)).status_code, 403)
+
+    def test_anonymous_visitor_is_sent_to_login(self):
+        response = self.client.get(reverse("funzone:home"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response["Location"])
+
+    def test_other_school_cannot_open_a_match(self):
+        self.challenge()
+        match = Match.objects.get()
+        self.client.force_login(self.outsider)
+        response = self.client.get(reverse("funzone:play", args=[match.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_student_sidebar_does_not_offer_funzone(self):
+        from results.portal import portal_nav
+        labels = [item["label"] for item in portal_nav("student", self.student)]
+        self.assertNotIn("FunZone", labels)
+        labels = [item["label"] for item in portal_nav("teacher", self.teacher)]
+        self.assertIn("FunZone", labels)
+
+
+class FunZoneGroupCampusTests(TestCase):
+    """A group login keeps the campus its match belongs to."""
+
+    def setUp(self):
+        from results.models import SchoolGroup
+        self.group = SchoolGroup.objects.create(name="Campus Group")
+        self.campus_a = School.objects.create(name="Campus A", group=self.group)
+        self.campus_b = School.objects.create(name="Campus B", group=self.group)
+        self.head = User.objects.create_user(
+            username="fz_head", password="pass", role="group_admin",
+            school=self.campus_a, school_group=self.group)
+        self.colleague = User.objects.create_user(
+            username="fz_b_colleague", password="pass", role="teacher",
+            school=self.campus_b)
+        Match.objects.create(
+            school=self.campus_b, game="word", creator=self.head,
+            status="active", turn=self.head, state=games.word_new())
+
+    def test_group_head_opens_a_match_of_another_campus(self):
+        match = Match.objects.get()
+        self.client.force_login(self.head)
+        response = self.client.get(reverse("funzone:play", args=[match.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.client.session["group_campus_id"], self.campus_b.pk)
+
+    def test_match_of_a_campus_outside_the_group_is_not_open(self):
+        outside = School.objects.create(name="Elsewhere")
+        match = Match.objects.create(
+            school=outside, game="word", creator=self.head, status="active")
+        self.client.force_login(self.head)
+        response = self.client.get(reverse("funzone:play", args=[match.pk]))
+        self.assertEqual(response.status_code, 404)
+
+
+class FunZoneInvitationTests(FunZoneBase):
+    def test_challenge_reaches_the_same_school_colleague(self):
+        self.challenge()
+        match = Match.objects.get()
+        self.assertEqual(match.status, "pending")
+        self.assertEqual(match.opponent, self.colleague)
+        from modules.communication.models import Notification
+        self.assertTrue(Notification.objects.filter(
+            user=self.colleague, title="New FunZone challenge").exists())
+
+    def test_cannot_challenge_a_colleague_from_another_school(self):
+        self.challenge(opponent=self.outsider)
+        self.assertFalse(Match.objects.exists())
+
+    def test_cannot_challenge_a_student(self):
+        self.challenge(opponent=self.student)
+        self.assertFalse(Match.objects.exists())
+
+    def test_accepting_opens_the_game_for_both_players(self):
+        self.challenge()
+        match = Match.objects.get()
+        self.client.force_login(self.colleague)
+        response = self.client.get(
+            reverse("funzone:answer_invitation", args=[match.pk, "accept"]))
+        self.assertEqual(response.status_code, 405)  # GET is not allowed
+        response = self.client.post(
+            reverse("funzone:answer_invitation", args=[match.pk, "accept"]))
+        self.assertEqual(response.status_code, 302)
+        match.refresh_from_db()
+        self.assertEqual(match.status, "active")
+        for user in (self.teacher, self.colleague):
+            self.client.force_login(user)
+            page = self.client.get(reverse("funzone:play", args=[match.pk]))
+            self.assertEqual(page.status_code, 200)
+
+    def test_declining_closes_the_invitation(self):
+        self.challenge()
+        match = Match.objects.get()
+        self.client.force_login(self.colleague)
+        self.client.post(
+            reverse("funzone:answer_invitation", args=[match.pk, "decline"]))
+        match.refresh_from_db()
+        self.assertEqual(match.status, "declined")
+
+
+class FunZoneGameTests(FunZoneBase):
+    def _active(self, game):
+        self.challenge(game=game)
+        match = Match.objects.get()
+        match.status = "active"
+        match.started_at = match.created_at
+        match.save()
+        return match
+
+    def test_chess_move_is_applied_on_the_server(self):
+        match = self._active("chess")
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:move", args=[match.pk]),
+                         {"from": "e2", "to": "e4"})
+        match.refresh_from_db()
+        board = match.state["board"]
+        self.assertEqual(board[chess.sq_index("e4")], "wP")
+        self.assertEqual(match.turn, self.colleague)
+
+    def test_connect_four_drop_is_applied(self):
+        match = self._active("connect4")
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:move", args=[match.pk]), {"col": "4"})
+        match.refresh_from_db()
+        self.assertEqual(match.state["cells"][3], ["r"])
+
+    def test_quiz_answer_scores_a_point(self):
+        match = self._active("quiz")
+        question = match.state["questions"][0]
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:move", args=[match.pk]),
+                         {"choice": str(question["answer"])})
+        match.refresh_from_db()
+        self.assertEqual(
+            match.state["scores"][str(self.teacher.pk)], 1)
+
+    def test_resign_hands_the_win_to_the_colleague(self):
+        match = self._active("chess")
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:resign", args=[match.pk]))
+        match.refresh_from_db()
+        self.assertEqual(match.status, "finished")
+        self.assertEqual(match.winner, self.colleague)
+        self.assertEqual(match.result, "resign")
+
+    def test_daily_word_does_not_break_the_dashboard(self):
+        self.client.force_login(self.teacher)
+        self.client.get(reverse("funzone:daily_word"))
+        response = self.client.get(reverse("funzone:home"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_daily_word_belongs_to_the_signed_in_teacher(self):
+        self.client.force_login(self.teacher)
+        response = self.client.get(reverse("funzone:daily_word"))
+        self.assertEqual(response.status_code, 302)
+        match = Match.objects.get(game="word")
+        self.assertEqual(match.creator, self.teacher)
+
+
+class FunZoneLeaderboardTests(FunZoneBase):
+    def test_leaderboard_shows_only_the_current_school(self):
+        from django.utils import timezone
+        Match.objects.create(
+            school=self.school, game="chess", creator=self.teacher,
+            opponent=self.colleague, status="finished",
+            winner=self.teacher, finished_at=timezone.now())
+        Match.objects.create(
+            school=self.other_school, game="chess", creator=self.outsider,
+            opponent=self.outsider, status="finished",
+            winner=self.outsider, finished_at=timezone.now())
+        self.client.force_login(self.teacher)
+        body = self.client.get(reverse("funzone:leaderboard")).content.decode()
+        self.assertIn(self.teacher.get_full_name() or self.teacher.username, body)
+        self.assertNotIn(self.outsider.username, body)
