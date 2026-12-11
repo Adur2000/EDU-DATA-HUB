@@ -2,7 +2,7 @@
 {% load static %}
 {% block body_class %} funzone-page{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'funzone/funzone.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'funzone/funzone.css' %}?v=4">
 {% endblock %}
 {% block content %}
 <div class="fz-shell">
@@ -40,5 +40,5 @@
     <span>Private to {{ school.name|default:"your school" }} · staff only</span>
   </footer>
 </div>
-<script src="{% static 'funzone/funzone.js' %}?v=2" defer></script>
+<script src="{% static 'funzone/funzone.js' %}?v=5" defer></script>
 {% endblock %}

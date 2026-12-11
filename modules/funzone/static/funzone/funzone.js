@@ -17,32 +17,32 @@
   });
 
   // ── chess: tap a piece, then its destination ──────────────────────────────
-  ready(function () {
-    var board = document.querySelector(".fz-board");
+  // The panel is redrawn by polling, which replaces the board. Listen on the
+  // document so a fresh board still answers taps, and keep the first tap until
+  // the second one arrives.
+  var chosen = null;
+  document.addEventListener("click", function (event) {
+    var square = event.target.closest && event.target.closest(".fz-sq");
+    if (!square) return;
+    var board = square.closest(".fz-board");
     var form = document.getElementById("fz-chess-form");
-    if (!board || !form) return;
-    var from = null;
-
-    board.addEventListener("click", function (event) {
-      var square = event.target.closest(".fz-sq");
-      if (!square || board.getAttribute("data-locked") === "1") return;
-      var piece = square.getAttribute("data-piece") || "";
-      var name = square.getAttribute("data-sq");
-      if (!from) {
-        if (!piece) return;
-        from = name;
-        square.classList.add("selected");
-        return;
-      }
-      if (name === from) {
-        square.classList.remove("selected");
-        from = null;
-        return;
-      }
-      document.getElementById("fz-from").value = from;
-      document.getElementById("fz-to").value = name;
-      form.submit();
-    });
+    if (!board || !form || board.getAttribute("data-locked") === "1") return;
+    var name = square.getAttribute("data-sq");
+    if (!chosen) {
+      if (!(square.getAttribute("data-piece") || "")) return;
+      chosen = name;
+      square.classList.add("selected");
+      return;
+    }
+    if (name === chosen) {
+      square.classList.remove("selected");
+      chosen = null;
+      return;
+    }
+    document.getElementById("fz-from").value = chosen;
+    document.getElementById("fz-to").value = name;
+    chosen = null;
+    form.submit();
   });
 
   // ── live panel refresh ───────────────────────────────────────────────────
@@ -69,11 +69,15 @@
 
     function tick() {
       if (busy || document.hidden || typing) return;
+      // Never redraw under a player who has already picked a piece.
+      if (document.querySelector(".fz-board .fz-sq.selected")) return;
       busy = true;
       fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
         .then(function (r) { if (!r.ok) throw new Error("offline"); return r.text(); })
         .then(function (html) {
           if (html === lastHtml) return;
+          // A refresh that started before the first tap must not wipe it.
+          if (document.querySelector(".fz-board .fz-sq.selected")) return;
           lastHtml = html;
           var focused = document.activeElement;
           var restore = focused && focused.id === "fz-guess";
@@ -81,6 +85,19 @@
           if (restore) {
             var input = document.getElementById("fz-guess");
             if (input) input.focus();
+          }
+          // The header line sits outside the panel, so keep it in step with
+          // the turn the server just sent for the two live board games.
+          if (chosen) {
+            var keep = panel.querySelector('.fz-sq[data-sq="' + chosen + '"]');
+            if (keep) keep.classList.add("selected");
+          }
+          var inner = document.getElementById("fz-panel-inner");
+          var status = document.querySelector(".fz-status");
+          if (inner && status && inner.getAttribute("data-status") === "active"
+              && document.querySelector(".fz-board, .fz-columns")) {
+            status.textContent = inner.getAttribute("data-turn") === inner.getAttribute("data-me")
+              ? "Your turn" : "Opponent's turn";
           }
           if (window.fzClockPaint) window.fzClockPaint();
         })

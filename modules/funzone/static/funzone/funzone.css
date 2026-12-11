@@ -345,7 +345,7 @@ a.fz-row:hover { background: #f7fbf9; }
 .fz-columns { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 460px); }
 .fz-columns form { margin: 0; }
 .fz-colbtn {
-  width: 100%; min-height: 30px; border-radius: 8px; border: 1px solid #cfe0da;
+  width: 100%; min-height: 36px; border-radius: 8px; border: 1px solid #cfe0da;
   background: #f2f8f5; color: #17654f; font-size: 12px; cursor: pointer;
 }
 .fz-colbtn:hover:not(:disabled) { background: #e3f0ea; }
@@ -430,6 +430,11 @@ a.fz-row:hover { background: #f7fbf9; }
   .fz-sq { font-size: clamp(18px, 7vw, 34px); }
   .fz-c4 { width: 100%; }
   .fz-columns { width: 100%; }
+  /* A phone gives the board the full width: 44px squares, not 39. */
+  .fz-panel { padding: 10px; border-radius: 14px; }
+  .fz-chess-wrap { gap: 12px; }
+  .fz-colbtn { min-height: 44px; }
+  .fz-columns { gap: 4px; }
 }
 @media (max-width: 420px) {
   .fz-games { grid-template-columns: 1fr; }
