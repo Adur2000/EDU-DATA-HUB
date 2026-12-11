@@ -240,6 +240,9 @@ function closeLockModal(){
 </script>
 {# School-admin modules load this last so they all share one palette and one card/button language with the School Admin dashboard. #}
 <link rel="stylesheet" href="{% static 'css/school_theme.css' %}">
+{# Phone card layout for wide list tables (school office, teacher, accountant, HR). #}
+<link rel="stylesheet" href="{% static 'css/portal_tables.css' %}">
+<script src="{% static 'js/portal_tables.js' %}" defer></script>
 {% include "includes/csrf_sync.html" %}
 {% include "partials/app_speed.html" %}
 </body>

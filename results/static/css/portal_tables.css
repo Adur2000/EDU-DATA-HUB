@@ -1,0 +1,63 @@
+/* Phone cards for portal tables.
+ *
+ * A wide list table (fees, invoices, marks, class summaries) scrolls
+ * sideways on a phone. At 640px and below it becomes one card per row, with
+ * the column name from the header shown before each value. The labels are
+ * written by portal_tables.js from the table's own header row, so a table
+ * needs no hand-written data-label attributes.
+ */
+@media (max-width: 640px) {
+  .tbl-wrap table.pt-cards,
+  .tm-wrap table.t.pt-cards,
+  .an-card table.an-table.pt-cards,
+  table.an-table.pt-cards {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    border: 0 !important;
+  }
+  .pt-cards thead {
+    display: none !important;
+  }
+  .pt-cards tbody,
+  .pt-cards tr,
+  .pt-cards td {
+    display: block !important;
+    width: 100% !important;
+  }
+  .pt-cards tbody tr {
+    background: #fff !important;
+    border: 1px solid var(--line, #e5eaf3) !important;
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+    margin-bottom: 10px !important;
+  }
+  .pt-cards tbody td {
+    border: 0 !important;
+    border-bottom: 1px dashed var(--line, #e5eaf3) !important;
+    padding: 6px 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+    font-size: 13.5px !important;
+    white-space: normal !important;
+  }
+  .pt-cards tbody td:last-child {
+    border-bottom: 0 !important;
+  }
+  .pt-cards tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+    text-align: left;
+  }
+  .pt-cards tbody td:empty {
+    display: none !important;
+  }
+}

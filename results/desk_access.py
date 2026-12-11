@@ -227,6 +227,9 @@ NON_OFFICE_NAMESPACES = frozenset({
     "module_sms",
     "module_sports",
     "module_transport",
+    # Staff recreation is for every staff login, not office records: a store
+    # manager or chef keeps FunZone beside their own desk.
+    "funzone",
 })
 
 

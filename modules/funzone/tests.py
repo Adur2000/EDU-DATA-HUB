@@ -129,6 +129,21 @@ class FunZoneAccessTests(FunZoneBase):
                 self.assertEqual(
                     self.client.get(reverse(name)).status_code, 403)
 
+    def test_store_manager_can_play(self):
+        """The desk gate must not send a store manager away from FunZone."""
+        from results.models import StaffRecord
+        store_mgr = User.objects.create_user(
+            username="fz_store_mgr", password="pass", role="staff",
+            school=self.school)
+        StaffRecord.objects.create(
+            school=self.school, user=store_mgr, name="Fun Store Manager",
+            role="Store Manager", email="store@fun.test")
+        self.client.force_login(store_mgr)
+        for name in ("funzone:home", "funzone:challenge",
+                     "funzone:leaderboard"):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 200, name)
+
     def test_anonymous_visitor_is_sent_to_login(self):
         response = self.client.get(reverse("funzone:home"))
         self.assertEqual(response.status_code, 302)
