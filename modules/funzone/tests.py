@@ -4,60 +4,113 @@ from django.urls import reverse
 
 from results.models import School, User
 
-from . import bot, chess, games
+from . import bot, games, morabaraba
 from .models import Match, MatchMessage
 
 
-class ChessRulesTests(TestCase):
-    def test_starting_position_has_twenty_legal_moves(self):
-        self.assertEqual(len(chess.legal_moves(chess.new_state())), 20)
+def _point(name):
+    return morabaraba.point_index(name)
 
-    def test_illegal_move_is_refused(self):
-        state = chess.new_state()
-        with self.assertRaises(chess.IllegalMove):
-            chess.move(state, "e2", "e5")
 
-    def test_fools_mate_is_checkmate_for_black(self):
-        state = chess.new_state()
-        for frm, to in (("f2", "f3"), ("e7", "e5"), ("g2", "g4"), ("d8", "h4")):
-            state = chess.move(state, frm, to)
+class MorabarabaRulesTests(TestCase):
+    def test_the_board_has_twenty_four_points_and_twelve_cows(self):
+        state = morabaraba.new_state()
+        self.assertEqual(len(state["points"]), 24)
+        self.assertEqual(state["in_hand"], {"w": 12, "b": 12})
+        self.assertEqual(len(morabaraba.legal_moves(state)), 24)
+
+    def test_a_cow_cannot_land_on_an_occupied_point(self):
+        state = morabaraba.move(morabaraba.new_state(), "", "a7")
+        state["turn"] = "w"
+        with self.assertRaises(morabaraba.IllegalMove):
+            morabaraba.move(state, "", "a7")
+
+    def test_three_in_a_row_takes_a_cow(self):
+        state = morabaraba.new_state()
+        for to in ("d7", "a7", "d6", "g7", "d5"):
+            state = morabaraba.move(state, "", to)
+        self.assertTrue(state["capture"])
+        self.assertEqual(state["turn"], "w")
+        self.assertIn(_point("a7"), morabaraba.captures(state))
+        state = morabaraba.move(state, "", "a7")
+        self.assertEqual(state["points"][_point("a7")], "")
+        self.assertEqual(state["turn"], "b")
+
+    def test_a_cow_in_a_mill_is_safe_while_others_stand_outside(self):
+        state = morabaraba.new_state()
+        for name in ("a7", "d7", "g7", "a1"):
+            state["points"][_point(name)] = "b"
+        state["points"][_point("g1")] = "w"
+        state["turn"] = "w"
+        state["capture"] = True
+        allowed = morabaraba.captures(state)
+        self.assertIn(_point("a1"), allowed)
+        self.assertNotIn(_point("a7"), allowed)
+
+    def test_every_cow_can_be_taken_when_all_are_in_mills(self):
+        state = morabaraba.new_state()
+        for name in ("a7", "d7", "g7"):
+            state["points"][_point(name)] = "b"
+        state["points"][_point("g1")] = "w"
+        state["turn"] = "w"
+        state["capture"] = True
+        self.assertEqual(len(morabaraba.captures(state)), 3)
+
+    def test_a_cow_moves_only_along_a_line(self):
+        state = morabaraba.new_state()
+        state.update(phase="move", in_hand={"w": 0, "b": 0}, turn="w")
+        for name, side in (("a7", "w"), ("d7", "b"), ("g4", "b"), ("g1", "w")):
+            state["points"][_point(name)] = side
+        state = morabaraba.move(state, "a7", "a4")
+        self.assertEqual(state["points"][_point("a4")], "w")
+        with self.assertRaises(morabaraba.IllegalMove):
+            morabaraba.move(state, "a4", "d6")
+
+    def test_three_cows_may_fly_to_any_empty_point(self):
+        state = morabaraba.new_state()
+        state.update(phase="move", in_hand={"w": 0, "b": 0}, turn="w")
+        for name, side in (("a7", "w"), ("d7", "b"), ("g4", "b"),
+                           ("g1", "w"), ("a1", "w")):
+            state["points"][_point(name)] = side
+        state = morabaraba.move(state, "a7", "c4")
+        self.assertEqual(state["points"][_point("c4")], "w")
+
+    def test_losing_a_third_cow_ends_the_game(self):
+        state = morabaraba.new_state()
+        state.update(phase="move", in_hand={"w": 0, "b": 0})
+        for name in ("a7", "a1", "g1"):
+            state["points"][_point(name)] = "b"
+        state["points"][_point("c4")] = "w"
+        state["turn"] = "w"
+        state["capture"] = True
+        state = morabaraba.move(state, "", "a7")
         self.assertTrue(state["over"])
-        self.assertEqual(state["winner"], "b")
-        self.assertEqual(state["reason"], "checkmate")
-
-    def test_castling_is_legal_once_the_path_is_clear(self):
-        state = chess.new_state()
-        for frm, to in (("e2", "e4"), ("e7", "e5"), ("g1", "f3"),
-                        ("b8", "c6"), ("f1", "c4"), ("g8", "f6")):
-            state = chess.move(state, frm, to)
-        state = chess.move(state, "e1", "g1")
-        self.assertEqual(state["board"][62], "wK")
-        self.assertEqual(state["board"][61], "wR")
+        self.assertEqual(state["winner"], "w")
+        self.assertEqual(state["reason"], "fewer than three cows")
 
 
-class ChessBotTests(TestCase):
-    """The computer looks at the reply, not just at its own next move."""
+class MorabarabaBotTests(TestCase):
+    """The computer makes a mill and takes the cow it wins."""
 
-    def _state(self, fen, turn="w"):
-        state = chess.new_state()
-        state.update(board=chess._from_fen(fen), turn=turn, castling="", ep=None)
-        return state
+    def test_the_computer_makes_a_mill_when_it_can(self):
+        state = morabaraba.new_state()
+        state["points"][_point("d7")] = "b"
+        state["points"][_point("d6")] = "b"
+        state["points"][_point("a7")] = "w"
+        state["turn"] = "b"
+        self.assertEqual(bot.morabaraba_move(state), ("", "d5"))
 
-    def test_takes_a_free_piece(self):
-        # White knight d3 can take the undefended black pawn on e5.
-        state = self._state("4k3/8/8/4p3/8/3N4/8/4K3")
-        move = bot.chess_move(state)
-        self.assertIsNotNone(move)
-        self.assertEqual(
-            (chess.sq_name(move[0]), chess.sq_name(move[1])), ("d3", "e5"))
-
-    def test_does_not_grab_a_pawn_that_is_defended(self):
-        # Knight c3 could take the d5 pawn, but the e6 pawn takes it back.
-        state = self._state("4k3/8/4p3/3p4/8/2N5/8/4K3")
-        move = bot.chess_move(state)
-        self.assertIsNotNone(move)
-        self.assertNotEqual(
-            (chess.sq_name(move[0]), chess.sq_name(move[1])), ("c3", "d5"))
+    def test_the_computer_takes_a_cow_after_its_mill(self):
+        state = morabaraba.new_state()
+        for name in ("d7", "d6", "d5"):
+            state["points"][_point(name)] = "b"
+        for name in ("a7", "g1"):
+            state["points"][_point(name)] = "w"
+        state["turn"] = "b"
+        state["capture"] = True
+        frm, to = bot.morabaraba_move(state)
+        self.assertEqual(frm, "")
+        self.assertIn(_point(to), morabaraba.captures(state))
 
 
 class ConnectFourRulesTests(TestCase):
@@ -278,14 +331,14 @@ class FunZoneGameTests(FunZoneBase):
         match.save()
         return match
 
-    def test_chess_move_is_applied_on_the_server(self):
+    def test_a_morabaraba_cow_is_placed_on_the_server(self):
         match = self._active("chess")
         self.client.force_login(self.teacher)
         self.client.post(reverse("funzone:move", args=[match.pk]),
-                         {"from": "e2", "to": "e4"})
+                         {"to": "a7"})
         match.refresh_from_db()
-        board = match.state["board"]
-        self.assertEqual(board[chess.sq_index("e4")], "wP")
+        self.assertEqual(
+            match.state["points"][morabaraba.point_index("a7")], "w")
         self.assertEqual(match.turn, self.colleague)
 
     def test_the_state_view_says_which_clock_is_running(self):
@@ -301,7 +354,7 @@ class FunZoneGameTests(FunZoneBase):
             reverse("funzone:state", args=[match.pk])).json()
         self.assertEqual(data["side"], "w")
         self.client.post(reverse("funzone:move", args=[match.pk]),
-                         {"from": "e2", "to": "e4"})
+                         {"to": "a7"})
         self.client.force_login(self.colleague)
         data = self.client.get(
             reverse("funzone:state", args=[match.pk])).json()
@@ -562,15 +615,15 @@ class FunZoneComputerTests(FunZoneBase):
         self.assertEqual(match.status, "active")
         self.assertEqual(match.turn, self.teacher)
 
-    def test_the_computer_answers_a_chess_move(self):
+    def test_the_computer_answers_a_morabaraba_placement(self):
         self._start("chess")
         match = Match.objects.get()
         self.client.post(reverse("funzone:move", args=[match.pk]),
-                         {"from": "e2", "to": "e4"})
+                         {"to": "a7"})
         match.refresh_from_db()
         self.assertEqual(match.status, "active")
         self.assertEqual(match.turn, self.teacher)
-        self.assertEqual(match.state["history"][0], "e2–e4")
+        self.assertEqual(match.state["history"][0], "places a7")
         self.assertEqual(len(match.state["history"]), 2)
 
     def test_a_fetch_move_returns_the_panel_without_a_redirect(self):
@@ -578,23 +631,25 @@ class FunZoneComputerTests(FunZoneBase):
         match = Match.objects.get()
         response = self.client.post(
             reverse("funzone:move", args=[match.pk]),
-            {"from": "e2", "to": "e4"},
+            {"to": "a7"},
             HTTP_X_REQUESTED_WITH="fetch")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "e2–e4")
+        self.assertContains(response, "places a7")
         self.assertContains(response, 'data-side="w"')
 
     def test_a_bad_fetch_move_says_why_in_the_panel(self):
         self._start("chess")
         match = Match.objects.get()
+        self.client.post(reverse("funzone:move", args=[match.pk]),
+                         {"to": "a7"})
         response = self.client.post(
             reverse("funzone:move", args=[match.pk]),
-            {"from": "e2", "to": "e5"},
+            {"to": "a7"},
             HTTP_X_REQUESTED_WITH="fetch")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "not legal")
+        self.assertContains(response, "not empty")
         match.refresh_from_db()
-        self.assertNotIn("e2–e5", match.state.get("history") or [])
+        self.assertEqual(len(match.state["history"]), 2)
 
     def test_the_computer_answers_a_connect_four_drop(self):
         self._start("connect4")

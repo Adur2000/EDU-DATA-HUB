@@ -331,28 +331,40 @@ a.fz-row:hover { background: #f7fbf9; }
 .fz-wait { color: #7b8f8a; font-size: 12.5px; display: inline-flex; align-items: center; gap: 7px; }
 .fz-hint { margin: 0; color: #829791; font-size: 11.5px; }
 
-/* chess */
+/* morabaraba (African chess) */
 .fz-chess-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; width: 100%; align-items: start; }
-.fz-board {
-  display: grid; grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr); overflow: hidden;
-  width: min(100%, 560px); aspect-ratio: 1 / 1; margin: 0 auto;
-  border-radius: 10px; overflow: hidden; border: 1px solid #b9cdc5;
+.fz-mb {
+  position: relative; width: min(100%, 460px); aspect-ratio: 1 / 1; margin: 0 auto;
+  border-radius: 14px; border: 1px solid #c9ab74;
+  background: radial-gradient(circle at 30% 20%, #f7ead0, #e6cf9f 70%, #d8bd85);
   box-shadow: 0 16px 30px rgba(13,33,27,.16);
 }
-.fz-sq {
-  display: grid; place-items: center; border: 0; padding: 0; margin: 0;
-  min-width: 0; min-height: 0;
-  font-size: clamp(20px, 4.4vw, 40px); line-height: 1; cursor: pointer;
-  transition: background .12s ease;
+.fz-mb-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fz-mb-lines rect, .fz-mb-lines line {
+  fill: none; stroke: #8a6a3a; stroke-width: .045;
+  stroke-linecap: round; stroke-linejoin: round;
 }
-.fz-sq.light { background: #e9f0ec; color: #0b1c18; }
-.fz-sq.dark { background: #4f7a6e; color: #0b1c18; }
-.fz-sq.mine { color: #08251e; }
-.fz-sq:hover { filter: brightness(1.06); }
-.fz-sq.selected { outline: 3px solid #f0b429; outline-offset: -3px; background: #f5d98a; }
-.fz-sq.target { box-shadow: inset 0 0 0 4px rgba(240,180,41,.75); }
-.fz-board[data-locked="1"] .fz-sq { cursor: default; }
+.fz-mb-pt {
+  position: absolute; width: 14.2857%; height: 14.2857%;
+  padding: 0; margin: 0; border: 0; background: transparent;
+  display: grid; place-items: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fz-mb-pt:not(.w):not(.b)::before {
+  content: ""; width: 16%; aspect-ratio: 1; border-radius: 50%;
+  background: #8a6a3a; opacity: .55;
+}
+.fz-mb-stone {
+  width: 74%; aspect-ratio: 1; border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0,0,0,.35), inset 0 -2px 4px rgba(0,0,0,.25);
+}
+.fz-mb-pt.w .fz-mb-stone { background: radial-gradient(circle at 35% 30%, #6fe0b0, #14684a); }
+.fz-mb-pt.b .fz-mb-stone { background: radial-gradient(circle at 35% 30%, #ffe08a, #b8860b); }
+.fz-mb-pt.mill .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #c0392b, 0 2px 4px rgba(0,0,0,.35); }
+.fz-mb-pt.take .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #f0b429, 0 2px 4px rgba(0,0,0,.35); }
+.fz-mb-pt.selected .fz-mb-stone { box-shadow: 0 0 0 3px #0f6b5f, 0 2px 4px rgba(0,0,0,.35); }
+.fz-mb-pt:hover .fz-mb-stone { filter: brightness(1.06); }
+.fz-mb[data-locked="1"] .fz-mb-pt { cursor: default; }
 .fz-chess-side h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #708581; }
 .fz-moves { margin: 0 0 10px; padding-left: 20px; max-height: 260px; overflow: auto; font-size: 12px; color: #315249; }
 .fz-moves li { padding: 1px 0; }
@@ -476,8 +488,7 @@ a.fz-row:hover { background: #f7fbf9; }
   .fz-answers { grid-template-columns: 1fr; }
   .fz-word-row { grid-template-columns: repeat(5, 1fr); }
   .fz-tile { height: 44px; }
-  .fz-board { width: 100%; }
-  .fz-sq { font-size: clamp(18px, 7vw, 34px); }
+  .fz-mb { width: 100%; }
   .fz-c4 { width: 100%; }
   .fz-columns { width: 100%; }
   /* A phone gives the board the full width: 44px squares, not 39. */
@@ -486,7 +497,7 @@ a.fz-row:hover { background: #f7fbf9; }
   .fz-colbtn { min-height: 44px; }
   /* On a phone the floating care bubble sits on the bottom-right discs of the
      board and hides the hint line. Keep it off the two board games only. */
-  body.funzone-page:has(.fz-board, .fz-c4) #waWidget { display: none; }
+  body.funzone-page:has(.fz-mb, .fz-c4) #waWidget { display: none; }
 }
 @media (max-width: 420px) {
   .fz-games { grid-template-columns: 1fr; }

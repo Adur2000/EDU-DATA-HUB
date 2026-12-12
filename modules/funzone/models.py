@@ -10,7 +10,7 @@ from django.db import models
 
 class Match(models.Model):
     GAMES = [
-        ("chess", "Chess"),
+        ("chess", "Morabaraba"),
         ("connect4", "Connect Four"),
         ("quiz", "Staff Quiz Duel"),
         ("word", "Daily Word"),
@@ -78,7 +78,7 @@ class Match(models.Model):
 
     @property
     def minutes_per_player(self):
-        """The starting chess clock in minutes, for lists."""
+        """The starting Morabaraba clock in minutes, for lists."""
         try:
             seconds = int((self.state or {}).get("clocks", {}).get("w") or 0)
         except (TypeError, ValueError):

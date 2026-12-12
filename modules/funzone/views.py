@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import bot, chess, games
+from . import bot, games, morabaraba
 from .models import Match, MatchMessage
 from .permissions import (
     FUNZONE_SCHOOL_KEY,
@@ -28,8 +28,8 @@ from .permissions import (
 
 GAME_CATALOGUE = [
     {
-        "key": "chess", "name": "Chess", "tagline": "The flagship table",
-        "description": "Classic strategy with live clocks, move history and ratings. Challenge one colleague, white against black.",
+        "key": "chess", "name": "Morabaraba", "tagline": "African chess",
+        "description": "The Southern African board game often called African chess. Place twelve cows, line up three for a mill, and take your colleague's cow. Live clocks and move history.",
         "modes": "Live duel", "category": "Strategy", "icon": "♞",
         "vs_computer": True,
     },
@@ -181,7 +181,7 @@ def _finish(match, winner, reason):
 
 
 def _clock_tick(match):
-    """Finish a chess game whose side to move ran out of time."""
+    """Finish a Morabaraba game whose side to move ran out of time."""
     if match.game != "chess" or match.status != "active" or match.vs_computer:
         return False
     state = match.state or {}
@@ -240,7 +240,7 @@ def _create_match(school, game, creator, opponent=None, seconds=DEFAULT_CHESS_SE
     match = Match(school=school, game=game, creator=creator, opponent=opponent,
                   status="pending", turn=creator, vs_computer=vs_computer)
     if game == "chess":
-        match.state = chess.new_state(seconds)
+        match.state = morabaraba.new_state(seconds)
     elif game == "connect4":
         match.state = games.connect4_new()
     elif game == "quiz":
@@ -673,20 +673,26 @@ def _panel_context(request, match):
     state = match.state or {}
     is_chess = match.game == "chess"
     viewer_white = match.creator_id == user.pk
+    my_side = "w" if viewer_white else "b"
     board = []
+    points = []
     if is_chess:
-        cells = state.get("board") or chess._from_fen(chess.START_FEN)
-        squares = []
-        for index, piece in enumerate(cells):
-            squares.append({
-                "square": chess.sq_name(index),
+        stones = state.get("points") or [""] * 24
+        in_mill = set()
+        for side in ("w", "b"):
+            in_mill |= morabaraba.mill_points(stones, side)
+        takeable = set(morabaraba.captures(state)) if state.get("capture") else set()
+        for index, piece in enumerate(stones):
+            row, col = morabaraba.POINTS[index]
+            points.append({
+                "name": morabaraba.point_name(index),
                 "piece": piece,
-                "glyph": _GLYPHS.get(piece, ""),
-                "light": (index // 8 + index % 8) % 2 == 0,
+                "mine": piece == my_side,
+                "mill": bool(piece) and index in in_mill,
+                "take": index in takeable,
+                "x": round(col / 7 * 100, 4),
+                "y": round(row / 7 * 100, 4),
             })
-        if not viewer_white:
-            squares = list(reversed(squares))
-        board = [squares[i:i + 8] for i in range(0, 64, 8)]
     cells = state.get("cells") or []
     connect_rows = []
     for row in range(games.ROWS - 1, -1, -1):
@@ -712,6 +718,12 @@ def _panel_context(request, match):
         "match": match, "state": state, "board": board, "me": user,
         "viewer_white": viewer_white,
         "flip": not viewer_white,
+        "points": points,
+        "my_side": my_side,
+        "mb_phase": state.get("phase", "place"),
+        "mb_capture": bool(state.get("capture")),
+        "mb_hand": (state.get("in_hand") or {}).get(my_side, 0),
+        "mb_stones": (state.get("points") or []).count(my_side),
         "is_my_turn": (match.turn_id == user.pk) or match.vs_computer,
         "clock": _clock_status(match),
         "draw_offer": state.get("draw_offer"),
@@ -757,19 +769,17 @@ def _apply_bot(match, state):
     The computer is black (or yellow): a win for it is a loss for the player.
     """
     if match.game == "chess":
-        choice = bot.chess_move(state)
-        if choice is None:
-            return state
-        frm, to = choice
-        after = chess.move(state, chess.sq_name(frm), chess.sq_name(to))
-        history = state.get("history") or []
-        last = after.get("last") or {}
-        letter = _PIECE_LETTERS.get(last.get("piece", ""), "")
-        history.append(f"{letter}{last.get('from', '')}–{last.get('to', '')}")
-        after["history"] = history
-        after["clocks"] = state.get("clocks", {})
-        after["tick_at"] = timezone.now().isoformat()
-        return after
+        # One turn can be a placing or a move, plus the cow it takes.
+        for _ in range(3):
+            choice = bot.morabaraba_move(state)
+            if choice is None:
+                break
+            frm, to = choice
+            state = morabaraba.move(state, frm, to)
+            if state.get("over") or not state.get("capture"):
+                break
+        state["tick_at"] = timezone.now().isoformat()
+        return state
     if match.game == "connect4":
         col = bot.connect4_move(state, "y")
         if col is None:
@@ -778,17 +788,6 @@ def _apply_bot(match, state):
     if match.game == "quiz":
         return games.quiz_bot_answer(state, match.creator_id)
     return state
-
-
-_PIECE_LETTERS = {
-    "wK": "K", "wQ": "Q", "wR": "R", "wB": "B", "wN": "N", "wP": "",
-    "bK": "K", "bQ": "Q", "bR": "R", "bB": "B", "bN": "N", "bP": "",
-}
-
-_GLYPHS = {
-    "wK": "♔", "wQ": "♕", "wR": "♖", "wB": "♗", "wN": "♘", "wP": "♙",
-    "bK": "♚", "bQ": "♛", "bR": "♜", "bB": "♝", "bN": "♞", "bP": "♟",
-}
 
 
 @funzone_required
@@ -808,7 +807,7 @@ def move(request, pk):
     try:
         if match.game == "chess":
             if match.turn_id != user.pk:
-                raise chess.IllegalMove("It is your colleague's turn.")
+                raise morabaraba.IllegalMove("It is your colleague's turn.")
             elapsed = 0
             tick_at = state.get("tick_at")
             side = "w" if match.creator_id == user.pk else "b"
@@ -830,18 +829,15 @@ def move(request, pk):
                 _finish(match, match.other_player(user), "timeout")
                 messages.info(request, "Your clock ran out.")
                 return _move_reply(request, match, "Your clock ran out.")
-            new_state = chess.move(state, request.POST.get("from", ""),
-                                   request.POST.get("to", ""))
-            history = state.get("history") or []
-            last = new_state.get("last") or {}
-            letter = _PIECE_LETTERS.get(last.get("piece", ""), "")
-            history.append(
-                f"{letter}{last.get('from', '')}–{last.get('to', '')}")
-            new_state["history"] = history
+            new_state = morabaraba.move(state, request.POST.get("from", ""),
+                                        request.POST.get("to", ""))
             new_state["clocks"] = clocks
             new_state["tick_at"] = timezone.now().isoformat()
             new_state.pop("draw_offer", None)
-            if is_bot and not new_state.get("over"):
+            # The player may still owe a cow after making a mill, so the
+            # computer only answers when it is really its turn.
+            if (is_bot and not new_state.get("over")
+                    and not new_state.get("capture")):
                 new_state = _apply_bot(match, new_state)
             match.state = new_state
             if new_state.get("over"):
@@ -853,6 +849,9 @@ def move(request, pk):
                     winner = None
                 match.save()
                 _finish(match, winner, new_state.get("reason") or "finished")
+            elif new_state.get("capture"):
+                match.turn = user  # the same player still takes a cow
+                match.save()
             else:
                 match.turn = match.creator if is_bot else match.other_player(user)
                 match.save()
@@ -919,7 +918,7 @@ def move(request, pk):
             return _move_reply(request, match)
 
         messages.error(request, "Unknown game.")
-    except (chess.IllegalMove, games.BadMove) as error:
+    except (morabaraba.IllegalMove, games.BadMove) as error:
         messages.error(request, str(error))
         return _move_reply(request, match, str(error))
     return _move_reply(request, match)
@@ -977,7 +976,7 @@ def draw(request, pk):
         messages.info(request, "The computer does not accept draws.")
         return redirect("funzone:play", pk=match.pk)
     if match.game != "chess" or match.status != "active":
-        messages.info(request, "A draw is only offered in an active chess game.")
+        messages.info(request, "A draw is only offered in an active Morabaraba game.")
         return redirect("funzone:play", pk=match.pk)
     if state.get("draw_offer") == request.user.pk:
         messages.info(request, "Your draw offer is already with your colleague.")
@@ -986,7 +985,7 @@ def draw(request, pk):
     match.state = state
     match.save(update_fields=["state", "updated_at"])
     notify(match.other_player(request.user), "Draw offered",
-           f"{_display_name(request.user)} offered a draw in your chess game.",
+           f"{_display_name(request.user)} offered a draw in your Morabaraba game.",
            reverse("funzone:play", args=[match.pk]))
     messages.success(request, "Draw offered.")
     return redirect("funzone:play", pk=match.pk)

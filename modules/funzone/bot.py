@@ -1,78 +1,71 @@
 """The FunZone computer opponent.
 
-The system plays with the same rules as a colleague. Chess looks two moves
-ahead with a small minimax search: it takes a free piece and sees the
-other side's reply before it moves. Connect Four takes a winning drop,
-blocks the other side, and otherwise plays the middle. Nothing here trusts
-the browser: the server chooses and applies the move.
+The system plays with the same rules as a colleague. Morabaraba (African
+chess) looks one move ahead with a small weighted search: it makes a mill
+when it can, takes a cow, and keeps the other side from lining up three.
+Connect Four takes a winning drop, blocks the other side, and otherwise
+plays the middle. Nothing here trusts the browser: the server chooses and
+applies the move.
 """
 import random
 
-from . import chess, games
-
-VALUES = {"P": 1, "N": 3, "B": 3, "R": 5, "Q": 9, "K": 0}
-
-#: Plies the chess search looks ahead. Two plies = our move, then the reply.
-SEARCH_DEPTH = 2
-MATE = 1000
+from . import games, morabaraba
 
 
-def _material(board, side):
+def _point_value(index):
+    """Inner points are worth more than the outer ring."""
+    if index in morabaraba.INNER:
+        return 3
+    if index in morabaraba.MIDDLE:
+        return 2
+    return 1
+
+
+def _mills_ready(points, side):
+    """Lines where ``side`` has two cows and the last point is still empty."""
     total = 0
-    for piece in board:
-        if not piece:
-            continue
-        value = VALUES.get(piece[1], 0)
-        total += value if piece[0] == side else -value
+    for a, b, c in morabaraba.MILLS:
+        line = (points[a], points[b], points[c])
+        if line.count(side) == 2 and line.count("") == 1:
+            total += 1
     return total
 
 
-def _other(side):
-    return "b" if side == "w" else "w"
+def morabaraba_move(state):
+    """(from_name, to_name) for the computer, or None when it cannot play.
 
-
-def _in_check(board, side):
-    king = chess._king_sq(board, side)
-    return king is not None and chess._attacked(board, king, _other(side))
-
-
-def _search(state, side, depth):
-    """Best score ``side`` can reach, looking ``depth`` more plies ahead.
-
-    A plain negamax: material from the moving side's point of view. A mate
-    is worth more than any material, a stalemate is worth nothing.
+    ``from_name`` is empty for a placement and for the cow it takes.
     """
-    moves = chess.legal_moves(state, side)
-    if not moves:
-        if _in_check(state["board"], side):
-            return -MATE + (SEARCH_DEPTH - depth)
-        return 0
-    if depth <= 0:
-        return _material(state["board"], side)
-    best = -MATE * 2
-    for frm, to, promo in moves:
-        after = chess._apply(state, frm, to, promo)
-        score = -_search(after, _other(side), depth - 1)
-        if score > best:
-            best = score
-    return best
-
-
-def chess_move(state):
-    """One legal move for the side to move, or None when the game is over."""
-    side = state.get("turn")
-    legal = chess.legal_moves(state)
+    legal = morabaraba.legal_moves(state)
     if not legal:
         return None
+    side = state["turn"]
+    if state.get("capture"):
+        # Take the cow that stands on the most useful point.
+        target = max(legal, key=lambda m: _point_value(m[1]))[1]
+        return ("", morabaraba.point_name(target))
+
     best = None
     best_score = None
-    for frm, to, promo in legal:
-        after = chess._apply(state, frm, to, promo)
-        score = -_search(after, _other(side), SEARCH_DEPTH - 1)
-        # Small jitter so two equal choices do not always repeat.
-        score += random.random() * 0.01
+    for frm, to in legal:
+        frm_name = morabaraba.point_name(frm) if frm is not None else ""
+        to_name = morabaraba.point_name(to)
+        try:
+            after = morabaraba.move(state, frm_name, to_name)
+        except morabaraba.IllegalMove:
+            continue
+        if after.get("over") and after.get("winner") == side:
+            return (frm_name, to_name)
+        score = _point_value(to) * 0.6 + random.random() * 0.3
+        if after.get("capture"):
+            score += 60
+            score += max((_point_value(i) for i in morabaraba.captures(after)),
+                         default=0)
+        else:
+            score -= 6 * _mills_ready(after["points"], morabaraba.other(side))
+            score += 1.5 * _mills_ready(after["points"], side)
         if best_score is None or score > best_score:
-            best_score, best = score, (frm, to)
+            best_score, best = score, (frm_name, to_name)
     return best
 
 

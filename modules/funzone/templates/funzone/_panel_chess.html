@@ -1,23 +1,35 @@
-{% if match.status == 'active' %}<p class="fz-turnline" role="status">{% if is_my_turn %}<span class="fz-live"></span>Your turn — move a piece.{% else %}Waiting for {{ opponent_name }} to move.{% endif %}</p>{% endif %}
+{% if match.status == 'active' %}<p class="fz-turnline" role="status">{% if is_my_turn %}<span class="fz-live"></span>{% if mb_capture %}Take one of {{ opponent_name }}'s cows.{% elif mb_phase == 'place' %}Your turn — place a cow ({{ mb_hand }} left).{% else %}Your turn — move a cow.{% endif %}{% else %}Waiting for {{ opponent_name }}.{% endif %}</p>{% endif %}
 <div class="fz-chess-wrap">
-  <div class="fz-board" role="grid" aria-label="Chess board" data-locked="{% if match.status == 'active' and is_my_turn %}0{% else %}1{% endif %}"
-         data-side="{% if viewer_white %}w{% else %}b{% endif %}">
-    {% for row in board %}{% for s in row %}
-    <button type="button" role="gridcell"
-            class="fz-sq{% if s.light %} light{% else %} dark{% endif %}{% if s.piece and s.piece.0 == 'w' %} mine{% endif %}"
-            data-sq="{{ s.square }}" data-piece="{{ s.piece }}"
-            aria-label="{{ s.square }}{% if s.piece %} {{ s.piece }}{% endif %}">{{ s.glyph }}</button>
-    {% endfor %}{% endfor %}
+  <div class="fz-mb" role="grid" aria-label="Morabaraba board"
+       data-locked="{% if match.status == 'active' and is_my_turn %}0{% else %}1{% endif %}"
+       data-side="{{ my_side }}" data-phase="{{ mb_phase }}"
+       data-capture="{% if mb_capture %}1{% else %}0{% endif %}">
+    <svg class="fz-mb-lines" viewBox="0 0 7 7" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="0.5" width="6" height="6"/>
+      <rect x="1.5" y="1.5" width="4" height="4"/>
+      <rect x="2.5" y="2.5" width="2" height="2"/>
+      <line x1="3.5" y1="0.5" x2="3.5" y2="2.5"/>
+      <line x1="3.5" y1="4.5" x2="3.5" y2="6.5"/>
+      <line x1="0.5" y1="3.5" x2="2.5" y2="3.5"/>
+      <line x1="4.5" y1="3.5" x2="6.5" y2="3.5"/>
+    </svg>
+    {% for p in points %}
+    <button type="button"
+            class="fz-mb-pt{% if p.piece %} {{ p.piece }}{% endif %}{% if p.mill %} mill{% endif %}{% if p.take %} take{% endif %}"
+            style="left: {{ p.x }}%; top: {{ p.y }}%"
+            data-sq="{{ p.name }}" data-piece="{{ p.piece }}"
+            aria-label="{{ p.name }}{% if p.piece %}, {{ p.piece }}{% endif %}">{% if p.piece %}<span class="fz-mb-stone" aria-hidden="true"></span>{% endif %}</button>
+    {% endfor %}
   </div>
   <div class="fz-chess-side">
-    <h3>Move history</h3>
+    <h3>Moves</h3>
     {% if history %}
     <ol class="fz-moves">{% for h in history %}<li>{{ h }}</li>{% endfor %}</ol>
-    {% else %}<p class="fz-empty-sm">No moves yet. White starts.</p>{% endif %}
-    <p class="fz-hint">Tap a piece, then tap its square. Promotion is automatic (queen).</p>
+    {% else %}<p class="fz-empty-sm">No moves yet. Green starts.</p>{% endif %}
+    <p class="fz-hint">You play {% if viewer_white %}green{% else %}gold{% endif %}. Three cows in a line take one of theirs.</p>
   </div>
 </div>
-<form id="fz-chess-form" method="post" action="{% url 'funzone:move' match.pk %}" class="fz-sr">
+<form id="fz-move-form" method="post" action="{% url 'funzone:move' match.pk %}" class="fz-sr">
   {% csrf_token %}
   <input type="hidden" name="from" id="fz-from" value="">
   <input type="hidden" name="to" id="fz-to" value="">

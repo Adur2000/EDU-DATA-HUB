@@ -1,6 +1,6 @@
-/* FunZone client: chess square selection, live panel polling and the small
-   clock display. All rules stay on the server; this file only sends a move
-   the user asked for and redraws what the server returned. */
+/* FunZone client: Morabaraba taps, live panel polling and the small clock
+   display. All rules stay on the server; this file only sends a move the
+   user asked for and redraws what the server returned. */
 (function () {
   "use strict";
 
@@ -16,51 +16,54 @@
     if (!window.confirm(form.getAttribute("data-confirm"))) event.preventDefault();
   });
 
-  // ── chess: tap a piece, then its destination ──────────────────────────────
+  // ── Morabaraba: place a cow, or pick one and then its point ──────────────
   // The panel is redrawn by polling, which replaces the board. Listen on the
   // document so a fresh board still answers taps, and keep the first tap until
-  // the second one arrives.
-  // Only your own pieces can be picked. A tap on another own piece moves the
-  // choice, so a slip can never send an opponent piece and get "not legal".
+  // the second one arrives. Only your own cows can be picked, so a slip can
+  // never send the other side's cow.
   var chosen = null;
   function clearChoice(board) {
     if (board && chosen) {
-      var old = board.querySelector('.fz-sq[data-sq="' + chosen + '"]');
+      var old = board.querySelector('.fz-mb-pt[data-sq="' + chosen + '"]');
       if (old) old.classList.remove("selected");
     }
     chosen = null;
   }
   document.addEventListener("click", function (event) {
-    var square = event.target.closest && event.target.closest(".fz-sq");
-    if (!square) return;
-    var board = square.closest(".fz-board");
-    var form = document.getElementById("fz-chess-form");
+    var point = event.target.closest && event.target.closest(".fz-mb-pt");
+    if (!point) return;
+    var board = point.closest(".fz-mb");
+    var form = document.getElementById("fz-move-form");
     if (!board || !form || board.getAttribute("data-locked") === "1") return;
-    var name = square.getAttribute("data-sq");
-    var piece = square.getAttribute("data-piece") || "";
-    var mine = !!piece && piece.charAt(0) === (board.getAttribute("data-side") || "");
-    if (!chosen) {
-      if (!mine) return;
-      chosen = name;
-      square.classList.add("selected");
+    var name = point.getAttribute("data-sq");
+    var piece = point.getAttribute("data-piece") || "";
+    var side = board.getAttribute("data-side") || "";
+    var phase = board.getAttribute("data-phase") || "place";
+    var capture = board.getAttribute("data-capture") === "1";
+    var mine = !!piece && piece === side;
+    function send(from, to) {
+      document.getElementById("fz-from").value = from;
+      document.getElementById("fz-to").value = to;
+      chosen = null;
+      if (window.fzSendMove) window.fzSendMove(form);
+      else form.submit();
+    }
+    if (capture) {
+      // A mill is waiting for a cow of theirs.
+      if (piece && !mine) send("", name);
       return;
     }
-    if (name === chosen) {
-      square.classList.remove("selected");
-      chosen = null;
+    if (phase === "place") {
+      if (!piece) send("", name);
       return;
     }
     if (mine) {
       clearChoice(board);
       chosen = name;
-      square.classList.add("selected");
+      point.classList.add("selected");
       return;
     }
-    document.getElementById("fz-from").value = chosen;
-    document.getElementById("fz-to").value = name;
-    chosen = null;
-    if (window.fzSendMove) window.fzSendMove(form);
-    else form.submit();
+    if (chosen && !piece) send(chosen, name);
   });
 
   // ── table talk ───────────────────────────────────────────────────────────
@@ -116,7 +119,7 @@
       var inner = document.getElementById("fz-panel-inner");
       var status = document.querySelector(".fz-status");
       if (!inner || !status || inner.getAttribute("data-status") !== "active") return;
-      if (!document.querySelector(".fz-board, .fz-columns")) return;
+      if (!document.querySelector(".fz-mb, .fz-columns")) return;
       status.textContent = inner.getAttribute("data-turn") === inner.getAttribute("data-me")
         ? "Your turn" : "Opponent's turn";
     }
@@ -166,14 +169,14 @@
       // would wipe the letters being typed. Leave that panel alone.
       if (document.querySelector(".fz-word")) return;
       // Never redraw under a player who has already picked a piece.
-      if (document.querySelector(".fz-board .fz-sq.selected")) return;
+      if (document.querySelector(".fz-mb-pt.selected")) return;
       busy = true;
       fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
         .then(function (r) { if (!r.ok) throw new Error("offline"); return r.text(); })
         .then(function (html) {
           if (html === lastHtml) return;
           // A refresh that started before the first tap must not wipe it.
-          if (document.querySelector(".fz-board .fz-sq.selected")) return;
+          if (document.querySelector(".fz-mb-pt.selected")) return;
           lastHtml = html;
           // Keep what the player is typing in a field that lives in the panel.
           var focused = document.activeElement;
@@ -201,13 +204,13 @@
           // The header line sits outside the panel, so keep it in step with
           // the turn the server just sent for the two live board games.
           if (chosen) {
-            var keep = panel.querySelector('.fz-sq[data-sq="' + chosen + '"]');
+            var keep = panel.querySelector('.fz-mb-pt[data-sq="' + chosen + '"]');
             if (keep) keep.classList.add("selected");
           }
           var inner = document.getElementById("fz-panel-inner");
           var status = document.querySelector(".fz-status");
           if (inner && status && inner.getAttribute("data-status") === "active"
-              && document.querySelector(".fz-board, .fz-columns")) {
+              && document.querySelector(".fz-mb, .fz-columns")) {
             status.textContent = inner.getAttribute("data-turn") === inner.getAttribute("data-me")
               ? "Your turn" : "Opponent's turn";
           }
