@@ -366,13 +366,21 @@ a.fz-row:hover { background: #f7fbf9; }
   width: 74%; aspect-ratio: 1; border-radius: 50%;
   box-shadow: 0 2px 4px rgba(0,0,0,.35), inset 0 -2px 4px rgba(0,0,0,.25);
 }
+/* Cows are turned wood discs: a flat face, a darker rim and no shine. */
 .fz-mb-pt.w .fz-mb-stone {
-  background: radial-gradient(circle at 35% 28%, #6b5240, #2f2118 65%, #1a110b);
-  box-shadow: 0 3px 5px rgba(0,0,0,.45), inset 0 -2px 4px rgba(0,0,0,.5), inset 0 2px 3px rgba(255,255,255,.18);
+  width: 72%;
+  background: radial-gradient(circle at 46% 42%, #4b3727 0 55%, #2a1b11 78%, #1b1009 100%);
+  box-shadow: 0 2px 3px rgba(40,24,10,.45),
+    inset 0 0 0 1px rgba(255,255,255,.08),
+    inset 0 0 0 3px rgba(0,0,0,.18);
+  filter: saturate(.95);
 }
 .fz-mb-pt.b .fz-mb-stone {
-  background: radial-gradient(circle at 35% 28%, #fff8e6, #e8d3a6 65%, #c7a874);
-  box-shadow: 0 3px 5px rgba(0,0,0,.35), inset 0 -2px 4px rgba(120,90,50,.35), inset 0 2px 3px rgba(255,255,255,.7);
+  width: 72%;
+  background: radial-gradient(circle at 46% 42%, #fdf4e0 0 55%, #e6cfa2 78%, #c6a670 100%);
+  box-shadow: 0 2px 3px rgba(80,55,25,.35),
+    inset 0 0 0 1px rgba(255,255,255,.55),
+    inset 0 0 0 3px rgba(140,105,60,.18);
 }
 .fz-mb-pt.mill .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #c0392b, 0 2px 4px rgba(0,0,0,.35); }
 .fz-mb-pt.take .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #f0b429, 0 2px 4px rgba(0,0,0,.35); }
