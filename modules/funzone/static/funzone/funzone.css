@@ -339,19 +339,22 @@ a.fz-row:hover { background: #f7fbf9; }
 
 /* morabaraba (African chess) */
 .fz-chess-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; width: 100%; align-items: start; }
+/* The board is the one in the photo: a wooden frame around squares that
+alternate light cream and dark slate blue, with pale lines on top. */
 .fz-mb {
   position: relative; width: min(100%, 460px); box-sizing: border-box;
   aspect-ratio: 1 / 1; margin: 0 auto;
-  border-radius: 14px; border: 6px solid #7a5228;
+  border-radius: 10px; border: 8px solid #5b3b22;
   background:
-    repeating-linear-gradient(92deg, rgba(122,82,40,.07) 0 6px, rgba(255,255,255,0) 6px 14px),
-    radial-gradient(circle at 30% 20%, #f3dfb6, #e2c68f 65%, #cfa96a);
-  box-shadow: 0 16px 30px rgba(13,33,27,.22), inset 0 0 0 1px rgba(255,255,255,.35);
+    radial-gradient(circle at 30% 18%, rgba(255,255,255,.16), rgba(0,0,0,0) 60%),
+    repeating-conic-gradient(#efe7d5 0% 25%, #2f4356 0% 50%) 0 0 / 25% 25%;
+  box-shadow: 0 16px 30px rgba(13,33,27,.22), inset 0 0 0 2px rgba(0,0,0,.25);
 }
 .fz-mb-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fz-mb-lines rect, .fz-mb-lines line {
-  fill: none; stroke: #8a6a3a; stroke-width: .045;
+  fill: none; stroke: rgba(255,255,255,.92); stroke-width: .04;
   stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 1px 0 rgba(0,0,0,.45));
 }
 .fz-mb-pt {
   position: absolute; width: 14.2857%; height: 14.2857%;
@@ -361,27 +364,29 @@ a.fz-row:hover { background: #f7fbf9; }
 }
 .fz-mb-pt:not(.w):not(.b)::before {
   content: ""; width: 16%; aspect-ratio: 1; border-radius: 50%;
-  background: #8a6a3a; opacity: .55;
+  background: rgba(255,255,255,.9); opacity: .7;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.25);
 }
 .fz-mb-stone {
   width: 74%; aspect-ratio: 1; border-radius: 50%;
   box-shadow: 0 2px 4px rgba(0,0,0,.35), inset 0 -2px 4px rgba(0,0,0,.25);
 }
-/* Cows are turned wood discs: a flat face, a darker rim and no shine. */
+/* Cows are the flat round wooden pieces from the photo: a near black one
+and an orange one, each with a turned rim and no shine. */
 .fz-mb-pt.w .fz-mb-stone {
   width: 72%;
-  background: radial-gradient(circle at 46% 42%, #4b3727 0 55%, #2a1b11 78%, #1b1009 100%);
-  box-shadow: 0 2px 3px rgba(40,24,10,.45),
-    inset 0 0 0 1px rgba(255,255,255,.08),
-    inset 0 0 0 3px rgba(0,0,0,.18);
-  filter: saturate(.95);
+  background: radial-gradient(circle at 46% 42%, #45443f 0 55%, #232320 78%, #121211 100%);
+  box-shadow: 0 3px 4px rgba(0,0,0,.5),
+    inset 0 0 0 1px rgba(255,255,255,.1),
+    inset 0 0 0 4px rgba(0,0,0,.22);
+  filter: saturate(.9);
 }
 .fz-mb-pt.b .fz-mb-stone {
   width: 72%;
-  background: radial-gradient(circle at 46% 42%, #fdf4e0 0 55%, #e6cfa2 78%, #c6a670 100%);
-  box-shadow: 0 2px 3px rgba(80,55,25,.35),
-    inset 0 0 0 1px rgba(255,255,255,.55),
-    inset 0 0 0 3px rgba(140,105,60,.18);
+  background: radial-gradient(circle at 46% 42%, #f5b877 0 50%, #e08b3f 76%, #b25f22 100%);
+  box-shadow: 0 3px 4px rgba(60,30,5,.4),
+    inset 0 0 0 1px rgba(255,235,205,.55),
+    inset 0 0 0 4px rgba(120,60,15,.22);
 }
 .fz-mb-pt.mill .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #c0392b, 0 2px 4px rgba(0,0,0,.35); }
 .fz-mb-pt.take .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #f0b429, 0 2px 4px rgba(0,0,0,.35); }
@@ -513,7 +518,7 @@ a.fz-row:hover { background: #f7fbf9; }
   .fz-tile { height: 44px; }
   /* A phone shows the board edge to edge, with a slimmer frame and bigger
      cows, so a touch lands on the cow it means and the lines stay clear. */
-  .fz-mb { width: 100%; border-width: 5px; border-radius: 12px; }
+  .fz-mb { width: 100%; border-width: 6px; border-radius: 8px; }
   .fz-mb-pt.w .fz-mb-stone,
   .fz-mb-pt.b .fz-mb-stone { width: 80%; }
   .fz-mb-lines rect, .fz-mb-lines line { stroke-width: .052; }
