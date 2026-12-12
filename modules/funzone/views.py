@@ -31,25 +31,30 @@ GAME_CATALOGUE = [
         "key": "chess", "name": "Chess", "tagline": "The flagship table",
         "description": "Classic strategy with live clocks, move history and ratings. Challenge one colleague, white against black.",
         "modes": "Live duel", "category": "Strategy", "icon": "♞",
+        "vs_computer": True,
     },
     {
         "key": "connect4", "name": "Connect Four", "tagline": "Quick and friendly",
         "description": "Drop discs, build a line of four and settle a friendly score in minutes.",
         "modes": "Live duel", "category": "Puzzle", "icon": "◉",
+        "vs_computer": True,
     },
     {
         "key": "quiz", "name": "Staff Quiz Duel", "tagline": "Five rounds",
         "description": "Five general-knowledge questions, the same set for both players. Most correct answers wins.",
         "modes": "Live duel", "category": "Knowledge", "icon": "?",
+        "vs_computer": True,
     },
     {
         "key": "word", "name": "Daily Word", "tagline": "One puzzle a day",
         "description": "Guess the five-letter word in six tries. A quiet minute for yourself, with a school streak.",
         "modes": "Solo daily", "category": "Word", "icon": "A",
+        "vs_computer": False,
     },
 ]
 GAME_LABELS = {g["key"]: g["name"] for g in GAME_CATALOGUE}
-PLAYABLE_WITH_COLLEAGUE = {"chess", "connect4", "quiz"}
+#: The games a member can also play against the computer.
+PLAYABLE_WITH_COLLEAGUE = {g["key"] for g in GAME_CATALOGUE if g["vs_computer"]}
 DEFAULT_CHESS_SECONDS = 600
 STAFF_ROLES = ("ceo", "super_admin", "group_admin", "admin", "teacher", "staff")
 
@@ -225,7 +230,7 @@ def _create_match(school, game, creator, opponent=None, seconds=DEFAULT_CHESS_SE
     elif game == "connect4":
         match.state = games.connect4_new()
     elif game == "quiz":
-        match.state = games.quiz_new(creator.pk, opponent.pk if opponent else 0)
+        match.state = games.quiz_new(creator.pk, opponent.pk if opponent else games.QUIZ_BOT_ID)
     elif game == "word":
         match.state = games.word_new()
         match.status = "active"
@@ -409,8 +414,7 @@ def challenge(request):
         selected_game = ""
     context.update({
         "rows": rows, "q": q, "selected_game": selected_game,
-        "games": [g for g in GAME_CATALOGUE
-                  if g["key"] in PLAYABLE_WITH_COLLEAGUE],
+        "games": [g for g in GAME_CATALOGUE if g["vs_computer"]],
     })
     return render(request, "funzone/challenge.html", context)
 
@@ -525,17 +529,24 @@ def leaderboard(request):
 @require_POST
 def play_bot(request, game):
     """Start a game against the computer, with no colleague needed."""
-    if game not in ("chess", "connect4"):
-        messages.error(request, "The computer plays Chess and Connect Four.")
+    if game not in PLAYABLE_WITH_COLLEAGUE:
+        messages.error(
+            request,
+            "The computer plays "
+            + ", ".join(GAME_LABELS[g] for g in PLAYABLE_WITH_COLLEAGUE) + ".")
         return redirect("funzone:home")
     match = _create_match(_school(request), game, request.user, vs_computer=True)
     match.status = "active"
     match.started_at = timezone.now()
     match.turn = request.user
+    state = match.state
     if game == "chess":
-        state = match.state
         state["tick_at"] = timezone.now().isoformat()
-        match.state = state
+    elif game == "quiz":
+        skill = (request.POST.get("skill") or "").strip()
+        state["bot_skill"] = (skill if skill in games.QUIZ_BOT_SKILLS
+                              else games.QUIZ_BOT_DEFAULT_SKILL)
+    match.state = state
     match.save()
     return redirect("funzone:play", pk=match.pk)
 
@@ -662,6 +673,8 @@ def _panel_context(request, match):
                   "options": [{"index": i, "text": opt} for i, opt in enumerate(q["options"])]}
     answered = (match.game == "quiz"
                 and games.quiz_answered(state, user.pk)) if state else False
+    other = match.other_player(user)
+    other_key = str(other.pk) if other else str(games.QUIZ_BOT_ID)
     return {
         "match": match, "state": state, "board": board, "me": user,
         "viewer_white": viewer_white,
@@ -673,8 +686,7 @@ def _panel_context(request, match):
         "quiz_q": quiz_q, "quiz_answered": answered,
         "scores": state.get("scores", {}),
         "my_score": (state.get("scores") or {}).get(str(user.pk), 0),
-        "opp_score": (state.get("scores") or {}).get(
-            str(match.other_player(user).pk), 0) if match.other_player(user) else 0,
+        "opp_score": (state.get("scores") or {}).get(other_key, 0),
         "word_rows": [
             {"cells": [{"ch": ch, "mark": mark}
                        for ch, mark in zip(g["word"], g["marks"])]}
@@ -682,9 +694,10 @@ def _panel_context(request, match):
         "word_guesses": state.get("guesses", []),
         "word_tries_left": max(0, state.get("max", 6) - len(state.get("guesses", []))),
         "history": history,
-        "opponent_name": ("The computer" if match.vs_computer else
-                          _display_name(match.other_player(user))
-                          if match.other_player(user) else ""),
+        "bot_skill_label": (games.quiz_bot_skill(state)[1]
+                            if match.game == "quiz" and match.vs_computer else ""),
+        "opponent_name": ("The computer" if match.vs_computer
+                          else _display_name(other) if other else ""),
         "me_name": _display_name(user),
         "my_word": state.get("over") and state.get("winner") == str(user.pk),
     }
@@ -728,6 +741,8 @@ def _apply_bot(match, state):
         if col is None:
             return state
         return games.connect4_drop(state, col, "y")
+    if match.game == "quiz":
+        return games.quiz_bot_answer(state, match.creator_id)
     return state
 
 
@@ -834,14 +849,21 @@ def move(request, pk):
                 choice = int(request.POST.get("choice", ""))
             except (TypeError, ValueError):
                 raise games.BadMove("Choose an answer.")
+            opponent_id = match.opponent_id or games.QUIZ_BOT_ID
             state = games.quiz_answer(state, user.pk, choice,
-                                      match.creator_id, match.opponent_id)
+                                      match.creator_id, opponent_id)
+            if is_bot and not state["over"]:
+                state = _apply_bot(match, state)
             match.state = state
             if state["over"]:
                 match.save()
                 wid = state.get("winner")
-                winner = match.creator if str(match.creator_id) == wid else (
-                    match.opponent if str(match.opponent_id) == wid else None)
+                if str(match.creator_id) == wid:
+                    winner = match.creator
+                elif match.opponent_id and str(match.opponent_id) == wid:
+                    winner = match.opponent
+                else:
+                    winner = None
                 _finish(match, winner, state.get("reason") or "finished")
             else:
                 match.save(update_fields=["state", "updated_at"])
@@ -874,8 +896,14 @@ def resign(request, pk):
         match = _get_match(request, pk)
     except PermissionDeniedMatch:
         return redirect("funzone:home")
-    if match.status != "active" or match.opponent_id is None:
+    if match.status != "active" or not (match.opponent_id or match.vs_computer):
         messages.info(request, "This game cannot be resigned.")
+        return redirect("funzone:play", pk=match.pk)
+    if match.vs_computer:
+        # The computer has no account, so the win is carried by the result
+        # text. "A draw" would hide what really happened.
+        _finish(match, None, "resign")
+        messages.info(request, "You resigned. The computer wins.")
         return redirect("funzone:play", pk=match.pk)
     _finish(match, match.other_player(request.user), "resign")
     messages.info(request, "You resigned the game.")
@@ -952,10 +980,13 @@ def rematch(request, pk):
         new.status = "active"
         new.started_at = timezone.now()
         new.turn = request.user
+        state = new.state
         if new.game == "chess":
-            state = new.state
             state["tick_at"] = timezone.now().isoformat()
-            new.state = state
+        elif new.game == "quiz":
+            # A rematch keeps the skill the player picked last time.
+            state["bot_skill"] = games.quiz_bot_skill(match.state)[0]
+        new.state = state
         new.save()
         messages.success(request, "A new game against the computer started.")
         return redirect("funzone:play", pk=new.pk)

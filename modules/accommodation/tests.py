@@ -288,6 +288,19 @@ class CrudPageTests(AccommodationTestBase):
         self.client.post(reverse("module_accommodation:bedtype_delete", args=[t.id]))
         self.assertFalse(BedType.objects.filter(pk=t.pk).exists())
 
+    def test_bedtype_edit_fills_the_page_form(self):
+        url = reverse("module_accommodation:bedtype_list")
+        resp = self.client.get(url + f"?edit={self.bed_type.id}")
+        self.assertContains(
+            resp, reverse("module_accommodation:bedtype_edit", args=[self.bed_type.id]))
+        self.assertContains(resp, "Save changes")
+        self.assertContains(resp, "Cancel")
+        # A bed type of another school never fills the form.
+        foreign = BedType.objects.create(
+            school=self.other_school, name="Foreign")
+        resp = self.client.get(url + f"?edit={foreign.id}")
+        self.assertNotContains(resp, "Save changes")
+
 
 class PermissionTests(AccommodationTestBase):
     def test_login_required(self):

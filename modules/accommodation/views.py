@@ -768,10 +768,17 @@ def bedtype_list(request):
     types = BedType.objects.filter(school=school).annotate(
         bed_total=Count("beds", distinct=True)
     )
+    # Editing happens in the same card as adding, so the form never floats
+    # over the table. "?edit=<id>" fills it with that bed type.
+    edit_obj = None
+    edit_id = (request.GET.get("edit") or "").strip()
+    if edit_id.isdigit():
+        edit_obj = BedType.objects.filter(pk=edit_id, school=school).first()
+    form = BedTypeForm(instance=edit_obj) if edit_obj else BedTypeForm()
     return render(
         request,
         "accommodation/bedtype_list.html",
-        {"types": types, "form": BedTypeForm()},
+        {"types": types, "form": form, "edit_obj": edit_obj},
     )
 
 

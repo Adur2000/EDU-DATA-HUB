@@ -39,6 +39,11 @@ body{background:#f0f2f5;}
 .kpi.c4{border-color:#d97706;}.kpi.c5{border-color:#7c3aed;}.kpi.c6{border-color:#0891b2;}
 /* !important: the shared base.html compact-KPI policy sets its own
    !important sizes; these keep the accountant cards even tighter. */
+/* The portal shell makes every .kpi a flex row with a 12px gap. This
+   dashboard stacks its number over its label, so state that here: as a flex
+   row the number and the label shared one line, and a phone clipped the
+   amount to "KES 416…". */
+.kpi{display:block;}
 .kpi .n{font-size:12pt !important;font-weight:800;color:#0f2a5f;line-height:1.15 !important;
   padding-right:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .kpi .l{font-size:7.3pt !important;color:#7b8794;text-transform:uppercase;letter-spacing:.04em;margin-top:1px !important;
@@ -234,6 +239,17 @@ td.left{text-align:left;}
   .ac-hdr{padding:12px 14px;}
   .ac-hdr h2{font-size:13pt;}
   .kpi .n{font-size:11pt;}
+}
+
+/* Phone: two KPI columns, a number that may wrap instead of being cut. */
+@media(max-width:640px){
+  .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .kpi{padding:8px 9px;}
+  .kpi .n{font-size:12.5px !important;padding-right:0;
+    white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
+  .kpi .l,.kpi .s{font-size:8px !important;white-space:normal;
+    overflow:visible;text-overflow:clip;}
+  .kpi .ic{font-size:9pt;right:7px;top:6px;opacity:.28;}
 }
 
 /* Reports and downloads are deliberately screen-only: printing or saving

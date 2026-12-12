@@ -11,6 +11,14 @@
     </div>
   </header>
 
+  {% if messages %}
+    <div class="hrw-flash">
+      {% for message in messages %}
+        <div class="hrw-flash-row {{ message.tags|default:'info' }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   {% include "results/hr/workspaces/_kpis.html" %}
   {% include "results/hr/workspaces/"|add:slug|add:".html" %}
 </div>

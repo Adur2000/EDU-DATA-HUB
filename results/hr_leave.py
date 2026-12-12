@@ -20,10 +20,13 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.utils import timezone
 
-from .models import Contract, LeaveEntitlement, LeaveRequest, Teacher, TeacherAttendance, Timetable
+from .models import (
+    Contract, LeaveEntitlement, LeaveRequest, StaffRecord, Teacher,
+    TeacherAttendance, Timetable,
+)
 
 #: Baseline entitlements (days/year) used until the school configures its own
 #: LeaveEntitlement rows. Unpaid leave is never entitled to anything.
@@ -100,6 +103,148 @@ def balances(user, year=None):
             "year": year,
         })
     return rows
+
+
+def leave_types(school, year):
+    """(key, label, days) for every leave type this school offers this year.
+
+    A configured row wins; otherwise the documented default is shown. The
+    policy editor uses the same list, so HR edits exactly what staff see.
+    """
+    configured = configured_entitlements(school, year)
+    source = configured or dict(DEFAULT_ENTITLEMENTS)
+    return [
+        (key, label, int(source.get(key, 0)))
+        for key, label in LeaveRequest.LEAVE_TYPE_CHOICES
+    ]
+
+
+def offduty_days(user, year):
+    """OffDuty attendance marks recorded for this user in ``year``."""
+    if user is None:
+        return 0
+    return TeacherAttendance.objects.filter(
+        teacher=user, status="OffDuty", date__year=year,
+    ).count()
+
+
+def staff_leave_rows(school, year=None):
+    """One row per staff member: status, remaining per leave type, OffDuty.
+
+    Every number is derived: approved LeaveRequest rows for the year give
+    days taken, the school's entitlement gives the days allowed, and the
+    attendance register gives OffDuty days. Nothing is stored twice.
+    """
+    if school is None:
+        return {"rows": [], "types": [], "offduty_total": 0}
+    year = year or timezone.localdate().year
+    today = timezone.localdate()
+    types = leave_types(school, year)
+
+    leaves = LeaveRequest.objects.filter(
+        school=school, status="approved",
+        start_date__lte=date(year, 12, 31),
+        end_date__gte=date(year, 1, 1),
+    ).only("user_id", "leave_type", "start_date", "end_date")
+
+    used = {}
+    on_leave = {}
+    for lr in leaves:
+        start = max(lr.start_date, date(year, 1, 1))
+        end = min(lr.end_date, date(year, 12, 31))
+        bucket = used.setdefault(lr.user_id, {})
+        bucket[lr.leave_type] = bucket.get(lr.leave_type, 0) + max((end - start).days + 1, 0)
+        if lr.start_date <= today <= lr.end_date:
+            on_leave[lr.user_id] = lr
+
+    pending_users = set(
+        LeaveRequest.objects.filter(school=school, status="pending")
+        .values_list("user_id", flat=True)
+    )
+    offduty = dict(
+        TeacherAttendance.objects.filter(
+            teacher__school=school, status="OffDuty", date__year=year,
+        ).values_list("teacher_id").annotate(n=Count("id"))
+    )
+
+    rows = []
+    offduty_total = 0
+    for member in StaffRecord.objects.filter(school=school).select_related("user").order_by("name"):
+        # A staff record without a login cannot hold a leave request; it stays
+        # in the table, marked, so nobody disappears from the register.
+        cells = []
+        for key, label, entitled in types:
+            taken = used.get(member.user_id, {}).get(key, 0)
+            cells.append({
+                "key": key,
+                "label": label,
+                "entitled": entitled,
+                "taken": taken,
+                "remaining": max(entitled - taken, 0),
+            })
+        duty = offduty.get(member.user_id, 0)
+        offduty_total += duty
+        active = on_leave.get(member.user_id)
+        rows.append({
+            "member": member,
+            "name": member.name,
+            "role": member.get_role_display() if hasattr(member, "get_role_display") else member.role,
+            "cells": cells,
+            "offduty": duty,
+            "active": active,
+            "on_leave": active is not None,
+            "pending": member.user_id in pending_users,
+            "no_account": member.user_id is None,
+        })
+    return {"rows": rows, "types": types, "offduty_total": offduty_total}
+
+
+def offduty_register(school, year=None, limit=12):
+    """The most recent OffDuty marks, for the HR summary card."""
+    if school is None:
+        return TeacherAttendance.objects.none()
+    year = year or timezone.localdate().year
+    return (
+        TeacherAttendance.objects.filter(
+            teacher__school=school, status="OffDuty", date__year=year,
+        )
+        .select_related("teacher")
+        .order_by("-date", "-id")[:limit]
+    )
+
+
+def portal_summary(user, year=None):
+    """The staff portal summary: leave, sick days and OffDuty in one place."""
+    if user is None:
+        return {}
+    year = year or timezone.localdate().year
+    today = timezone.localdate()
+    rows = {row["leave_type"]: row for row in balances(user, year)}
+    approved = LeaveRequest.objects.filter(
+        user=user, status="approved",
+        start_date__lte=date(year, 12, 31),
+        end_date__gte=date(year, 1, 1),
+    )
+    taken_total = 0
+    for lr in approved:
+        start = max(lr.start_date, date(year, 1, 1))
+        end = min(lr.end_date, date(year, 12, 31))
+        taken_total += max((end - start).days + 1, 0)
+    upcoming = (
+        LeaveRequest.objects.filter(
+            user=user, status="approved", start_date__gt=today,
+        ).order_by("start_date").first()
+    )
+    return {
+        "year": year,
+        "annual": rows.get("annual"),
+        "sick": rows.get("sick"),
+        "taken_total": taken_total,
+        "offduty": offduty_days(user, year),
+        "pending": LeaveRequest.objects.filter(user=user, status="pending").count(),
+        "upcoming": upcoming,
+        "on_leave": is_on_approved_leave(user, today),
+    }
 
 
 def request_types_for(user):

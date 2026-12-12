@@ -127,6 +127,30 @@
     font:inherit;font-size:12.5px;color:#12303A;background:#fff}
   .hrw-form-actions{grid-column:1/-1;display:flex;justify-content:flex-end}
   .hrw-empty{padding:22px;text-align:center;color:#7E96A1;font-size:12.5px}
+  /* Leave Management: decision buttons, year chips and saved notices. */
+  .hrw-decision{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .hrw-decision form{display:flex;gap:5px;align-items:center;margin:0}
+  .hrw-input{border:1px solid #DCE7EA;border-radius:7px;padding:4px 7px;font:inherit;
+    font-size:11.5px;color:#12303A;background:#fff;width:110px;min-width:0}
+  .hrw-input:focus{outline:none;border-color:#0F766E;
+    box-shadow:0 0 0 2px rgba(15,118,110,.15)}
+  .hrw-year{display:inline-flex;gap:5px;align-items:center;margin-left:8px}
+  .hrw-year a{border:1px solid #DCE7EA;border-radius:7px;padding:1px 7px;
+    font-size:11px;font-weight:700;color:#0B3A4A;background:#fff;text-decoration:none}
+  .hrw-year a:hover{background:#F2F7F8;color:#0F766E}
+  .hrw-flash{margin-bottom:12px}
+  @media (max-width:640px){
+    /* Decision buttons stack, so the reason box is never a thin sliver. */
+    .hrw-decision,.hrw-decision form{flex-direction:column;align-items:stretch}
+    .hrw-input{width:100%}
+    .hrw-decision .hrw-btn{width:100%;justify-content:center}
+  }
+  .hrw-flash-row{border-radius:9px;padding:9px 13px;font-size:12.5px;font-weight:600;
+    border:1px solid transparent}
+  .hrw-flash-row.success{background:#DCFCE7;border-color:#86EFAC;color:#14532D}
+  .hrw-flash-row.info{background:#DBEAFE;border-color:#93C5FD;color:#1E3A8A}
+  .hrw-flash-row.warning{background:#FEF3C7;border-color:#FCD34D;color:#78350F}
+  .hrw-flash-row.error{background:#FEE2E2;border-color:#FCA5A5;color:#7F1D1D}
   .hrw-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;background:#E1F4F1;
     display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#0B5F58}
   .hrw-bar{height:6px;border-radius:999px;background:#E7EFF1;overflow:hidden;min-width:70px}

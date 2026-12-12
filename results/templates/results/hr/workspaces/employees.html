@@ -1,3 +1,4 @@
+{% load custom_tags %}
 <section class="hrw-card">
   <div class="hrw-toolbar">
     <form method="get" action="{% url 'hr_workspace_slug' 'employees' %}" data-hr-form style="display:flex;gap:8px">
@@ -16,7 +17,11 @@
         <tr>
           <td>
             <span style="display:inline-flex;align-items:center;gap:8px">
-              {% if row.photo %}<img class="hrw-avatar" src="{{ row.photo.url }}" alt="">{% else %}<span class="hrw-avatar">{{ row.name|slice:":2"|upper }}</span>{% endif %}
+              {% with avatar=row.user|person_avatar_url %}
+                {% if avatar %}<img class="hrw-avatar" src="{{ avatar }}" alt="">
+                {% elif row.photo %}<img class="hrw-avatar" src="{{ row.photo.url }}" alt="">
+                {% else %}<span class="hrw-avatar">{{ row.name|slice:":2"|upper }}</span>{% endif %}
+              {% endwith %}
               {{ row.name }}
             </span>
           </td>

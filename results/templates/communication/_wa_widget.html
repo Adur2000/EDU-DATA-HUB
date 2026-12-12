@@ -67,6 +67,13 @@ Context (from results.context_processors.whatsapp_widget):
 
 <style>
     #waVisitSite:hover { background: rgba(255,255,255,.85); border-color: #0f7b4f; color: #0f7b4f; }
+    /* On a phone the wide pill covered the right side of the list cards, so
+       only the round website link stays and the stack sits inside the screen. */
+    @media (max-width: 640px) {
+        #waWidget { right: 12px !important; bottom: 12px !important; }
+        #waVisitSite { padding: 8px !important; border-radius: 50% !important; }
+        #waVisitSite span { display: none; }
+    }
 </style>
 
 <script>

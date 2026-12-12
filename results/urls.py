@@ -312,6 +312,7 @@ path("upload-material/<int:pk>/file/", views.download_material,
     path("reports/attendance/", views.attendance_reports, name="attendance_reports"),
     path("edit-profile/", views.edit_profile, name="edit_profile"),
     path("profile/avatar/", views.my_avatar, name="my_avatar"),
+    path("profile/avatar/<int:pk>/", views.user_avatar, name="user_avatar"),
     path("download-weekly-overview/", views.download_weekly_overview, name="download_weekly_overview"),
     path('defaulters/', views.defaulters_view, name='defaulters'),
     path('defaulters/pdf/', views.defaulters_pdf, name='export_defaulters_pdf'),
@@ -563,6 +564,8 @@ path("upload-material/<int:pk>/file/", views.download_material,
     # Single-page workspace: /hr/workspace/<slug>/ is a real URL per tab, so
     # bookmarks and refresh work; the shell swaps only the central panel.
     path("hr/workspace/",                        hr_workspaces.hr_workspace, name="hr_workspace"),
+    # Must sit above the <slug> route, or "leave-policy" is read as a tab.
+    path("hr/workspace/leave-policy/",           hr_workspaces.hr_leave_policy, name="hr_leave_policy"),
     path("hr/workspace/<slug:slug>/",            hr_workspaces.hr_workspace, name="hr_workspace_slug"),
     path("hr/",                                  views.hr_dashboard,         name="hr_dashboard"),
     path("hr/payroll-number/<int:staff_id>/",     views.hr_set_payroll_number, name="hr_set_payroll_number"),

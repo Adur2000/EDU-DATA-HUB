@@ -79,7 +79,53 @@ SuggestionFeedback table that the HR inbox reads.
   </div>
 
   <div class="card">
-    <h3>🧾 Leave balance <span class="muted" style="font-weight:400;">approved leave counted live</span></h3>
+    <h3>🗓️ Leave summary <span class="muted" style="font-weight:400;">{{ leave_summary.year }} · approved leave counted live</span></h3>
+    <div class="bal">
+      <div>
+        <div class="t">Annual leave left</div>
+        <div class="r">{{ leave_summary.annual.remaining|default:0 }}<span style="font-size:9pt;color:#94a3b8;"> / {{ leave_summary.annual.entitled|default:0 }} days</span></div>
+        <div class="d">{{ leave_summary.annual.taken|default:0 }} day(s) taken</div>
+      </div>
+      <div>
+        <div class="t">Sick leave left</div>
+        <div class="r" style="color:#b45309;">{{ leave_summary.sick.remaining|default:0 }}<span style="font-size:9pt;color:#94a3b8;"> / {{ leave_summary.sick.entitled|default:0 }} days</span></div>
+        <div class="d">{{ leave_summary.sick.taken|default:0 }} day(s) of sick leave taken</div>
+      </div>
+      <div>
+        <div class="t">Days off-duty</div>
+        <div class="r" style="color:#1d4ed8;">{{ leave_summary.offduty }}</div>
+        <div class="d">Attendance days marked OffDuty</div>
+      </div>
+      <div>
+        <div class="t">Leave taken this year</div>
+        <div class="r">{{ leave_summary.taken_total }}</div>
+        <div class="d">All approved leave days</div>
+      </div>
+      <div>
+        <div class="t">Pending requests</div>
+        <div class="r" style="color:#b45309;">{{ leave_summary.pending }}</div>
+        <div class="d">Waiting for HR approval</div>
+      </div>
+      <div>
+        {% if leave_summary.on_leave %}
+          <div class="t">On leave now</div>
+          <div class="r" style="font-size:11pt;">{{ leave_summary.on_leave.get_leave_type_display }}</div>
+          <div class="d">Until {{ leave_summary.on_leave.end_date|date:"d M Y" }}</div>
+        {% elif leave_summary.upcoming %}
+          <div class="t">Next leave</div>
+          <div class="r" style="font-size:11pt;">{{ leave_summary.upcoming.start_date|date:"d M" }} – {{ leave_summary.upcoming.end_date|date:"d M" }}</div>
+          <div class="d">{{ leave_summary.upcoming.days_count }} day(s) · {{ leave_summary.upcoming.get_leave_type_display }}</div>
+        {% else %}
+          <div class="t">Status</div>
+          <div class="r" style="font-size:11pt;color:#16a34a;">Available</div>
+          <div class="d">No approved leave planned</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🧾 Leave balance by type <span class="muted" style="font-weight:400;">remaining days per leave</span></h3>
     <div class="bal">
       {% for b in balances %}
         <div>

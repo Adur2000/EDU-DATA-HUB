@@ -4,10 +4,10 @@
 
   {% if match.status == 'finished' %}
   <div class="fz-result">
-    <span class="fz-result-icon" aria-hidden="true">{% if match.winner_id == me.pk %}🏆{% elif match.winner_id %}🤝{% else %}⚖️{% endif %}</span>
+    <span class="fz-result-icon" aria-hidden="true">{% if match.winner_id == me.pk %}🏆{% elif match.computer_won %}🖥️{% elif match.winner_id %}🤝{% else %}⚖️{% endif %}</span>
     <div>
-      <h2>{% if match.winner_id == me.pk %}{{ me_name }} wins{% elif match.winner_id %}{{ match.winner.get_full_name|default:match.winner.username }} wins{% else %}A draw{% endif %}</h2>
-      <p>{{ match.result|capfirst }}{% if match.finished_at %} · {{ match.finished_at|date:"d M Y, H:i" }}{% endif %}</p>
+      <h2>{% if match.winner_id == me.pk %}{{ me_name }} wins{% elif match.computer_won %}The computer wins{% elif match.winner_id %}{{ match.winner.get_full_name|default:match.winner.username }} wins{% else %}A draw{% endif %}</h2>
+      <p>{{ match.result_detail|capfirst }}{% if match.finished_at %} · {{ match.finished_at|date:"d M Y, H:i" }}{% endif %}</p>
     </div>
     {% if match.opponent_id or match.vs_computer %}
     <form method="post" action="{% url 'funzone:rematch' match.pk %}">
@@ -17,13 +17,23 @@
   </div>
   {% endif %}
 
+  {% if bot_skill_label %}
+  <p class="fz-bot-skill">Computer skill: <b>{{ bot_skill_label }}</b></p>
+  {% endif %}
+
   {% if match.game == 'chess' %}{% include "funzone/_panel_chess.html" %}
   {% elif match.game == 'connect4' %}{% include "funzone/_panel_connect4.html" %}
   {% elif match.game == 'quiz' %}{% include "funzone/_panel_quiz.html" %}
   {% elif match.game == 'word' %}{% include "funzone/_panel_word.html" %}
   {% endif %}
 
-  {% if match.status == 'active' and match.opponent_id and not match.vs_computer %}
+  {% if match.status == 'active' and match.vs_computer %}
+  <div class="fz-actions">
+    <form method="post" action="{% url 'funzone:resign' match.pk %}" data-confirm="Resign this game?">
+      {% csrf_token %}<button class="fz-btn fz-btn-sm fz-btn-quiet" type="submit">Resign</button>
+    </form>
+  </div>
+  {% elif match.status == 'active' and match.opponent_id %}
   <div class="fz-actions">
     <form method="post" action="{% url 'funzone:resign' match.pk %}" data-confirm="Resign this game?">
       {% csrf_token %}<button class="fz-btn fz-btn-sm fz-btn-quiet" type="submit">Resign</button>

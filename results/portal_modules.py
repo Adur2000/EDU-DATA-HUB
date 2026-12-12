@@ -2342,7 +2342,8 @@ def teacher_hr_services(request):
             "approved_by"
         )[:25],
         "balances": hr_leave.balances(user),
-        "request_types": hr_leave.request_types_for(user),
+        # One glance summary: leave, sick leave, OffDuty and what is pending.
+        "leave_summary": hr_leave.portal_summary(user),
         "departments": StaffDepartment.objects.filter(
             school=school, is_active=True
         ).order_by("name") if school else StaffDepartment.objects.none(),

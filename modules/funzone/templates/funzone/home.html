@@ -46,9 +46,18 @@
             <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:daily_word' %}">{% if my_word %}Continue today's puzzle{% else %}Play now{% endif %}</a>
           {% else %}
             <a class="fz-btn fz-btn-primary fz-btn-sm" href="{% url 'funzone:challenge' %}?game={{ g.key }}">Challenge a colleague</a>
-            {% if g.key == 'chess' or g.key == 'connect4' %}
-            <form method="post" action="{% url 'funzone:play_bot' g.key %}">
+            {% if g.vs_computer %}
+            <form method="post" action="{% url 'funzone:play_bot' g.key %}" class="fz-bot-form">
               {% csrf_token %}
+              {% if g.key == 'quiz' %}
+              <label class="fz-skill">Computer skill
+                <select name="skill">
+                  <option value="easy">Easy</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </label>
+              {% endif %}
               <button class="fz-btn fz-btn-sm" type="submit">Play the computer</button>
             </form>
             {% endif %}

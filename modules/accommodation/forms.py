@@ -47,7 +47,7 @@ class BedTypeForm(forms.ModelForm):
         fields = ["name", "description"]
         widgets = {
             "name": forms.TextInput(attrs=_attrs()),
-            "description": forms.Textarea(attrs=_attrs(), ),
+            "description": forms.Textarea(attrs={**_attrs(), "rows": 3}),
         }
 
 

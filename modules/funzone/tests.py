@@ -543,3 +543,119 @@ class FunZoneBlockedRoleTests(FunZoneBase):
             self.assertNotIn("FunZone", labels)
             self.assertNotIn("funzone", " ".join(
                 str(item.get("url") or "") for item in portal_nav(role, user)))
+
+
+class FunZoneQuizComputerTests(FunZoneBase):
+    """One member can play the Staff Quiz Duel against the computer."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:play_bot", args=["quiz"]))
+        self.match = Match.objects.get()
+
+    def test_a_quiz_game_starts_without_a_colleague(self):
+        self.assertTrue(self.match.vs_computer)
+        self.assertIsNone(self.match.opponent)
+        self.assertEqual(self.match.status, "active")
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "The computer")
+
+    def test_the_computer_answers_every_round(self):
+        for _ in range(games.QUIZ_ROUNDS):
+            self.client.post(reverse("funzone:move", args=[self.match.pk]),
+                             {"choice": "0"})
+        self.match.refresh_from_db()
+        state = self.match.state
+        self.assertTrue(state["over"])
+        self.assertEqual(
+            len(state["answers"][str(self.teacher.pk)]), games.QUIZ_ROUNDS)
+        self.assertEqual(
+            len(state["answers"][str(games.QUIZ_BOT_ID)]), games.QUIZ_ROUNDS)
+        self.assertEqual(self.match.status, "finished")
+
+    def test_a_computer_quiz_win_says_so(self):
+        self.match.status = "finished"
+        self.match.winner = None
+        self.match.result = "higher score"
+        self.match.save()
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertContains(page, "The computer wins")
+        self.assertContains(page, "Higher score")
+
+
+class FunZoneComputerResignTests(FunZoneBase):
+    """A computer game can be resigned and the result is shown."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:play_bot", args=["chess"]))
+        self.match = Match.objects.get()
+
+    def test_the_resign_button_is_shown_for_a_computer_game(self):
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertContains(page, reverse("funzone:resign", args=[self.match.pk]))
+
+    def test_resigning_finishes_the_game_for_the_computer(self):
+        self.client.post(reverse("funzone:resign", args=[self.match.pk]))
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.status, "finished")
+        self.assertEqual(self.match.result, "resign")
+        self.assertIsNone(self.match.winner)
+        page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
+        self.assertContains(page, "The computer wins")
+        self.assertContains(page, "You lost to the computer")
+
+
+class FunZoneQuizSkillTests(FunZoneBase):
+    """The player picks the computer's quiz skill before the duel."""
+
+    def _start(self, skill=None):
+        self.client.force_login(self.teacher)
+        data = {"skill": skill} if skill else {}
+        self.client.post(reverse("funzone:play_bot", args=["quiz"]), data)
+        return Match.objects.order_by("-pk").first()
+
+    def test_each_choice_is_saved_and_shown_on_the_game_page(self):
+        for skill, label in (("easy", "Easy"), ("hard", "Hard")):
+            with self.subTest(skill=skill):
+                match = self._start(skill)
+                self.assertEqual(match.state["bot_skill"], skill)
+                page = self.client.get(reverse("funzone:play", args=[match.pk]))
+                self.assertContains(page, "Computer skill:")
+                self.assertContains(page, f"<b>{label}</b>")
+
+    def test_normal_skill_is_the_default(self):
+        for skill in (None, "impossible"):
+            with self.subTest(skill=skill):
+                match = self._start(skill)
+                self.assertEqual(match.state["bot_skill"], "normal")
+                page = self.client.get(reverse("funzone:play", args=[match.pk]))
+                self.assertContains(page, "<b>Normal</b>")
+
+    def test_hard_answers_right_and_easy_answers_wrong_at_the_same_odds(self):
+        from unittest import mock
+
+        for skill, correct in (("hard", True), ("easy", False)):
+            with self.subTest(skill=skill):
+                match = self._start(skill)
+                answer = match.state["questions"][0]["answer"]
+                with mock.patch("modules.funzone.games.random.random",
+                                return_value=0.5):
+                    self.client.post(
+                        reverse("funzone:move", args=[match.pk]),
+                        {"choice": "0"})
+                match.refresh_from_db()
+                given = match.state["answers"][str(games.QUIZ_BOT_ID)][0]
+                self.assertEqual(given == answer, correct)
+
+    def test_a_rematch_keeps_the_chosen_skill(self):
+        match = self._start("hard")
+        match.status = "finished"
+        match.save(update_fields=["status"])
+        self.client.post(reverse("funzone:rematch", args=[match.pk]))
+        new = Match.objects.order_by("-pk").first()
+        self.assertNotEqual(new.pk, match.pk)
+        self.assertEqual(new.state["bot_skill"], "hard")

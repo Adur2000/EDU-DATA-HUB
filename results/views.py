@@ -10794,7 +10794,11 @@ def user_list(request):
     # own users live under Account Management (already school-scoped).
     # The directory renders user.school.name for every row; fetching the
     # school with each user keeps that to one query instead of one per login.
-    directory = User.objects.select_related("school")
+    # The avatar lookup reads the profile and the person's record photo, so
+    # they are joined in one query instead of three per row.
+    directory = User.objects.select_related(
+        "school", "userprofile", "teacher", "staff_record", "student_profile",
+    )
     role_choices = User.ROLES
     valid_roles = {value for value, _label in role_choices}
 
@@ -12797,20 +12801,15 @@ def attendance_reports(request):
 
 
 
-@login_required
-def my_avatar(request):
-    """Serve the signed-in user's profile picture.
-
-    Pages link here instead of inlining the file as a base64 data URI: a
-    120 KB photo used to add ~160 KB to every single response because base64
-    is incompressible, and the browser now downloads it once and reuses it.
-    """
+def _avatar_response(request, user):
+    """Stream one person's picture with a validator and a cache header."""
     from .avatars import avatar_thumbnail, avatar_version
-    found = avatar_thumbnail(request.user)
+
+    found = avatar_thumbnail(user)
     if not found:
         raise Http404("No profile picture")
     payload, mime = found
-    etag = '"%s"' % (avatar_version(request.user) or "none")
+    etag = '"%s"' % (avatar_version(user) or "none")
     # A versioned URL plus a validator means a repeat visit costs a 304 and a
     # fresh upload is picked up immediately instead of after the old hour-long
     # cache expired (which also served the previous account's photo here).
@@ -12822,6 +12821,42 @@ def my_avatar(request):
     response["ETag"] = etag
     response["Cache-Control"] = "private, max-age=604800"
     return response
+
+
+@login_required
+def my_avatar(request):
+    """Serve the signed-in user's profile picture.
+
+    Pages link here instead of inlining the file as a base64 data URI: a
+    120 KB photo used to add ~160 KB to every single response because base64
+    is incompressible, and the browser now downloads it once and reuses it.
+    """
+    return _avatar_response(request, request.user)
+
+
+@login_required
+def user_avatar(request, pk):
+    """Serve any user's profile picture, for lists that show other people.
+
+    The plain ``/profile/avatar/`` URL always streams the *signed-in* user,
+    so a staff list that used it showed the viewer's face on every row (or a
+    broken image when the viewer had no photo). This endpoint names the
+    person. A caller may read a picture only inside their own school, or from
+    the head office.
+    """
+    from django.shortcuts import get_object_or_404 as _get_or_404
+
+    target = _get_or_404(User, pk=pk)
+    if target.pk != request.user.pk:
+        same_school = (
+            target.school_id is not None
+            and target.school_id == getattr(request.user, "school_id", None)
+        )
+        head_office = request.user.is_superuser or getattr(
+            request.user, "role", "") in ("ceo", "super_admin")
+        if not (same_school or head_office):
+            raise Http404("No profile picture")
+    return _avatar_response(request, target)
 
 
 @login_required
@@ -14596,40 +14631,119 @@ def generate_invoice(request):
     # ================= CREATE INVOICE =================
     if request.method == "POST":
 
-        student = get_object_or_404(Student, id=request.POST["student"], school=school)
+        # One student, one class or the whole school. A batch gives every
+        # student the same amounts; anyone already invoiced for the term is
+        # left alone, so a second click never bills a family twice.
+        scope = request.POST.get("scope") or "student"
+        if scope not in ("student", "class", "school"):
+            scope = "student"
 
-        tuition = Decimal(request.POST.get("tuition") or 0)
-        transport = Decimal(request.POST.get("transport") or 0)
-        other_fees = Decimal(request.POST.get("other_fees") or 0)
+        def _amount(name):
+            try:
+                return Decimal(str(request.POST.get(name) or 0))
+            except (TypeError, ValueError, ArithmeticError):
+                return Decimal("0.00")
 
+        tuition = _amount("tuition")
+        transport = _amount("transport")
+        other_fees = _amount("other_fees")
         total = tuition + transport + other_fees
 
-        # ================= TERM (NEW) =================
+        # ================= TERM / YEAR / DUE DATE =================
         term = request.POST.get("term", "Term 1")
+        academic_year = timezone.now().year
+        try:
+            due_date = date.fromisoformat(request.POST.get("due_date") or "")
+        except (TypeError, ValueError):
+            due_date = date.today()
 
-        invoice = Invoice.objects.create(
-            student=student,
-            school=school,
-            term=term,   # 🔥 ADDED
-            invoice_number=generate_invoice_number(),
-            tuition=tuition,
-            transport=transport,
-            other_fees=other_fees,
-            grand_total=total,
-            due_date=date.today()
-        )
+        # ================= WHO GETS THE INVOICE =================
+        targets = Student.objects.none()
+        scope_label = ""
 
-        # ================= LEDGER ENTRY =================
-        Ledger.objects.create(
-            school=school,
-            student=student,
-            invoice=invoice,
-            transaction_type="INVOICE",
-            amount=total,
-            description=f"Invoice {invoice.invoice_number} - {term}"
-        )
+        if scope == "class":
+            class_id = (request.POST.get("student_class") or "").strip()
+            student_class = (
+                SchoolClass.objects.filter(pk=class_id, school=school).first()
+                if class_id.isdigit() else None
+            )
+            if student_class is None:
+                messages.error(request, "Choose a class for this batch.")
+                return redirect("generate_invoice")
+            targets = Student.objects.filter(school=school, student_class=student_class)
+            scope_label = f"class {student_class.name}"
+        elif scope == "school":
+            targets = Student.objects.filter(school=school)
+            scope_label = "the whole school"
+        else:
+            student = Student.objects.filter(
+                pk=request.POST.get("student"), school=school).first()
+            if student is None:
+                messages.error(request, "Choose a student for this invoice.")
+                return redirect("generate_invoice")
+            targets = Student.objects.filter(pk=student.pk)
+            scope_label = student.name
 
-        messages.success(request, "Invoice created successfully!")
+        if total <= 0:
+            messages.error(request, "Enter an amount above zero.")
+            return redirect("generate_invoice")
+
+        targets = list(targets.order_by("name"))
+        if not targets:
+            messages.error(
+                request,
+                f"There are no students to invoice for {scope_label}.")
+            return redirect("generate_invoice")
+
+        created = skipped = 0
+        with transaction.atomic():
+            for student in targets:
+                if Invoice.objects.filter(
+                    student=student, term=term, academic_year=academic_year
+                ).exists():
+                    skipped += 1
+                    continue
+
+                invoice = Invoice.objects.create(
+                    student=student,
+                    school=school,
+                    term=term,
+                    academic_year=academic_year,
+                    invoice_number=generate_invoice_number(),
+                    tuition=tuition,
+                    transport=transport,
+                    other_fees=other_fees,
+                    grand_total=total,
+                    due_date=due_date,
+                )
+
+                # ================= LEDGER ENTRY =================
+                Ledger.objects.create(
+                    school=school,
+                    student=student,
+                    invoice=invoice,
+                    transaction_type="INVOICE",
+                    amount=total,
+                    description=(
+                        f"Invoice {invoice.invoice_number} - {term} "
+                        f"({academic_year})"
+                    ),
+                )
+                created += 1
+
+        noun = "student" if created == 1 else "students"
+        if created:
+            messages.success(
+                request,
+                f"Invoice{'' if created == 1 else 's'} created for {created} "
+                f"{noun} — {scope_label} · {term}.")
+        if skipped:
+            messages.info(
+                request,
+                f"{skipped} student{'' if skipped == 1 else 's'} already "
+                f"had an invoice for {term} and {'was' if skipped == 1 else 'were'} skipped.")
+        if not created and not skipped:
+            messages.info(request, "No invoice was created.")
         return redirect("generate_invoice")
 
     # ================= ENRICH INVOICES =================
@@ -14674,6 +14788,7 @@ def generate_invoice(request):
     # ================= RENDER =================
     return render(request, "results/invoice.html", {
         "all_students": students,
+        "classes": SchoolClass.objects.filter(school=school).order_by("name"),
         "invoices": enriched,
         "total_billed": total_billed,
         "total_paid": total_paid,
@@ -17553,6 +17668,8 @@ _ROLE_LABELS = {
 @require_perm("can_manage_accounts")
 def account_management(request):
 
+    from .avatars import avatar_url, person_photo_url
+
     school = request.user.school
 
     # =========================================================
@@ -17613,6 +17730,8 @@ def account_management(request):
             "role_label": _ROLE_LABELS.get(role, role.title()),
             "school_name": user_school.name if user_school else "-",
             "last_login": u.last_login,
+            # The person's own picture, never the viewer's.
+            "avatar": avatar_url(u),
         })
 
     # --- TEACHERS
@@ -17637,6 +17756,7 @@ def account_management(request):
             "role_label": _ROLE_LABELS.get("Teacher", "Teacher"),
             "school_name": t.school.name if t.school else "-",
             "last_login": None,
+            "avatar": person_photo_url(t),
         })
 
     # =========================================================
@@ -18820,6 +18940,18 @@ def add_leave_request(request):
     return redirect("hr_dashboard")
 
 
+def _hr_return_url(request, default="hr_dashboard"):
+    """Where a leave decision goes back to: the page that sent it.
+
+    The HR workspace approves inside its Leave Management tab; the classic HR
+    dashboard keeps its own page. Only local paths are followed.
+    """
+    nxt = (request.POST.get("next") or "").strip()
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return nxt
+    return default
+
+
 @login_required
 @require_perm("can_manage_hr")
 def approve_leave(request, pk):
@@ -18859,7 +18991,7 @@ def approve_leave(request, pk):
         ),
     )
     messages.success(request, f"Leave for {lr.user.get_full_name()} approved.")
-    return redirect("hr_dashboard")
+    return redirect(_hr_return_url(request))
 
 
 @login_required
@@ -18872,7 +19004,7 @@ def reject_leave(request, pk):
     reason = request.POST.get("rejection_reason", "").strip()
     if not reason:
         messages.error(request, "A rejection reason is required.")
-        return redirect("hr_dashboard")
+        return redirect(_hr_return_url(request))
     lr.status           = "rejected"
     lr.approved_by      = request.user
     lr.rejection_reason = reason
@@ -18888,7 +19020,7 @@ def reject_leave(request, pk):
         ),
     )
     messages.warning(request, f"Leave for {lr.user.get_full_name()} rejected.")
-    return redirect("hr_dashboard")
+    return redirect(_hr_return_url(request))
 
 
 @login_required

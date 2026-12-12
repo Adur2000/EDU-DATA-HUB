@@ -127,6 +127,12 @@ QUIZ_BANK = [
 ]
 QUIZ_ROUNDS = 5
 QUIZ_OPTIONS = ["A", "B", "C", "D"]
+#: The computer player in a solo quiz duel. It has no user account.
+QUIZ_BOT_ID = 0
+#: How often the computer answers a question correctly, per skill.
+QUIZ_BOT_SKILLS = {"easy": 0.4, "normal": 0.65, "hard": 0.9}
+QUIZ_BOT_SKILL_LABELS = {"easy": "Easy", "normal": "Normal", "hard": "Hard"}
+QUIZ_BOT_DEFAULT_SKILL = "normal"
 
 
 def quiz_new(creator_id, opponent_id, rounds=QUIZ_ROUNDS):
@@ -177,6 +183,33 @@ def quiz_answered(state, user_id):
         return len(state["answers"][str(user_id)]) > state["round"]
     except (KeyError, IndexError):
         return False
+
+
+def quiz_bot_skill(state):
+    """``(key, label)`` of the computer's skill for this match."""
+    key = (state or {}).get("bot_skill")
+    if key not in QUIZ_BOT_SKILLS:
+        key = QUIZ_BOT_DEFAULT_SKILL
+    return key, QUIZ_BOT_SKILL_LABELS[key]
+
+
+def quiz_bot_answer(state, player_id):
+    """Let the computer answer the round the player has just answered.
+
+    It waits for the player, so the two answers always belong to the same
+    round. Its answer is right as often as the chosen skill allows.
+    """
+    if state.get("over") or quiz_answered(state, QUIZ_BOT_ID):
+        return state
+    if not quiz_answered(state, player_id):
+        return state
+    question = state["questions"][state["round"]]
+    skill = QUIZ_BOT_SKILLS[quiz_bot_skill(state)[0]]
+    if random.random() < skill:
+        choice = question["answer"]
+    else:
+        choice = random.choice([i for i in range(4) if i != question["answer"]])
+    return quiz_answer(state, QUIZ_BOT_ID, choice, player_id, QUIZ_BOT_ID)
 
 
 # ── Daily Word ───────────────────────────────────────────────────────────────

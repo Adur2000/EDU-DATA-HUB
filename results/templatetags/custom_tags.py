@@ -86,6 +86,19 @@ def user_avatar_url(user):
 
 
 @register.filter
+def person_avatar_url(user):
+    """Cacheable URL for *this* person's picture, or "" when there is none.
+
+    ``user_avatar_url`` always streams the signed-in user, which is right for
+    a header but wrong for a list of other accounts: every row used to show
+    the viewer's face, or nothing when the viewer had no photo. This one
+    names the person in the URL.
+    """
+    from results.avatars import person_avatar_url as _url_for
+    return _url_for(user) or ""
+
+
+@register.filter
 def display_name(user):
     """The name to greet a user by, never an empty string.
 
