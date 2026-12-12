@@ -5,6 +5,7 @@ the platform runs on WSGI (gunicorn/waitress) with no Channels or Redis, and
 this feature must not change the deployment stack. Every rule, clock and
 result is still decided on the server; the browser only sends a move.
 """
+import time
 from datetime import date, timedelta
 from datetime import datetime, time as dtime
 
@@ -775,9 +776,11 @@ def _apply_bot(match, state):
     The computer is black (or yellow): a win for it is a loss for the player.
     """
     if match.game == "chess":
-        # One turn can be a placing or a move, plus the cow it takes.
+        # One turn can be a placing or a move, plus the cow it takes. All
+        # the moves of the turn share one time limit.
+        deadline = time.monotonic() + bot.MB_TIME_LIMIT
         for _ in range(3):
-            choice = bot.morabaraba_move(state)
+            choice = bot.morabaraba_move(state, deadline=deadline)
             if choice is None:
                 break
             frm, to = choice

@@ -42,20 +42,38 @@ MB_WIN = 100000
 
 
 def _mb_value(state, side):
-    """Judge a Morabaraba position from ``side``'s point of view."""
+    """Judge a Morabaraba position from ``side``'s point of view.
+
+    One pass over the lines counts both sides, because the computer reads
+    this at the end of every branch of its search.
+    """
     foe = morabaraba.other(side)
     points = state["points"]
     mine = points.count(side) + state["in_hand"][side]
     theirs = points.count(foe) + state["in_hand"][foe]
     score = 12 * (mine - theirs)
-    score += 6 * _mills_done(points, side) - 9 * _mills_done(points, foe)
-    score += 3 * _mills_ready(points, side) - 5 * _mills_ready(points, foe)
+    mine_done = foe_done = mine_ready = foe_ready = 0
+    for a, b, c in morabaraba.MILLS:
+        line = (points[a], points[b], points[c])
+        ours = line.count(side)
+        theirs_line = line.count(foe)
+        if ours == 3:
+            mine_done += 1
+        elif theirs_line == 3:
+            foe_done += 1
+        elif ours == 2 and theirs_line == 0 and line.count("") == 1:
+            mine_ready += 1
+        elif theirs_line == 2 and ours == 0 and line.count("") == 1:
+            foe_ready += 1
+    score += 6 * mine_done - 9 * foe_done
+    score += 3 * mine_ready - 5 * foe_ready
     return score
 
 
-#: Seconds one computer move may spend on the search. The rest of the
-#: request has to fit in the same second, so this stays well below it.
-MB_TIME_LIMIT = 0.4
+#: Seconds one whole computer turn may spend on the search. The advanced
+#: level finishes its full search in about a tenth of this, so the limit
+#: only stops a very slow machine from making a player wait.
+MB_TIME_LIMIT = 0.25
 
 
 class _OutOfTime(Exception):
@@ -126,11 +144,12 @@ def _mb_one_move_score(state, after, side, to):
     return score
 
 
-def morabaraba_move(state):
+def morabaraba_move(state, deadline=None):
     """(from_name, to_name) for the computer, or None when it cannot play.
 
     ``from_name`` is empty for a placement and for the cow it takes. How far
-    ahead it looks comes from the level saved in the game state.
+    ahead it looks comes from the level saved in the game state. ``deadline``
+    lets one turn share a single time limit between its moves.
     """
     legal = morabaraba.legal_moves(state)
     if not legal:
@@ -168,7 +187,8 @@ def morabaraba_move(state):
 
     # Deeper levels search deeper, but every move stops at the time limit
     # and keeps the best move from the last depth it finished.
-    deadline = time.monotonic() + MB_TIME_LIMIT
+    if deadline is None:
+        deadline = time.monotonic() + MB_TIME_LIMIT
     best = None
     for level in range(1, depth + 1):
         try:

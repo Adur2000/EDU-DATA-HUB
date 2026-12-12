@@ -1,10 +1,12 @@
 """FunZone tests: rules, access control, invitations and isolation."""
+from unittest import mock
+
 from django.test import TestCase
 from django.urls import reverse
 
 from results.models import School, User
 
-from . import bot, games, morabaraba
+from . import bot, games, morabaraba, views
 from .models import Match, MatchMessage
 
 
@@ -104,6 +106,30 @@ class MorabarabaBotTests(TestCase):
         state["points"][_point("a7")] = "w"
         state["turn"] = "b"
         self.assertEqual(bot.morabaraba_move(state), ("", "d5"))
+
+    def test_one_computer_turn_uses_one_time_limit(self):
+        """The move and the cow it takes share a single budget."""
+        match = Match(game="chess", vs_computer=True)
+        state = morabaraba.new_state()
+        state["bot_level"] = "advanced"
+        state["points"][_point("d7")] = "b"
+        state["points"][_point("d6")] = "b"
+        state["points"][_point("a7")] = "w"
+        state["turn"] = "b"
+        seen = []
+        real = bot.morabaraba_move
+
+        def spy(state, deadline=None):
+            seen.append(deadline)
+            return real(state, deadline=deadline)
+
+        with mock.patch.object(bot, "morabaraba_move", spy):
+            after = views._apply_bot(match, state)
+        self.assertGreaterEqual(len(seen), 2)
+        self.assertIsNotNone(seen[0])
+        self.assertTrue(all(d is seen[0] for d in seen))
+        self.assertEqual(after["points"][_point("d5")], "b")
+        self.assertFalse(after.get("capture"))
 
     def test_the_computer_takes_a_cow_after_its_mill(self):
         state = morabaraba.new_state()

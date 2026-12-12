@@ -130,9 +130,14 @@ def _on_board(state, side):
     return state["points"].count(side)
 
 
+#: Only the lines that cross one point, so a mill check reads four lines.
+LINES_THROUGH = {i: tuple(line for line in MILLS if i in line)
+                 for i in range(24)}
+
+
 def _in_mill(points, index, side):
     return any(points[a] == points[b] == points[c] == side
-               for a, b, c in MILLS if index in (a, b, c))
+               for a, b, c in LINES_THROUGH[index])
 
 
 def mill_points(points, side):
@@ -157,9 +162,17 @@ def _can_take(state, target, taker):
 
 
 def captures(state):
-    """Points the side to move may remove right now."""
-    side = state["turn"]
-    return [i for i in range(24) if _can_take(state, i, side)]
+    """Points the side to move may remove right now.
+
+    The safe cows are found once for the whole board instead of once for
+    every point; the computer calls this at every step of its search.
+    """
+    points = state["points"]
+    victim = other(state["turn"])
+    safe = mill_points(points, victim)
+    outside = points.count(victim) - len(safe)
+    return [i for i in range(24)
+            if points[i] == victim and not (i in safe and outside > 0)]
 
 
 def _can_fly(state, side):
