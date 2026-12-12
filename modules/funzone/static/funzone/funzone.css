@@ -332,7 +332,7 @@ a.fz-row:hover { background: #f7fbf9; }
 .fz-hint { margin: 0; color: #829791; font-size: 11.5px; }
 
 /* short rules summary above the Morabaraba board */
-.fz-howto { width: 100%; border: 1px solid var(--fz-line); border-radius: 12px;
+.fz-howto { width: 100%; box-sizing: border-box; border: 1px solid var(--fz-line); border-radius: 12px;
   background: #f7fbf9; padding: 8px 12px; font-size: 12px; color: #315249; }
 .fz-howto summary { cursor: pointer; font-weight: 700; color: #0f5c4f; }
 .fz-howto ol { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 4px; }
@@ -340,7 +340,8 @@ a.fz-row:hover { background: #f7fbf9; }
 /* morabaraba (African chess) */
 .fz-chess-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; width: 100%; align-items: start; }
 .fz-mb {
-  position: relative; width: min(100%, 460px); aspect-ratio: 1 / 1; margin: 0 auto;
+  position: relative; width: min(100%, 460px); box-sizing: border-box;
+  aspect-ratio: 1 / 1; margin: 0 auto;
   border-radius: 14px; border: 6px solid #7a5228;
   background:
     repeating-linear-gradient(92deg, rgba(122,82,40,.07) 0 6px, rgba(255,255,255,0) 6px 14px),
@@ -510,7 +511,12 @@ a.fz-row:hover { background: #f7fbf9; }
   .fz-answers { grid-template-columns: 1fr; }
   .fz-word-row { grid-template-columns: repeat(5, 1fr); }
   .fz-tile { height: 44px; }
-  .fz-mb { width: 100%; }
+  /* A phone shows the board edge to edge, with a slimmer frame and bigger
+     cows, so a touch lands on the cow it means and the lines stay clear. */
+  .fz-mb { width: 100%; border-width: 5px; border-radius: 12px; }
+  .fz-mb-pt.w .fz-mb-stone,
+  .fz-mb-pt.b .fz-mb-stone { width: 80%; }
+  .fz-mb-lines rect, .fz-mb-lines line { stroke-width: .052; }
   .fz-c4 { width: 100%; }
   .fz-columns { width: 100%; }
   /* A phone gives the board the full width: 44px squares, not 39. */
