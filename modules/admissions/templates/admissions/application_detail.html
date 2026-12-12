@@ -122,11 +122,12 @@
           <input type="hidden" name="action" value="status">
           <div><label>Move to status</label>
             <select name="status">
-              {% for key, label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+              {% for key, label in statuses %}<option value="{{ key }}" {% if application.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
             </select></div>
           <div><label>Note</label><input type="text" name="note"></div>
           <div><button class="adm-btn" type="submit">Update status</button></div>
         </form>
+        <p class="adm-help" style="margin:3px 0 0">Pick any later stage to skip the stages in between. “Enrolled” creates the learner in the student register for the class chosen below. A learner needs a class first.</p>
 
         <div class="adm-tabs" style="margin:9px 0 0">
           <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decision">

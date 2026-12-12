@@ -525,7 +525,25 @@ def _handle_application_action(request, application):
 
     if action == "status":
         new_status = request.POST.get("status") or ""
-        services.set_status(application, new_status, actor=request.user, note=note)
+        if new_status == STATUS_ENROLLED and not application.student_id:
+            # The last stage is the student register, not a label: create the
+            # learner so the class register really holds them.
+            if not application.target_class_id:
+                raise services.LifecycleError(
+                    "Choose the class the learner is joining in Placement & "
+                    "registration before you mark the application enrolled.")
+            student, created = services.enrol_application(
+                application, request.user, force=True)
+            messages.success(
+                request,
+                f"{student.name} is in the student register as "
+                f"{student.student_id} for {student.student_class.name}."
+                if created else
+                f"{student.name} was already in the student register "
+                f"({student.student_id}); the application was linked.")
+            return
+        services.set_status(application, new_status, actor=request.user,
+                            note=note, skip=True)
         messages.success(request, f"Status set to {application.status_label}.")
         return
 
@@ -536,7 +554,7 @@ def _handle_application_action(request, application):
         if decision not in mapping:
             raise services.LifecycleError("Choose a decision.")
         services.set_status(application, mapping[decision], actor=request.user,
-                            note=note, event_type="decision")
+                            note=note, skip=True, event_type="decision")
         messages.success(request, f"Decision recorded: {application.status_label}.")
         return
 

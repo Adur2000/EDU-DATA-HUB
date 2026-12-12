@@ -906,15 +906,35 @@ def record_event(application, event_type, *, actor=None, from_status="",
     )
 
 
+def status_rank(status):
+    """Position of a status in the lifecycle, or -1 when it is unknown."""
+    order = [key for key, _label in APPLICATION_STATUSES]
+    try:
+        return order.index(status)
+    except ValueError:
+        return -1
+
+
+def is_skip_forward(old, new):
+    """True when ``new`` is a later stage than ``old``."""
+    return status_rank(new) > status_rank(old) >= 0
+
+
 def set_status(application, new_status, *, actor=None, note="", force=False,
-               event_type="status"):
-    """Move an application through the lifecycle, recording history."""
+               skip=False, event_type="status"):
+    """Move an application through the lifecycle, recording history.
+
+    ``skip`` lets staff jump forward over the stages in between, which is
+    how a school handles a walk-in or a fast-tracked learner. A backward
+    move still follows the transition map.
+    """
     if new_status not in dict(APPLICATION_STATUSES):
         raise LifecycleError("Unknown application status.")
     old = application.status
     if old == new_status:
         return application
-    if not force and new_status not in STATUS_TRANSITIONS.get(old, []):
+    if (not force and new_status not in STATUS_TRANSITIONS.get(old, [])
+            and not (skip and is_skip_forward(old, new_status))):
         raise LifecycleError(
             f"Cannot move an application from “{STATUS_LABELS.get(old, old)}” "
             f"to “{STATUS_LABELS.get(new_status, new_status)}”. "
@@ -1477,7 +1497,9 @@ def enrol_application(application, actor=None, *, force=False):
                           f"{student.student_id} ({', '.join(notes)}).",
                      meta={"student_id": student.pk})
         if app.status != STATUS_ENROLLED:
-            set_status(app, STATUS_ENROLLED, actor=actor,
+            # A fast-tracked learner can start at any earlier stage, so this
+            # move is allowed to skip the stages in between.
+            set_status(app, STATUS_ENROLLED, actor=actor, skip=True,
                        note="Student record created from the admission.")
         try:
             AuditLog.objects.create(

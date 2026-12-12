@@ -442,6 +442,72 @@ class ConnectionManagementTests(AdmissionsTestBase):
         self.assertNotIn(secret, body)
 
 
+class SkipStageTests(AdmissionsTestBase):
+    """Staff can jump forward over stages and land in the class register."""
+
+    def application(self, **kwargs):
+        defaults = dict(
+            school=self.school, reference="APP-2027-0600",
+            full_name="Skip Learner", gender="Female",
+            date_of_birth=date(2013, 5, 4), target_class=self.form_one,
+            target_stream=self.stream, academic_year=self.year,
+            parent_name="Parent Name", parent_phone="0712345678",
+            status="submitted", source="native", submitted_at=timezone.now())
+        defaults.update(kwargs)
+        return AdmissionApplication.objects.create(**defaults)
+
+    def post_status(self, application, status, **extra):
+        data = {"action": "status", "status": status}
+        data.update(extra)
+        return self.client.post(
+            reverse("module_admissions:application_detail",
+                    args=[application.pk]), data, follow=True)
+
+    def test_staff_can_jump_from_submitted_to_approved(self):
+        application = self.application()
+        response = self.post_status(application, "approved",
+                                    note="Walk-in, checked at the desk.")
+        application.refresh_from_db()
+        self.assertEqual(application.status, "approved")
+        self.assertContains(response, "Status set to Approved")
+
+    def test_jump_to_enrolled_fills_the_class_register(self):
+        application = self.application()
+        self.post_status(application, "enrolled")
+        application.refresh_from_db()
+        self.assertEqual(application.status, "enrolled")
+        student = application.student
+        self.assertIsNotNone(student)
+        self.assertEqual(student.student_class, self.form_one)
+        self.assertEqual(student.name, "Skip Learner")
+        self.assertEqual(student.gender, "Female")
+        self.assertEqual(student.date_of_birth, date(2013, 5, 4))
+        self.assertEqual(student.parent_name, "Parent Name")
+        self.assertEqual(student.parent_phone, "0712345678")
+        self.assertEqual(student.enrolment_state, "active")
+        register = self.client.get(reverse("student_list"),
+                                   {"class": self.form_one.pk})
+        self.assertContains(register, "Skip Learner")
+        self.assertContains(register, student.student_id)
+
+    def test_jump_to_enrolled_needs_a_class_first(self):
+        application = self.application(target_class=None)
+        response = self.post_status(application, "enrolled")
+        application.refresh_from_db()
+        self.assertNotEqual(application.status, "enrolled")
+        self.assertIsNone(application.student_id)
+        self.assertContains(response, "Choose the class")
+        self.assertFalse(Student.objects.filter(
+            school=self.school, name="Skip Learner").exists())
+
+    def test_a_backward_move_is_still_refused(self):
+        application = self.application(status="under_review")
+        response = self.post_status(application, "submitted")
+        application.refresh_from_db()
+        self.assertEqual(application.status, "under_review")
+        self.assertContains(response, "Cannot move an application")
+
+
 class EnrolmentTests(AdmissionsTestBase):
     def application(self, **kwargs):
         defaults = dict(
