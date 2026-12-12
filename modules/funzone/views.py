@@ -199,6 +199,11 @@ def _clock_tick(match):
         timezone.now() - last).total_seconds()
     if left > 0:
         return False
+    # Store the empty clock, so both players see 0:00 after the game.
+    clocks = dict(state.get("clocks") or {})
+    clocks[side] = 0
+    state["clocks"] = clocks
+    match.state = state
     winner = match.opponent if side == "w" else match.creator
     _finish(match, winner, "timeout")
     return True
@@ -219,6 +224,15 @@ def _clock_status(match):
         except (TypeError, ValueError):
             pass
     return clocks
+
+
+def _mmss(seconds):
+    """Clock text for the first paint, before the browser polls (10:00)."""
+    try:
+        seconds = max(0, int(seconds))
+    except (TypeError, ValueError):
+        seconds = 0
+    return f"{seconds // 60}:{seconds % 60:02d}"
 
 
 def _create_match(school, game, creator, opponent=None, seconds=DEFAULT_CHESS_SECONDS,
@@ -582,6 +596,7 @@ def play(request, pk):
     user = request.user
     context = _base_context(request, "play")
     context.update(_panel_context(request, match))
+    clocks = _clock_status(match)
     context.update({
         "match": match,
         "game_name": match.get_game_display(),
@@ -592,7 +607,8 @@ def play(request, pk):
         "opponent_initials": ("AI" if match.vs_computer else
                               _initials(match.other_player(user))
                               if match.other_player(user) else ""),
-        "clock": _clock_status(match),
+        "clock": clocks,
+        "clock_text": {side: _mmss(value) for side, value in clocks.items()},
     })
     return render(request, "funzone/play.html", context)
 
@@ -629,6 +645,8 @@ def state(request, pk):
         "winner": _display_name(match.winner) if match.winner else "",
         "result": match.result, "updated": match.updated_at.isoformat(),
         "clocks": _clock_status(match),
+        #: Side to move, so the page can light the clock that is running.
+        "side": state_data.get("turn"),
         "round": state_data.get("round"), "scores": state_data.get("scores"),
         "opponent_online": _online(match.other_player(user)) if match.other_player(user) else False,
         "word_done": state_data.get("over", False),
@@ -791,6 +809,8 @@ def move(request, pk):
                 elapsed = 0
             clocks[side] = max(0, clocks.get(side, DEFAULT_CHESS_SECONDS) - elapsed)
             if clocks[side] <= 0:
+                state["clocks"] = clocks
+                match.state = state
                 _finish(match, match.other_player(user), "timeout")
                 messages.info(request, "Your clock ran out.")
                 return _move_reply(request, match, "Your clock ran out.")

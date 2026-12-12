@@ -288,6 +288,55 @@ class FunZoneGameTests(FunZoneBase):
         self.assertEqual(board[chess.sq_index("e4")], "wP")
         self.assertEqual(match.turn, self.colleague)
 
+    def test_the_state_view_says_which_clock_is_running(self):
+        """Both pages light the clock of the side to move."""
+        from django.utils import timezone
+        match = self._active("chess")
+        state = match.state
+        state["tick_at"] = timezone.now().isoformat()
+        match.state = state
+        match.save()
+        self.client.force_login(self.teacher)
+        data = self.client.get(
+            reverse("funzone:state", args=[match.pk])).json()
+        self.assertEqual(data["side"], "w")
+        self.client.post(reverse("funzone:move", args=[match.pk]),
+                         {"from": "e2", "to": "e4"})
+        self.client.force_login(self.colleague)
+        data = self.client.get(
+            reverse("funzone:state", args=[match.pk])).json()
+        self.assertEqual(data["side"], "b")
+        self.assertLess(data["clocks"]["w"], 600)
+
+    def test_a_clock_that_runs_out_finishes_the_game_at_zero(self):
+        """The loser's clock shows 0:00 for both players afterwards."""
+        from datetime import timedelta
+        from django.utils import timezone
+        match = self._active("chess")
+        state = match.state
+        state["tick_at"] = (
+            timezone.now() - timedelta(seconds=700)).isoformat()
+        state["turn"] = "w"
+        match.state = state
+        match.turn = self.teacher
+        match.save()
+        self.client.force_login(self.colleague)
+        data = self.client.get(
+            reverse("funzone:state", args=[match.pk])).json()
+        match.refresh_from_db()
+        self.assertEqual(match.status, "finished")
+        self.assertEqual(match.result, "timeout")
+        self.assertEqual(match.winner, self.colleague)
+        self.assertEqual(data["clocks"]["w"], 0)
+        page = self.client.get(reverse("funzone:play", args=[match.pk]))
+        self.assertContains(page, "You won · timeout")
+
+    def test_the_invitation_shows_minutes_not_seconds(self):
+        self.challenge()
+        self.client.force_login(self.colleague)
+        body = self.client.get(reverse("funzone:invitations")).content.decode()
+        self.assertIn("10 min per player", body)
+
     def test_connect_four_drop_is_applied(self):
         match = self._active("connect4")
         self.client.force_login(self.teacher)

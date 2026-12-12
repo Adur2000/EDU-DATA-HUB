@@ -77,6 +77,15 @@ class Match(models.Model):
         )
 
     @property
+    def minutes_per_player(self):
+        """The starting chess clock in minutes, for lists."""
+        try:
+            seconds = int((self.state or {}).get("clocks", {}).get("w") or 0)
+        except (TypeError, ValueError):
+            return 0
+        return max(1, round(seconds / 60))
+
+    @property
     def result_detail(self):
         """The result text, without the old "computer by " prefix."""
         return (self.result or "").replace("computer by ", "", 1)

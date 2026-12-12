@@ -148,7 +148,16 @@
           var focused = document.activeElement;
           var wasWord = !!(focused && focused.id === "fz-guess");
           var typed = wasWord ? focused.value : "";
+          // The move that ended the game was made by the colleague, so this
+          // page still shows "Your turn" above the board. Take the whole page
+          // once, when the result first appears.
+          var hadResult = !!panel.querySelector(".fz-result");
           panel.innerHTML = html;
+          var ended = document.getElementById("fz-panel-inner");
+          if (!hadResult && ended && ended.getAttribute("data-status") !== "active") {
+            location.reload();
+            return;
+          }
           if (wasWord) {
             var input = document.getElementById("fz-guess");
             if (input) {
@@ -188,6 +197,12 @@
           clocks.forEach(function (el) {
             var side = el.getAttribute("data-clock");
             if (data.clocks[side] !== undefined) el.textContent = clock(data.clocks[side]);
+            // Only the clock of the side to move runs, so only that one is lit.
+            if (data.status === "active" && data.side) {
+              el.classList.toggle("on", side === data.side);
+            } else {
+              el.classList.remove("on");
+            }
           });
         })
         .catch(function () {});
