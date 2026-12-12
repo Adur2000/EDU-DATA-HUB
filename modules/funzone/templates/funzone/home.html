@@ -57,6 +57,15 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
+              {% elif g.key == 'chess' %}
+              <label class="fz-skill">Computer level
+                <select name="skill">
+                  <option value="beginner">Beginner</option>
+                  <option value="intermediate" selected>Intermediate</option>
+                  <option value="hard">Hard</option>
+                  <option value="advanced">Advanced</option>
+                </select>
+              </label>
               {% endif %}
               <button class="fz-btn fz-btn-sm" type="submit">Play the computer</button>
             </form>

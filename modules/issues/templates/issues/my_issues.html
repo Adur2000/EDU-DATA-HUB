@@ -1,24 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=4">
 <div class="iss-shell">
-  <aside class="iss-rail">
-    <div class="brand">
-      <img src="{% static 'images/EduData Hub logo design.png' %}" alt="">
-      <b>EduData Hub</b>
-    </div>
-    <div class="grp">Engagement &amp; Community</div>
-    <a href="{% url 'school_admin_dashboard' %}">🏠 Dashboard</a>
-    <a href="{% url 'module_communication:dashboard' %}">💬 Communication</a>
-    <a href="{% url 'module_communication:news_home' %}">📰 News Centre</a>
-    <div class="grp">System &amp; Support</div>
-    <a href="{% url 'upload_material' %}">⬆️ Upload Documents</a>
-    <a href="{% url 'module_documentation:help_home' %}">❓ Help &amp; Documentation</a>
-    <a href="{% url 'issues:report' %}" class="on">⚠️ Report an issue <span class="badge">!</span></a>
-    <a href="{% url 'teacher_settings' %}">⚙️ Settings</a>
-  </aside>
-
   <main class="iss-main">
     <div class="iss-tabs">
       <a href="{% url 'issues:report' %}">New report</a>

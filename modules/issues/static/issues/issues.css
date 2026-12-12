@@ -14,19 +14,8 @@
 .iss-st-resolved{background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;}
 
 /* ── school survey page ───────────────────────────────────────────────── */
-.iss-shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh;background:#f4f7f6;}
-.iss-rail{background:#0f3d34;color:#cfe6df;padding:18px 14px;position:sticky;top:0;height:100vh;overflow:auto;}
-.iss-rail .brand{display:flex;align-items:center;gap:9px;margin-bottom:18px;}
-.iss-rail .brand img{width:30px;height:30px;border-radius:8px;background:#fff;padding:2px;}
-.iss-rail .brand b{color:#fff;font-size:15px;}
-.iss-rail .grp{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#7fb3a6;margin:16px 6px 6px;font-weight:800;}
-.iss-rail a{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;color:#cfe6df;
-  text-decoration:none;font-size:13px;font-weight:600;}
-.iss-rail a:hover{background:rgba(255,255,255,.08);color:#fff;}
-.iss-rail a.on{background:#12695a;color:#fff;}
-.iss-rail a .badge{margin-left:auto;background:#f5b942;color:#3b2a05;border-radius:99px;
-  font-size:10px;font-weight:900;padding:1px 6px;}
-.iss-main{padding:22px 26px 60px;max-width:1180px;}
+.iss-shell{background:#f4f7f6;min-height:70vh;}
+.iss-main{padding:22px 26px 60px;max-width:1180px;margin:0 auto;}
 .iss-tabs{display:flex;gap:6px;border-bottom:1px solid #dbe4e1;margin-bottom:18px;flex-wrap:wrap;}
 .iss-tabs a{padding:10px 14px;font-size:13px;font-weight:700;color:#5b6b67;text-decoration:none;
   border-bottom:2px solid transparent;}
@@ -34,8 +23,7 @@
 .iss-tabs a .cnt{background:#f5b942;color:#3b2a05;border-radius:99px;font-size:10px;
   font-weight:900;padding:1px 6px;margin-left:5px;}
 .iss-grid{display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start;}
-@media (max-width:980px){.iss-grid{grid-template-columns:1fr;}.iss-shell{grid-template-columns:1fr;}
-  .iss-rail{position:static;height:auto;}}
+@media (max-width:980px){.iss-grid{grid-template-columns:1fr;}}
 .iss-card{background:#fff;border:1px solid #e3ebe8;border-radius:14px;padding:18px;}
 .iss-card h2{margin:0 0 4px;font-size:19px;color:#12332c;}
 .iss-card .hint{font-size:12.5px;color:#6b7c78;margin:0 0 14px;}

@@ -18,7 +18,7 @@
   {% endif %}
 
   {% if bot_skill_label %}
-  <p class="fz-bot-skill">Computer skill: <b>{{ bot_skill_label }}</b></p>
+  <p class="fz-bot-skill">Computer {% if match.game == 'chess' %}level{% else %}skill{% endif %}: <b>{{ bot_skill_label }}</b></p>
   {% endif %}
 
   {% if match.game == 'chess' %}{% include "funzone/_panel_chess.html" %}

@@ -33,6 +33,15 @@ class IssueReportTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "What happened?")
 
+    def test_the_school_pages_use_tabs_and_no_side_rail(self):
+        for name in ("issues:report", "issues:my_issues"):
+            with self.subTest(name=name):
+                resp = self.client.get(reverse(name))
+                self.assertEqual(resp.status_code, 200)
+                html = resp.content.decode()
+                self.assertIn('class="iss-tabs"', html)
+                self.assertNotIn("iss-rail", html)
+
     def test_report_creates_an_issue_with_a_reference(self):
         resp = self._report()
         self.assertRedirects(resp, reverse("issues:my_issues"))

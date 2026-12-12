@@ -1,4 +1,14 @@
 {% if match.status == 'active' %}<p class="fz-turnline" role="status">{% if is_my_turn %}<span class="fz-live"></span>{% if mb_capture %}Take one of {{ opponent_name }}'s cows.{% elif mb_phase == 'place' %}Your turn — place a cow ({{ mb_hand }} left).{% else %}Your turn — move a cow.{% endif %}{% else %}Waiting for {{ opponent_name }}.{% endif %}</p>{% endif %}
+<details class="fz-howto"{% if not history %} open{% endif %}>
+  <summary>How to play Morabaraba</summary>
+  <ol>
+    <li>Each player has 12 cows. Place them one at a time on the empty points.</li>
+    <li>Three of your cows in a line make a mill. A mill takes one of the other player's cows.</li>
+    <li>When all cows are placed, move one cow a step along a line, or jump anywhere if you have only three left.</li>
+    <li>Tap your cow, then tap an empty point to move it. Tap an empty point to place on the first turn.</li>
+    <li>You lose if you have fewer than three cows or no legal move.</li>
+  </ol>
+</details>
 <div class="fz-chess-wrap">
   <div class="fz-mb" role="grid" aria-label="Morabaraba board"
        data-locked="{% if match.status == 'active' and is_my_turn %}0{% else %}1{% endif %}"
@@ -26,7 +36,7 @@
     {% if history %}
     <ol class="fz-moves">{% for h in history %}<li>{{ h }}</li>{% endfor %}</ol>
     {% else %}<p class="fz-empty-sm">No moves yet. Green starts.</p>{% endif %}
-    <p class="fz-hint">You play {% if viewer_white %}green{% else %}gold{% endif %}. Three cows in a line take one of theirs.</p>
+    <p class="fz-hint">You play the {% if viewer_white %}dark{% else %}light{% endif %} cows. Three in a line take one of theirs.</p>
   </div>
 </div>
 <form id="fz-move-form" method="post" action="{% url 'funzone:move' match.pk %}" class="fz-sr">

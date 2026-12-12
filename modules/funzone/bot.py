@@ -1,8 +1,9 @@
 """The FunZone computer opponent.
 
 The system plays with the same rules as a colleague. Morabaraba (African
-chess) looks one move ahead with a small weighted search: it makes a mill
-when it can, takes a cow, and keeps the other side from lining up three.
+chess) looks up to four half-moves ahead: it makes a mill when it can,
+takes a cow, and keeps the other side from lining up three. The four
+levels set how far it looks.
 Connect Four looks several moves ahead with a search that ranks every
 reply, so it sees a double threat and stops it before it arrives. Nothing
 here trusts the browser: the server chooses and applies the move.
@@ -31,10 +32,71 @@ def _mills_ready(points, side):
     return total
 
 
+def _mills_done(points, side):
+    """How many complete mills ``side`` has on the board."""
+    return len(morabaraba.mill_points(points, side)) // 3
+
+
+MB_WIN = 100000
+
+
+def _mb_value(state, side):
+    """Judge a Morabaraba position from ``side``'s point of view."""
+    foe = morabaraba.other(side)
+    points = state["points"]
+    mine = points.count(side) + state["in_hand"][side]
+    theirs = points.count(foe) + state["in_hand"][foe]
+    score = 12 * (mine - theirs)
+    score += 6 * _mills_done(points, side) - 9 * _mills_done(points, foe)
+    score += 3 * _mills_ready(points, side) - 5 * _mills_ready(points, foe)
+    return score
+
+
+def _mb_search(state, side, depth, alpha, beta):
+    """Score the best play for ``side`` over ``depth`` more half-moves."""
+    if state.get("over"):
+        return MB_WIN if state.get("winner") == side else -MB_WIN
+    if depth <= 0:
+        return _mb_value(state, side)
+    legal = morabaraba.legal_moves(state)
+    if not legal:
+        return MB_WIN if state["turn"] == side else -MB_WIN
+    mine = state["turn"] == side
+    best = -2 * MB_WIN if mine else 2 * MB_WIN
+    legal.sort(key=lambda m: _point_value(m[1]), reverse=True)
+    for frm, to in legal:
+        frm_name = morabaraba.point_name(frm) if frm is not None else ""
+        after = morabaraba.move(state, frm_name, morabaraba.point_name(to))
+        score = _mb_search(after, side, depth - 1, alpha, beta)
+        if mine:
+            best = max(best, score)
+            alpha = max(alpha, best)
+        else:
+            best = min(best, score)
+            beta = min(beta, best)
+        if alpha >= beta:
+            break
+    return best
+
+
+def _mb_one_move_score(state, after, side, to):
+    """The old one-move guess, for the beginner level."""
+    score = _point_value(to) * 0.6 + random.random() * 0.3
+    if after.get("capture"):
+        score += 60
+        score += max((_point_value(i) for i in morabaraba.captures(after)),
+                     default=0)
+    else:
+        score -= 6 * _mills_ready(after["points"], morabaraba.other(side))
+        score += 1.5 * _mills_ready(after["points"], side)
+    return score
+
+
 def morabaraba_move(state):
     """(from_name, to_name) for the computer, or None when it cannot play.
 
-    ``from_name`` is empty for a placement and for the cow it takes.
+    ``from_name`` is empty for a placement and for the cow it takes. How far
+    ahead it looks comes from the level saved in the game state.
     """
     legal = morabaraba.legal_moves(state)
     if not legal:
@@ -45,8 +107,10 @@ def morabaraba_move(state):
         target = max(legal, key=lambda m: _point_value(m[1]))[1]
         return ("", morabaraba.point_name(target))
 
+    depth = morabaraba.BOT_LEVELS[morabaraba.bot_level(state)[0]]["depth"]
     best = None
     best_score = None
+    legal.sort(key=lambda m: _point_value(m[1]), reverse=True)
     for frm, to in legal:
         frm_name = morabaraba.point_name(frm) if frm is not None else ""
         to_name = morabaraba.point_name(to)
@@ -56,14 +120,10 @@ def morabaraba_move(state):
             continue
         if after.get("over") and after.get("winner") == side:
             return (frm_name, to_name)
-        score = _point_value(to) * 0.6 + random.random() * 0.3
-        if after.get("capture"):
-            score += 60
-            score += max((_point_value(i) for i in morabaraba.captures(after)),
-                         default=0)
+        if depth:
+            score = _mb_search(after, side, depth, -MB_WIN, MB_WIN)
         else:
-            score -= 6 * _mills_ready(after["points"], morabaraba.other(side))
-            score += 1.5 * _mills_ready(after["points"], side)
+            score = _mb_one_move_score(state, after, side, to)
         if best_score is None or score > best_score:
             best_score, best = score, (frm_name, to_name)
     return best

@@ -556,6 +556,9 @@ def play_bot(request, game):
     state = match.state
     if game == "chess":
         state["tick_at"] = timezone.now().isoformat()
+        level = (request.POST.get("skill") or "").strip()
+        state["bot_level"] = (level if level in morabaraba.BOT_LEVELS
+                              else morabaraba.BOT_DEFAULT_LEVEL)
     elif game == "quiz":
         skill = (request.POST.get("skill") or "").strip()
         state["bot_skill"] = (skill if skill in games.QUIZ_BOT_SKILLS
@@ -739,8 +742,11 @@ def _panel_context(request, match):
         "word_guesses": state.get("guesses", []),
         "word_tries_left": max(0, state.get("max", 6) - len(state.get("guesses", []))),
         "history": history,
-        "bot_skill_label": (games.quiz_bot_skill(state)[1]
-                            if match.game == "quiz" and match.vs_computer else ""),
+        "bot_skill_label": (
+            morabaraba.bot_level(state)[1]
+            if match.game == "chess" and match.vs_computer
+            else games.quiz_bot_skill(state)[1]
+            if match.game == "quiz" and match.vs_computer else ""),
         "opponent_name": ("The computer" if match.vs_computer
                           else _display_name(other) if other else ""),
         "me_name": _display_name(user),
@@ -1037,6 +1043,8 @@ def rematch(request, pk):
         state = new.state
         if new.game == "chess":
             state["tick_at"] = timezone.now().isoformat()
+            # A rematch keeps the level the player picked last time.
+            state["bot_level"] = morabaraba.bot_level(match.state)[0]
         elif new.game == "quiz":
             # A rematch keeps the skill the player picked last time.
             state["bot_skill"] = games.quiz_bot_skill(match.state)[0]

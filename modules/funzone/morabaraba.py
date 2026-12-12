@@ -41,8 +41,28 @@ SPOKES = ((1, 9), (9, 17), (3, 11), (11, 19),
           (5, 13), (13, 21), (7, 15), (15, 23))
 
 
+#: How far ahead the computer looks, by level. "depth" is the number of
+#: replies it searches after its own move, so 0 is a one-move guess.
+BOT_LEVELS = {
+    "beginner": {"depth": 0, "label": "Beginner"},
+    "intermediate": {"depth": 1, "label": "Intermediate"},
+    "hard": {"depth": 2, "label": "Hard"},
+    "advanced": {"depth": 3, "label": "Advanced"},
+}
+BOT_LEVEL_ORDER = ("beginner", "intermediate", "hard", "advanced")
+BOT_DEFAULT_LEVEL = "intermediate"
+
+
 class IllegalMove(ValueError):
     pass
+
+
+def bot_level(state):
+    """``(key, label)`` of the computer's level for this game."""
+    key = (state or {}).get("bot_level")
+    if key not in BOT_LEVELS:
+        key = BOT_DEFAULT_LEVEL
+    return key, BOT_LEVELS[key]["label"]
 
 
 def _build_adjacent():

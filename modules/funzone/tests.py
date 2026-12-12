@@ -852,6 +852,66 @@ class FunZoneComputerResignTests(FunZoneBase):
         self.assertContains(page, "You lost to the computer")
 
 
+class FunZoneChessLevelTests(FunZoneBase):
+    """The player picks how far ahead the Morabaraba computer looks."""
+
+    def _start(self, level=None):
+        self.client.force_login(self.teacher)
+        data = {"skill": level} if level else {}
+        self.client.post(reverse("funzone:play_bot", args=["chess"]), data)
+        return Match.objects.order_by("-pk").first()
+
+    def test_each_level_is_saved_and_shown_with_its_depth(self):
+        for level in morabaraba.BOT_LEVEL_ORDER:
+            with self.subTest(level=level):
+                match = self._start(level)
+                self.assertEqual(match.state["bot_level"], level)
+                page = self.client.get(reverse("funzone:play", args=[match.pk]))
+                self.assertContains(page, "Computer level:")
+                self.assertContains(
+                    page, f"<b>{morabaraba.BOT_LEVELS[level]['label']}</b>")
+
+    def test_a_deeper_level_searches_further_ahead(self):
+        depths = [morabaraba.BOT_LEVELS[k]["depth"]
+                  for k in morabaraba.BOT_LEVEL_ORDER]
+        self.assertEqual(depths, sorted(depths))
+        self.assertGreater(depths[-1], depths[0])
+
+    def test_an_unknown_level_falls_back_to_intermediate(self):
+        for level in (None, "impossible"):
+            with self.subTest(level=level):
+                match = self._start(level)
+                self.assertEqual(match.state["bot_level"], "intermediate")
+                page = self.client.get(reverse("funzone:play", args=[match.pk]))
+                self.assertContains(page, "<b>Intermediate</b>")
+
+    def test_each_level_answers_with_a_legal_move(self):
+        for level in morabaraba.BOT_LEVEL_ORDER:
+            with self.subTest(level=level):
+                match = self._start(level)
+                self.client.post(reverse("funzone:move", args=[match.pk]),
+                                 {"to": "d7"})
+                match.refresh_from_db()
+                self.assertEqual(len(match.state["points"]), 24)
+                self.assertEqual(match.state["points"].count("w"), 1)
+                self.assertEqual(match.state["points"].count("b"), 1)
+
+    def test_a_rematch_keeps_the_chosen_level(self):
+        match = self._start("advanced")
+        match.status = "finished"
+        match.save(update_fields=["status"])
+        self.client.post(reverse("funzone:rematch", args=[match.pk]))
+        new = Match.objects.order_by("-pk").first()
+        self.assertNotEqual(new.pk, match.pk)
+        self.assertEqual(new.state["bot_level"], "advanced")
+
+    def test_the_game_page_spells_out_the_rules(self):
+        match = self._start("beginner")
+        page = self.client.get(reverse("funzone:play", args=[match.pk]))
+        self.assertContains(page, "How to play Morabaraba")
+        self.assertContains(page, "Three of your cows in a line make a mill")
+
+
 class FunZoneQuizSkillTests(FunZoneBase):
     """The player picks the computer's quiz skill before the duel."""
 

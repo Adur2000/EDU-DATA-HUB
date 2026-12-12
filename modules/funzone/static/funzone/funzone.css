@@ -331,13 +331,21 @@ a.fz-row:hover { background: #f7fbf9; }
 .fz-wait { color: #7b8f8a; font-size: 12.5px; display: inline-flex; align-items: center; gap: 7px; }
 .fz-hint { margin: 0; color: #829791; font-size: 11.5px; }
 
+/* short rules summary above the Morabaraba board */
+.fz-howto { width: 100%; border: 1px solid var(--fz-line); border-radius: 12px;
+  background: #f7fbf9; padding: 8px 12px; font-size: 12px; color: #315249; }
+.fz-howto summary { cursor: pointer; font-weight: 700; color: #0f5c4f; }
+.fz-howto ol { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 4px; }
+
 /* morabaraba (African chess) */
 .fz-chess-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; width: 100%; align-items: start; }
 .fz-mb {
   position: relative; width: min(100%, 460px); aspect-ratio: 1 / 1; margin: 0 auto;
-  border-radius: 14px; border: 1px solid #c9ab74;
-  background: radial-gradient(circle at 30% 20%, #f7ead0, #e6cf9f 70%, #d8bd85);
-  box-shadow: 0 16px 30px rgba(13,33,27,.16);
+  border-radius: 14px; border: 6px solid #7a5228;
+  background:
+    repeating-linear-gradient(92deg, rgba(122,82,40,.07) 0 6px, rgba(255,255,255,0) 6px 14px),
+    radial-gradient(circle at 30% 20%, #f3dfb6, #e2c68f 65%, #cfa96a);
+  box-shadow: 0 16px 30px rgba(13,33,27,.22), inset 0 0 0 1px rgba(255,255,255,.35);
 }
 .fz-mb-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fz-mb-lines rect, .fz-mb-lines line {
@@ -358,8 +366,14 @@ a.fz-row:hover { background: #f7fbf9; }
   width: 74%; aspect-ratio: 1; border-radius: 50%;
   box-shadow: 0 2px 4px rgba(0,0,0,.35), inset 0 -2px 4px rgba(0,0,0,.25);
 }
-.fz-mb-pt.w .fz-mb-stone { background: radial-gradient(circle at 35% 30%, #6fe0b0, #14684a); }
-.fz-mb-pt.b .fz-mb-stone { background: radial-gradient(circle at 35% 30%, #ffe08a, #b8860b); }
+.fz-mb-pt.w .fz-mb-stone {
+  background: radial-gradient(circle at 35% 28%, #6b5240, #2f2118 65%, #1a110b);
+  box-shadow: 0 3px 5px rgba(0,0,0,.45), inset 0 -2px 4px rgba(0,0,0,.5), inset 0 2px 3px rgba(255,255,255,.18);
+}
+.fz-mb-pt.b .fz-mb-stone {
+  background: radial-gradient(circle at 35% 28%, #fff8e6, #e8d3a6 65%, #c7a874);
+  box-shadow: 0 3px 5px rgba(0,0,0,.35), inset 0 -2px 4px rgba(120,90,50,.35), inset 0 2px 3px rgba(255,255,255,.7);
+}
 .fz-mb-pt.mill .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #c0392b, 0 2px 4px rgba(0,0,0,.35); }
 .fz-mb-pt.take .fz-mb-stone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #f0b429, 0 2px 4px rgba(0,0,0,.35); }
 .fz-mb-pt.selected .fz-mb-stone { box-shadow: 0 0 0 3px #0f6b5f, 0 2px 4px rgba(0,0,0,.35); }
