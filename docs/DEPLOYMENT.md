@@ -165,39 +165,102 @@ touches it.
 
 ### Turning the bucket on (the part you do)
 
-1. Create a bucket: Cloudflare R2 (free tier), AWS S3, Backblaze B2 or MinIO.
-   Keep it **private** unless the pictures are public.
-2. Create an API token / access key for that bucket. Copy the Access Key ID
-   and the Secret Access Key.
-3. Add these Railway variables (Service → Variables):
+Cloudflare R2 is the cheapest fit: the free tier covers a school's pictures and
+it does not charge for downloads. AWS S3, Backblaze B2 and MinIO work the same
+way; only the dashboard differs.
 
-   | Variable | Value |
-   | --- | --- |
-   | `MEDIA_S3_BUCKET` | bucket name, e.g. `edudatahub-media` |
-   | `MEDIA_S3_ENDPOINT_URL` | R2: `https://<account-id>.r2.cloudflarestorage.com`; leave empty for AWS S3 |
-   | `MEDIA_S3_REGION` | `auto` for R2, e.g. `eu-west-1` for S3; empty is worked out from the endpoint |
-   | `AWS_ACCESS_KEY_ID` | the access key id |
-   | `AWS_SECRET_ACCESS_KEY` | the secret access key |
-   | `MEDIA_S3_PREFIX` | optional folder, default `media` |
-   | `MEDIA_S3_PUBLIC` | `True` only for a public bucket with a custom domain |
-   | `MEDIA_S3_CUSTOM_DOMAIN` | optional CDN domain, e.g. `media.example.com` |
+**Step 1 — Make the bucket.**
 
-   `MEDIA_S3_ENDPOINT_URL` and `MEDIA_S3_REGION` fall back to
-   `BACKUP_S3_ENDPOINT_URL` / `BACKUP_S3_REGION`, so a deployment that already
-   has database backups on R2 only needs `MEDIA_S3_BUCKET`.
-4. Redeploy. New uploads go to the bucket from then on.
-5. Copy the pictures that are still on the old disk, **before that disk is
-   replaced** (a mounted volume keeps them across deploys):
+1. Sign in at <https://dash.cloudflare.com>.
+2. Open **Storage & databases → R2 Object Storage → Overview**. If R2 is not
+   active yet, complete the activation page once (the free tier still needs
+   it).
+3. Select **Create bucket**.
+4. Name it `edudatahub-media`. Use lowercase letters, numbers and hyphens only.
+5. Pick the location closest to your users, keep the default storage class,
+   then select **Create bucket** again.
+6. Do **not** turn on public access. The app sends signed links for private
+   pictures and streams downloads through Django, so private is correct.
 
-   ```bash
-   python manage.py upload_media --dry-run   # count first
-   python manage.py upload_media             # then copy
-   ```
+**Step 2 — Make the keys.**
 
-   The command reads every file field in the database, skips files the bucket
-   already holds, and is safe to run again.
-6. Optional: delete the Railway volume and leave `DJANGO_SERVE_MEDIA_FILES`
-   unset.
+1. On the same R2 page, under **Account details**, select **Manage** next to
+   **API Tokens**.
+2. Select **Create Account API token**.
+3. Name it `edudatahub-media`, set **Permissions** to **Object Read & Write**,
+   and set **Apply to specific buckets only** to `edudatahub-media`.
+4. Select **Create API Token**.
+5. Copy three values now; the secret is shown only once:
+   - **Access Key ID**
+   - **Secret Access Key**
+   - the S3 endpoint at the bottom of the page, of the form
+     `https://<account-id>.r2.cloudflarestorage.com` (an `eu.` prefix means a
+     European bucket; copy it exactly as shown).
+
+**Step 3 — Put the values in Railway.**
+
+Open the project in Railway, select the Django service, open **Variables** and
+add these rows (the **Raw Editor** takes them all at once):
+
+| Variable | Value |
+| --- | --- |
+| `MEDIA_S3_BUCKET` | `edudatahub-media` |
+| `MEDIA_S3_ENDPOINT_URL` | R2: `https://<account-id>.r2.cloudflarestorage.com`; leave empty for AWS S3 |
+| `MEDIA_S3_REGION` | `auto` for R2, e.g. `eu-west-1` for S3; empty is worked out from the endpoint |
+| `AWS_ACCESS_KEY_ID` | the Access Key ID from step 2 |
+| `AWS_SECRET_ACCESS_KEY` | the Secret Access Key from step 2 |
+| `MEDIA_S3_PREFIX` | optional folder, default `media` |
+| `MEDIA_S3_PUBLIC` | `True` only for a public bucket with a custom domain |
+| `MEDIA_S3_CUSTOM_DOMAIN` | optional CDN domain, e.g. `media.example.com` |
+
+Never put a key in a file in the repository. The service reads the values
+from these variables only.
+
+`MEDIA_S3_ENDPOINT_URL` and `MEDIA_S3_REGION` fall back to
+`BACKUP_S3_ENDPOINT_URL` / `BACKUP_S3_REGION`, so a deployment that already
+has database backups on R2 only needs `MEDIA_S3_BUCKET`.
+
+**Step 4 — Redeploy and check.**
+
+1. Select **Deploy** (or push to `main`). Railway restarts the service with the
+   new variables.
+2. Open the site, upload a news cover or a profile picture, and open it. The
+   picture must show.
+3. In the R2 bucket, open **Objects**. A folder `media/` now holds the file.
+   No `media/` folder means the variables did not reach the service: check the
+   name spelling and redeploy.
+4. Restart the service once more (**Deployments → Restart**). The picture must
+   still show after the restart. That is the whole point of the bucket.
+
+**Step 5 — Move the old pictures into the bucket.**
+
+Run this on the running service, **before** the old disk is replaced (a mounted
+volume keeps its files across deploys):
+
+```bash
+python manage.py upload_media --dry-run   # count first
+python manage.py upload_media             # then copy
+```
+
+The command reads every file field in the database, skips files the bucket
+already holds, and is safe to run again. Without a bucket it says so and
+stops.
+
+**Step 6 — Clean up.**
+
+Optional: delete the Railway volume, and leave `DJANGO_SERVE_MEDIA_FILES`
+unset. With a bucket set it already defaults to `False`, so Django stops
+serving `/media/` from the disk.
+
+**If a picture still breaks**
+
+| What you see | What to check |
+| --- | --- |
+| `NoSuchBucket` in the log | the bucket name matches exactly, and the token is scoped to it |
+| `SignatureDoesNotMatch` | the Secret Access Key is complete; for R2 the region is `auto` |
+| `AccessDenied` on upload | the token has **Object Read & Write**, not read only |
+| Old pictures are 404 | step 5 was not run, or it ran after the disk was replaced |
+| Links contain `X-Amz-Signature` | normal for a private bucket: the link expires after one hour |
 
 Private buckets give signed links that expire after an hour. Pictures shown in
 the app (news covers, avatars) and every document download already stream
