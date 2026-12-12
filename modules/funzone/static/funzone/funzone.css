@@ -303,6 +303,7 @@ a.fz-row:hover { background: #f7fbf9; }
   border: 1px solid var(--fz-line); box-shadow: 0 14px 34px rgba(13,33,27,.08);
 }
 .fz-panel-inner { display: grid; gap: 14px; justify-items: center; }
+.fz-move-error { color: #a3231b; margin: 0 0 8px; }
 .fz-turnline { margin: 0; font-size: 13px; font-weight: 700; color: #34574e; display: flex; align-items: center; gap: 7px; }
 .fz-live { width: 8px; height: 8px; border-radius: 50%; background: #1f9c74; box-shadow: 0 0 0 4px rgba(31,156,116,.16); }
 .fz-result {

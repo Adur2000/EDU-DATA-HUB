@@ -690,6 +690,20 @@ def _panel_context(request, match):
     }
 
 
+def _move_reply(request, match, error=None):
+    """Answer a move with the old redirect, or with the fresh panel.
+
+    The browser sends ``X-Requested-With: fetch`` so the page can swap the
+    board in place and never reload. A plain form post still redirects.
+    """
+    if request.headers.get("X-Requested-With") != "fetch":
+        return redirect("funzone:play", pk=match.pk)
+    match.refresh_from_db()
+    context = _panel_context(request, match)
+    context["move_error"] = error
+    return render(request, "funzone/_panel.html", context)
+
+
 def _apply_bot(match, state):
     """Let the computer answer the player's move.
 
@@ -764,7 +778,7 @@ def move(request, pk):
             if clocks[side] <= 0:
                 _finish(match, match.other_player(user), "timeout")
                 messages.info(request, "Your clock ran out.")
-                return redirect("funzone:play", pk=match.pk)
+                return _move_reply(request, match, "Your clock ran out.")
             new_state = chess.move(state, request.POST.get("from", ""),
                                    request.POST.get("to", ""))
             history = state.get("history") or []
@@ -791,7 +805,7 @@ def move(request, pk):
             else:
                 match.turn = match.creator if is_bot else match.other_player(user)
                 match.save()
-            return redirect("funzone:play", pk=match.pk)
+            return _move_reply(request, match)
 
         if match.game == "connect4":
             colour = "r" if match.creator_id == user.pk else "y"
@@ -813,7 +827,7 @@ def move(request, pk):
             else:
                 match.turn = match.creator if is_bot else match.other_player(user)
                 match.save()
-            return redirect("funzone:play", pk=match.pk)
+            return _move_reply(request, match)
 
         if match.game == "quiz":
             try:
@@ -831,7 +845,7 @@ def move(request, pk):
                 _finish(match, winner, state.get("reason") or "finished")
             else:
                 match.save(update_fields=["state", "updated_at"])
-            return redirect("funzone:play", pk=match.pk)
+            return _move_reply(request, match)
 
         if match.game == "word":
             if match.creator_id != user.pk:
@@ -844,12 +858,13 @@ def move(request, pk):
                 _finish(match, winner, state.get("reason") or "finished")
             else:
                 match.save(update_fields=["state", "updated_at"])
-            return redirect("funzone:play", pk=match.pk)
+            return _move_reply(request, match)
 
         messages.error(request, "Unknown game.")
     except (chess.IllegalMove, games.BadMove) as error:
         messages.error(request, str(error))
-    return redirect("funzone:play", pk=match.pk)
+        return _move_reply(request, match, str(error))
+    return _move_reply(request, match)
 
 
 @funzone_required

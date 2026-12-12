@@ -448,6 +448,29 @@ class FunZoneComputerTests(FunZoneBase):
         self.assertEqual(match.state["history"][0], "e2–e4")
         self.assertEqual(len(match.state["history"]), 2)
 
+    def test_a_fetch_move_returns_the_panel_without_a_redirect(self):
+        self._start("chess")
+        match = Match.objects.get()
+        response = self.client.post(
+            reverse("funzone:move", args=[match.pk]),
+            {"from": "e2", "to": "e4"},
+            HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "e2–e4")
+        self.assertContains(response, 'data-side="w"')
+
+    def test_a_bad_fetch_move_says_why_in_the_panel(self):
+        self._start("chess")
+        match = Match.objects.get()
+        response = self.client.post(
+            reverse("funzone:move", args=[match.pk]),
+            {"from": "e2", "to": "e5"},
+            HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "not legal")
+        match.refresh_from_db()
+        self.assertNotIn("e2–e5", match.state.get("history") or [])
+
     def test_the_computer_answers_a_connect_four_drop(self):
         self._start("connect4")
         match = Match.objects.get()

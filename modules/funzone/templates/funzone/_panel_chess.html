@@ -1,6 +1,7 @@
 {% if match.status == 'active' %}<p class="fz-turnline" role="status">{% if is_my_turn %}<span class="fz-live"></span>Your turn — move a piece.{% else %}Waiting for {{ opponent_name }} to move.{% endif %}</p>{% endif %}
 <div class="fz-chess-wrap">
-  <div class="fz-board" role="grid" aria-label="Chess board" data-locked="{% if match.status == 'active' and is_my_turn %}0{% else %}1{% endif %}">
+  <div class="fz-board" role="grid" aria-label="Chess board" data-locked="{% if match.status == 'active' and is_my_turn %}0{% else %}1{% endif %}"
+         data-side="{% if viewer_white %}w{% else %}b{% endif %}">
     {% for row in board %}{% for s in row %}
     <button type="button" role="gridcell"
             class="fz-sq{% if s.light %} light{% else %} dark{% endif %}{% if s.piece and s.piece.0 == 'w' %} mine{% endif %}"

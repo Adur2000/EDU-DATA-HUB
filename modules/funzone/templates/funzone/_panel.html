@@ -1,5 +1,7 @@
 <div id="fz-panel-inner" class="fz-panel-inner" data-status="{{ match.status }}" data-turn="{{ match.turn_id|default:'' }}" data-me="{{ me.pk }}">
 
+  {% if move_error %}<p class="fz-turnline fz-move-error" role="alert">{{ move_error }}</p>{% endif %}
+
   {% if match.status == 'finished' %}
   <div class="fz-result">
     <span class="fz-result-icon" aria-hidden="true">{% if match.winner_id == me.pk %}🏆{% elif match.winner_id %}🤝{% else %}⚖️{% endif %}</span>

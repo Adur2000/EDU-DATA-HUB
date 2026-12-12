@@ -20,7 +20,16 @@
   // The panel is redrawn by polling, which replaces the board. Listen on the
   // document so a fresh board still answers taps, and keep the first tap until
   // the second one arrives.
+  // Only your own pieces can be picked. A tap on another own piece moves the
+  // choice, so a slip can never send an opponent piece and get "not legal".
   var chosen = null;
+  function clearChoice(board) {
+    if (board && chosen) {
+      var old = board.querySelector('.fz-sq[data-sq="' + chosen + '"]');
+      if (old) old.classList.remove("selected");
+    }
+    chosen = null;
+  }
   document.addEventListener("click", function (event) {
     var square = event.target.closest && event.target.closest(".fz-sq");
     if (!square) return;
@@ -28,8 +37,10 @@
     var form = document.getElementById("fz-chess-form");
     if (!board || !form || board.getAttribute("data-locked") === "1") return;
     var name = square.getAttribute("data-sq");
+    var piece = square.getAttribute("data-piece") || "";
+    var mine = !!piece && piece.charAt(0) === (board.getAttribute("data-side") || "");
     if (!chosen) {
-      if (!(square.getAttribute("data-piece") || "")) return;
+      if (!mine) return;
       chosen = name;
       square.classList.add("selected");
       return;
@@ -39,10 +50,17 @@
       chosen = null;
       return;
     }
+    if (mine) {
+      clearChoice(board);
+      chosen = name;
+      square.classList.add("selected");
+      return;
+    }
     document.getElementById("fz-from").value = chosen;
     document.getElementById("fz-to").value = name;
     chosen = null;
-    form.submit();
+    if (window.fzSendMove) window.fzSendMove(form);
+    else form.submit();
   });
 
   // ── live panel refresh ───────────────────────────────────────────────────
@@ -59,8 +77,44 @@
     var url = panel.getAttribute("data-poll");
     if (!url || !window.fetch) return;
     var busy = false;
+    var sending = false;
     var typing = false;
     var lastHtml = panel.innerHTML;
+
+    // The header line sits outside the panel, so keep it in step with the
+    // turn the server just sent.
+    function syncStatus() {
+      var inner = document.getElementById("fz-panel-inner");
+      var status = document.querySelector(".fz-status");
+      if (!inner || !status || inner.getAttribute("data-status") !== "active") return;
+      if (!document.querySelector(".fz-board, .fz-columns")) return;
+      status.textContent = inner.getAttribute("data-turn") === inner.getAttribute("data-me")
+        ? "Your turn" : "Opponent's turn";
+    }
+
+    // Send the move without leaving the page. If fetch is not available the
+    // plain form post still works, so the board is never lost.
+    window.fzSendMove = function (form) {
+      if (sending) return;
+      sending = true;
+      busy = true;
+      fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "fetch" }
+      })
+        .then(function (r) { if (!r.ok) throw new Error("offline"); return r.text(); })
+        .then(function (html) {
+          panel.innerHTML = html;
+          lastHtml = html;
+          chosen = null;
+          syncStatus();
+          if (window.fzClockPaint) window.fzClockPaint();
+        })
+        .catch(function () { form.submit(); })
+        .then(function () { sending = false; busy = false; });
+    };
     // Focus can land on a fresh input after a redraw, so watch the document.
     document.addEventListener("focusin", function (event) {
       if (event.target && event.target.matches && event.target.matches(".fz-word-form input")) typing = true;
