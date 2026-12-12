@@ -73,7 +73,7 @@
         {% endif %}
 
         <!-- Featured image -->
-        {% with cover=article.featured_image|media_url %}
+        {% with cover=article|news_cover_url %}
         {% if cover %}
         <figure class="nc-hero" style="margin:0 0 8px;">
             <img src="{{ cover }}" alt="{{ article.image_caption|default:article.headline }}">

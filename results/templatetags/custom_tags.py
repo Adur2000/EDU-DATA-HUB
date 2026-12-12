@@ -55,6 +55,36 @@ def media_url(filefield):
 
 
 @register.filter
+def news_cover_url(article):
+    """URL that streams a news story's picture, or "" when there is none.
+
+    The picture is served by the News Centre itself, not by the shared
+    ``/media/`` route, so a proxy or a cached 404 on that route can never
+    leave a published story without its image.
+    """
+    import os
+
+    field = getattr(article, "featured_image", None)
+    pk = getattr(article, "pk", None)
+    if not field or not pk:
+        return ""
+    try:
+        if not field.storage.exists(field.name):
+            return ""
+    except (ValueError, OSError, AttributeError, NotImplementedError):
+        return ""
+    from django.urls import reverse
+
+    url = reverse("module_communication:news_cover", args=[pk])
+    # A replaced picture keeps the story's URL, so stamp the file time on it
+    # and the browser fetches the new picture instead of the old one.
+    try:
+        return f"{url}?v={int(os.path.getmtime(field.storage.path(field.name)))}"
+    except (NotImplementedError, ValueError, OSError, AttributeError):
+        return url
+
+
+@register.filter
 def user_avatar(user):
     """Data URI for a user's picture, whichever model holds the upload.
 

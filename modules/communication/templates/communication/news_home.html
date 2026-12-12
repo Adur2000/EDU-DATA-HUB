@@ -87,7 +87,7 @@
     <section class="nc-lead">
         <div>
             <div class="nc-lead-media">
-                {% with lead_cover=lead.featured_image|media_url %}
+                {% with lead_cover=lead|news_cover_url %}
                 {% if lead_cover %}
                 <a href="{% url 'module_communication:news_detail' lead.slug %}">
                     <img src="{{ lead_cover }}" alt="{{ lead.headline }}">

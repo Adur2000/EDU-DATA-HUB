@@ -237,7 +237,7 @@
                         <label for="featured_image">Image (PNG/JPG/WEBP, max 4 MB)</label>
                         <input type="file" id="featured_image" name="featured_image" accept="image/*">
                         {% if article and article.featured_image %}
-                        {% with cover=article.featured_image|media_url %}
+                        {% with cover=article|news_cover_url %}
                         {% if cover %}
                         <img src="{{ cover }}" alt="" style="width:100%;border-radius:8px;margin-top:8px;">
                         {% else %}

@@ -66,5 +66,6 @@ urlpatterns = [
     path("news/read/", news_views.news_home, name="news_home"),
     path("news/read/bookmarks/", news_views.news_bookmarks, name="news_bookmarks"),
     path("news/read/<slug:slug>/", news_views.news_detail, name="news_detail"),
+    path("news/<int:pk>/cover/", news_views.news_cover, name="news_cover"),
     path("news/read/<int:pk>/bookmark/", news_views.news_toggle_bookmark, name="news_toggle_bookmark"),
 ]

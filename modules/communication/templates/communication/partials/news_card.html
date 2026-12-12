@@ -1,7 +1,7 @@
 {# One story card — used by the landing grid and the article page. #}
 {% load static custom_tags %}
 <article class="nc-card">
-  {% with cover=a.featured_image|media_url %}{% if cover %}
+  {% with cover=a|news_cover_url %}{% if cover %}
   <a class="nc-card-media" href="{% url 'module_communication:news_detail' a.slug %}">
     <img src="{{ cover }}" alt="{{ a.headline }}" loading="lazy">
   </a>

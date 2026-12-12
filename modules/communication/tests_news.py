@@ -8,11 +8,14 @@ Covers the four things that must never regress:
 * the News Centre is actually reachable from the School Admin and Teacher
   sidebars, and scheduled stories publish themselves when their time comes.
 """
+import os
+import shutil
+import tempfile
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -84,6 +87,74 @@ class NewsCentreBase(TestCase):
     def reader_urls(self):
         return reverse("module_communication:news_home"), reverse(
             "module_communication:news_bookmarks")
+
+
+class NewsCoverTests(NewsCentreBase):
+    """A story's picture is served by the News Centre, not by /media/."""
+
+    def setUp(self):
+        super().setUp()
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, True)
+        override = override_settings(MEDIA_ROOT=self.media)
+        override.enable()
+        self.addCleanup(override.disable)
+        folder = os.path.join(self.media, "news_images")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "cover.jpg"), "wb") as handle:
+            handle.write(b"\xff\xd8\xff\xdb" + b"0" * 32 + b"\xff\xd9")
+        self.article = _live(featured_image="news_images/cover.jpg")
+        self.url = reverse("module_communication:news_cover",
+                           args=[self.article.pk])
+
+    def test_a_reader_gets_the_picture_bytes(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response["Content-Type"].startswith("image/jpeg"))
+        self.assertEqual(self.client.get(self.url).content[:2], b"\xff\xd8")
+
+    def test_a_signed_out_visitor_can_not_read_the_picture(self):
+        self.assertNotEqual(self.client.get(self.url).status_code, 200)
+
+    def test_a_reader_from_another_school_can_not_read_the_picture(self):
+        other = _live(featured_image="news_images/cover.jpg",
+                      audience_scope="selected_schools")
+        other.schools.set([self.school_b])
+        self.client.force_login(self.admin)
+        response = self.client.get(
+            reverse("module_communication:news_cover", args=[other.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_draft_picture_is_for_the_editor_only(self):
+        draft = _live(status="draft", published_at=None,
+                      featured_image="news_images/cover.jpg")
+        url = reverse("module_communication:news_cover", args=[draft.pk])
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.ct)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_a_story_whose_file_is_gone_shows_no_picture(self):
+        gone = _live(headline="Lost picture story",
+                     featured_image="news_images/missing.jpg")
+        url = reverse("module_communication:news_cover", args=[gone.pk])
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("module_communication:news_home"))
+        self.assertNotContains(page, url)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_the_cover_url_carries_the_file_time(self):
+        from results.templatetags.custom_tags import news_cover_url
+
+        url = news_cover_url(self.article)
+        self.assertTrue(url.startswith(self.url + "?v="))
+
+    def test_the_card_points_at_the_news_cover_not_the_media_route(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("module_communication:news_home"))
+        self.assertContains(page, self.url)
+        self.assertNotContains(page, "/media/news_images/cover.jpg")
 
 
 class PermissionTests(NewsCentreBase):

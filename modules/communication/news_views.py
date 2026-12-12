@@ -16,13 +16,14 @@ notification or permission system is introduced.
 from __future__ import annotations
 
 import functools
+import os
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -867,6 +868,36 @@ def news_detail(request, slug):
         "back_url": reverse("module_communication:news_home"),
         "back_label": "← News Centre",
     })
+
+
+@news_reader_required
+def news_cover(request, pk):
+    """Stream an article's picture to a reader.
+
+    The card and article page used to link to ``/media/…`` directly. That
+    path is served by a separate route, and a proxy or a cached 404 there
+    leaves the picture blank while the record still holds it. Serving the
+    bytes from the app keeps the picture with the story it belongs to.
+    """
+    article = get_object_or_404(NewsArticle, pk=pk)
+    if not (reader_articles(request.user).filter(pk=article.pk).exists()
+            or can_edit_news(request.user)):
+        raise Http404("No news story matches the given URL.")
+    field = article.featured_image
+    try:
+        with field.open("rb") as handle:
+            payload = handle.read()
+    except (ValueError, OSError):
+        raise Http404("This story has no picture.")
+    suffix = os.path.splitext(field.name)[1].lower()
+    response = HttpResponse(payload, content_type={
+        ".png": "image/png",
+        ".gif": "image/gif",
+        ".webp": "image/webp",
+    }.get(suffix, "image/jpeg"))
+    response["Cache-Control"] = "private, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @news_reader_required
