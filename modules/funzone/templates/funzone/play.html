@@ -16,7 +16,7 @@
       {% elif not match.opponent_id %}Solo puzzle
       {% elif is_my_turn %}Your turn{% else %}Opponent's turn{% endif %}
     </span>
-    {% if match.game == 'chess' and not match.vs_computer %}
+    {% if match.game == 'draughts' and not match.vs_computer %}
     <span class="fz-clocks" aria-label="Game clocks">
       <span class="fz-clock{% if match.turn == match.creator %} on{% endif %}" data-clock="w">{{ clock_text.w|default:"10:00" }}</span>
       <span class="fz-clock{% if match.turn == match.opponent %} on{% endif %}" data-clock="b">{{ clock_text.b|default:"10:00" }}</span>

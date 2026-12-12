@@ -1,9 +1,8 @@
 """The FunZone computer opponent.
 
-The system plays with the same rules as a colleague. Morabaraba (African
-chess) looks up to four half-moves ahead: it makes a mill when it can,
-takes a cow, and keeps the other side from lining up three. The four
-levels set how far it looks.
+Draughts looks several jumps ahead: it takes a piece when it can, keeps its
+own pieces safe and pushes a piece toward the far row. The four levels set
+how far it looks and how often it plays a loose move.
 Connect Four looks several moves ahead with a search that ranks every
 reply, so it sees a double threat and stops it before it arrives. Nothing
 here trusts the browser: the server chooses and applies the move.
@@ -11,94 +10,65 @@ here trusts the browser: the server chooses and applies the move.
 import random
 import time
 
-from . import games, morabaraba
+from . import draughts, games
 
+DT_WIN = 100000
 
-def _point_value(index):
-    """Inner points are worth more than the outer ring."""
-    if index in morabaraba.INNER:
-        return 3
-    if index in morabaraba.MIDDLE:
-        return 2
-    return 1
-
-
-def _mills_ready(points, side):
-    """Lines where ``side`` has two cows and the last point is still empty."""
-    total = 0
-    for a, b, c in morabaraba.MILLS:
-        line = (points[a], points[b], points[c])
-        if line.count(side) == 2 and line.count("") == 1:
-            total += 1
-    return total
-
-
-def _mills_done(points, side):
-    """How many complete mills ``side`` has on the board."""
-    return len(morabaraba.mill_points(points, side)) // 3
-
-
-MB_WIN = 100000
-
-
-def _mb_value(state, side):
-    """Judge a Morabaraba position from ``side``'s point of view.
-
-    One pass over the lines counts both sides, because the computer reads
-    this at the end of every branch of its search.
-    """
-    foe = morabaraba.other(side)
-    points = state["points"]
-    mine = points.count(side) + state["in_hand"][side]
-    theirs = points.count(foe) + state["in_hand"][foe]
-    score = 12 * (mine - theirs)
-    mine_done = foe_done = mine_ready = foe_ready = 0
-    for a, b, c in morabaraba.MILLS:
-        line = (points[a], points[b], points[c])
-        ours = line.count(side)
-        theirs_line = line.count(foe)
-        if ours == 3:
-            mine_done += 1
-        elif theirs_line == 3:
-            foe_done += 1
-        elif ours == 2 and theirs_line == 0 and line.count("") == 1:
-            mine_ready += 1
-        elif theirs_line == 2 and ours == 0 and line.count("") == 1:
-            foe_ready += 1
-    score += 6 * mine_done - 9 * foe_done
-    score += 3 * mine_ready - 5 * foe_ready
-    return score
-
-
-#: Seconds one whole computer turn may spend on the search. The advanced
-#: level finishes its full search in about a tenth of this, so the limit
-#: only stops a very slow machine from making a player wait.
-MB_TIME_LIMIT = 0.25
+#: Seconds one whole computer turn may spend on the search.
+DT_TIME_LIMIT = 0.6
 
 
 class _OutOfTime(Exception):
     """The search reached its time limit."""
 
 
-def _mb_search(state, side, depth, alpha, beta, deadline):
-    """Score the best play for ``side`` over ``depth`` more half-moves."""
+def _dt_piece_value(piece, index, side):
+    if draughts.is_king(piece):
+        return 165
+    row = index // 8
+    advance = (7 - row) if draughts.side_of(piece) == "w" else row
+    return 100 + advance * 3
+
+
+def _dt_value(state, side):
+    """Judge a draughts position from ``side``'s point of view."""
+    score = 0
+    for index, piece in enumerate(state["board"]):
+        if not piece:
+            continue
+        value = _dt_piece_value(piece, index, side)
+        score += value if draughts.side_of(piece) == side else -value
+    return score
+
+
+def _dt_sorted(moves):
+    """Jumps first: they win material and cut the search short."""
+    return sorted(moves, key=lambda m: abs(int(m[1][1]) - int(m[0][1])), reverse=True)
+
+
+def _dt_search(state, side, depth, alpha, beta, deadline):
+    """Score the best play for ``side`` over ``depth`` more moves."""
     if time.monotonic() > deadline:
         raise _OutOfTime
     if state.get("over"):
-        return MB_WIN if state.get("winner") == side else -MB_WIN
+        if state.get("winner") == side:
+            return DT_WIN - depth
+        if state.get("winner") is None:
+            return 0
+        return -DT_WIN + depth
     if depth <= 0:
-        return _mb_value(state, side)
-    legal = morabaraba.legal_moves(state)
-    if not legal:
-        return MB_WIN if state["turn"] == side else -MB_WIN
+        return _dt_value(state, side)
+    moves = draughts.legal_moves(state)
+    if not moves:
+        return -DT_WIN + depth
     mine = state["turn"] == side
-    best = -2 * MB_WIN if mine else 2 * MB_WIN
-    legal.sort(key=lambda m: _point_value(m[1]), reverse=True)
-    for frm, to in legal:
-        frm_name = morabaraba.point_name(frm) if frm is not None else ""
-        after = morabaraba.move(state, frm_name, morabaraba.point_name(to),
-                                note=False)
-        score = _mb_search(after, side, depth - 1, alpha, beta, deadline)
+    best = -2 * DT_WIN if mine else 2 * DT_WIN
+    for frm, to in _dt_sorted(moves):
+        after = draughts.move(state, frm, to, note=False)
+        # A jump that must be followed by another costs no extra depth.
+        turn_moves_on = after.get("chain") is None
+        score = _dt_search(after, side, depth - 1 if turn_moves_on else depth,
+                           alpha, beta, deadline)
         if mine:
             best = max(best, score)
             alpha = max(alpha, best)
@@ -110,101 +80,56 @@ def _mb_search(state, side, depth, alpha, beta, deadline):
     return best
 
 
-def _mb_root(state, side, moves, depth, deadline, first=None):
-    """Best move and score after ``depth`` plies of reply."""
+def _dt_root(state, side, moves, depth, deadline, first=None):
+    """Best move and score after ``depth`` moves of reply."""
     ordered = list(moves)
     if first is not None and first in ordered:
         ordered.remove(first)
         ordered.insert(0, first)
-    alpha, beta = -2 * MB_WIN, 2 * MB_WIN
+    alpha = -2 * DT_WIN
     best, best_score = None, None
-    for frm, to in ordered:
-        frm_name = morabaraba.point_name(frm) if frm is not None else ""
-        to_name = morabaraba.point_name(to)
-        after = morabaraba.move(state, frm_name, to_name, note=False)
+    for frm, to in _dt_sorted(ordered):
+        after = draughts.move(state, frm, to, note=False)
         if after.get("over") and after.get("winner") == side:
-            return (frm_name, to_name), MB_WIN
-        score = _mb_search(after, side, depth, alpha, beta, deadline)
+            return (frm, to), DT_WIN
+        score = _dt_search(after, side,
+                           depth - 1 if after.get("chain") is None else depth,
+                           alpha, 2 * DT_WIN, deadline)
         alpha = max(alpha, score)
         if best_score is None or score > best_score:
-            best_score, best = score, (frm_name, to_name)
+            best_score, best = score, (frm, to)
     return best, best_score
 
 
-def _mb_one_move_score(state, after, side, to):
-    """The old one-move guess, for the beginner level."""
-    score = _point_value(to) * 0.6 + random.random() * 0.3
-    if after.get("capture"):
-        score += 60
-        score += max((_point_value(i) for i in morabaraba.captures(after)),
-                     default=0)
-    else:
-        score -= 6 * _mills_ready(after["points"], morabaraba.other(side))
-        score += 1.5 * _mills_ready(after["points"], side)
-    return score
+def draughts_move(state, deadline=None):
+    """``(from_name, to_name)`` for the computer, or None when it cannot play.
 
-
-def morabaraba_move(state, deadline=None):
-    """(from_name, to_name) for the computer, or None when it cannot play.
-
-    ``from_name`` is empty for a placement and for the cow it takes. How far
-    ahead it looks comes from the level saved in the game state. ``deadline``
-    lets one turn share a single time limit between its moves.
+    ``deadline`` lets one turn share a single time limit between its jumps.
     """
-    legal = morabaraba.legal_moves(state)
+    legal = draughts.legal_moves(state)
     if not legal:
         return None
     side = state["turn"]
-    if state.get("capture"):
-        # Take the cow that stands on the most useful point.
-        target = max(legal, key=lambda m: _point_value(m[1]))[1]
-        return ("", morabaraba.point_name(target))
-
-    level = morabaraba.bot_level(state)[0]
-    settings = morabaraba.BOT_LEVELS[level]
-    legal.sort(key=lambda m: _point_value(m[1]), reverse=True)
-    # A weaker level now and then plays a loose move. This keeps the levels
-    # in a clear order: the deeper a level searches, the less it slips.
+    level = draughts.bot_level(state)[0]
+    settings = draughts.BOT_LEVELS[level]
     if settings["slip"] and random.random() < settings["slip"]:
-        frm, to = random.choice(legal)
-        return (morabaraba.point_name(frm) if frm is not None else "",
-                morabaraba.point_name(to))
-    depth = settings["depth"]
-    if not depth:
-        # Beginner: one move, with a little randomness so it is beatable.
-        best, best_score = None, None
-        for frm, to in legal:
-            frm_name = morabaraba.point_name(frm) if frm is not None else ""
-            to_name = morabaraba.point_name(to)
-            try:
-                after = morabaraba.move(state, frm_name, to_name, note=False)
-            except morabaraba.IllegalMove:
-                continue
-            score = _mb_one_move_score(state, after, side, to)
-            if best_score is None or score > best_score:
-                best_score, best = score, (frm_name, to_name)
-        return best
-
-    # Deeper levels search deeper, but every move stops at the time limit
-    # and keeps the best move from the last depth it finished.
+        return random.choice(legal)
     if deadline is None:
-        deadline = time.monotonic() + MB_TIME_LIMIT
-    best = None
-    for level in range(1, depth + 1):
+        deadline = time.monotonic() + DT_TIME_LIMIT
+    best, best_score = None, None
+    for depth in range(1, settings["depth"] + 1):
         try:
-            candidate, score = _mb_root(state, side, legal, level, deadline,
-                                         first=best)
+            candidate, score = _dt_root(state, side, legal, depth, deadline,
+                                        first=best)
         except _OutOfTime:
             break
         if candidate is not None:
             best, best_score = candidate, score
-        if best is not None and best_score is not None and best_score >= MB_WIN:
+        if best_score is not None and best_score >= DT_WIN:
             break
     if best is not None:
         return best
-    frm, to = legal[0]
-    return (morabaraba.point_name(frm) if frm is not None else "",
-            morabaraba.point_name(to))
+    return legal[0]
 
 
 #: How many moves ahead the Connect Four search looks, early and late.
@@ -342,3 +267,4 @@ def connect4_move(state, colour):
         if best_score is None or score > best_score:
             best, best_score = col, score
     return best
+

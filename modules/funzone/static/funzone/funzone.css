@@ -156,6 +156,10 @@
   font-size: 46px; color: #f2fffb; background: #0d211b;
 }
 .fz-game-art span { filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); }
+.fz-game-art.a-draughts { background:
+  repeating-conic-gradient(#efe7d5 0% 25%, #2f4356 0% 50%) 0 0 / 50% 50%,
+  linear-gradient(135deg, #0d211b, #1d4f43 70%, #2a6d5c); }
+.fz-game-art.a-draughts span { color: #f2b46b; }
 .fz-game-art.a-chess { background: linear-gradient(135deg, #0d211b, #1d4f43 70%, #2a6d5c); }
 .fz-game-art.a-connect4 { background: linear-gradient(135deg, #132a3d, #1f5f7a); }
 .fz-game-art.a-connect4 span { color: #ffd166; }
@@ -331,13 +335,13 @@ a.fz-row:hover { background: #f7fbf9; }
 .fz-wait { color: #7b8f8a; font-size: 12.5px; display: inline-flex; align-items: center; gap: 7px; }
 .fz-hint { margin: 0; color: #829791; font-size: 11.5px; }
 
-/* short rules summary above the Morabaraba board */
+/* short rules summary above the board */
 .fz-howto { width: 100%; box-sizing: border-box; border: 1px solid var(--fz-line); border-radius: 12px;
   background: #f7fbf9; padding: 8px 12px; font-size: 12px; color: #315249; }
 .fz-howto summary { cursor: pointer; font-weight: 700; color: #0f5c4f; }
 .fz-howto ol { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 4px; }
 
-/* morabaraba (African chess) */
+/* the board the two board games share */
 .fz-chess-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; width: 100%; align-items: start; }
 /* The board is the one in the photo: a wooden frame around squares that
 alternate light cream and dark slate blue, with pale lines on top. */
@@ -393,6 +397,31 @@ and an orange one, each with a turned rim and no shine. */
 .fz-mb-pt.selected .fz-mb-stone { box-shadow: 0 0 0 3px #0f6b5f, 0 2px 4px rgba(0,0,0,.35); }
 .fz-mb-pt:hover .fz-mb-stone { filter: brightness(1.06); }
 .fz-mb[data-locked="1"] .fz-mb-pt { cursor: default; }
+
+/* draughts: a grid of 64 squares, play on the dark ones */
+.fz-dt {
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  background: #efe7d5; border-color: #5b3b22; overflow: hidden;
+}
+.fz-dt .fz-mb-pt {
+  position: static; width: auto; height: auto; display: grid;
+  place-items: center; border: 0; border-radius: 0; padding: 0;
+}
+.fz-dt .fz-mb-pt::before,
+.fz-dt .fz-mb-pt:not(.w):not(.b)::before { content: none; }
+.fz-dt .fz-mb-pt.dark { background: #2f4356; }
+.fz-dt .fz-mb-pt.dark:hover { background: #37506332; }
+.fz-dt .fz-mb-stone { width: 74%; }
+.fz-dt .fz-mb-pt.w .fz-mb-stone { background: radial-gradient(circle at 46% 42%, #f6e6c8 0 55%, #dcc79c 78%, #bfa573 100%);
+  box-shadow: 0 2px 3px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.6), inset 0 0 0 3px rgba(120,90,45,.25); }
+.fz-dt .fz-mb-pt.b .fz-mb-stone { background: radial-gradient(circle at 46% 42%, #45443f 0 55%, #232320 78%, #121211 100%); }
+.fz-dt .fz-mb-pt.king .fz-mb-stone { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #f0b429, 0 2px 4px rgba(0,0,0,.35); }
+.fz-dt .fz-mb-pt.king .fz-mb-stone::after {
+  content: "♛"; position: absolute; inset: 0; display: grid;
+  place-items: center; font-size: 60%; color: #f0b429;
+}
+.fz-dt .fz-mb-pt.selected .fz-mb-stone { box-shadow: 0 0 0 3px #7fe0c6, 0 2px 4px rgba(0,0,0,.35); }
 .fz-chess-side h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #708581; }
 .fz-moves { margin: 0 0 10px; padding-left: 20px; max-height: 260px; overflow: auto; font-size: 12px; color: #315249; }
 .fz-moves li { padding: 1px 0; }

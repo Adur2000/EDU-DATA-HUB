@@ -1,0 +1,38 @@
+{% if match.status == 'active' %}<p class="fz-turnline" role="status">{% if is_my_turn %}<span class="fz-live"></span>{% if dt_chain %}Jump again with the same piece.{% else %}Your turn — move a piece.{% endif %}{% else %}Waiting for {{ opponent_name }}.{% endif %}</p>{% endif %}
+<details class="fz-howto"{% if not history %} open{% endif %}>
+  <summary>How to play Draughts</summary>
+  <ol>
+    <li>Each player has 12 pieces on the dark squares. Your light pieces move up the board.</li>
+    <li>Move one piece one step on a diagonal, to an empty dark square.</li>
+    <li>A jump takes the other player's piece. You must jump when you can.</li>
+    <li>If another jump follows, the same piece jumps again in the same turn.</li>
+    <li>A piece that reaches the far row becomes a king and may move and jump both ways.</li>
+    <li>You win when the other player has no pieces, or no move left. Forty quiet moves make a draw.</li>
+  </ol>
+</details>
+<div class="fz-chess-wrap">
+  <div class="fz-mb fz-dt" role="grid" aria-label="Draughts board"
+       data-locked="{% if match.status == 'active' and is_my_turn %}0{% else %}1{% endif %}"
+       data-side="{{ my_side }}" data-phase="move" data-capture="0">
+    {% for s in dt_squares %}
+    <button type="button"
+            class="fz-mb-pt fz-dt-sq{% if s.dark %} dark{% endif %}{% if s.piece %} {{ s.piece }}{% endif %}{% if s.king %} king{% endif %}{% if s.selected %} selected{% endif %}"
+            data-sq="{{ s.name }}" data-piece="{{ s.piece }}"
+            aria-label="{{ s.name }}{% if s.piece %}, {{ s.piece }} piece{% if s.king %} king{% endif %}{% else %}, empty{% endif %}"
+            {% if not s.dark %}disabled aria-disabled="true"{% endif %}>{% if s.piece %}<span class="fz-mb-stone" aria-hidden="true"></span>{% endif %}</button>
+    {% endfor %}
+  </div>
+  <div class="fz-chess-side">
+    <h3>Moves</h3>
+    {% if history %}
+    <ol class="fz-moves">{% for h in history %}<li>{{ h }}</li>{% endfor %}</ol>
+    {% else %}<p class="fz-empty-sm">No moves yet.</p>{% endif %}
+    <p class="fz-hint">You play the light pieces ({{ dt_my_pieces }} left). The computer has {{ dt_their_pieces }}. Tap your piece, then tap a square.</p>
+  </div>
+</div>
+<form id="fz-move-form" method="post" action="{% url 'funzone:move' match.pk %}" class="fz-sr">
+  {% csrf_token %}
+  <input type="hidden" name="from" id="fz-from" value="">
+  <input type="hidden" name="to" id="fz-to" value="">
+  <button type="submit">Move</button>
+</form>

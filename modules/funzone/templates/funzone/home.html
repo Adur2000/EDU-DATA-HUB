@@ -34,11 +34,11 @@
   </div>
   <div class="fz-games">
     {% for g in catalogue %}
-    <article class="fz-game{% if g.key == 'chess' %} fz-game-flagship{% endif %}" data-game="{{ g.key }}">
+    <article class="fz-game{% if g.key == 'draughts' %} fz-game-flagship{% endif %}" data-game="{{ g.key }}">
       <div class="fz-game-art a-{{ g.key }}" aria-hidden="true"><span>{{ g.icon }}</span></div>
       <div class="fz-game-body">
         <span class="fz-chip">{{ g.category }}</span>
-        <h3>{{ g.name }}{% if g.key == 'chess' %}<span class="fz-flag">Flagship</span>{% endif %}</h3>
+        <h3>{{ g.name }}{% if g.key == 'draughts' %}<span class="fz-flag">Flagship</span>{% endif %}</h3>
         <p>{{ g.description }}</p>
         <span class="fz-modes">{{ g.modes }}</span>
         <div class="fz-game-actions">
@@ -57,7 +57,7 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              {% elif g.key == 'chess' %}
+              {% elif g.key == 'draughts' %}
               <label class="fz-skill">Computer level
                 <select name="skill">
                   <option value="beginner">Beginner</option>

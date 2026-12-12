@@ -1,4 +1,4 @@
-/* FunZone client: Morabaraba taps, live panel polling and the small clock
+/* FunZone client: board taps, live panel polling and the small clock
    display. All rules stay on the server; this file only sends a move the
    user asked for and redraws what the server returned. */
 (function () {
@@ -16,11 +16,11 @@
     if (!window.confirm(form.getAttribute("data-confirm"))) event.preventDefault();
   });
 
-  // ── Morabaraba: place a cow, or pick one and then its point ──────────────
+  // ── Draughts: pick your piece, then the square it moves to ──────────
   // The panel is redrawn by polling, which replaces the board. Listen on the
   // document so a fresh board still answers taps, and keep the first tap until
-  // the second one arrives. Only your own cows can be picked, so a slip can
-  // never send the other side's cow.
+  // the second one arrives. Only your own pieces can be picked, so a slip can
+  // never send the other side's piece.
   var chosen = null;
   function clearChoice(board) {
     if (board && chosen) {

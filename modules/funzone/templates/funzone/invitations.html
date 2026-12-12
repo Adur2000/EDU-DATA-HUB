@@ -23,7 +23,7 @@
     <div class="fz-invite-main">
       <b>{{ m.creator.get_full_name|default:m.creator.username }}</b> invited you to
       <strong>{{ m.get_game_display }}</strong>
-      <small>{{ m.created_at|date:"d M Y, H:i" }}{% if m.game == 'chess' %} · {{ m.minutes_per_player }} min per player{% endif %}</small>
+      <small>{{ m.created_at|date:"d M Y, H:i" }}{% if m.game == 'draughts' %} · {{ m.minutes_per_player }} min per player{% endif %}</small>
     </div>
     <form method="post" action="{% url 'funzone:answer_invitation' m.pk 'accept' %}">
       {% csrf_token %}<button class="fz-btn fz-btn-primary fz-btn-sm" type="submit">Accept</button>

@@ -36,11 +36,11 @@
       <select id="g-{{ row.user.pk }}" name="game">
         {% for g in games %}<option value="{{ g.key }}"{% if selected_game == g.key %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
       </select>
-      <label class="fz-sr" for="m-{{ row.user.pk }}">Morabaraba time</label>
-      <select id="m-{{ row.user.pk }}" name="minutes" title="Morabaraba time control">
-        <option value="5">Morabaraba 5 min</option>
-        <option value="10" selected>Morabaraba 10 min</option>
-        <option value="15">Morabaraba 15 min</option>
+      <label class="fz-sr" for="m-{{ row.user.pk }}">Draughts time</label>
+      <select id="m-{{ row.user.pk }}" name="minutes" title="Draughts time control">
+        <option value="5">Draughts 5 min</option>
+        <option value="10" selected>Draughts 10 min</option>
+        <option value="15">Draughts 15 min</option>
       </select>
       <button class="fz-btn fz-btn-primary fz-btn-sm" type="submit">Send challenge</button>
     </form>

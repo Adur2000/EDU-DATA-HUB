@@ -18,10 +18,10 @@
   {% endif %}
 
   {% if bot_skill_label %}
-  <p class="fz-bot-skill">Computer {% if match.game == 'chess' %}level{% else %}skill{% endif %}: <b>{{ bot_skill_label }}</b></p>
+  <p class="fz-bot-skill">Computer {% if match.game == 'draughts' %}level{% else %}skill{% endif %}: <b>{{ bot_skill_label }}</b></p>
   {% endif %}
 
-  {% if match.game == 'chess' %}{% include "funzone/_panel_chess.html" %}
+  {% if match.game == 'draughts' %}{% include "funzone/_panel_draughts.html" %}
   {% elif match.game == 'connect4' %}{% include "funzone/_panel_connect4.html" %}
   {% elif match.game == 'quiz' %}{% include "funzone/_panel_quiz.html" %}
   {% elif match.game == 'word' %}{% include "funzone/_panel_word.html" %}
@@ -40,7 +40,7 @@
     <form method="post" action="{% url 'funzone:resign' match.pk %}" data-confirm="Resign this game?">
       {% csrf_token %}<button class="fz-btn fz-btn-sm fz-btn-quiet" type="submit">Resign</button>
     </form>
-    {% if match.game == 'chess' %}
+    {% if match.game == 'draughts' %}
       {% if draw_offer and draw_offer != me.pk %}
       <form method="post" action="{% url 'funzone:draw_answer' match.pk 'accept' %}">
         {% csrf_token %}<button class="fz-btn fz-btn-sm fz-btn-primary" type="submit">Accept draw</button>
