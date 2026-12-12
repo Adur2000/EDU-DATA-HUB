@@ -109,6 +109,13 @@
           panel.innerHTML = html;
           lastHtml = html;
           chosen = null;
+          // The header line holds the result after the last move, so take the
+          // whole page once when the game ends with this move.
+          var inner = document.getElementById("fz-panel-inner");
+          if (inner && inner.getAttribute("data-status") !== "active") {
+            location.reload();
+            return;
+          }
           syncStatus();
           if (window.fzClockPaint) window.fzClockPaint();
         })
