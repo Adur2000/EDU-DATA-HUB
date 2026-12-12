@@ -63,6 +63,35 @@
     else form.submit();
   });
 
+  // ── table talk ───────────────────────────────────────────────────────────
+  // Send a chat line without leaving the game, then swap in the fresh box.
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form || form.id !== "fz-chat-form") return;
+    event.preventDefault();
+    var input = document.getElementById("fz-chat-input");
+    if (!input || !input.value.trim()) return;
+    var box = document.getElementById("fz-chat");
+    if (!box || !window.fetch) { form.submit(); return; }
+    fetch(form.action, {
+      method: "POST",
+      body: new FormData(form),
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch" }
+    })
+      .then(function (r) { if (!r.ok) throw new Error("offline"); return r.text(); })
+      .then(function (html) {
+        box.outerHTML = html;
+        if (window.fzChatToBottom) window.fzChatToBottom();
+      })
+      .catch(function () { form.submit(); });
+  });
+
+  window.fzChatToBottom = function () {
+    var list = document.getElementById("fz-chat-list");
+    if (list) list.scrollTop = list.scrollHeight;
+  };
+
   // ── live panel refresh ───────────────────────────────────────────────────
   function clock(seconds) {
     seconds = Math.max(0, Math.round(seconds));
@@ -117,6 +146,7 @@
             return;
           }
           syncStatus();
+          if (window.fzChatToBottom) window.fzChatToBottom();
           if (window.fzClockPaint) window.fzClockPaint();
         })
         .catch(function () { form.submit(); })
@@ -145,9 +175,10 @@
           // A refresh that started before the first tap must not wipe it.
           if (document.querySelector(".fz-board .fz-sq.selected")) return;
           lastHtml = html;
+          // Keep what the player is typing in a field that lives in the panel.
           var focused = document.activeElement;
-          var wasWord = !!(focused && focused.id === "fz-guess");
-          var typed = wasWord ? focused.value : "";
+          var keep = (focused && (focused.id === "fz-guess" || focused.id === "fz-chat-input"))
+            ? { id: focused.id, value: focused.value, at: focused.selectionStart } : null;
           // The move that ended the game was made by the colleague, so this
           // page still shows "Your turn" above the board. Take the whole page
           // once, when the result first appears.
@@ -158,13 +189,15 @@
             location.reload();
             return;
           }
-          if (wasWord) {
-            var input = document.getElementById("fz-guess");
-            if (input) {
-              input.value = typed;
-              input.focus();
+          if (keep) {
+            var field = document.getElementById(keep.id);
+            if (field) {
+              field.value = keep.value;
+              field.focus();
+              try { field.setSelectionRange(keep.at, keep.at); } catch (e) {}
             }
           }
+          if (window.fzChatToBottom) window.fzChatToBottom();
           // The header line sits outside the panel, so keep it in step with
           // the turn the server just sent for the two live board games.
           if (chosen) {
@@ -209,5 +242,6 @@
     };
     window.fzClockPaint();
     setInterval(window.fzClockPaint, 5000);
+    window.fzChatToBottom();
   });
 })();

@@ -20,6 +20,7 @@ urlpatterns = [
     path("play/<int:pk>/draw/<str:answer>/", views.draw_answer,
          name="draw_answer"),
     path("play/<int:pk>/rematch/", views.rematch, name="rematch"),
+    path("play/<int:pk>/chat/", views.chat, name="chat"),
     path("play/<int:pk>/panel/", views.panel, name="panel"),
     path("play/<int:pk>/state/", views.state, name="state"),
     path("leaderboard/", views.leaderboard, name="leaderboard"),

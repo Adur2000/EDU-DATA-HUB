@@ -1,0 +1,25 @@
+<div id="fz-chat" class="fz-chat">
+  <div class="fz-chat-head">
+    <h3>Table talk</h3>
+    <small>{% if match.opponent_id %}Between the two of you{% elif match.vs_computer %}The computer does not answer{% else %}Only you are in this game{% endif %}</small>
+  </div>
+  <div class="fz-chat-list" id="fz-chat-list" role="log" aria-live="polite">
+    {% for m in chat_messages %}
+    <p class="fz-chat-line{% if m.mine %} mine{% endif %}">
+      <b>{{ m.name }}</b><small>{{ m.at }}</small><span>{{ m.body }}</span>
+    </p>
+    {% empty %}
+    <p class="fz-chat-empty">No messages yet. Say hello.</p>
+    {% endfor %}
+  </div>
+  {% if chat_open %}
+  <form id="fz-chat-form" class="fz-chat-form" method="post"
+        action="{% url 'funzone:chat' match.pk %}">
+    {% csrf_token %}
+    <input id="fz-chat-input" name="body" type="text" maxlength="500"
+           autocomplete="off" aria-label="Chat message"
+           placeholder="{% if match.opponent_id %}Say something to your colleague{% elif match.vs_computer %}Write a note for yourself{% else %}Write a note{% endif %}">
+    <button class="fz-btn fz-btn-primary fz-btn-sm" type="submit">Send</button>
+  </form>
+  {% endif %}
+</div>

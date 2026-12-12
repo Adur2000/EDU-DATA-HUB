@@ -103,3 +103,24 @@ class Match(models.Model):
     def open_for(self, user):
         """True when this user sees the match as a live/pending item."""
         return self.is_player(user) and self.status in ("pending", "active")
+
+
+class MatchMessage(models.Model):
+    """One line of the table talk that belongs to a single match.
+
+    It is a model and not part of ``Match.state`` so two players sending at
+    the same time never overwrite each other's move or message.
+    """
+
+    match = models.ForeignKey(
+        Match, on_delete=models.CASCADE, related_name="messages")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    body = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        indexes = [models.Index(fields=["match", "created_at"])]
+
+    def __str__(self):
+        return f"{self.match_id} · {self.user_id}: {self.body[:40]}"

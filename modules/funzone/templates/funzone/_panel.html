@@ -27,6 +27,8 @@
   {% elif match.game == 'word' %}{% include "funzone/_panel_word.html" %}
   {% endif %}
 
+  {% include "funzone/_chat.html" %}
+
   {% if match.status == 'active' and match.vs_computer %}
   <div class="fz-actions">
     <form method="post" action="{% url 'funzone:resign' match.pk %}" data-confirm="Resign this game?">

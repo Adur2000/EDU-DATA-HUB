@@ -5,7 +5,7 @@ from django.urls import reverse
 from results.models import School, User
 
 from . import bot, chess, games
-from .models import Match
+from .models import Match, MatchMessage
 
 
 class ChessRulesTests(TestCase):
@@ -375,6 +375,82 @@ class FunZoneGameTests(FunZoneBase):
         self.assertEqual(response.status_code, 302)
         match = Match.objects.get(game="word")
         self.assertEqual(match.creator, self.teacher)
+
+
+class FunZoneChatTests(FunZoneBase):
+    """Every game has one chat box that only its two players share."""
+
+    def setUp(self):
+        super().setUp()
+        self.challenge()
+        self.match = Match.objects.get()
+        self.match.status = "active"
+        self.match.turn = self.teacher
+        self.match.save()
+
+    def say(self, user, text, **extra):
+        self.client.force_login(user)
+        return self.client.post(
+            reverse("funzone:chat", args=[self.match.pk]),
+            {"body": text}, **extra)
+
+    def test_both_players_see_the_conversation(self):
+        self.say(self.teacher, "Good luck")
+        self.say(self.colleague, "You too")
+        page = self.client.get(
+            reverse("funzone:panel", args=[self.match.pk])).content.decode()
+        self.assertIn("Good luck", page)
+        self.assertIn("You too", page)
+        self.assertEqual(
+            MatchMessage.objects.filter(match=self.match).count(), 2)
+
+    def test_a_blank_line_is_not_saved(self):
+        self.say(self.teacher, "    ")
+        self.assertFalse(MatchMessage.objects.exists())
+
+    def test_a_long_line_is_cut_to_the_limit(self):
+        self.say(self.teacher, "x" * 900)
+        self.assertEqual(len(MatchMessage.objects.get().body), 500)
+
+    def test_an_outsider_cannot_read_or_write_the_chat(self):
+        self.say(self.outsider, "hello")
+        self.assertFalse(MatchMessage.objects.exists())
+        self.client.force_login(self.outsider)
+        page = self.client.get(reverse("funzone:panel", args=[self.match.pk]))
+        self.assertEqual(page.status_code, 404)
+
+    def test_the_chat_box_is_on_every_game(self):
+        from . import views
+        for game in ("chess", "connect4", "quiz", "word"):
+            with self.subTest(game=game):
+                match = views._create_match(
+                    self.school, game, self.teacher, self.colleague)
+                match.status = "active"
+                match.turn = self.teacher
+                match.save()
+                self.client.force_login(self.teacher)
+                page = self.client.get(
+                    reverse("funzone:play", args=[match.pk])).content.decode()
+                self.assertIn("Table talk", page)
+                self.assertIn('id="fz-chat-input"', page)
+
+    def test_a_fetch_gets_only_the_chat_box(self):
+        response = self.say(self.teacher, "Hello", HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Hello", body)
+        self.assertIn('id="fz-chat"', body)
+        self.assertNotIn("fz-board", body)
+
+    def test_a_finished_game_still_shows_its_talk(self):
+        self.say(self.teacher, "Well played")
+        self.match.status = "finished"
+        self.match.save()
+        self.client.force_login(self.colleague)
+        page = self.client.get(
+            reverse("funzone:play", args=[self.match.pk])).content.decode()
+        self.assertIn("Well played", page)
+        self.assertNotIn('id="fz-chat-input"', page)
 
 
 class FunZoneLeaderboardTests(FunZoneBase):

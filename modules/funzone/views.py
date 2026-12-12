@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from . import bot, chess, games
-from .models import Match
+from .models import Match, MatchMessage
 from .permissions import (
     FUNZONE_SCHOOL_KEY,
     funzone_required,
@@ -653,6 +653,21 @@ def state(request, pk):
     })
 
 
+def _chat_context(request, match):
+    """The table talk of one match, newest last."""
+    rows = list(match.messages.select_related("user").order_by("created_at", "pk")[:200])
+    return {
+        "chat_messages": [
+            {"id": m.pk, "mine": m.user_id == request.user.pk,
+             "name": "You" if m.user_id == request.user.pk else _display_name(m.user),
+             "body": m.body,
+             "at": timezone.localtime(m.created_at).strftime("%H:%M")}
+            for m in rows
+        ],
+        "chat_open": match.status in ("pending", "active"),
+    }
+
+
 def _panel_context(request, match):
     user = request.user
     state = match.state or {}
@@ -718,6 +733,7 @@ def _panel_context(request, match):
                           else _display_name(other) if other else ""),
         "me_name": _display_name(user),
         "my_word": state.get("over") and state.get("winner") == str(user.pk),
+        **_chat_context(request, match),
     }
 
 
@@ -907,6 +923,25 @@ def move(request, pk):
         messages.error(request, str(error))
         return _move_reply(request, match, str(error))
     return _move_reply(request, match)
+
+
+@funzone_required
+@require_POST
+def chat(request, pk):
+    """Add one chat line to a match and answer with the fresh chat box."""
+    try:
+        match = _get_match(request, pk)
+    except PermissionDeniedMatch:
+        return redirect("funzone:home")
+    body = " ".join((request.POST.get("body") or "").split())
+    if body and match.status in ("pending", "active"):
+        MatchMessage.objects.create(match=match, user=request.user,
+                                    body=body[:500])
+    if request.headers.get("X-Requested-With") != "fetch":
+        return redirect("funzone:play", pk=match.pk)
+    return render(request, "funzone/_chat.html",
+                  {"match": match, "me": request.user,
+                   **_chat_context(request, match)})
 
 
 @funzone_required
