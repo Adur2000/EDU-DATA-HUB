@@ -1,0 +1,160 @@
+/* Issue reports — school survey page (light) and Control Tower tracker (dark). */
+
+/* ── shared chips ─────────────────────────────────────────────────────── */
+.iss-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;
+  font-size:11px;font-weight:800;letter-spacing:.02em;white-space:nowrap;}
+.iss-sev-critical{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;}
+.iss-sev-high{background:#ffedd5;color:#c2410c;border:1px solid #fed7aa;}
+.iss-sev-medium{background:#fef9c3;color:#a16207;border:1px solid #fde68a;}
+.iss-sev-low{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;}
+.iss-st-new{background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;}
+.iss-st-triaged{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;}
+.iss-st-in_progress{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;}
+.iss-st-waiting{background:#fef3c7;color:#92400e;border:1px solid #fde68a;}
+.iss-st-resolved{background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;}
+
+/* ── school survey page ───────────────────────────────────────────────── */
+.iss-shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh;background:#f4f7f6;}
+.iss-rail{background:#0f3d34;color:#cfe6df;padding:18px 14px;position:sticky;top:0;height:100vh;overflow:auto;}
+.iss-rail .brand{display:flex;align-items:center;gap:9px;margin-bottom:18px;}
+.iss-rail .brand img{width:30px;height:30px;border-radius:8px;background:#fff;padding:2px;}
+.iss-rail .brand b{color:#fff;font-size:15px;}
+.iss-rail .grp{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#7fb3a6;margin:16px 6px 6px;font-weight:800;}
+.iss-rail a{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;color:#cfe6df;
+  text-decoration:none;font-size:13px;font-weight:600;}
+.iss-rail a:hover{background:rgba(255,255,255,.08);color:#fff;}
+.iss-rail a.on{background:#12695a;color:#fff;}
+.iss-rail a .badge{margin-left:auto;background:#f5b942;color:#3b2a05;border-radius:99px;
+  font-size:10px;font-weight:900;padding:1px 6px;}
+.iss-main{padding:22px 26px 60px;max-width:1180px;}
+.iss-tabs{display:flex;gap:6px;border-bottom:1px solid #dbe4e1;margin-bottom:18px;flex-wrap:wrap;}
+.iss-tabs a{padding:10px 14px;font-size:13px;font-weight:700;color:#5b6b67;text-decoration:none;
+  border-bottom:2px solid transparent;}
+.iss-tabs a.on{color:#0f6b5f;border-bottom-color:#0f6b5f;}
+.iss-tabs a .cnt{background:#f5b942;color:#3b2a05;border-radius:99px;font-size:10px;
+  font-weight:900;padding:1px 6px;margin-left:5px;}
+.iss-grid{display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start;}
+@media (max-width:980px){.iss-grid{grid-template-columns:1fr;}.iss-shell{grid-template-columns:1fr;}
+  .iss-rail{position:static;height:auto;}}
+.iss-card{background:#fff;border:1px solid #e3ebe8;border-radius:14px;padding:18px;}
+.iss-card h2{margin:0 0 4px;font-size:19px;color:#12332c;}
+.iss-card .hint{font-size:12.5px;color:#6b7c78;margin:0 0 14px;}
+.iss-step{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:12px;color:#6b7c78;}
+.iss-step .bar{flex:1;height:6px;border-radius:99px;background:#e6eeeb;overflow:hidden;}
+.iss-step .bar i{display:block;height:100%;width:60%;background:#0f6b5f;border-radius:99px;}
+.iss-field{margin-bottom:14px;}
+.iss-field label{display:block;font-size:12.5px;font-weight:700;color:#2c4a43;margin-bottom:6px;}
+.iss-field input[type=text],.iss-field textarea,.iss-field select{
+  width:100%;padding:10px 12px;border:1px solid #d7e2de;border-radius:10px;font-size:13.5px;
+  font-family:inherit;color:#1c2b27;background:#fff;}
+.iss-field textarea{min-height:78px;resize:vertical;}
+.iss-field input:focus,.iss-field textarea:focus{outline:2px solid #0f6b5f33;border-color:#0f6b5f;}
+.iss-sev{display:grid;gap:8px;}
+.iss-sev label{display:flex;gap:10px;align-items:flex-start;border:1px solid #dbe4e1;border-radius:11px;
+  padding:10px 12px;cursor:pointer;background:#fff;}
+.iss-sev label:hover{border-color:#0f6b5f;}
+.iss-sev input{margin-top:3px;accent-color:#0f6b5f;}
+.iss-sev b{display:block;font-size:13px;color:#12332c;}
+.iss-sev small{color:#6b7c78;font-size:11.5px;}
+.iss-sev label:has(input:checked){border-color:#0f6b5f;background:#f0f8f5;}
+.iss-actions{display:flex;gap:10px;justify-content:space-between;margin-top:18px;flex-wrap:wrap;}
+.iss-btn{display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:10px;
+  font-size:13px;font-weight:800;border:1px solid transparent;cursor:pointer;text-decoration:none;}
+.iss-btn.primary{background:#0f6b5f;color:#fff;}
+.iss-btn.primary:hover{background:#0c574d;}
+.iss-btn.ghost{background:#fff;border-color:#d7e2de;color:#2c4a43;}
+.iss-btn.ghost:hover{background:#f4f7f6;}
+.iss-side .iss-card{margin-bottom:14px;}
+.iss-side h3{margin:0 0 10px;font-size:14px;color:#12332c;display:flex;justify-content:space-between;}
+.iss-side h3 span{font-size:11px;color:#8a9a96;font-weight:600;}
+.iss-meta{display:grid;gap:8px;font-size:12.5px;}
+.iss-meta div{display:flex;justify-content:space-between;gap:10px;}
+.iss-meta dt{color:#6b7c78;}
+.iss-meta dd{margin:0;color:#1c2b27;font-weight:700;text-align:right;word-break:break-word;}
+.iss-drop{display:block;border:1.5px dashed #b9cdc7;border-radius:12px;padding:20px;text-align:center;color:#6b7c78;
+  font-size:12.5px;background:#fafcfb;cursor:pointer;}
+.iss-drop input{display:block;margin:8px auto 0;font-size:11.5px;}
+.iss-note{background:#eef7f4;border:1px solid #cfe6df;border-radius:11px;padding:12px;
+  font-size:12.5px;color:#2c4a43;}
+.iss-note b{color:#0f6b5f;}
+.iss-list{display:grid;gap:10px;}
+.iss-row{display:flex;gap:12px;align-items:center;border:1px solid #e3ebe8;border-radius:12px;
+  padding:12px 14px;background:#fff;}
+.iss-row .ref{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#6b7c78;}
+.iss-row .t{font-size:13.5px;font-weight:700;color:#12332c;}
+.iss-row .meta{font-size:11.5px;color:#6b7c78;}
+.iss-row .right{margin-left:auto;display:flex;gap:6px;align-items:center;}
+
+/* ── Control Tower tracker (dark shell) ───────────────────────────────── */
+.iss-ct-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0;}
+@media (max-width:1000px){.iss-ct-stats{grid-template-columns:repeat(2,1fr);}}
+.iss-stat{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
+  border-radius:13px;padding:14px 16px;}
+.iss-stat .k{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8ea0bd;font-weight:800;}
+.iss-stat .v{font-size:26px;font-weight:800;color:#fff;margin-top:4px;line-height:1.1;}
+.iss-stat.crit .v{color:#f87171;}
+.iss-stat.warn .v{color:#f5b942;}
+.iss-ct-tabs{display:flex;gap:8px;border-bottom:1px solid #1e2a44;padding-bottom:10px;margin:8px 0 14px;flex-wrap:wrap;}
+.iss-ct-tabs a{padding:8px 14px;border-radius:9px;background:#15223c;color:#8ea0bd;font-size:12.5px;
+  font-weight:700;text-decoration:none;}
+.iss-ct-tabs a.on{background:#1d3a5f;color:#fff;}
+.iss-ct-tabs a .cnt{background:#f5b942;color:#3b2a05;border-radius:99px;font-size:10px;
+  font-weight:900;padding:1px 6px;margin-left:6px;}
+.iss-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.iss-filters input,.iss-filters select{padding:9px 11px;border-radius:9px;border:1px solid #24314f;
+  background:#101a30;color:#e6edf7;font-size:12.5px;}
+.iss-filters input{min-width:220px;}
+.iss-filters button{padding:9px 16px;border-radius:9px;border:none;background:#0ca678;color:#fff;
+  font-weight:800;font-size:12.5px;cursor:pointer;}
+.iss-table{width:100%;border-collapse:collapse;background:#101a30;border:1px solid #1e2a44;
+  border-radius:12px;overflow:hidden;}
+.iss-table th{text-align:left;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  color:#8ea0bd;padding:10px 12px;border-bottom:1px solid #1e2a44;background:#15223c;}
+.iss-table td{padding:11px 12px;border-bottom:1px solid #1a2740;font-size:12.5px;color:#c3cfe4;
+  vertical-align:top;}
+.iss-table tr:last-child td{border-bottom:0;}
+.iss-table tr:hover td{background:#15223c;}
+.iss-table a{color:#e6edf7;text-decoration:none;font-weight:700;}
+.iss-table a:hover{color:#4ade80;}
+.iss-table .ref{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#8ea0bd;}
+.iss-empty{padding:30px;text-align:center;color:#8ea0bd;font-size:13px;background:#101a30;
+  border:1px dashed #24314f;border-radius:12px;}
+
+/* detail */
+.iss-detail{display:grid;grid-template-columns:1fr 380px;gap:16px;align-items:start;}
+@media (max-width:1100px){.iss-detail{grid-template-columns:1fr;}}
+.iss-panel{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
+  border-radius:14px;padding:16px;}
+body.ct-body .iss-panel h2{margin:0 0 2px;font-size:17px;color:#fff !important;}
+body.ct-body .iss-sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  color:#8ea0bd !important;margin:16px 0 0;font-weight:800;}
+.iss-panel .sub{font-size:12px;color:#8ea0bd;margin:0 0 12px;}
+.iss-stepper{display:flex;gap:4px;margin:14px 0 16px;}
+.iss-stepper div{flex:1;text-align:center;font-size:10px;color:#64748b;font-weight:700;}
+.iss-stepper div i{display:block;height:4px;border-radius:99px;background:#24314f;margin-bottom:6px;}
+.iss-stepper div.done i{background:#0ca678;}
+.iss-stepper div.now i{background:#f5b942;}
+.iss-stepper div.now{color:#f5b942;}
+.iss-kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:12.5px;margin:10px 0 14px;}
+.iss-kv dt{color:#8ea0bd;}
+.iss-kv dd{margin:0;color:#e6edf7;word-break:break-word;}
+.iss-thread{display:grid;gap:10px;margin:14px 0;}
+.iss-msg{border-radius:11px;padding:10px 12px;font-size:12.5px;line-height:1.5;}
+.iss-msg .who{font-size:11px;font-weight:800;margin-bottom:3px;opacity:.85;}
+.iss-msg.school{background:#1b2a45;color:#dbe6f6;border:1px solid #24314f;}
+.iss-msg.reply{background:#0c2f27;color:#c9f2e2;border:1px solid #14532d;}
+.iss-msg.internal{background:#2a1e05;color:#f6dfae;border:1px solid #713f12;}
+.iss-msg.system{background:#101a30;color:#8ea0bd;border:1px solid #1e2a44;font-size:11.5px;}
+.iss-msg.notify{background:#0b2540;color:#cfe4ff;border:1px solid #1e3a5f;}
+.iss-form textarea{width:100%;min-height:74px;padding:10px;border-radius:10px;border:1px solid #24314f;
+  background:#0b1424;color:#e6edf7;font-size:12.5px;font-family:inherit;resize:vertical;}
+.iss-form select{width:100%;padding:9px;border-radius:9px;border:1px solid #24314f;background:#0b1424;
+  color:#e6edf7;font-size:12.5px;}
+.iss-form .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.iss-form button{padding:9px 14px;border-radius:9px;border:1px solid #24314f;background:#15223c;
+  color:#e6edf7;font-weight:800;font-size:12px;cursor:pointer;}
+.iss-form button.primary{background:#0ca678;border-color:#0ca678;color:#fff;}
+.iss-form button.gold{background:#f5b942;border-color:#f5b942;color:#3b2a05;}
+.iss-form button:hover{filter:brightness(1.08);}
+body.ct-body .iss-form h3{margin:14px 0 6px;font-size:12px;letter-spacing:.06em;
+  text-transform:uppercase;color:#8ea0bd !important;}

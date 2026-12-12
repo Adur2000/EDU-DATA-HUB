@@ -1,0 +1,126 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ issue.reference }} — Issues · Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
+<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=3">
+</head>
+<body class="ct-body">
+{% include "partials/ct_sidebar.html" with active="issues" %}
+
+<main class="ct-main">
+  <div class="ct-topbar">
+    <div>
+      <h1>{{ issue.reference }} · {{ issue.school.name }}</h1>
+      <p class="sub">Reported {{ issue.created_at|date:"j M Y, H:i" }} by {{ issue.reporter_name }}</p>
+    </div>
+    <div class="ct-tools">
+      <a class="ct-btn" href="{% url 'issues:ct_dashboard' %}">← All issues</a>
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+    <div class="ct-msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="iss-detail">
+    <div class="iss-panel">
+      <h2>{{ issue.title }}</h2>
+      <p class="sub">
+        <span class="iss-chip iss-sev-{{ issue.severity }}">{{ issue.get_severity_display }}</span>
+        <span class="iss-chip iss-st-{{ issue.status }}">{{ issue.get_status_display }}</span>
+        {% if issue.assigned_to %}<span class="iss-chip iss-st-triaged">👤 {{ issue.assigned_name }}</span>{% endif %}
+      </p>
+
+      <div class="iss-stepper">
+        {% for key, label in statuses %}
+        <div class="{% if key == issue.status %}now{% elif issue.status == 'resolved' %}done{% endif %}">
+          <i></i>{{ label }}
+        </div>
+        {% endfor %}
+      </div>
+
+      <dl class="iss-kv">
+        <dt>Reporter</dt><dd>{{ issue.reporter_name }} · {{ issue.reporter.email|default:"no email" }}</dd>
+        <dt>Page</dt><dd>{{ issue.page_url|default:"—" }}</dd>
+        <dt>Device</dt><dd>{{ issue.device|default:"—" }}</dd>
+        <dt>Plan</dt><dd>{{ issue.plan|default:"—" }}</dd>
+        <dt>Tried to</dt><dd>{{ issue.trying|linebreaksbr }}</dd>
+        <dt>Happened</dt><dd>{{ issue.happened|linebreaksbr }}</dd>
+        {% if issue.expected %}<dt>Expected</dt><dd>{{ issue.expected|linebreaksbr }}</dd>{% endif %}
+        {% if issue.screenshot %}<dt>Screenshot</dt>
+          <dd><a href="{{ issue.screenshot.url }}" target="_blank" rel="noopener">Open picture</a></dd>{% endif %}
+      </dl>
+
+      <h3 class="iss-sec">Conversation</h3>
+      <div class="iss-thread">
+        {% for event in events %}
+        <div class="iss-msg {% if event.kind == 'reply' %}reply{% elif event.kind == 'internal' %}internal{% elif event.kind == 'notify' %}notify{% elif event.kind == 'report' %}school{% else %}system{% endif %}">
+          <div class="who">
+            {% if event.kind == 'internal' %}Internal note{% elif event.kind == 'notify' %}Reporter notified{% elif event.kind == 'report' %}{{ event.author_name }} (school){% elif event.kind == 'reply' %}{{ event.author_name }} (support) · visible to school{% else %}{{ event.author_name }}{% endif %}
+            · {{ event.created_at|date:"H:i" }}
+          </div>
+          {{ event.body|linebreaksbr }}
+        </div>
+        {% empty %}
+        <div class="iss-msg system">No message yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="iss-panel iss-form">
+      <h3>Reply to school</h3>
+      <form method="post" action="{% url 'issues:ct_action' issue.pk 'reply' %}">
+        {% csrf_token %}
+        <textarea name="body" placeholder="We found the cause. Please try again in 10 minutes." required></textarea>
+        <div class="row"><button class="primary" type="submit">Reply to school</button></div>
+      </form>
+
+      <h3>Internal note</h3>
+      <form method="post" action="{% url 'issues:ct_action' issue.pk 'internal' %}">
+        {% csrf_token %}
+        <textarea name="body" placeholder="Session cache not cleared on reset. Fix in next release." required></textarea>
+        <div class="row"><button type="submit">Save internal note</button></div>
+      </form>
+
+      <h3>Notify the reporter</h3>
+      <form method="post" action="{% url 'issues:ct_action' issue.pk 'notify' %}">
+        {% csrf_token %}
+        <textarea name="body" placeholder="We are looking at your report and will update you soon."></textarea>
+        <div class="row"><button class="gold" type="submit">🔔 Notify reporter</button></div>
+      </form>
+
+      <h3>Status</h3>
+      <form method="post" action="{% url 'issues:ct_action' issue.pk 'status' %}">
+        {% csrf_token %}
+        <select name="status">
+          {% for key, label in statuses %}
+          <option value="{{ key }}"{% if issue.status == key %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <div class="row"><button type="submit">Update status</button></div>
+      </form>
+
+      <h3>Assign</h3>
+      <form method="post" action="{% url 'issues:ct_action' issue.pk 'assign' %}">
+        {% csrf_token %}
+        <select name="user">
+          <option value="">Unassigned</option>
+          {% for person in staff %}
+          <option value="{{ person.pk }}"{% if issue.assigned_to_id == person.pk %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>
+          {% endfor %}
+        </select>
+        <div class="row"><button type="submit">Assign</button></div>
+      </form>
+    </div>
+  </div>
+</main>
+</body>
+</html>

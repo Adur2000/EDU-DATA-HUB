@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=3">
+<div class="iss-shell">
+  <aside class="iss-rail">
+    <div class="brand">
+      <img src="{% static 'images/EduData Hub logo design.png' %}" alt="">
+      <b>EduData Hub</b>
+    </div>
+    <div class="grp">Engagement &amp; Community</div>
+    <a href="{% url 'school_admin_dashboard' %}">🏠 Dashboard</a>
+    <a href="{% url 'module_communication:dashboard' %}">💬 Communication</a>
+    <a href="{% url 'module_communication:news_home' %}">📰 News Centre</a>
+    <div class="grp">System &amp; Support</div>
+    <a href="{% url 'upload_material' %}">⬆️ Upload Documents</a>
+    <a href="{% url 'module_documentation:help_home' %}">❓ Help &amp; Documentation</a>
+    <a href="{% url 'issues:report' %}" class="on">⚠️ Report an issue <span class="badge">!</span></a>
+    <a href="{% url 'teacher_settings' %}">⚙️ Settings</a>
+  </aside>
+
+  <main class="iss-main">
+    <div class="iss-tabs">
+      <a href="{% url 'issues:report' %}">New report</a>
+      <a href="{% url 'issues:my_issues' %}" class="on">My reports{% if open_count %}<span class="cnt">{{ open_count }}</span>{% endif %}</a>
+      <a href="{% url 'module_documentation:help_home' %}">Known issues</a>
+    </div>
+
+    {% if messages %}
+      {% for message in messages %}
+      <div class="iss-note" style="margin-bottom:14px;">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    <div class="iss-card">
+      <h2>My reports</h2>
+      <p class="hint">Every report from {{ request.user.school.name }} and what Control Tower is doing about it.</p>
+      {% if issues %}
+      <div class="iss-list">
+        {% for issue in issues %}
+        <div class="iss-row">
+          <div>
+            <div class="ref">{{ issue.reference }}</div>
+            <div class="t">{{ issue.title }}</div>
+            <div class="meta">{{ issue.created_at|date:"j M Y, H:i" }} · {{ issue.reporter_name }}</div>
+          </div>
+          <div class="right">
+            <span class="iss-chip iss-sev-{{ issue.severity }}">{{ issue.get_severity_display }}</span>
+            <span class="iss-chip iss-st-{{ issue.status }}">{{ issue.get_status_display }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="iss-empty" style="color:#6b7c78;background:#fafcfb;border-color:#dbe4e1;">
+        No report yet. <a href="{% url 'issues:report' %}">Report an issue</a>.
+      </div>
+      {% endif %}
+    </div>
+  </main>
+</div>
+{% endblock %}

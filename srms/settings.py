@@ -143,6 +143,8 @@ INSTALLED_APPS = [
     'modules.documentation.apps.DocumentationConfig',
     'modules.onboarding.apps.OnboardingConfig',
     'modules.funzone.apps.FunzoneConfig',
+    # Issue reports: schools report a problem, Control Tower tracks it.
+    'modules.issues.apps.IssuesConfig',
     # Public marketing website + Control Tower website-management module
     'website.apps.WebsiteConfig',
 ]

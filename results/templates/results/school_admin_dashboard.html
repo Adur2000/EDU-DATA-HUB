@@ -126,6 +126,8 @@
       </li>
       {% if sidebar_perms.documents %}<li><a href="{% url 'upload_material' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-upload"/></svg><span class="nav-label">Upload Documents</span></a></li>{% endif %}
       <li><a href="{% url 'module_documentation:help_home' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-help"/></svg><span class="nav-label">Help &amp; Documentation</span></a></li>
+      {# Report an issue: the school's survey page. Control Tower tracks it under Issues. #}
+      <li><a href="{% url 'issues:report' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-help"/></svg><span class="nav-label">Report an issue</span></a></li>
       <li class="has-submenu">
         <a href="{% url 'module_documentation:payment_settings' %}"><svg class="nav-ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Settings</span></a>
       </li>

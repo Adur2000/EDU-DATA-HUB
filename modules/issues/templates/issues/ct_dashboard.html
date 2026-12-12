@@ -1,0 +1,96 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Issues — Control Tower · EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
+<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=3">
+</head>
+<body class="ct-body">
+{% include "partials/ct_sidebar.html" with active="issues" %}
+
+<main class="ct-main">
+  <div class="ct-topbar">
+    <div>
+      <h1>⚠️ Issues</h1>
+      <p class="sub">Every problem reported by schools, with response clocks.</p>
+    </div>
+    <div class="ct-tools">
+      <a class="ct-btn" href="{% url 'issues:ct_export' %}">Export CSV</a>
+      {% include "partials/back_button.html" with theme="light" fallback="/control-tower/" %}
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+    <div class="ct-msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="iss-ct-tabs">
+    <a href="?status=open"{% if filters.status == 'open' %} class="on"{% endif %}>Inbox <span class="cnt">{{ stats.open }}</span></a>
+    <a href="?status=resolved"{% if filters.status == 'resolved' %} class="on"{% endif %}>Resolved</a>
+    <a href="?status=all"{% if filters.status == 'all' %} class="on"{% endif %}>All reports</a>
+  </div>
+
+  <div class="iss-ct-stats">
+    <div class="iss-stat"><div class="k">Open</div><div class="v">{{ stats.open }}</div></div>
+    <div class="iss-stat crit"><div class="k">Critical open</div><div class="v">{{ stats.critical }}</div></div>
+    <div class="iss-stat warn"><div class="k">Past response target</div><div class="v">{{ stats.past_target }}</div></div>
+    <div class="iss-stat"><div class="k">Avg first response</div>
+      <div class="v">{% if stats.avg_hours %}{{ stats.avg_hours }}h{% else %}—{% endif %}</div></div>
+  </div>
+
+  <form class="iss-filters" method="get">
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search reference, school or issue">
+    <select name="status">
+      <option value="open"{% if filters.status == 'open' %} selected{% endif %}>Status: open</option>
+      <option value="all"{% if filters.status == 'all' %} selected{% endif %}>Status: all</option>
+      {% for key, label in statuses %}
+      <option value="{{ key }}"{% if filters.status == key %} selected{% endif %}>Status: {{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="severity">
+      <option value="">Severity: any</option>
+      {% for key, label in severities %}
+      <option value="{{ key }}"{% if filters.severity == key %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="school">
+      <option value="">School: all</option>
+      {% for school in schools %}
+      <option value="{{ school.pk }}"{% if filters.school == school.pk|stringformat:"s" %} selected{% endif %}>{{ school.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+
+  {% if issues %}
+  <table class="iss-table">
+    <thead>
+      <tr><th>Ref</th><th>School</th><th>Issue</th><th>Severity</th><th>Status</th><th>Reported</th></tr>
+    </thead>
+    <tbody>
+      {% for issue in issues %}
+      <tr>
+        <td class="ref">{{ issue.reference }}</td>
+        <td>{{ issue.school.name|truncatechars:26 }}</td>
+        <td><a href="{% url 'issues:ct_detail' issue.pk %}">{{ issue.title|truncatechars:60 }}</a>
+          <div style="font-size:11px;color:#8ea0bd;">{{ issue.reporter_name }}</div></td>
+        <td><span class="iss-chip iss-sev-{{ issue.severity }}">{{ issue.get_severity_display }}</span></td>
+        <td><span class="iss-chip iss-st-{{ issue.status }}">{{ issue.get_status_display }}</span></td>
+        <td style="white-space:nowrap;">{{ issue.created_at|date:"j M, H:i" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="iss-empty">No issue matches these filters.</div>
+  {% endif %}
+</main>
+</body>
+</html>

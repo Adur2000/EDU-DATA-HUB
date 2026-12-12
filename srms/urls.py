@@ -107,6 +107,9 @@ urlpatterns = [
     # FunZone: staff recreation, mounted on its own clean path.
     path("funzone/", include("modules.funzone.urls")),
 
+    # Issue reports: the school survey page and the Control Tower tracker.
+    path("issues/", include("modules.issues.urls")),
+
     path("modules/example/", include("modules.example.urls")),
     path("modules/transport/", include("modules.transport.urls")),
     path("modules/health/", include("modules.health.urls")),

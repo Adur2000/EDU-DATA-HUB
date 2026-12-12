@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=3">
+<div class="iss-shell">
+  <aside class="iss-rail">
+    <div class="brand">
+      <img src="{% static 'images/EduData Hub logo design.png' %}" alt="">
+      <b>EduData Hub</b>
+    </div>
+    <div class="grp">Engagement &amp; Community</div>
+    <a href="{% url 'school_admin_dashboard' %}">🏠 Dashboard</a>
+    <a href="{% url 'module_communication:dashboard' %}">💬 Communication</a>
+    <a href="{% url 'module_communication:news_home' %}">📰 News Centre</a>
+    <div class="grp">System &amp; Support</div>
+    <a href="{% url 'upload_material' %}">⬆️ Upload Documents</a>
+    <a href="{% url 'module_documentation:help_home' %}">❓ Help &amp; Documentation</a>
+    <a href="{% url 'issues:report' %}" class="on">⚠️ Report an issue <span class="badge">!</span></a>
+    <a href="{% url 'teacher_settings' %}">⚙️ Settings</a>
+  </aside>
+
+  <main class="iss-main">
+    <div class="iss-tabs">
+      <a href="{% url 'issues:report' %}" class="on">New report</a>
+      <a href="{% url 'issues:my_issues' %}">My reports{% if recent %}<span class="cnt">{{ recent|length }}</span>{% endif %}</a>
+      <a href="{% url 'module_documentation:help_home' %}">Known issues</a>
+    </div>
+
+    {% if messages %}
+      {% for message in messages %}
+      <div class="iss-note" style="margin-bottom:14px;">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    <div class="iss-grid">
+      <form class="iss-card" method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="iss-step">
+          <span>Step 3 of 5</span>
+          <span class="bar"><i></i></span>
+          <span>3 minutes left</span>
+        </div>
+        <h2>What happened?</h2>
+        <p class="hint">Short answers are fine. The more precise you are, the faster we can fix it.</p>
+
+        <div class="iss-field">
+          <label for="title">Title</label>
+          <input id="title" type="text" name="title" maxlength="200" required
+                 placeholder="Fee receipts do not print the school logo"
+                 value="{{ request.POST.title|default:'' }}">
+        </div>
+        <div class="iss-field">
+          <label for="trying">What were you trying to do?</label>
+          <textarea id="trying" name="trying" required
+                    placeholder="Print a fee receipt for a parent from the Accountant Dashboard.">{{ request.POST.trying|default:'' }}</textarea>
+        </div>
+        <div class="iss-field">
+          <label for="happened">What happened instead?</label>
+          <textarea id="happened" name="happened" required
+                    placeholder="The receipt printed with a blank space where the logo should be.">{{ request.POST.happened|default:'' }}</textarea>
+        </div>
+        <div class="iss-field">
+          <label for="expected">What did you expect to happen?</label>
+          <textarea id="expected" name="expected"
+                    placeholder="The school logo at the top of the receipt.">{{ request.POST.expected|default:'' }}</textarea>
+        </div>
+
+        <div class="iss-field">
+          <label>How serious is it?</label>
+          <div class="iss-sev">
+            <label><input type="radio" name="severity" value="critical" {% if request.POST.severity == 'critical' %}checked{% endif %}>
+              <span><b>Critical: the school cannot work</b><small>First response within 1 hour · target fix today</small></span></label>
+            <label><input type="radio" name="severity" value="high" {% if request.POST.severity == 'high' %}checked{% endif %}>
+              <span><b>High: a major feature is unavailable for many users</b><small>First response within 4 hours · target fix 1 business day</small></span></label>
+            <label><input type="radio" name="severity" value="medium" {% if request.POST.severity == 'medium' or not request.POST %}checked{% endif %}>
+              <span><b>Medium: it works badly, but there is a workaround</b><small>First response within 1 business day</small></span></label>
+            <label><input type="radio" name="severity" value="low" {% if request.POST.severity == 'low' %}checked{% endif %}>
+              <span><b>Low: a small or cosmetic problem</b><small>First response within 2 business days</small></span></label>
+          </div>
+        </div>
+
+        <input type="hidden" name="page_url" value="{{ page_url }}">
+
+        <div class="iss-actions">
+          <a class="iss-btn ghost" href="{% url 'school_admin_dashboard' %}">‹ Back</a>
+          <button class="iss-btn primary" type="submit">Send report ›</button>
+        </div>
+      </form>
+
+      <div class="iss-side">
+        <div class="iss-card">
+          <h3>We attach these for you <span>Hide optional</span></h3>
+          <dl class="iss-meta">
+            <div><dt>School</dt><dd>{{ request.user.school.name|default:"—" }}</dd></div>
+            <div><dt>Reported by</dt><dd>{{ request.user.get_full_name|default:request.user.username }}</dd></div>
+            <div><dt>Page</dt><dd>{{ page_url|default:"School Admin Dashboard" }}</dd></div>
+            <div><dt>Plan</dt><dd>{{ plan|default:"—" }}</dd></div>
+            <div><dt>Device</dt><dd>{{ device|truncatechars:48 }}</dd></div>
+            <div><dt>Time</dt><dd>{% now "j M Y, H:i" %}</dd></div>
+          </dl>
+          <p class="hint" style="margin:10px 0 0;">We never capture passwords, cookies or what you typed into forms.</p>
+        </div>
+
+        <div class="iss-card">
+          <h3>Screenshot (optional)</h3>
+          <label class="iss-drop">
+            ⬆️ Drag a picture here or browse
+            <input type="file" name="screenshot" accept="image/*">
+          </label>
+          <p class="hint" style="margin:8px 0 0;">Hide learner names and phone numbers before uploading.</p>
+        </div>
+
+        <div class="iss-card">
+          <h3>Already reported?</h3>
+          {% if recent %}
+          <div class="iss-list">
+            {% for issue in recent %}
+            <div class="iss-row" style="padding:8px 10px;">
+              <div>
+                <div class="t" style="font-size:12.5px;">{{ issue.title|truncatechars:44 }}</div>
+                <div class="meta">{{ issue.reference }} · {{ issue.get_status_display }}</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="hint" style="margin:0;">No other report from your school yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
