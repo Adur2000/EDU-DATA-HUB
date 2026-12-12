@@ -3,9 +3,9 @@
 The system plays with the same rules as a colleague. Morabaraba (African
 chess) looks one move ahead with a small weighted search: it makes a mill
 when it can, takes a cow, and keeps the other side from lining up three.
-Connect Four takes a winning drop, blocks the other side, and otherwise
-plays the middle. Nothing here trusts the browser: the server chooses and
-applies the move.
+Connect Four looks several moves ahead with a search that ranks every
+reply, so it sees a double threat and stops it before it arrives. Nothing
+here trusts the browser: the server chooses and applies the move.
 """
 import random
 
@@ -69,36 +69,138 @@ def morabaraba_move(state):
     return best
 
 
+#: How many moves ahead the Connect Four search looks, early and late.
+C4_DEPTH_OPEN, C4_DEPTH_LATE = 4, 6
+#: A score no real position can reach, used for a win or a loss.
+C4_WIN = 1_000_000
+_C4_WINDOWS = None
+
+
+def _c4_windows():
+    """Every four squares in a line, once."""
+    global _C4_WINDOWS
+    if _C4_WINDOWS is None:
+        out = []
+        for c in range(games.COLS):
+            for r in range(games.ROWS):
+                for dc, dr in ((1, 0), (0, 1), (1, 1), (1, -1)):
+                    line = tuple((c + dc * i, r + dr * i) for i in range(4))
+                    if all(0 <= x < games.COLS and 0 <= y < games.ROWS
+                           for x, y in line):
+                        out.append(line)
+        _C4_WINDOWS = tuple(out)
+    return _C4_WINDOWS
+
+
 def _c4_copy(state):
     return {"cells": [list(col) for col in state["cells"]], "turn": state["turn"],
             "over": False, "winner": None, "reason": "", "last": None}
 
 
+def _c4_makes_four(cells, col, row, colour):
+    """Does the piece just dropped at ``(col, row)`` make a line of four?"""
+    for dc, dr in ((1, 0), (0, 1), (1, 1), (1, -1)):
+        run = 1
+        for step in (1, -1):
+            c, r = col + dc * step, row + dr * step
+            while (0 <= c < games.COLS and 0 <= r < len(cells[c])
+                   and cells[c][r] == colour):
+                run += 1
+                c += dc * step
+                r += dr * step
+        if run >= 4:
+            return True
+    return False
+
+
 def _c4_test(state, col, colour):
     """Would dropping ``colour`` in ``col`` win? Does not change state."""
-    probe = _c4_copy(state)
-    if len(probe["cells"][col]) >= games.ROWS:
+    if len(state["cells"][col]) >= games.ROWS:
         return False
-    probe["cells"][col].append(colour)
-    return games._four(probe["cells"]) == colour
+    probe = [list(c) for c in state["cells"]]
+    row = len(probe[col])
+    probe[col].append(colour)
+    return _c4_makes_four(probe, col, row, colour)
+
+
+def _c4_score(cells, colour):
+    """Rank a position that has no four yet, from ``colour``'s side."""
+    foe = "y" if colour == "r" else "r"
+    total = 3 * cells[3].count(colour)
+    for line in _c4_windows():
+        mine = theirs = 0
+        for c, r in line:
+            if r < len(cells[c]):
+                if cells[c][r] == colour:
+                    mine += 1
+                else:
+                    theirs += 1
+        if mine and theirs:
+            continue
+        if mine:
+            total += (0, 2, 14, 90)[mine]
+        elif theirs:
+            total -= (0, 2, 16, 100)[theirs]
+    return total
+
+
+def _c4_search(cells, turn, colour, depth, alpha, beta):
+    """Best score ``colour`` can reach from here, with alpha-beta cuts."""
+    if depth == 0:
+        return _c4_score(cells, colour)
+    cols = [c for c in (3, 2, 4, 1, 5, 0, 6)
+            if len(cells[c]) < games.ROWS]
+    if not cols:
+        return 0
+    mine = turn == colour
+    best = -2 * C4_WIN if mine else 2 * C4_WIN
+    for col in cols:
+        row = len(cells[col])
+        cells[col].append(turn)
+        if _c4_makes_four(cells, col, row, turn):
+            score = C4_WIN - depth if mine else depth - C4_WIN
+        else:
+            score = _c4_search(cells, "y" if turn == "r" else "r", colour,
+                               depth - 1, alpha, beta)
+        cells[col].pop()
+        if mine:
+            best = max(best, score)
+            alpha = max(alpha, best)
+        else:
+            best = min(best, score)
+            beta = min(beta, best)
+        if alpha >= beta:
+            break
+    return best
 
 
 def connect4_move(state, colour):
-    """Column index for the computer, or None when the board is full."""
+    """Column index for the computer, or None when the board is full.
+
+    It takes a win at once, stops a four at once, and otherwise searches a
+    few moves ahead so it can stop a double threat and build its own.
+    """
     open_cols = [c for c in range(games.COLS) if len(state["cells"][c]) < games.ROWS]
     if not open_cols:
         return None
     other = "y" if colour == "r" else "r"
-    # 1. Win now.
     for col in open_cols:
         if _c4_test(state, col, colour):
             return col
-    # 2. Stop the other side winning next drop.
     for col in open_cols:
         if _c4_test(state, col, other):
             return col
-    # 3. Take the middle, then the next columns outward.
+    empties = games.COLS * games.ROWS - sum(len(c) for c in state["cells"])
+    depth = C4_DEPTH_OPEN if empties >= 24 else C4_DEPTH_LATE
+    cells = [list(c) for c in state["cells"]]
+    best, best_score = open_cols[0], None
     for col in (3, 2, 4, 1, 5, 0, 6):
-        if col in open_cols:
-            return col
-    return open_cols[0]
+        if col not in open_cols:
+            continue
+        row = len(cells[col])
+        cells[col].append(colour)
+        score = _c4_search(cells, other, colour, depth - 1, -2 * C4_WIN, 2 * C4_WIN)
+        cells[col].pop()
+        if best_score is None or score > best_score:
+            best, best_score = col, score
+    return best

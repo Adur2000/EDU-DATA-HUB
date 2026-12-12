@@ -129,6 +129,69 @@ class ConnectFourRulesTests(TestCase):
             games.connect4_drop(state, 0, "r")
 
 
+def _c4_board(columns, turn="r"):
+    """A Connect Four state with the given columns, lowest row first."""
+    state = games.connect4_new()
+    state["cells"] = [list(col) for col in columns]
+    state["turn"] = turn
+    return state
+
+
+def _c4_threat_cols(state, colour):
+    """Columns where ``colour`` would make four on its next drop."""
+    return [c for c in range(games.COLS) if bot._c4_test(state, c, colour)]
+
+
+def _c4_after(state, col, colour):
+    probe = bot._c4_copy(state)
+    probe["cells"][col].append(colour)
+    return probe
+
+
+def _c4_worst_threats(state, colour):
+    """Most winning columns ``colour`` can reach in one setup drop."""
+    worst = 0
+    for col in range(games.COLS):
+        if len(state["cells"][col]) >= games.ROWS:
+            continue
+        worst = max(worst, len(_c4_threat_cols(_c4_after(state, col, colour), colour)))
+    return worst
+
+
+class ConnectFourComputerTests(TestCase):
+    """The computer thinks a few moves ahead, not just one."""
+
+    def test_it_takes_a_win_on_its_own_turn(self):
+        state = _c4_board([["y", "y", "y"], [], [], [], [], [], []], turn="y")
+        self.assertEqual(bot.connect4_move(state, "y"), 0)
+
+    def test_it_blocks_the_other_side_from_winning(self):
+        state = _c4_board([[], [], [], [], [], ["r", "r", "r"], []], turn="y")
+        self.assertEqual(bot.connect4_move(state, "y"), 5)
+
+    def test_it_stops_a_double_threat(self):
+        # The other side has two in a row and can fill the third square in
+        # the middle, which would leave two ways to win. One move later is
+        # too late: the computer must see it now.
+        state = _c4_board([["y"], [], ["r"], ["r"], [], [], ["y"]], turn="y")
+        fork = _c4_after(state, 4, "r")
+        self.assertEqual(len(_c4_threat_cols(fork, "r")), 2,
+                         "the test position must be a real double threat")
+        self.assertGreaterEqual(_c4_worst_threats(state, "r"), 2)
+        choice = bot.connect4_move(state, "y")
+        self.assertIsNotNone(choice)
+        after = _c4_after(state, choice, "y")
+        self.assertLessEqual(_c4_worst_threats(after, "r"), 1,
+                             "the computer left two ways to win")
+
+    def test_it_builds_its_own_double_threat(self):
+        state = _c4_board([["r"], [], ["y"], ["y"], [], [], ["r"]], turn="y")
+        choice = bot.connect4_move(state, "y")
+        self.assertIsNotNone(choice)
+        after = _c4_after(state, choice, "y")
+        self.assertGreaterEqual(len(_c4_threat_cols(after, "y")), 2)
+
+
 class QuizRulesTests(TestCase):
     def test_five_correct_answers_win_the_duel(self):
         state = games.quiz_new(1, 2)
