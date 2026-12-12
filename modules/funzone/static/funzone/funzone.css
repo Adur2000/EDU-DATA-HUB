@@ -413,8 +413,9 @@ and an orange one, each with a turned rim and no shine. */
 .fz-dt .fz-mb-pt.dark { background: #2f4356; }
 .fz-dt .fz-mb-pt.dark:hover { background: #37506332; }
 .fz-dt .fz-mb-stone { width: 74%; }
-.fz-dt .fz-mb-pt.w .fz-mb-stone { background: radial-gradient(circle at 46% 42%, #f6e6c8 0 55%, #dcc79c 78%, #bfa573 100%);
-  box-shadow: 0 2px 3px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.6), inset 0 0 0 3px rgba(120,90,45,.25); }
+/* The light side is the warm orange wood from the photo. */
+.fz-dt .fz-mb-pt.w .fz-mb-stone { background: radial-gradient(circle at 46% 42%, #f7bc7a 0 50%, #e08b3f 76%, #b25f22 100%);
+  box-shadow: 0 2px 3px rgba(60,30,5,.4), inset 0 0 0 1px rgba(255,235,205,.6), inset 0 0 0 3px rgba(120,60,15,.25); }
 .fz-dt .fz-mb-pt.b .fz-mb-stone { background: radial-gradient(circle at 46% 42%, #45443f 0 55%, #232320 78%, #121211 100%); }
 .fz-dt .fz-mb-pt.king .fz-mb-stone { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #f0b429, 0 2px 4px rgba(0,0,0,.35); }
 .fz-dt .fz-mb-pt.king .fz-mb-stone::after {
