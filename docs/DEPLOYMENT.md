@@ -68,7 +68,13 @@ Optional / tuning:
 | `DJANGO_SQL_LOG_LEVEL` | `WARNING` | set `DEBUG` to log SQL temporarily |
 | `WEB_CONCURRENCY`, `GUNICORN_THREADS` | `2`–`4`, `4` | worker sizing |
 | `DJANGO_STATIC_MAX_AGE` | `2592000` | `Cache-Control` max-age for static files |
-| `DJANGO_SERVE_MEDIA_FILES` | `True` | set `False` after moving media to object storage |
+| `DJANGO_SERVE_MEDIA_FILES` | `True` (off when `MEDIA_S3_BUCKET` is set) | serve `/media/` from the disk |
+| `MEDIA_S3_BUCKET` | – | media bucket. Unset = uploads stay on the disk |
+| `MEDIA_S3_ENDPOINT_URL` | `BACKUP_S3_ENDPOINT_URL` | R2/S3 endpoint |
+| `MEDIA_S3_REGION` | worked out from the endpoint (`auto` for R2) | bucket region |
+| `MEDIA_S3_PREFIX` | `media` | folder inside the bucket |
+| `MEDIA_S3_PUBLIC` | `False` | public bucket: plain links, no signatures |
+| `MEDIA_S3_CUSTOM_DOMAIN` | – | CDN domain for a public bucket |
 | `DJANGO_TRUSTED_PROXY_IPS` | – | extra CIDRs allowed to set `CF-Connecting-IP` |
 | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` | – | real email delivery (otherwise console backend) |
 | `DJANGO_ADMINS` | `support@edudatahub.app` | comma-separated recipients of public-form notifications |
@@ -140,33 +146,62 @@ The app is authenticated and mostly dynamic. Recommended rules:
 
 ---
 
-## 4. Media strategy (current: local filesystem)
+## 4. Media strategy (bucket, or the disk when no bucket is set)
 
-Today every `FileField`/`ImageField` (`School.logo`, `User.image`,
-`UserProfile.image`, `LearningMaterial.file`, transport/health/library module
-uploads) writes to `MEDIA_ROOT` via `FileSystemStorage`.
+Every `FileField`/`ImageField` (`School.logo`, `User.image`,
+`UserProfile.image`, news pictures, `LearningMaterial.file`, transport, health
+and library uploads) writes through Django's default storage.
 
-Limitations on Railway:
+- **No `MEDIA_S3_BUCKET` set:** the default storage is the local disk under
+  `DJANGO_MEDIA_ROOT` and `/media/` is served by Django. The Railway container
+disk is erased on every redeploy, so files uploaded this way go missing.
+- **`MEDIA_S3_BUCKET` set:** the default storage is
+  `storages.backends.s3.S3Storage` and every upload goes to that bucket, so
+  pictures survive restarts and redeploys. `/media/` is not used and
+  `DJANGO_SERVE_MEDIA_FILES` defaults to `False`.
 
-- The container filesystem is ephemeral — files vanish on redeploy/restart
-  unless a volume is mounted.
-- A volume is attached to a single service instance, so horizontal scaling
-  (more than one replica) breaks uploads/downloads.
-- Media is served by Django (Python) instead of a CDN origin.
+The choice is made in `srms/media_storage.py`; no model, view or template
+touches it.
 
-Migration path (no application rewrite required):
+### Turning the bucket on (the part you do)
 
-1. `pip install django-storages[s3] boto3`.
-2. Create a Cloudflare R2 bucket (S3-compatible) or an S3 bucket.
-3. Point `STORAGES["default"]` at `storages.backends.s3.S3Storage` and set
-   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET_NAME`,
-   `AWS_S3_ENDPOINT_URL` (R2), `AWS_S3_CUSTOM_DOMAIN`, `AWS_QUERYSTRING_AUTH=True`
-   for private files.
-4. Copy existing files: `aws s3 sync media/ s3://<bucket>/ --endpoint-url ...`.
-5. Set `DJANGO_SERVE_MEDIA_FILES=False`.
+1. Create a bucket: Cloudflare R2 (free tier), AWS S3, Backblaze B2 or MinIO.
+   Keep it **private** unless the pictures are public.
+2. Create an API token / access key for that bucket. Copy the Access Key ID
+   and the Secret Access Key.
+3. Add these Railway variables (Service → Variables):
 
-No model, view or template changes are needed — Django resolves storage through
-the `STORAGES` setting.
+   | Variable | Value |
+   | --- | --- |
+   | `MEDIA_S3_BUCKET` | bucket name, e.g. `edudatahub-media` |
+   | `MEDIA_S3_ENDPOINT_URL` | R2: `https://<account-id>.r2.cloudflarestorage.com`; leave empty for AWS S3 |
+   | `MEDIA_S3_REGION` | `auto` for R2, e.g. `eu-west-1` for S3; empty is worked out from the endpoint |
+   | `AWS_ACCESS_KEY_ID` | the access key id |
+   | `AWS_SECRET_ACCESS_KEY` | the secret access key |
+   | `MEDIA_S3_PREFIX` | optional folder, default `media` |
+   | `MEDIA_S3_PUBLIC` | `True` only for a public bucket with a custom domain |
+   | `MEDIA_S3_CUSTOM_DOMAIN` | optional CDN domain, e.g. `media.example.com` |
+
+   `MEDIA_S3_ENDPOINT_URL` and `MEDIA_S3_REGION` fall back to
+   `BACKUP_S3_ENDPOINT_URL` / `BACKUP_S3_REGION`, so a deployment that already
+   has database backups on R2 only needs `MEDIA_S3_BUCKET`.
+4. Redeploy. New uploads go to the bucket from then on.
+5. Copy the pictures that are still on the old disk, **before that disk is
+   replaced** (a mounted volume keeps them across deploys):
+
+   ```bash
+   python manage.py upload_media --dry-run   # count first
+   python manage.py upload_media             # then copy
+   ```
+
+   The command reads every file field in the database, skips files the bucket
+   already holds, and is safe to run again.
+6. Optional: delete the Railway volume and leave `DJANGO_SERVE_MEDIA_FILES`
+   unset.
+
+Private buckets give signed links that expire after an hour. Pictures shown in
+the app (news covers, avatars) and every document download already stream
+through Django views, so they keep working and keep their normal access rules.
 
 ---
 

@@ -8,6 +8,7 @@ so every report in the dropdown can be downloaded in either format.
 """
 
 import datetime
+import io
 import os
 import re
 
@@ -575,7 +576,9 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle="",
             mid_col = max(2, (n_cols // 2) - 1)
             # Row 1: school logo (top centre)
             if XLImage is not None and getattr(school, "logo", None):
-                img = XLImage(school.logo.path)
+                # Bytes, not a path: with a media bucket there is no local file.
+                with school.logo.open("rb") as handle:
+                    img = XLImage(io.BytesIO(handle.read()))
                 img.width = 52
                 img.height = 52
                 ws.add_image(img, f"{chr(64 + mid_col)}1")

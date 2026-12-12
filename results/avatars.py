@@ -85,7 +85,9 @@ def avatar_version(user):
     try:
         stat = os.stat(field.path)
         return f"{stat.st_mtime_ns:x}{stat.st_size:x}"
-    except (ValueError, OSError, AttributeError):
+    except (ValueError, OSError, AttributeError, NotImplementedError):
+        # A bucket file has no local path. Its name is still unique per
+        # upload, so a new picture is a new URL.
         return hashlib.md5(str(field.name).encode("utf-8")).hexdigest()[:16]
 
 
@@ -165,7 +167,7 @@ THUMB_DIRNAME = ".avatar_cache"
 def _thumb_dir(field):
     try:
         return os.path.join(os.path.dirname(field.path), THUMB_DIRNAME)
-    except (ValueError, OSError, AttributeError):
+    except (ValueError, OSError, AttributeError, NotImplementedError):
         return None
 
 

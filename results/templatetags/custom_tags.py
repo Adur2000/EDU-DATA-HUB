@@ -78,10 +78,14 @@ def news_cover_url(article):
     url = reverse("module_communication:news_cover", args=[pk])
     # A replaced picture keeps the story's URL, so stamp the file time on it
     # and the browser fetches the new picture instead of the old one.
+    import hashlib
+
     try:
-        return f"{url}?v={int(os.path.getmtime(field.storage.path(field.name)))}"
+        stamp = int(os.path.getmtime(field.storage.path(field.name)))
     except (NotImplementedError, ValueError, OSError, AttributeError):
-        return url
+        # A bucket file has no local time; its name is unique per upload.
+        stamp = int(hashlib.md5(field.name.encode("utf-8")).hexdigest()[:8], 16)
+    return f"{url}?v={stamp}"
 
 
 @register.filter

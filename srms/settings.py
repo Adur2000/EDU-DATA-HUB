@@ -348,13 +348,20 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # cache is safe and removes repeat asset downloads on every page load.
 WHITENOISE_MAX_AGE = env_int('DJANGO_STATIC_MAX_AGE', 60 * 60 * 24 * 365)
 
-# Media files. MEDIA_ROOT should point at a mounted Railway volume in
-# production (see docs/DEPLOYMENT.md) until object storage is adopted.
+# Media files. A container disk is erased on every redeploy, so uploads go
+# to an S3-compatible bucket whenever MEDIA_S3_BUCKET is set (Cloudflare R2,
+# AWS S3, Backblaze B2, MinIO). Without a bucket the disk is used, which is
+# fine for development and for a Railway volume that is really mounted.
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
 
+from .media_storage import storage_config as _media_storage_config  # noqa: E402
+
+MEDIA_STORAGE = _media_storage_config(os.environ)
+MEDIA_STORAGE_BUCKET = (MEDIA_STORAGE or {}).get('OPTIONS', {}).get('bucket_name', '')
+
 STORAGES = {
-    'default': {
+    'default': MEDIA_STORAGE or {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
@@ -367,8 +374,9 @@ STORAGES = {
 }
 
 # Serve /media/ from Django when uploads live on the local filesystem/volume.
-# Set to False once media moves to object storage (Cloudflare R2 / S3).
-SERVE_MEDIA_FILES = env_bool('DJANGO_SERVE_MEDIA_FILES', True)
+# With a bucket the files are fetched from the bucket instead, so this is off
+# by default as soon as MEDIA_S3_BUCKET is set.
+SERVE_MEDIA_FILES = env_bool('DJANGO_SERVE_MEDIA_FILES', not MEDIA_STORAGE_BUCKET)
 
 # ── Off-site database backups ────────────────────────────────────────────
 # backup_database writes the verified dump to the local filesystem first,

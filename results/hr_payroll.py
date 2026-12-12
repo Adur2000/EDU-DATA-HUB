@@ -508,13 +508,11 @@ def payslip_context(record, request=None, pdf_mode=False):
     # and contact details — never the platform's control-tower branding.
     school = record.school
     logo_src = ""
+    # The logo is inlined as a data URI in both modes: a bucket-stored file has
+    # no local path, and an inlined copy can never be a broken image.
     if school.logo:
         try:
-            if pdf_mode:
-                path = school.logo.path
-                if os.path.exists(path):
-                    logo_src = path
-            elif school.logo.storage.exists(school.logo.name):
+            if school.logo.storage.exists(school.logo.name):
                 with school.logo.open("rb") as handle:
                     payload = handle.read()
                 suffix = os.path.splitext(school.logo.name)[1].lower()
@@ -523,19 +521,15 @@ def payslip_context(record, request=None, pdf_mode=False):
                     f"data:{mime};base64,"
                     + base64.b64encode(payload).decode()
                 )
-        except (ValueError, OSError):
+        except (ValueError, OSError, NotImplementedError):
             logo_src = ""
 
     photo_src = ""
     if staff is not None and staff.photo:
         try:
-            if pdf_mode:
-                path = staff.photo.path
-                if os.path.exists(path):
-                    photo_src = path
-            elif staff.photo.storage.exists(staff.photo.name):
-                # Inline the file so the slip never shows a broken image when
-                # media is served from another host (or not served at all).
+            # Inline the file so the slip never shows a broken image when
+            # media is served from a bucket or another host.
+            if staff.photo.storage.exists(staff.photo.name):
                 with staff.photo.open("rb") as handle:
                     payload = handle.read()
                 suffix = os.path.splitext(staff.photo.name)[1].lower()
@@ -544,7 +538,7 @@ def payslip_context(record, request=None, pdf_mode=False):
                     f"data:{mime};base64,"
                     + base64.b64encode(payload).decode()
                 )
-        except (ValueError, OSError):
+        except (ValueError, OSError, NotImplementedError):
             photo_src = ""
 
     period_end = date(record.year, record.month,

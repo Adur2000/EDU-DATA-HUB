@@ -6,6 +6,9 @@ argon2-cffi>=23.1
 # results/backups.py, so a deployment without BACKUP_S3_BUCKET never uses it —
 # but it must be installed for the upload to work when the bucket is set.
 boto3>=1.34
+# Media uploads to the same kind of bucket (news pictures, profile pictures,
+# documents). Without MEDIA_S3_BUCKET the default storage stays the disk.
+django-storages[s3]>=1.14
 # Fernet encryption for SMS / payment credentials stored in the database.
 # modules.sms.crypto and modules.billing.crypto import it directly, so a
 # deployment installed from this file must include it.

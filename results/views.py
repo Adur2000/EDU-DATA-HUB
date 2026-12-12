@@ -7511,8 +7511,12 @@ def export_teacher_attendance_pdf(request):
     # Branded header: client logo + client name + report name.
     school = getattr(request.user, "school", None)
     try:
-        if school is not None and getattr(school, "logo", None) and school.logo.path:
-            p.drawImage(school.logo.path, 40, y - 12, 36, 36, mask="auto")
+        if school is not None and getattr(school, "logo", None):
+            from results.utils.storage import resolve_local_path
+
+            with resolve_local_path(school.logo) as logo_path:
+                if logo_path:
+                    p.drawImage(logo_path, 40, y - 12, 36, 36, mask="auto")
     except Exception:  # pragma: no cover - branding is best effort
         pass
     p.setFont("Helvetica-Bold", 14)
@@ -13910,9 +13914,13 @@ def _client_pdf_header(school, title, subtitle=""):
     styles = getSampleStyleSheet()
     out = []
     try:
-        if school is not None and getattr(school, "logo", None) and school.logo.path:
-            out.append(RLImage(school.logo.path, width=40, height=40))
-            out.append(Spacer(1, 6))
+        if school is not None and getattr(school, "logo", None):
+            from results.utils.storage import resolve_local_path
+
+            with resolve_local_path(school.logo) as logo_path:
+                if logo_path:
+                    out.append(RLImage(logo_path, width=40, height=40))
+                    out.append(Spacer(1, 6))
     except Exception:  # pragma: no cover - branding is best effort
         pass
     out.append(Paragraph(

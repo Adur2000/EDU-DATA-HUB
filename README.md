@@ -58,6 +58,15 @@ after the integrity check. A failed upload exits non-zero and is recorded as a
 failed `BackupLog`, so the cron cannot look successful while the only copy is
 on a disk the next deploy erases. See `docs/DEPLOYMENT.md` §4b.
 
+### Uploaded pictures
+
+News pictures, profile pictures and every other upload are written to the
+container disk unless a bucket is set, and that disk is erased on every
+redeploy. Set `MEDIA_S3_BUCKET` (Cloudflare R2, AWS S3 or any S3-compatible
+store) with `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, then run
+`python manage.py upload_media` once to copy the pictures that are still on
+the old disk. See `docs/DEPLOYMENT.md` §4.
+
 ### Rehearse a restore
 
 ```bash
