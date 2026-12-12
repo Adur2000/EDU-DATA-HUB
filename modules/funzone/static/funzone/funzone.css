@@ -358,7 +358,13 @@ a.fz-row:hover { background: #f7fbf9; }
 .fz-moves li { padding: 1px 0; }
 
 /* connect four */
-.fz-columns { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 460px); }
+/* The ▼ row must sit over its own column, so it copies the board box:
+   same width, side padding, border and gap. */
+.fz-columns {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px;
+  width: min(100%, 480px); box-sizing: border-box;
+  padding: 0 10px; border: 1px solid transparent;
+}
 .fz-columns form { margin: 0; }
 .fz-colbtn {
   width: 100%; min-height: 36px; border-radius: 8px; border: 1px solid #cfe0da;
@@ -367,7 +373,8 @@ a.fz-row:hover { background: #f7fbf9; }
 .fz-colbtn:hover:not(:disabled) { background: #e3f0ea; }
 .fz-colbtn:disabled { opacity: .45; cursor: not-allowed; }
 .fz-c4 {
-  width: min(100%, 460px); padding: 10px; border-radius: 16px;
+  width: min(100%, 480px); box-sizing: border-box;
+  padding: 10px; border-radius: 16px;
   background: linear-gradient(150deg, #123a52, #0c2637);
   border: 1px solid #1d4a63; box-shadow: inset 0 2px 10px rgba(0,0,0,.25);
 }
@@ -450,7 +457,9 @@ a.fz-row:hover { background: #f7fbf9; }
   .fz-panel { padding: 10px; border-radius: 14px; }
   .fz-chess-wrap { gap: 12px; }
   .fz-colbtn { min-height: 44px; }
-  .fz-columns { gap: 4px; }
+  /* On a phone the floating care bubble sits on the bottom-right discs of the
+     board and hides the hint line. Keep it off the two board games only. */
+  body.funzone-page:has(.fz-board, .fz-c4) #waWidget { display: none; }
 }
 @media (max-width: 420px) {
   .fz-games { grid-template-columns: 1fr; }
