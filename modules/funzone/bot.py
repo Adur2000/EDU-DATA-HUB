@@ -9,6 +9,7 @@ reply, so it sees a double threat and stops it before it arrives. Nothing
 here trusts the browser: the server chooses and applies the move.
 """
 import random
+import time
 
 from . import games, morabaraba
 
@@ -52,8 +53,19 @@ def _mb_value(state, side):
     return score
 
 
-def _mb_search(state, side, depth, alpha, beta):
+#: Seconds one computer move may spend on the search. The rest of the
+#: request has to fit in the same second, so this stays well below it.
+MB_TIME_LIMIT = 0.4
+
+
+class _OutOfTime(Exception):
+    """The search reached its time limit."""
+
+
+def _mb_search(state, side, depth, alpha, beta, deadline):
     """Score the best play for ``side`` over ``depth`` more half-moves."""
+    if time.monotonic() > deadline:
+        raise _OutOfTime
     if state.get("over"):
         return MB_WIN if state.get("winner") == side else -MB_WIN
     if depth <= 0:
@@ -66,8 +78,9 @@ def _mb_search(state, side, depth, alpha, beta):
     legal.sort(key=lambda m: _point_value(m[1]), reverse=True)
     for frm, to in legal:
         frm_name = morabaraba.point_name(frm) if frm is not None else ""
-        after = morabaraba.move(state, frm_name, morabaraba.point_name(to))
-        score = _mb_search(after, side, depth - 1, alpha, beta)
+        after = morabaraba.move(state, frm_name, morabaraba.point_name(to),
+                                note=False)
+        score = _mb_search(after, side, depth - 1, alpha, beta, deadline)
         if mine:
             best = max(best, score)
             alpha = max(alpha, best)
@@ -77,6 +90,27 @@ def _mb_search(state, side, depth, alpha, beta):
         if alpha >= beta:
             break
     return best
+
+
+def _mb_root(state, side, moves, depth, deadline, first=None):
+    """Best move and score after ``depth`` plies of reply."""
+    ordered = list(moves)
+    if first is not None and first in ordered:
+        ordered.remove(first)
+        ordered.insert(0, first)
+    alpha, beta = -2 * MB_WIN, 2 * MB_WIN
+    best, best_score = None, None
+    for frm, to in ordered:
+        frm_name = morabaraba.point_name(frm) if frm is not None else ""
+        to_name = morabaraba.point_name(to)
+        after = morabaraba.move(state, frm_name, to_name, note=False)
+        if after.get("over") and after.get("winner") == side:
+            return (frm_name, to_name), MB_WIN
+        score = _mb_search(after, side, depth, alpha, beta, deadline)
+        alpha = max(alpha, score)
+        if best_score is None or score > best_score:
+            best_score, best = score, (frm_name, to_name)
+    return best, best_score
 
 
 def _mb_one_move_score(state, after, side, to):
@@ -107,26 +141,50 @@ def morabaraba_move(state):
         target = max(legal, key=lambda m: _point_value(m[1]))[1]
         return ("", morabaraba.point_name(target))
 
-    depth = morabaraba.BOT_LEVELS[morabaraba.bot_level(state)[0]]["depth"]
-    best = None
-    best_score = None
+    level = morabaraba.bot_level(state)[0]
+    settings = morabaraba.BOT_LEVELS[level]
     legal.sort(key=lambda m: _point_value(m[1]), reverse=True)
-    for frm, to in legal:
-        frm_name = morabaraba.point_name(frm) if frm is not None else ""
-        to_name = morabaraba.point_name(to)
-        try:
-            after = morabaraba.move(state, frm_name, to_name)
-        except morabaraba.IllegalMove:
-            continue
-        if after.get("over") and after.get("winner") == side:
-            return (frm_name, to_name)
-        if depth:
-            score = _mb_search(after, side, depth, -MB_WIN, MB_WIN)
-        else:
+    # A weaker level now and then plays a loose move. This keeps the levels
+    # in a clear order: the deeper a level searches, the less it slips.
+    if settings["slip"] and random.random() < settings["slip"]:
+        frm, to = random.choice(legal)
+        return (morabaraba.point_name(frm) if frm is not None else "",
+                morabaraba.point_name(to))
+    depth = settings["depth"]
+    if not depth:
+        # Beginner: one move, with a little randomness so it is beatable.
+        best, best_score = None, None
+        for frm, to in legal:
+            frm_name = morabaraba.point_name(frm) if frm is not None else ""
+            to_name = morabaraba.point_name(to)
+            try:
+                after = morabaraba.move(state, frm_name, to_name, note=False)
+            except morabaraba.IllegalMove:
+                continue
             score = _mb_one_move_score(state, after, side, to)
-        if best_score is None or score > best_score:
-            best_score, best = score, (frm_name, to_name)
-    return best
+            if best_score is None or score > best_score:
+                best_score, best = score, (frm_name, to_name)
+        return best
+
+    # Deeper levels search deeper, but every move stops at the time limit
+    # and keeps the best move from the last depth it finished.
+    deadline = time.monotonic() + MB_TIME_LIMIT
+    best = None
+    for level in range(1, depth + 1):
+        try:
+            candidate, score = _mb_root(state, side, legal, level, deadline,
+                                         first=best)
+        except _OutOfTime:
+            break
+        if candidate is not None:
+            best, best_score = candidate, score
+        if best is not None and best_score is not None and best_score >= MB_WIN:
+            break
+    if best is not None:
+        return best
+    frm, to = legal[0]
+    return (morabaraba.point_name(frm) if frm is not None else "",
+            morabaraba.point_name(to))
 
 
 #: How many moves ahead the Connect Four search looks, early and late.

@@ -44,10 +44,10 @@ SPOKES = ((1, 9), (9, 17), (3, 11), (11, 19),
 #: How far ahead the computer looks, by level. "depth" is the number of
 #: replies it searches after its own move, so 0 is a one-move guess.
 BOT_LEVELS = {
-    "beginner": {"depth": 0, "label": "Beginner"},
-    "intermediate": {"depth": 1, "label": "Intermediate"},
-    "hard": {"depth": 2, "label": "Hard"},
-    "advanced": {"depth": 3, "label": "Advanced"},
+    "beginner": {"depth": 0, "slip": 0.45, "label": "Beginner"},
+    "intermediate": {"depth": 1, "slip": 0.2, "label": "Intermediate"},
+    "hard": {"depth": 2, "slip": 0.05, "label": "Hard"},
+    "advanced": {"depth": 3, "slip": 0.0, "label": "Advanced"},
 }
 BOT_LEVEL_ORDER = ("beginner", "intermediate", "hard", "advanced")
 BOT_DEFAULT_LEVEL = "intermediate"
@@ -232,14 +232,26 @@ def _note(state, text):
     state["history"] = (state.get("history") or []) + [text]
 
 
-def move(state, frm_name, to_name):
+def _copy_state(state):
+    """A cheap copy for the computer's search: no history, no deep copy."""
+    new = dict(state)
+    new["points"] = list(state["points"])
+    new["in_hand"] = dict(state["in_hand"])
+    new["clocks"] = dict(state.get("clocks") or {})
+    new["history"] = state.get("history") or []
+    new["last"] = None
+    return new
+
+
+def move(state, frm_name, to_name, note=True):
     """Play one placing, move or capture. Returns the new state.
 
-    ``from`` is empty for a placement or a capture.
+    ``from`` is empty for a placement or a capture. ``note=False`` skips the
+    move log and uses a light copy; the computer's search uses that.
     """
     if state.get("over"):
         raise IllegalMove("This game is already finished.")
-    new = deepcopy(state)
+    new = deepcopy(state) if note else _copy_state(state)
     points = new["points"]
     side = new["turn"]
     to = point_index(to_name)
@@ -249,7 +261,8 @@ def move(state, frm_name, to_name):
             raise IllegalMove("You cannot take that cow.")
         points[to] = ""
         new["capture"] = False
-        _note(new, f"takes {point_name(to)}")
+        if note:
+            _note(new, f"takes {point_name(to)}")
         _after_turn(new)
         _settle(new)
         return new
@@ -261,7 +274,8 @@ def move(state, frm_name, to_name):
             raise IllegalMove("All your cows are placed.")
         points[to] = side
         new["in_hand"][side] -= 1
-        _note(new, f"places {point_name(to)}")
+        if note:
+            _note(new, f"places {point_name(to)}")
     else:
         if not frm_name:
             raise IllegalMove("Choose the cow you want to move.")
@@ -272,11 +286,13 @@ def move(state, frm_name, to_name):
             raise IllegalMove("That cow cannot move there.")
         points[frm] = ""
         points[to] = side
-        _note(new, f"moves {point_name(frm)}–{point_name(to)}")
+        if note:
+            _note(new, f"moves {point_name(frm)}–{point_name(to)}")
 
     if _in_mill(points, to, side) and captures(new):
         new["capture"] = True
-        new["last"]["mill"] = True
+        if note:
+            new["last"]["mill"] = True
         _settle(new)
         return new
     _after_turn(new)

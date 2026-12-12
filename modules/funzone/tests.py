@@ -90,10 +90,15 @@ class MorabarabaRulesTests(TestCase):
 
 
 class MorabarabaBotTests(TestCase):
-    """The computer makes a mill and takes the cow it wins."""
+    """The computer makes a mill and takes the cow it wins.
+
+    These checks use the advanced level, the only one that never plays a
+    loose move, so the answer is always the same.
+    """
 
     def test_the_computer_makes_a_mill_when_it_can(self):
         state = morabaraba.new_state()
+        state["bot_level"] = "advanced"
         state["points"][_point("d7")] = "b"
         state["points"][_point("d6")] = "b"
         state["points"][_point("a7")] = "w"
@@ -102,6 +107,7 @@ class MorabarabaBotTests(TestCase):
 
     def test_the_computer_takes_a_cow_after_its_mill(self):
         state = morabaraba.new_state()
+        state["bot_level"] = "advanced"
         for name in ("d7", "d6", "d5"):
             state["points"][_point(name)] = "b"
         for name in ("a7", "g1"):
@@ -876,6 +882,37 @@ class FunZoneChessLevelTests(FunZoneBase):
                   for k in morabaraba.BOT_LEVEL_ORDER]
         self.assertEqual(depths, sorted(depths))
         self.assertGreater(depths[-1], depths[0])
+
+    def test_a_stronger_level_slips_less_often(self):
+        slips = [morabaraba.BOT_LEVELS[k]["slip"]
+                 for k in morabaraba.BOT_LEVEL_ORDER]
+        self.assertEqual(slips, sorted(slips, reverse=True))
+        self.assertEqual(slips[-1], 0.0)
+
+    def test_a_move_finishes_inside_the_time_limit(self):
+        import time
+
+        self.assertLessEqual(bot.MB_TIME_LIMIT, 0.8)
+        match = self._start("advanced")
+        state = Match.objects.get(pk=match.pk).state
+        started = time.monotonic()
+        choice = bot.morabaraba_move(state)
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertIsNotNone(choice)
+
+    def test_the_search_stops_when_time_runs_out(self):
+        state = morabaraba.new_state()
+        state["bot_level"] = "advanced"
+        original = bot.MB_TIME_LIMIT
+        bot.MB_TIME_LIMIT = 0.0
+        try:
+            choice = bot.morabaraba_move(state)
+        finally:
+            bot.MB_TIME_LIMIT = original
+        self.assertIn(choice[1], {morabaraba.point_name(i) for i in range(24)})
+        frm, to = choice
+        self.assertEqual(frm, "")
+        self.assertIn(to, {morabaraba.point_name(i) for i in range(24)})
 
     def test_an_unknown_level_falls_back_to_intermediate(self):
         for level in (None, "impossible"):
