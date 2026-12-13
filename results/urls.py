@@ -156,6 +156,10 @@ path(
     "account-management/live/",
     views.school_activity_live,
     name="school_activity_live"),
+path(
+    "account-management/<int:user_id>/gender/",
+    views.set_user_gender,
+    name="set_user_gender"),
 
     # SCHOOL ADMIN - TEACHERS
     path("school-admin/teachers/", views.teacher_list, name="teacher_list"),

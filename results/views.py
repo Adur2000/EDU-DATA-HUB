@@ -17677,6 +17677,7 @@ _ROLE_LABELS = {
 def account_management(request):
 
     from .avatars import avatar_url, person_photo_url
+    from modules.funzone.rivals import rival_name
 
     school = request.user.school
 
@@ -17740,6 +17741,11 @@ def account_management(request):
             "last_login": u.last_login,
             # The person's own picture, never the viewer's.
             "avatar": avatar_url(u),
+            # FunZone names its practice rival from this value, so the admin
+            # can set it here instead of asking the staff member to edit
+            # their own profile.
+            "gender": u.gender,
+            "rival": rival_name(u),
         })
 
     # --- TEACHERS
@@ -17765,6 +17771,9 @@ def account_management(request):
             "school_name": t.school.name if t.school else "-",
             "last_login": None,
             "avatar": person_photo_url(t),
+            # Roster-only teachers have no login, so no FunZone rival.
+            "gender": "",
+            "rival": "",
         })
 
     # =========================================================
@@ -17818,7 +17827,56 @@ def account_management(request):
         "teacher_count": role_totals.get("Teacher", 0),
         "student_count": role_totals.get("Student", 0),
         "parent_count": role_totals.get("Parent", 0),
+        "gender_choices": User.GENDERS,
     })
+
+
+@login_required
+@require_perm("can_manage_accounts")
+def set_user_gender(request, user_id):
+    """Set a school account's gender from Account Management.
+
+    FunZone names its practice rival from this value (Rita for female, Morio
+    otherwise), so a school admin can set it here instead of asking the staff
+    member to open Edit profile. The account must belong to the admin's own
+    school, and the choice is limited to the same values as the profile form.
+    """
+    school = request.user.school
+    accounts = User.objects.filter(
+        Q(userprofile__school=school) | Q(school=school)
+    ).exclude(is_superuser=True).exclude(
+        role__in=["ceo", "super_admin", "superadmin", "global"]
+    ).distinct()
+    account = get_object_or_404(accounts, pk=user_id)
+
+    if request.method == "POST":
+        gender = (request.POST.get("gender") or "").strip().lower()
+        if gender not in dict(User.GENDERS):
+            gender = ""
+        account.gender = gender
+        account.save(update_fields=["gender"])
+
+        from modules.funzone.rivals import rival_name
+        AuditLog.objects.create(
+            user=request.user,
+            school=school,
+            action="Set FunZone rival",
+            action_type="update",
+            module="core",
+            model_name="User",
+            object_id=str(account.pk),
+            action_details=(
+                f"{account.username}: gender {gender or 'not set'} "
+                f"(rival {rival_name(account)})"
+            )[:255],
+        )
+        messages.success(
+            request,
+            f"{account.get_full_name() or account.username} now plays "
+            f"against {rival_name(account)} in FunZone.",
+        )
+
+    return redirect("account_management")
 
 
 @login_required

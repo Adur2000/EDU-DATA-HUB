@@ -118,12 +118,20 @@
   .am-status{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:#475569}
   .am-status i{width:6px;height:6px;border-radius:50%;background:#94a3b8;display:inline-block}
   .am-status.on{color:#047857}.am-status.on i{background:#10b981}
+  .am-gender select{border:1px solid #cbd7e6;border-radius:7px;padding:4px 6px;font:700 11.5px/1.2 inherit;
+    color:#172033;background:#fff;cursor:pointer;max-width:120px}
+  .am-gender select:focus{border-color:#0f766e;outline:0;box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+  .am-gender small{display:block;font-size:10px;color:#8a98aa;margin-top:3px}
   .am-muted{color:#8a98aa;font-size:11px}
   .am-empty{padding:34px 16px;text-align:center;color:#64748b;font-size:12.5px}
   .am-empty b{display:block;color:#334155;font-size:13px;margin-bottom:3px}
   .am-tab-panel{display:none}.am-tab-panel.active{display:block}
   .am-note{font-size:11.5px;color:#64748b;padding:11px 18px;background:#fbfdfe;
     border-top:1px solid #edf2f7}
+  .am-flash{margin:0 0 12px}
+  .am-flash-item{border-radius:10px;padding:10px 13px;font-size:12.5px;font-weight:700;
+    background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+  .am-flash-item.error,.am-flash-item.warning{background:#fef2f2;color:#991b1b;border-color:#fecaca}
 
   .am-modal{display:none;position:fixed;inset:0;background:rgba(8,33,45,.56);z-index:1000;
     align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(2px)}
@@ -166,6 +174,12 @@
       </div>
     </div>
   </section>
+
+  {% if messages %}
+  <div class="am-flash">
+    {% for m in messages %}<div class="am-flash-item {{ m.tags }}">{{ m }}</div>{% endfor %}
+  </div>
+  {% endif %}
 
   <div class="am-kpis">
     <div class="am-kpi">
@@ -222,7 +236,7 @@
       <div class="am-table-wrap">
         <table class="am-table" id="usersTable">
           <thead>
-            <tr><th>User</th><th>Email</th><th>School</th><th>Role</th><th>Last login</th><th>Status</th></tr>
+            <tr><th>User</th><th>Email</th><th>School</th><th>Role</th><th>Last login</th><th>Status</th><th>FunZone rival</th></tr>
           </thead>
           <tbody>
             {% for user in users %}
@@ -250,15 +264,32 @@
                 <span class="am-status"><i></i>{% if user.id %}Not yet{% else %}No login{% endif %}</span>
                 {% endif %}
               </td>
+              <td>
+                {% if user.id %}
+                <form method="post" action="{% url 'set_user_gender' user.id %}" class="am-gender">
+                  {% csrf_token %}
+                  <select name="gender" aria-label="FunZone rival for {{ user.username }}" onchange="this.form.submit()">
+                    <option value="" {% if not user.gender %}selected{% endif %}>Not set</option>
+                    {% for value, label in gender_choices %}
+                    <option value="{{ value }}" {% if user.gender == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                  <noscript><button type="submit" class="am-btn ghost">Save</button></noscript>
+                  {% if user.rival %}<small>{{ user.rival }}</small>{% endif %}
+                </form>
+                {% else %}
+                <span class="am-muted">—</span>
+                {% endif %}
+              </td>
             </tr>
             {% empty %}
-            <tr><td colspan="6"><div class="am-empty"><b>No accounts found</b>Add staff or teachers to create school logins.</div></td></tr>
+            <tr><td colspan="7"><div class="am-empty"><b>No accounts found</b>Add staff or teachers to create school logins.</div></td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
       {% include "results/partials/pagination.html" with page_obj=page_obj item_name="accounts" %}
-      <div class="am-note">🔒 CEO and global super-admin accounts are intentionally hidden from school Account Management.</div>
+      <div class="am-note">🎮 <b>FunZone rival</b> — set the person's gender here and their practice opponent gets the right name: Rita for female, Morio for male or not set. This saves the staff member from opening Edit profile. 🔒 CEO and global super-admin accounts are intentionally hidden from school Account Management.</div>
     </div>
   </div>
 
