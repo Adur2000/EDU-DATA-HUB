@@ -13,8 +13,9 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import mock
 
-from django.core import checks
+from django.core import checks, mail
 from django.core.cache import cache
+from django.core.management import call_command
 from django.core.management.base import CommandError, OutputWrapper
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -83,6 +84,35 @@ class DeployCheckTests(SimpleTestCase):
         ids = self._ids()
         self.assertNotIn("results.W010", ids)
         self.assertNotIn("results.W011", ids)
+
+
+class SendTestEmailCommandTests(SimpleTestCase):
+    """`send_test_email` must prove delivery, or say plainly why it cannot."""
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="EduData Hub <no-reply@example.com>",
+    )
+    def test_it_sends_one_message_and_reports_success(self):
+        mail.outbox.clear()
+        out = StringIO()
+        call_command("send_test_email", "owner@example.com", stdout=out)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["owner@example.com"])
+        self.assertIn("no-reply@example.com", mail.outbox[0].from_email)
+        self.assertIn("Accepted", out.getvalue())
+
+    @override_settings(EMAIL_BACKEND=CONSOLE)
+    def test_it_warns_that_the_console_backend_sends_nothing(self):
+        out = StringIO()
+        call_command("send_test_email", "owner@example.com", stdout=out)
+        self.assertIn("Set RESEND_API_KEY", out.getvalue())
+
+    @override_settings(EMAIL_BACKEND=CONSOLE)
+    def test_a_bad_address_is_refused(self):
+        with self.assertRaises(CommandError):
+            call_command("send_test_email", "not-an-address",
+                         stdout=StringIO())
 
 
 class PortalLoginThrottleTests(TestCase):

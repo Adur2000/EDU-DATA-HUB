@@ -110,7 +110,7 @@ python -c "import secrets;print(secrets.token_urlsafe(64))"
 | `DJANGO_LOG_LEVEL` | no | `INFO` is right for production |
 | `WEB_CONCURRENCY`, `GUNICORN_THREADS` | no | Keep the small defaults until traffic says otherwise |
 
-Add these later, when you have the accounts:
+Add these when you are ready for real email (see step 6):
 
 | Variable | Why |
 | --- | --- |
@@ -135,6 +135,42 @@ Add these later, when you have the accounts:
    **⋮ → Shell**). Only `results.W010` (no email) and `results.W011` (no
    ADMINS) should remain, and both go away with `RESEND_API_KEY` and
    `DJANGO_ADMINS`.
+
+## Step 6 — Real email (password resets and notifications)
+
+The app already sends all mail through Django's mailer. It uses AnyMail's
+Resend backend as soon as `RESEND_API_KEY` is set; without the key it only
+prints each message to the log.
+
+1. Sign in at <https://resend.com> and add your domain under **Domains**.
+   Copy the DNS records it shows into your domain provider. Wait for
+   **Verified**.
+2. Open **API Keys → Create API Key**. Permission **Sending access** is enough.
+   Copy the key once; it starts with `re_`.
+3. In Railway → service → **Variables**, add:
+
+   ```
+   RESEND_API_KEY=re_your_key_here
+   DEFAULT_FROM_EMAIL=EduData Hub <no-reply@your-verified-domain.com>
+   ```
+
+   The address in `DEFAULT_FROM_EMAIL` must use the verified domain, or Resend
+   rejects the message. For a first try, `onboarding@resend.dev` works but it
+   only delivers to the address that owns the Resend account.
+4. Redeploy, then open **⋮ → Shell** and run:
+
+   ```bash
+   python manage.py send_test_email you@your-inbox.com
+   ```
+
+   It prints the backend, the sender and the result. On failure it prints the
+   provider's own error, for example a rejected sender address. Open the inbox
+   to confirm the message arrived.
+5. Open `/healthz`. `email` must now say `"ok": true` with a
+   `ResendBackend` backend, and `manage.py check --deploy` must no longer warn
+   `results.W010`.
+6. Test a real reset: open `/portal/forgot-password/`, type a user's email and
+   follow the link in the message.
 
 ## PostgreSQL checklist
 
