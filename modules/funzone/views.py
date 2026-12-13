@@ -17,8 +17,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import bot, draughts, games
+from . import bot, draughts, games, points
 from .models import Match, MatchMessage
+from .rivals import rival_name
 from .permissions import (
     FUNZONE_SCHOOL_KEY,
     funzone_required,
@@ -253,22 +254,6 @@ def _create_match(school, game, creator, opponent=None, seconds=DEFAULT_CHESS_SE
     return match
 
 
-def _score_row(user, matches):
-    wins = draws = played = 0
-    for m in matches:
-        if user.pk not in {m.creator_id, m.opponent_id}:
-            continue
-        if m.status != "finished":
-            continue
-        played += 1
-        if m.winner_id == user.pk:
-            wins += 1
-        elif m.winner_id is None:
-            draws += 1
-    return {"games": played, "wins": wins, "draws": draws,
-            "points": wins * 3 + draws}
-
-
 def _leaderboard(school, game=None, period="all"):
     # Games against the computer do not score on the school leaderboard.
     qs = Match.objects.filter(school=school, status="finished", vs_computer=False)
@@ -293,7 +278,7 @@ def _leaderboard(school, game=None, period="all"):
             users[user.pk] = user
     for pk, user in users.items():
         mine = [m for m in qs if user.pk in {m.creator_id, m.opponent_id}]
-        row = _score_row(user, mine)
+        row = points.score_row(user, mine)
         if row["games"]:
             row["user"] = user
             row["name"] = _display_name(user)
@@ -366,6 +351,8 @@ def _base_context(request, active="home"):
         "me_initials": _initials(request.user),
         "can_switch_school": (may_pick_school(request.user)
                               and staff_school(request.user) is None),
+        #: The named practice rival: Rita for a female player, else Morio.
+        "rival": rival_name(request.user),
     }
 
 
@@ -402,6 +389,13 @@ def home(request):
         "stats": _stats(request),
         "activity": _activity(request),
         "leaderboard": _leaderboard(school)[:8],
+        # Points are counted from finished games with a colleague only.
+        "my_points": points.score_row(user, list(_my_matches(request).filter(
+            status="finished", vs_computer=False))),
+        "points_rules": points.rules(),
+        "points_win": points.POINTS_WIN,
+        "points_draw": points.POINTS_DRAW,
+        "points_loss": points.POINTS_LOSS,
         "my_word": _my_matches(request).filter(
             game="word", creator=user, status="active").order_by("-created_at").first(),
     })
@@ -536,6 +530,7 @@ def leaderboard(request):
     context.update({
         "rows": _leaderboard(_school(request), game or None, period),
         "game": game, "period": period,
+        "points_rules": points.rules(),
     })
     return render(request, "funzone/leaderboard.html", context)
 
@@ -547,7 +542,7 @@ def play_bot(request, game):
     if game not in PLAYABLE_WITH_COLLEAGUE:
         messages.error(
             request,
-            "The computer plays "
+            f"{rival_name(request.user)} plays "
             + ", ".join(GAME_LABELS[g] for g in PLAYABLE_WITH_COLLEAGUE) + ".")
         return redirect("funzone:home")
     match = _create_match(_school(request), game, request.user, vs_computer=True)
@@ -605,10 +600,10 @@ def play(request, pk):
         "match": match,
         "game_name": match.get_game_display(),
         "opponent": match.other_player(user),
-        "opponent_name": ("The computer" if match.vs_computer else
+        "opponent_name": (rival_name(user) if match.vs_computer else
                           _display_name(match.other_player(user))
                           if match.other_player(user) else ""),
-        "opponent_initials": ("AI" if match.vs_computer else
+        "opponent_initials": (rival_name(user)[:1] if match.vs_computer else
                               _initials(match.other_player(user))
                               if match.other_player(user) else ""),
         "clock": clocks,
@@ -669,6 +664,7 @@ def _chat_context(request, match):
             for m in rows
         ],
         "chat_open": match.status in ("pending", "active"),
+        "rival_name": rival_name(request.user),
     }
 
 
@@ -736,8 +732,9 @@ def _panel_context(request, match):
             if match.game == "draughts" and match.vs_computer
             else games.quiz_bot_skill(state)[1]
             if match.game == "quiz" and match.vs_computer else ""),
-        "opponent_name": ("The computer" if match.vs_computer
+        "opponent_name": (rival_name(user) if match.vs_computer
                           else _display_name(other) if other else ""),
+        "rival_name": rival_name(user),
         "me_name": _display_name(user),
         "my_word": state.get("over") and state.get("winner") == str(user.pk),
         **_chat_context(request, match),
@@ -954,7 +951,9 @@ def resign(request, pk):
         # The computer has no account, so the win is carried by the result
         # text. "A draw" would hide what really happened.
         _finish(match, None, "resign")
-        messages.info(request, "You resigned. The computer wins.")
+        messages.info(
+            request,
+            f"You resigned. {rival_name(request.user)} wins.")
         return redirect("funzone:play", pk=match.pk)
     _finish(match, match.other_player(request.user), "resign")
     messages.info(request, "You resigned the game.")
@@ -970,7 +969,8 @@ def draw(request, pk):
         return redirect("funzone:home")
     state = match.state or {}
     if match.vs_computer:
-        messages.info(request, "The computer does not accept draws.")
+        messages.info(
+            request, f"{rival_name(request.user)} does not accept draws.")
         return redirect("funzone:play", pk=match.pk)
     if match.game != "draughts" or match.status != "active":
         messages.info(request, "A draw is only offered in an active draughts game.")
@@ -1041,7 +1041,9 @@ def rematch(request, pk):
             state["bot_skill"] = games.quiz_bot_skill(match.state)[0]
         new.state = state
         new.save()
-        messages.success(request, "A new game against the computer started.")
+        messages.success(
+            request,
+            f"A new game against {rival_name(request.user)} started.")
         return redirect("funzone:play", pk=new.pk)
     if match.opponent_id is None:
         messages.info(request, "Only a finished duel can be replayed.")

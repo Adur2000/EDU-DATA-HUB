@@ -28,6 +28,29 @@
   <div class="fz-stat"><span class="fz-stat-k">Tournament activity</span><b>{{ stats.tournament }}</b><small>{% if stats.tournament %}running now{% else %}no tournaments yet{% endif %}</small></div>
 </section>
 
+<section id="points" class="fz-section">
+  <div class="fz-section-head">
+    <div><h2>How points are won</h2><p>Only a game with a colleague counts on the school table.</p></div>
+    <span class="fz-points-badge">You have <b>{{ my_points.points }}</b> point{{ my_points.points|pluralize }}</span>
+  </div>
+  <div class="fz-rules">
+    {% for r in points_rules %}
+    <article class="fz-rule">
+      <span class="fz-rule-num" aria-hidden="true">{{ r.points }}</span>
+      <div class="fz-rule-body">
+        <h3>{{ r.result }} <span class="fz-rule-pt">{% if r.points %}{{ r.points }} point{{ r.points|pluralize }}{% else %}no points{% endif %}</span></h3>
+        <p>{{ r.note }}</p>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="fz-note">
+    Your record: {{ my_points.wins }} won, {{ my_points.draws }} drawn, {{ my_points.games }} played.
+    A game against {{ rival }} is practice. It is fun, but it adds no points.
+    <a class="fz-link" href="{% url 'funzone:leaderboard' %}">See the full board →</a>
+  </p>
+</section>
+
 <section id="games" class="fz-section">
   <div class="fz-section-head">
     <div><h2>Available games</h2><p>Four ways to take a short, friendly break.</p></div>
@@ -50,7 +73,7 @@
             <form method="post" action="{% url 'funzone:play_bot' g.key %}" class="fz-bot-form">
               {% csrf_token %}
               {% if g.key == 'quiz' %}
-              <label class="fz-skill">Computer skill
+              <label class="fz-skill">{{ rival }}'s skill
                 <select name="skill">
                   <option value="easy">Easy</option>
                   <option value="normal" selected>Normal</option>
@@ -58,7 +81,7 @@
                 </select>
               </label>
               {% elif g.key == 'draughts' %}
-              <label class="fz-skill">Computer level
+              <label class="fz-skill">{{ rival }}'s level
                 <select name="skill">
                   <option value="beginner">Beginner</option>
                   <option value="intermediate" selected>Intermediate</option>
@@ -67,7 +90,7 @@
                 </select>
               </label>
               {% endif %}
-              <button class="fz-btn fz-btn-sm" type="submit">Play the computer</button>
+              <button class="fz-btn fz-btn-sm" type="submit">Play {{ rival }}</button>
             </form>
             {% endif %}
           {% endif %}
@@ -86,7 +109,7 @@
     {% for m in activity.current %}
       <a class="fz-row" href="{% url 'funzone:play' m.pk %}">
         <span class="fz-row-art a-{{ m.game }}">{{ m.get_game_display|slice:":1" }}</span>
-        <span class="fz-row-main"><b>{{ m.get_game_display }}</b><small>vs {% if m.vs_computer %}The computer{% elif m.creator_id == me.pk %}{{ m.opponent.get_full_name|default:m.opponent.username }}{% else %}{{ m.creator.get_full_name|default:m.creator.username }}{% endif %}</small></span>
+        <span class="fz-row-main"><b>{{ m.get_game_display }}</b><small>vs {% if m.vs_computer %}{{ rival }}{% elif m.creator_id == me.pk %}{{ m.opponent.get_full_name|default:m.opponent.username }}{% else %}{{ m.creator.get_full_name|default:m.creator.username }}{% endif %}</small></span>
         <span class="fz-tag live">In play</span>
       </a>
     {% empty %}<p class="fz-empty-sm">You don't have any active games yet. Challenge a colleague to get started.</p>{% endfor %}

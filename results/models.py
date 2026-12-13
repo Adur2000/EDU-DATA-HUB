@@ -926,7 +926,13 @@ class User(AbstractUser):
         ("parent", "Parent"),
     ]
 
+    #: Optional. FunZone names the practice rival from it: Rita or Morio.
+    GENDERS = [("male", "Male"), ("female", "Female"), ("other", "Other")]
+
     role = models.CharField(max_length=20, choices=ROLES, default="teacher")
+    gender = models.CharField(
+        max_length=10, choices=GENDERS, blank=True, default="",
+        help_text="Optional. FunZone uses it to name the practice rival.")
     school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True)
     # Multi-campus membership: a group director / group staff login belongs to
     # a SchoolGroup instead of one school, and lands in the Group Console.

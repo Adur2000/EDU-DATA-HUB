@@ -8,6 +8,19 @@
   </div>
 </section>
 
+<section class="fz-rules">
+  {% for r in points_rules %}
+  <article class="fz-rule">
+    <span class="fz-rule-num" aria-hidden="true">{{ r.points }}</span>
+    <div class="fz-rule-body">
+      <h3>{{ r.result }} <span class="fz-rule-pt">{% if r.points %}{{ r.points }} point{{ r.points|pluralize }}{% else %}no points{% endif %}</span></h3>
+      <p>{{ r.note }}</p>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+<p class="fz-note">A practice game against {{ rival }} adds no points.</p>
+
 <form class="fz-filters" method="get" aria-label="Leaderboard filters">
   <div class="fz-filter-group">
     <span class="fz-sr">Game</span>

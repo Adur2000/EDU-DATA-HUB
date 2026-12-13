@@ -27,7 +27,7 @@
     {% if history %}
     <ol class="fz-moves">{% for h in history %}<li>{{ h }}</li>{% endfor %}</ol>
     {% else %}<p class="fz-empty-sm">No moves yet.</p>{% endif %}
-    <p class="fz-hint">You play the light pieces ({{ dt_my_pieces }} left). The computer has {{ dt_their_pieces }}. Tap your piece, then tap a square.</p>
+    <p class="fz-hint">You play the light pieces ({{ dt_my_pieces }} left). {{ rival_name }} has {{ dt_their_pieces }}. Tap your piece, then tap a square.</p>
   </div>
 </div>
 <form id="fz-move-form" method="post" action="{% url 'funzone:move' match.pk %}" class="fz-sr">

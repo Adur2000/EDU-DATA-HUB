@@ -9,7 +9,7 @@
     <span class="fz-game-name">{{ game_name }}</span>
     <span class="fz-status" data-status-url="{% url 'funzone:state' match.pk %}">
       {% if match.status == 'finished' %}
-        {% if match.winner_id == me.pk %}You won{% elif match.computer_won %}You lost to the computer{% elif match.winner_id %}You lost{% else %}Draw{% endif %} · {{ match.result_detail }}
+        {% if match.winner_id == me.pk %}You won{% elif match.computer_won %}You lost to {{ opponent_name }}{% elif match.winner_id %}You lost{% else %}Draw{% endif %} · {{ match.result_detail }}
       {% elif match.game == 'quiz' %}
         {% if quiz_answered %}Waiting for the other player{% else %}Answer the question{% endif %}
       {% elif match.vs_computer %}Your turn
@@ -26,7 +26,7 @@
   {% if match.opponent_id or match.vs_computer %}
   <div class="fz-player{% if me.pk == match.creator_id %} black{% else %} white{% endif %}">
     <span class="fz-avatar">{{ opponent_initials }}</span>
-    <div><b>{% if match.vs_computer %}The computer{% else %}{{ opponent_name }}{% endif %}</b><small>{% if match.vs_computer %}System opponent{% elif match.status == 'active' %}Opponent{% else %}Colleague{% endif %}</small></div>
+    <div><b>{{ opponent_name }}</b><small>{% if match.vs_computer %}Practice rival{% elif match.status == 'active' %}Opponent{% else %}Colleague{% endif %}</small></div>
   </div>
   {% endif %}
 </section>

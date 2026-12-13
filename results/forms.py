@@ -847,7 +847,9 @@ User = get_user_model()
 class EditProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "image"]  # include your image field
+        # ``gender`` is optional: FunZone only uses it to name the practice
+        # rival, and a blank answer is allowed.
+        fields = ["first_name", "last_name", "email", "gender", "image"]
 
 
 class SchoolClassForm(forms.ModelForm):

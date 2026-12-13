@@ -745,7 +745,7 @@ class FunZoneComputerTests(FunZoneBase):
         self._start("draughts")
         response = self.client.get(reverse("funzone:home"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "The computer")
+        self.assertContains(response, "Morio")
 
     def test_a_computer_win_is_not_a_school_score(self):
         self._start("connect4")
@@ -821,7 +821,7 @@ class FunZoneQuizComputerTests(FunZoneBase):
         self.assertEqual(self.match.status, "active")
         page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "The computer")
+        self.assertContains(page, "Morio")
 
     def test_the_computer_answers_every_round(self):
         for _ in range(games.QUIZ_ROUNDS):
@@ -842,7 +842,7 @@ class FunZoneQuizComputerTests(FunZoneBase):
         self.match.result = "higher score"
         self.match.save()
         page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
-        self.assertContains(page, "The computer wins")
+        self.assertContains(page, "Morio wins")
         self.assertContains(page, "Higher score")
 
 
@@ -866,8 +866,8 @@ class FunZoneComputerResignTests(FunZoneBase):
         self.assertEqual(self.match.result, "resign")
         self.assertIsNone(self.match.winner)
         page = self.client.get(reverse("funzone:play", args=[self.match.pk]))
-        self.assertContains(page, "The computer wins")
-        self.assertContains(page, "You lost to the computer")
+        self.assertContains(page, "Morio wins")
+        self.assertContains(page, "You lost to Morio")
 
 
 class FunZoneDraughtsLevelTests(FunZoneBase):
@@ -885,7 +885,7 @@ class FunZoneDraughtsLevelTests(FunZoneBase):
                 match = self._start(level)
                 self.assertEqual(match.state["bot_level"], level)
                 page = self.client.get(reverse("funzone:play", args=[match.pk]))
-                self.assertContains(page, "Computer level:")
+                self.assertContains(page, "Morio's level:")
                 self.assertContains(
                     page, f"<b>{draughts.BOT_LEVELS[level]['label']}</b>")
 
@@ -959,6 +959,83 @@ class FunZoneDraughtsLevelTests(FunZoneBase):
         self.assertContains(page, "A jump takes the other player's piece")
 
 
+class FunZonePointsTests(FunZoneBase):
+    """Points are shown on the page and follow the 3 / 1 / 0 rule."""
+
+    def _finished(self, winner, result="four in a row"):
+        return Match.objects.create(
+            school=self.school, game="connect4", creator=self.teacher,
+            opponent=self.colleague, status="finished", winner=winner,
+            result=result)
+
+    def test_a_win_is_three_points_and_a_draw_is_one(self):
+        self._finished(self.teacher)
+        self._finished(self.colleague)
+        self._finished(None, "draw")
+        row = views.points.score_row(self.teacher, list(Match.objects.all()))
+        self.assertEqual(row["games"], 3)
+        self.assertEqual(row["wins"], 1)
+        self.assertEqual(row["draws"], 1)
+        self.assertEqual(row["points"], 4)
+
+    def test_the_page_shows_the_rule_and_my_points(self):
+        self._finished(self.teacher)
+        self.client.force_login(self.teacher)
+        page = self.client.get(reverse("funzone:home"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "How points are won")
+        self.assertContains(page, "You have <b>3</b> points")
+        self.assertEqual([r["points"] for r in page.context["points_rules"]],
+                         [3, 1, 0])
+
+    def test_a_practice_game_adds_no_points(self):
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:play_bot", args=["connect4"]))
+        match = Match.objects.get()
+        match.status = "finished"
+        match.winner = self.teacher
+        match.save()
+        page = self.client.get(reverse("funzone:home"))
+        self.assertContains(page, "You have <b>0</b> points")
+        board = self.client.get(reverse("funzone:leaderboard"))
+        self.assertEqual(board.context["rows"], [])
+
+
+class FunZoneRivalNameTests(FunZoneBase):
+    """The practice rival is Rita or Morio, never "the computer"."""
+
+    def _start(self):
+        self.client.force_login(self.teacher)
+        self.client.post(reverse("funzone:play_bot", args=["draughts"]))
+        return Match.objects.get()
+
+    def test_a_female_player_meets_rita(self):
+        self.teacher.gender = "female"
+        self.teacher.save(update_fields=["gender"])
+        self.client.force_login(self.teacher)
+        page = self.client.get(reverse("funzone:home"))
+        self.assertContains(page, "Play Rita")
+
+    def test_a_male_player_meets_morio(self):
+        self.teacher.gender = "male"
+        self.teacher.save(update_fields=["gender"])
+        self.client.force_login(self.teacher)
+        page = self.client.get(reverse("funzone:home"))
+        self.assertContains(page, "Play Morio")
+
+    def test_a_player_with_no_gender_meets_morio(self):
+        self.client.force_login(self.teacher)
+        page = self.client.get(reverse("funzone:home"))
+        self.assertContains(page, "Play Morio")
+
+    def test_the_game_page_uses_the_name(self):
+        match = self._start()
+        page = self.client.get(reverse("funzone:play", args=[match.pk]))
+        self.assertContains(page, "Morio")
+        self.assertContains(page, "Practice rival")
+        self.assertNotContains(page, "The computer")
+
+
 class FunZoneQuizSkillTests(FunZoneBase):
     """The player picks the computer's quiz skill before the duel."""
 
@@ -974,7 +1051,7 @@ class FunZoneQuizSkillTests(FunZoneBase):
                 match = self._start(skill)
                 self.assertEqual(match.state["bot_skill"], skill)
                 page = self.client.get(reverse("funzone:play", args=[match.pk]))
-                self.assertContains(page, "Computer skill:")
+                self.assertContains(page, "Morio's skill:")
                 self.assertContains(page, f"<b>{label}</b>")
 
     def test_normal_skill_is_the_default(self):

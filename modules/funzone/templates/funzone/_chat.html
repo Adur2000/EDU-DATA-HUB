@@ -1,7 +1,7 @@
 <div id="fz-chat" class="fz-chat">
   <div class="fz-chat-head">
     <h3>Table talk</h3>
-    <small>{% if match.opponent_id %}Between the two of you{% elif match.vs_computer %}The computer does not answer{% else %}Only you are in this game{% endif %}</small>
+    <small>{% if match.opponent_id %}Between the two of you{% elif match.vs_computer %}{{ rival_name }} does not answer{% else %}Only you are in this game{% endif %}</small>
   </div>
   <div class="fz-chat-list" id="fz-chat-list" role="log" aria-live="polite">
     {% for m in chat_messages %}
