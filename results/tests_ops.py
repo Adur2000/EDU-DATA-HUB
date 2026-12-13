@@ -20,7 +20,7 @@ from django.core.management.base import CommandError, OutputWrapper
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from results import backups, login_throttle
+from results import backups, login_throttle, pg_backup
 from results.management.commands import backup_database
 from results.readiness import email_status, readiness_report
 
@@ -222,3 +222,38 @@ class RestoreDrillTests(SimpleTestCase):
             command, _ = self._command()
             with self.assertRaises((CommandError, sqlite3.DatabaseError)):
                 command._restore_drill(broken)
+
+
+class PostgresBackupTests(SimpleTestCase):
+    """Railway runs PostgreSQL, where the SQLite backup found no file at all."""
+
+    POSTGRES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": "railway",
+            "USER": "postgres",
+            "PASSWORD": "s3cret",
+            "HOST": "postgres.railway.internal",
+            "PORT": "5432",
+        }
+    }
+
+    def test_postgres_is_detected(self):
+        with override_settings(DATABASES=self.POSTGRES):
+            self.assertTrue(pg_backup.is_postgres())
+        self.assertFalse(
+            pg_backup.is_postgres({"ENGINE": "django.db.backends.sqlite3"}))
+
+    def test_connection_values_go_through_the_environment(self):
+        with override_settings(DATABASES=self.POSTGRES):
+            env = pg_backup.pg_env()
+        self.assertEqual(env["PGHOST"], "postgres.railway.internal")
+        self.assertEqual(env["PGDATABASE"], "railway")
+        self.assertEqual(env["PGPASSWORD"], "s3cret")
+
+    def test_missing_pg_dump_names_the_fix(self):
+        with override_settings(DATABASES=self.POSTGRES), mock.patch(
+                "results.pg_backup.shutil.which", return_value=None):
+            with self.assertRaises(CommandError) as caught:
+                pg_backup.dump_database(Path("/tmp/never-written.dump"))
+        self.assertIn("pg_dump is not installed", str(caught.exception))

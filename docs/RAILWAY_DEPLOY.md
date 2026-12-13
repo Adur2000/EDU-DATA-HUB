@@ -172,6 +172,98 @@ prints each message to the log.
 6. Test a real reset: open `/portal/forgot-password/`, type a user's email and
    follow the link in the message.
 
+## Step 7 — One bucket for uploads and database backups
+
+A redeploy erases the container disk. Pictures and the nightly database dump
+must leave that disk, so both go to one bucket (Cloudflare R2, AWS S3 or any
+S3-compatible store). One bucket is enough: uploads use the `media/` folder and
+backups use `db/`.
+
+1. Sign in at <https://dash.cloudflare.com> → **Storage & databases → R2
+   Object Storage**. Activate R2 once if asked.
+2. **Create bucket** → name it `edudatahub`, keep it private, choose the region
+   nearest your users.
+3. **Manage → API Tokens → Create Account API token**. Name it
+   `edudatahub-app`, permission **Object Read & Write**, scope **only this
+   bucket**. Copy three values now (the secret shows once): **Access Key ID**,
+   **Secret Access Key**, and the S3 endpoint
+   `https://<account-id>.r2.cloudflarestorage.com`.
+4. Railway → service → **Variables → Raw Editor**, add:
+
+   ```
+   MEDIA_S3_BUCKET=edudatahub
+   MEDIA_S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+   MEDIA_S3_REGION=auto
+   BACKUP_S3_BUCKET=edudatahub
+   BACKUP_S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+   BACKUP_S3_REGION=auto
+   BACKUP_S3_PREFIX=db
+   AWS_ACCESS_KEY_ID=CHANGE-ME
+   AWS_SECRET_ACCESS_KEY=CHANGE-ME
+   ```
+
+   `MEDIA_S3_PREFIX` already defaults to `media`. Do not set
+   `DJANGO_SERVE_MEDIA_FILES` now: with a bucket it turns itself off.
+5. Redeploy. Upload a school logo or a profile picture and open it. The bucket
+   now shows `media/…`. Restart the service; the picture must still show.
+6. Copy the pictures that are already on the volume into the bucket, while the
+   old disk still exists (Railway → **⋮ → Shell**):
+
+   ```bash
+   python manage.py upload_media --dry-run
+   python manage.py upload_media
+   ```
+
+7. Now add the nightly backup job:
+   - Project → **+ New → GitHub Repo**, same repository, same branch. Name the
+     service `backups`.
+   - Settings → **Deploy → Custom Start Command**:
+     `python manage.py backup_database`
+   - Settings → **Cron Schedule**: `0 2 * * *` (02:00 every day).
+   - Variables: copy `DATABASE_URL` and the five `BACKUP_S3_*` / `AWS_*` rows
+     from the web service. Remove `DEPLOY_ADMIN_*` here.
+   - No public domain and no health check are needed for this service.
+
+   Each run writes `db/db-YYYY-MM-DD-HHMM.dump` in the bucket and a row in
+   `BackupLog`. A failed upload exits non-zero, so the run shows as failed
+   instead of looking green while the only copy sits on a disk that is gone.
+
+### The one restore rehearsal to run
+
+Run this once now, and after any change to the database settings. Use the
+web service shell:
+
+```bash
+python manage.py backup_database --drill
+```
+
+What a good run prints:
+
+```
+Backup created: /app/backups/db-2026-12-13-0200.dump (2,019,527 bytes, PostgreSQL)
+Off-site copy: s3://edudatahub/db/db-2026-12-13-0200.dump
+Restore drill OK: 12 users, 1 schools, 40 students in a temporary database.
+```
+
+The drill makes a fresh dump, uploads it, then restores that dump into a
+throwaway database, counts users, schools and students, and drops it. The live
+database is not touched.
+
+If it prints `Archive readable … full rehearsal was skipped`, the database user
+cannot create a database. The archive is fine and the backup is safe; to get the
+full drill, run once as the database owner:
+`ALTER ROLE <user> CREATEDB;`
+
+To restore for real, use the web service shell and type `RESTORE` when asked:
+
+```bash
+python manage.py restore_database --list
+python manage.py restore_database --file backups/db-2026-12-13-0200.dump
+```
+
+It makes a safety dump first, checks the archive, then restores it over the
+live data.
+
 ## PostgreSQL checklist
 
 - [ ] PostgreSQL plugin is **Active**
@@ -185,14 +277,18 @@ prints each message to the log.
 
 ## What I checked, and what I could not check
 
-Checked on the development copy:
+Checked on the development copy and against a real PostgreSQL server:
 
 - `manage.py check --deploy` with `DJANGO_DEBUG=0`, a fixed host and a
   `postgresql://` `DATABASE_URL`: no errors. The only warnings were the test
   secret being too short (use the 64-character one) and email not configured.
-- Django read the fixed host, the CSRF origin, `SECURE_SSL_REDIRECT=True`,
-  HSTS on, the canonical URL and the Postgres engine.
+- All 219 migrations applied on an empty PostgreSQL database.
+- The PostgreSQL backup wrote a 2 MB archive, the rehearsal restored it into a
+  temporary database and counted 1 user and 1 school.
+- A real restore replaced the live data with the dump, after a safety dump.
+- The SQLite backup and rehearsal still work for development.
 
-Not checked here: a real PostgreSQL server. This machine has none, so the
-migrations have not been run against Postgres. The first deploy runs them; read
-the pre-deploy log for errors.
+Not checked here: the bucket itself. No R2 account or keys were used, so the
+upload path was tested with a fake S3 client in `results.tests_ops`. After you
+set the bucket variables, the `upload_media --dry-run` count and the
+`Off-site copy:` line in the drill are the real proof.

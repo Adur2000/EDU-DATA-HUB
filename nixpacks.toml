@@ -1,0 +1,6 @@
+# Railway builds with Nixpacks. The database backup runs pg_dump / pg_restore,
+# and the Python image alone does not include the PostgreSQL client tools, so
+# ask for them here. Without them a nightly backup fails with "pg_dump is not
+# installed", which the command reports instead of writing a fake success.
+[phases.setup]
+aptPkgs = ["postgresql-client"]

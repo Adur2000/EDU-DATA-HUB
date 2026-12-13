@@ -49,10 +49,15 @@ class Migration(migrations.Migration):
             name="citation",
             field=models.TextField(blank=True, help_text="Optional citation shown on the certificate"),
         ),
+        # No db_index on this first pass: the field becomes unique at the end
+        # of the migration, and on PostgreSQL an indexed CharField also creates
+        # a ``_like`` index. Asking for both made the final AlterField try to
+        # create that ``_like`` index a second time, which failed on a fresh
+        # database with "relation ..._like already exists" (SQLite hid it).
         migrations.AddField(
             model_name="certificate",
             name="serial",
-            field=models.CharField(blank=True, db_index=True, default="",
+            field=models.CharField(blank=True, default="",
                                    help_text="System-generated, never reused (EDH-SPT-YYYY-NNNNNN)",
                                    max_length=32),
         ),

@@ -1,14 +1,19 @@
-"""Backup the SQLite database safely (online, via sqlite3's backup API).
+"""Backup the database safely, then copy it off the container.
 
 Usage:
     python manage.py backup_database            # normal daily backup
     python manage.py backup_database --keep 30  # override daily retention
+    python manage.py backup_database --drill    # also rehearse a restore
 
-Creates backups/db-YYYY-MM-DD-HHMM.sqlite3 using sqlite3.Connection.backup
-(a consistent online copy — safe to run while the app is live; never a raw
-file copy). Retention keeps the newest ``--keep`` daily backups and 12
-weekly backups (the oldest backup within each ISO week). Every attempt is
-recorded in results.BackupLog.
+Two engines are supported:
+
+* SQLite (development) — an online copy through sqlite3's backup API.
+* PostgreSQL (Railway) — one ``pg_dump`` custom-format archive, so the same
+  command protects a real deployment instead of failing on a missing file.
+
+Retention keeps the newest ``--keep`` daily backups and 12 weekly backups
+(the oldest backup within each ISO week). Every attempt is recorded in
+results.BackupLog.
 """
 import shutil
 import sqlite3
@@ -46,6 +51,11 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         keep = max(1, options["keep"])
+        from results import pg_backup
+
+        if pg_backup.is_postgres():
+            return self._handle_postgres(keep, options)
+
         db_path = Path(settings.DATABASES["default"]["NAME"])
         if not db_path.exists():
             raise CommandError(f"Database file not found: {db_path}")
@@ -59,7 +69,9 @@ class Command(BaseCommand):
             self._online_backup(db_path, dest)
             size = dest.stat().st_size
             BackupLog.objects.create(
-                filename=str(dest.relative_to(settings.BASE_DIR)),
+                # A --dest outside the project must not turn a good backup
+                # into a recorded failure.
+                filename=self._display_name(dest),
                 size_bytes=size,
                 status="success",
             )
@@ -95,6 +107,64 @@ class Command(BaseCommand):
         removed = self._apply_retention(dest_dir, keep)
         if removed:
             self.stdout.write(f"Retention: removed {removed} old backup(s).")
+
+    def _handle_postgres(self, keep: int, options: dict) -> None:
+        """One pg_dump archive, uploaded off-site, optionally rehearsed."""
+        from results import backups, pg_backup
+
+        dest_dir = (Path(options["dest"]) if options["dest"]
+                    else Path(settings.BASE_DIR) / "backups")
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y-%m-%d-%H%M")
+        dest = dest_dir / f"db-{stamp}.dump"
+
+        try:
+            pg_backup.dump_database(dest)
+            size = dest.stat().st_size
+            BackupLog.objects.create(
+                filename=self._display_name(dest),
+                size_bytes=size,
+                status="success",
+            )
+        except Exception as exc:  # noqa: BLE001 — recorded, then fatal
+            BackupLog.objects.create(
+                filename=str(dest),
+                status="failed",
+                error_message=str(exc)[:2000],
+            )
+            raise CommandError(f"Backup FAILED: {exc}") from exc
+        self.stdout.write(self.style.SUCCESS(
+            f"Backup created: {dest} ({size:,} bytes, PostgreSQL)"
+        ))
+
+        # The container disk is erased on redeploy, so this copy is the one
+        # that survives.
+        if not options["no_upload"]:
+            self._upload_if_configured(dest)
+
+        if options["drill"]:
+            result = pg_backup.restore_drill(dest)
+            if result["mode"] == "restored":
+                summary = ", ".join(
+                    f"{value} {label}" for label, value in result["counts"].items())
+                self.stdout.write(self.style.SUCCESS(
+                    f"Restore drill OK: {summary} in a temporary database."))
+            else:
+                self.stdout.write(self.style.WARNING(
+                    f"Archive readable ({result['objects']} objects) but the "
+                    f"full rehearsal was skipped. {result['detail']}"))
+
+        removed = self._apply_retention(dest_dir, keep, "db-*")
+        if removed:
+            self.stdout.write(f"Retention: removed {removed} old backup(s).")
+
+    @staticmethod
+    def _display_name(path: Path) -> str:
+        """Store the path relative to the project when that is possible."""
+        try:
+            return str(path.relative_to(settings.BASE_DIR))
+        except ValueError:
+            return str(path)
 
     def _upload_if_configured(self, dest: Path) -> None:
         """Upload the verified dump when a bucket is configured.
@@ -207,9 +277,10 @@ class Command(BaseCommand):
                 tmp.unlink(missing_ok=True)
 
     @staticmethod
-    def _apply_retention(dest_dir: Path, daily_keep: int) -> int:
+    def _apply_retention(dest_dir: Path, daily_keep: int,
+                         pattern: str = "db-*.sqlite3") -> int:
         """Keep newest N daily + oldest-per-week for 12 weeks."""
-        backups = sorted(dest_dir.glob("db-*.sqlite3"))
+        backups = sorted(dest_dir.glob(pattern))
         if not backups:
             return 0
 

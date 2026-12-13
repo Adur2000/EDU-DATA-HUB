@@ -1,4 +1,8 @@
-"""Restore the SQLite database from a backup (with safety backup first).
+"""Restore the database from a backup (with safety backup first).
+
+SQLite backups are swapped in place; a PostgreSQL ``.dump`` archive is
+restored with ``pg_restore --clean``. Both paths make a fresh backup of the
+live database first, so a restore can itself be undone.
 
 Usage:
     python manage.py restore_database              # list backups, then prompt
@@ -32,6 +36,11 @@ class Command(BaseCommand):
                             help="Skip the interactive confirmation prompt.")
 
     def handle(self, *args, **options):
+        from results import pg_backup
+
+        if pg_backup.is_postgres():
+            return self._handle_postgres(options)
+
         backups_dir = Path(settings.BASE_DIR) / "backups"
         backups = sorted(backups_dir.glob("db-*.sqlite3"), reverse=True)
 
@@ -113,7 +122,89 @@ class Command(BaseCommand):
             if tmp_live.exists():
                 tmp_live.unlink(missing_ok=True)
 
-        self.stdout.write(self.style.SUCCESS(
+                self.stdout.write(self.style.SUCCESS(
             f"Restored {src.name} -> {db_path.name}. "
             "Restart the application so all connections reopen."
         ))
+
+    def _handle_postgres(self, options):
+        """Restore a PostgreSQL ``.dump`` archive over the live database."""
+        from results import pg_backup
+
+        backups_dir = Path(settings.BASE_DIR) / "backups"
+        backups = sorted(backups_dir.glob("db-*.dump"), reverse=True)
+
+        if options["list"] or not options["file"]:
+            if not backups:
+                self.stdout.write(
+                    "No PostgreSQL backups found in backups/. Run "
+                    "backup_database, or copy the archive from the bucket.")
+                return
+            self.stdout.write("Available backups (newest first):")
+            for path in backups:
+                self.stdout.write(
+                    f"  {path.relative_to(settings.BASE_DIR)}  "
+                    f"({path.stat().st_size:,} bytes)")
+            if options["list"]:
+                return
+            choice = input("\nFile to restore (blank to cancel): ").strip()
+            if not choice:
+                self.stdout.write("Restore cancelled.")
+                return
+            options["file"] = choice
+
+        src = Path(options["file"])
+        if not src.is_absolute():
+            src = Path(settings.BASE_DIR) / src
+        if not src.exists():
+            raise CommandError(f"Backup not found: {src}")
+
+        if not options["yes"]:
+            answer = input(
+                f"\nThis will REPLACE the live PostgreSQL data with "
+                f"{src.name}.\nA safety backup is made first.\n"
+                "Type RESTORE to continue: "
+            ).strip()
+            if answer != "RESTORE":
+                self.stdout.write("Restore cancelled.")
+                return
+
+        # 1. Safety backup of the live database before anything is replaced.
+        safety = backups_dir / (
+            f"db-pre-restore-{timezone.localtime():%Y-%m-%d-%H%M}.dump")
+        backups_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            pg_backup.dump_database(safety)
+            BackupLog.objects.create(
+                filename=self._display_name(safety),
+                size_bytes=safety.stat().st_size,
+                status="success",
+            )
+            self.stdout.write(self.style.SUCCESS(
+                f"Safety backup: {safety.name}"))
+        except Exception as exc:  # noqa: BLE001
+            BackupLog.objects.create(
+                filename=str(safety), status="failed",
+                error_message=str(exc)[:2000],
+            )
+            raise CommandError(
+                f"Safety backup failed — restore aborted ({exc}).") from exc
+
+        # 2. Prove the chosen archive is readable before replacing anything.
+        objects = pg_backup.archive_objects(src)
+        if not objects:
+            raise CommandError(f"{src.name} is empty; restore aborted.")
+
+        # 3. Restore over the live database.
+        pg_backup.restore_live(src)
+        self.stdout.write(self.style.SUCCESS(
+            f"Restored {src.name} ({len(objects)} objects) into the live "
+            "database. Restart the application so all connections reopen."
+        ))
+
+    @staticmethod
+    def _display_name(path: Path) -> str:
+        try:
+            return str(path.relative_to(settings.BASE_DIR))
+        except ValueError:
+            return str(path)
