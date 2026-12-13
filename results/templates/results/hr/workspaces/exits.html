@@ -43,7 +43,8 @@
       {% for row in rows %}
       <tr>
         <td>
-          <strong>{{ row.staff.user.get_full_name|default:row.staff.user.username }}</strong>
+          <strong>{{ row.staff.name }}</strong>
+          {% if row.staff.role %}<span class="hrw-muted" style="font-size:12px"> · {{ row.staff.get_role_display }}</span>{% endif %}
           {% if row.reason %}<div class="hrw-muted" style="font-size:12px">{{ row.reason|truncatechars:80 }}</div>{% endif %}
         </td>
         <td>{{ row.get_exit_type_display }}</td>
@@ -82,7 +83,7 @@
         <select id="hrexStaff" name="staff_id" required>
           <option value="">Choose staff…</option>
           {% for staff in staff_choices %}
-          <option value="{{ staff.pk }}">{{ staff.user.get_full_name|default:staff.user.username }}</option>
+          <option value="{{ staff.pk }}">{{ staff.name }}{% if staff.role %} — {{ staff.get_role_display }}{% endif %}</option>
           {% endfor %}
         </select>
       </div>

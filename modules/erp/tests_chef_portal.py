@@ -20,7 +20,6 @@ from django.utils import timezone
 from results.models import (
     School,
     SchoolSubscription,
-    Staff,
     StaffPermission,
     StaffRecord,
 )
@@ -178,8 +177,10 @@ class HrExitRequestsTests(TestCase):
             role="staff", first_name="Ann", last_name="Leaver")
         leaving.school = self.school
         leaving.save()
-        self.staff = Staff.objects.create(
-            school=self.school, user=leaving, role="Teacher")
+        # Exits point at the HR staff registry (StaffRecord), the same list
+        # the Employee dropdown is built from.
+        self.staff = StaffRecord.objects.create(
+            school=self.school, user=leaving, name="Ann Leaver", role="Teacher")
 
     def test_hr_workspace_lists_exit_requests(self):
         ExitRequest.objects.create(

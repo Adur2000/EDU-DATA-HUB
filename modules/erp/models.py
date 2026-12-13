@@ -232,8 +232,11 @@ class ExitRequest(models.Model):
     school = models.ForeignKey(
         "results.School", on_delete=models.CASCADE, related_name="exit_requests"
     )
+    # HR's staff registry, not the legacy ``results.Staff`` table, which is
+    # no longer populated. That empty table is why the Employee dropdown on
+    # Exit Requests listed nobody.
     staff = models.ForeignKey(
-        "results.Staff", on_delete=models.CASCADE, related_name="exit_requests"
+        "results.StaffRecord", on_delete=models.CASCADE, related_name="exit_requests"
     )
     exit_type = models.CharField(max_length=20, choices=EXIT_TYPE_CHOICES)
     requested_exit_date = models.DateField()

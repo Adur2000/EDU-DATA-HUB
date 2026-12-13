@@ -356,8 +356,6 @@ class ErpSectionContentTests(MergeTestBase):
             first_name="Alice", last_name="Teacher")
         alice.school = self.school
         alice.save()
-        legacy_staff = Staff.objects.create(
-            user=alice, school=self.school, role="Teacher")
         staff_record = StaffRecord.objects.create(
             user=alice, school=self.school, name="Alice Teacher", role="Teacher",
             email="alice@x.test")
@@ -366,7 +364,7 @@ class ErpSectionContentTests(MergeTestBase):
             school=self.school, staff=staff_record, review_period="Term 1 2026",
             overall_rating=4, reviewed_by=self.admin)
         self.exit_request = ExitRequest.objects.create(
-            school=self.school, staff=legacy_staff, exit_type="resignation",
+            school=self.school, staff=staff_record, exit_type="resignation",
             requested_exit_date=date(2026, 4, 30), reason="Relocation")
 
     def test_people_section_is_gone_and_exits_live_in_hr(self):

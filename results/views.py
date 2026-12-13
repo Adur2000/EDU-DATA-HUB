@@ -18771,7 +18771,12 @@ def hr_exit_add(request):
     school = get_school(request.user)
     if request.method != "POST":
         return _hr_exits_redirect()
-    staff = Staff.objects.filter(school=school, pk=request.POST.get("staff_id") or 0).first()
+    # HR's staff registry (StaffRecord) is the people list the payroll and
+    # contract pages use; the legacy Staff table is empty, so reading it here
+    # left the Employee dropdown with nothing to choose.
+    staff = StaffRecord.objects.filter(
+        school=school, pk=request.POST.get("staff_id") or 0
+    ).first()
     exit_type = request.POST.get("exit_type", "")
     wanted = request.POST.get("requested_exit_date") or ""
     if not staff or exit_type not in dict(ExitRequest.EXIT_TYPE_CHOICES) or not wanted:
@@ -18787,7 +18792,7 @@ def hr_exit_add(request):
     )
     messages.success(
         request,
-        f"Exit request submitted for {staff.user.get_full_name() or staff.user.username}.",
+        f"Exit request submitted for {staff.name}.",
     )
     return _hr_exits_redirect()
 

@@ -24,7 +24,6 @@ from django.utils import timezone
 
 from .models import (
     Contract,
-    Staff,
     LeaveEntitlement,
     LeaveRequest,
     PayrollRecord,
@@ -655,6 +654,24 @@ def _feedback(school):
     }
 
 
+def _exit_staff_choices(school):
+    """Everyone this school can start an exit request for.
+
+    Reads ``StaffRecord`` (the HR registry), not the legacy ``Staff`` table,
+    which is empty — that empty table is why the Employee dropdown showed
+    nobody. Records without a login are included too: a staff member can
+    leave before ever being given an account.
+    """
+    if school is None:
+        return StaffRecord.objects.none()
+    from .models import sync_teachers_to_staff
+
+    sync_teachers_to_staff(school)
+    return StaffRecord.objects.filter(school=school).select_related(
+        "user", "teacher"
+    ).order_by("name")
+
+
 def _exits(school, request):
     """Staff exits: who is leaving, what the exit interview said, clearance.
 
@@ -685,10 +702,10 @@ def _exits(school, request):
         "status": status,
         "status_choices": ExitRequest.STATUS_CHOICES,
         "exit_types": ExitRequest.EXIT_TYPE_CHOICES,
-        "staff_choices": (
-            Staff.objects.filter(school=school).select_related("user")
-            .order_by("user__first_name", "user__last_name")
-        ),
+        # The employee list is the same staff registry the contracts and
+        # payroll pages use (StaffRecord). Teachers are synced in first, so a
+        # teacher who joined this term is still offered here.
+        "staff_choices": _exit_staff_choices(school),
     }
 
 
