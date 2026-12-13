@@ -172,8 +172,11 @@ def resolve_parent_student(parent_user, student_id=None):
     if link:
         return link.student
     phone = (parent_user.username or "")[-9:]
-    if phone and len(phone) == 9:
-        return Student.objects.filter(parent_phone__endswith=phone).first()
+    if phone and len(phone) == 9 and parent_user.school_id:
+        # Never match a learner in another school that shares the number.
+        return Student.objects.filter(
+            school_id=parent_user.school_id, parent_phone__endswith=phone,
+        ).first()
     return None
 
 
@@ -188,7 +191,7 @@ def parent_owns_student(user, student) -> bool:
     if StudentParentLink.objects.filter(parent=user, student=student).exists():
         return True
     phone = (user.username or "")[-9:]
-    if phone and len(phone) == 9:
+    if phone and len(phone) == 9 and student.school_id == user.school_id:
         return bool((student.parent_phone or "").endswith(phone))
     return False
 

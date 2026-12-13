@@ -1911,9 +1911,11 @@ def _students_for_parent(user):
     except ImportError:
         from .models import StudentParentLink  # legacy fallback
     ids = list(StudentParentLink.objects.filter(parent=user).values_list("student_id", flat=True))
-    if not ids:
+    if not ids and getattr(user, "school_id", None):
         phone = getattr(user, "username", "")
-        ids = list(Student.objects.filter(parent_phone__endswith=phone[-9:]).values_list("id", flat=True)) if phone else []
+        ids = list(Student.objects.filter(
+            school_id=user.school_id, parent_phone__endswith=phone[-9:],
+        ).values_list("id", flat=True)) if phone else []
     return Student.objects.filter(id__in=ids).select_related("student_class", "school")
 
 

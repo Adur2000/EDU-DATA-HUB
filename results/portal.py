@@ -1359,10 +1359,14 @@ def parent_children(user):
     children = list(Student.objects.filter(payment_parent_link__parent=user).select_related(
         "school", "student_class", "student_class__stream", "user",
     ).distinct())
-    if not children:
+    if not children and user.school_id:
         phone = normalize_phone(user.username)
         if phone:
-            children = list(Student.objects.filter(parent_phone__endswith=phone[-9:]).select_related(
+            # Phone fallback stays inside the parent's own school: the same
+            # number can belong to parents at two different schools.
+            children = list(Student.objects.filter(
+                school_id=user.school_id, parent_phone__endswith=phone[-9:],
+            ).select_related(
                 "school", "student_class", "student_class__stream", "user",
             ))
     return children
