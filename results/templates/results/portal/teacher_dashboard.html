@@ -143,8 +143,7 @@
   <section class="tb-hero">
     <div class="tb-hero-id">
       <span class="tb-hero-av">
-        {# One source for the picture: the avatar endpoint also finds a photo
-           saved on the teacher record, and never renders a broken file. #}
+        {# One source for the picture: the avatar endpoint never renders a broken file. #}
         {% with avatar=request.user|user_avatar_url %}
           {% if avatar %}<img src="{{ avatar }}" alt="{{ request.user|display_name }}">
           {% else %}{{ request.user.first_name|default:request.user.username|first|upper }}{% endif %}
