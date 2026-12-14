@@ -10105,6 +10105,34 @@ def group_students(request):
     return render(request, "results/group_students.html", context)
 
 
+@login_required
+def group_transfer_letter(request, pk):
+    """Printable letter for a parent whose learner changed campus.
+
+    The head office hands this to the family. It names both campuses, both
+    admission numbers, the move date and the term fees already paid at the
+    old campus.
+    """
+    from .models import StudentTransfer
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    transfer = get_object_or_404(
+        StudentTransfer.objects.select_related(
+            "student", "previous_student", "from_school", "to_school",
+            "moved_by"),
+        pk=pk)
+    if getattr(transfer.to_school, "group_id", None) != group.pk:
+        raise Http404("This transfer is not in your group.")
+
+    return render(
+        request, "results/group_transfer_letter.html",
+        {"group": group, "transfer": transfer,
+         "learner": transfer.student, "today": date.today()})
+
+
 class _StudentAlreadyMoved(Exception):
     """The origin row left the active register before this POST committed."""
 

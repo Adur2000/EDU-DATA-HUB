@@ -119,7 +119,7 @@
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
-      <thead><tr><th>Learner</th><th>From</th><th>To</th><th>Term</th><th>Fees paid</th><th>Moved</th></tr></thead>
+      <thead><tr><th>Learner</th><th>From</th><th>To</th><th>Term</th><th>Fees paid</th><th>Moved</th><th>Letter</th></tr></thead>
       <tbody>
         {% for t in transfers %}
         <tr>
@@ -129,9 +129,12 @@
           <td data-label="Term">{{ t.term|default:"—" }}</td>
           <td data-label="Fees paid">KES {{ t.fees_paid|floatformat:2 }}</td>
           <td data-label="Moved">{{ t.moved_at|date:"d M Y" }}{% if t.moved_by %}<span class="gh-campus-code">by {{ t.moved_by.get_full_name|default:t.moved_by.username }}</span>{% endif %}</td>
+          <td data-label="Letter">
+            <a class="gh-row-act" href="{% url 'group_transfer_letter' t.pk %}" target="_blank" rel="noopener" title="Printable transfer letter for the parent">Print letter</a>
+          </td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="gh-empty">No learner has changed campus yet. Open a learner above and choose Transfer.</td></tr>
+        <tr><td colspan="7" class="gh-empty">No learner has changed campus yet. Open a learner above and choose Transfer.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -2231,6 +2231,71 @@ class GroupStudentTransferTests(GroupBase):
         body = self.client.get(reverse("student_list")).content.decode()
         self.assertEqual(body.count("Transferred in"), 1)
 
+    def test_transfer_letter_names_both_campuses_numbers_and_term_fees(self):
+        from django.utils import timezone
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+
+        response = self.client.get(
+            reverse("group_transfer_letter", args=[transfer.pk]))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transfer letter", body)
+        self.assertIn("Amina Wanjiru", body)
+        self.assertIn(self.school_a.name, body)
+        self.assertIn(self.school_b.name, body)
+        self.assertIn("RA-001", body)
+        self.assertIn(moved.student_id, body)
+        self.assertIn(timezone.localtime(transfer.moved_at).strftime("%d %b %Y"),
+                      body)
+        self.assertIn("15000", body)
+        self.assertIn(self.term, body)
+        self.assertIn("TRF-", body)
+
+        # The register offers the same letter after the move.
+        register = self.client.get(reverse("group_students")).content.decode()
+        self.assertIn(
+            reverse("group_transfer_letter", args=[transfer.pk]), register)
+
+    def test_transfer_letter_is_head_office_only(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        from .models import StudentTransfer
+        transfer = StudentTransfer.objects.get()
+
+        teacher = User.objects.create_user(
+            username="letterteacher", password="pass", role="teacher",
+            school=self.school_b)
+        self.client.force_login(teacher)
+        response = self.client.get(
+            reverse("group_transfer_letter", args=[transfer.pk]))
+        self.assertEqual(response.status_code, 302)
+
+    def test_transfer_letter_refuses_another_groups_move(self):
+        from .models import StudentTransfer
+
+        other_group = SchoolGroup.objects.create(
+            name="Other Letter Group", group_type="chain")
+        other_school = School.objects.create(name="Other Letter Campus")
+        group_engine.attach_school(other_group, other_school)
+        outsider = Student.objects.create(
+            school=other_school, student_id="OL-1", name="Other Learner")
+        transfer = StudentTransfer.objects.create(
+            student=outsider, from_school=self.school_a,
+            to_school=other_school, old_student_id="RA-9",
+            new_student_id="OL-1", term=self.term, fees_paid=Decimal("0"))
+
+        self.client.force_login(self.head_user)
+        response = self.client.get(
+            reverse("group_transfer_letter", args=[transfer.pk]))
+        self.assertEqual(response.status_code, 404)
+
     def test_a_campus_login_cannot_open_the_transfer_page(self):
         clerk = User.objects.create_user(
             username="campusclerk", password="pass", role="teacher",

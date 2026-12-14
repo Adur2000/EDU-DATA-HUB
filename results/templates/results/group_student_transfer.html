@@ -110,7 +110,7 @@
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
-      <thead><tr><th>Learner</th><th>From</th><th>To</th><th>Term</th><th>Fees paid</th><th>Moved</th></tr></thead>
+      <thead><tr><th>Learner</th><th>From</th><th>To</th><th>Term</th><th>Fees paid</th><th>Moved</th><th>Letter</th></tr></thead>
       <tbody>
         {% for t in transfers %}
         <tr>
@@ -120,6 +120,7 @@
           <td data-label="Term">{{ t.term|default:"—" }}</td>
           <td data-label="Fees paid">KES {{ t.fees_paid|floatformat:2 }}</td>
           <td data-label="Moved">{{ t.moved_at|date:"d M Y" }}</td>
+          <td data-label="Letter"><a class="gh-row-act" href="{% url 'group_transfer_letter' t.pk %}" target="_blank" rel="noopener">Print letter</a></td>
         </tr>
         {% endfor %}
       </tbody>
