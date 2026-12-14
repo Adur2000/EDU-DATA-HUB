@@ -67,6 +67,20 @@
 @media (max-width:767px){
   .ah-wrap{padding:14px;}
   .ah-head h1{font-size:1.3rem;}
+  /* Tables are wider than a phone. Let each card scroll sideways, so no
+     column is cut off and every part of the table can be reached. */
+  .ah-panel{padding:3px;}
+  .ah-panel .cl-wrap,.ah-panel .st-wrap,.ah-panel .sb-wrap{padding:12px;}
+  .ah-panel .cl-card,.ah-panel .st-card,.ah-panel .sb-card,
+  .ah-panel .table-responsive,.ah-panel .format-guide{
+    overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .ah-panel .cl-table,.ah-panel .st-table,.ah-panel .sb-table,
+  .ah-panel .ex-table,.ah-panel .gr-table,.ah-panel .table{
+    min-width:600px;}
+  .ah-panel .cl-tools,.ah-panel .sb-tools{width:100%;}
+  .ah-panel .cl-search,.ah-panel .sb-search{flex:1 1 140px;}
+  .ah-panel .cl-search input,.ah-panel .sb-search input{width:100%;}
+  .ah-panel .cl-head h3,.ah-panel .st-head h3,.ah-panel .sb-head h3{font-size:15.5px;}
 }
 </style>
 
