@@ -455,6 +455,13 @@ and an orange one, each with a turned rim and no shine. */
 }
 .fz-chat-form input:focus { outline: 2px solid var(--fz-teal-soft); outline-offset: 1px; }
 .fz-chat-form .fz-btn { flex: 0 0 auto; min-height: 44px; }
+/* A 320px phone leaves the note box too narrow for its own hint, so the
+   button drops below it and the box keeps the full width. */
+@media (max-width: 380px) {
+  .fz-chat-form { flex-wrap: wrap; }
+  .fz-chat-form input { flex: 1 1 100%; }
+  .fz-chat-form .fz-btn { flex: 1 1 100%; }
+}
 
 /* connect four */
 /* The ▼ row must sit over its own column, so it copies the board box:
