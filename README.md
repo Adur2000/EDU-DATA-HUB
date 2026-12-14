@@ -76,6 +76,16 @@ python manage.py backup_database --drill
 Restores the new dump into a temporary database, re-checks integrity and counts
 users/schools/students. The live database is never touched.
 
+### Prove the backup left the server
+
+```bash
+python manage.py verify_backup
+```
+
+Lists the newest object under `BACKUP_S3_PREFIX`, reads its header back from the
+bucket, compares its size with `BackupLog`, and fails when the newest copy is
+older than 30 hours (`--max-age-hours`). Use `--key` to check one named dump.
+
 ### Readiness
 
 `/healthz` reports database, cache and mailer state as JSON (always HTTP 200, so

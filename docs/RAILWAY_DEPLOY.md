@@ -249,6 +249,35 @@ The drill makes a fresh dump, uploads it, then restores that dump into a
 throwaway database, counts users, schools and students, and drops it. The live
 database is not touched.
 
+### Prove the copy left the server
+
+A restore drill proves the dump is readable. It does not prove the copy is in
+the bucket. This command reads the bucket back:
+
+```bash
+python manage.py verify_backup
+```
+
+What a good run prints:
+
+```
+Bucket:   edudatahub
+Key:      db/db-2026-12-13-0200.dump
+Size:     2,019,527 bytes
+Uploaded: 2026-12-13 02:00 UTC (1.4 hours ago)
+Read back: 5 bytes, PostgreSQL custom-format archive header ok
+Local log: matches the success row of 2026-12-13 02:00.
+Off-site backup present: s3://edudatahub/db/db-2026-12-13-0200.dump. It is in the bucket, not only on this server.
+```
+
+It fails, with the fix in the message, when `BACKUP_S3_BUCKET` is unset, when
+the bucket holds no backup, when the object cannot be read back, when its size
+differs from the `BackupLog` row, or when the newest copy is older than 30
+hours (`--max-age-hours`). A nightly backup that stopped shows up within a day.
+
+Run it after the first nightly job, then when you want proof. Check
+`--key db/<filename>` to inspect one named dump.
+
 If it prints `Archive readable … full rehearsal was skipped`, the database user
 cannot create a database. The archive is fine and the backup is safe; to get the
 full drill, run once as the database owner:

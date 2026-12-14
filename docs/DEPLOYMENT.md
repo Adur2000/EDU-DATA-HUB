@@ -204,7 +204,7 @@ add these rows (the **Raw Editor** takes them all at once):
 
 | Variable | Value |
 | --- | --- |
-| `MEDIA_S3_BUCKET` | `edudatahub-media` |
+| `MEDIA_S3_BUCKET` | `edudatahub` (one bucket; media goes under `media/`, backups under `db/`) |
 | `MEDIA_S3_ENDPOINT_URL` | R2: `https://<account-id>.r2.cloudflarestorage.com`; leave empty for AWS S3 |
 | `MEDIA_S3_REGION` | `auto` for R2, e.g. `eu-west-1` for S3; empty is worked out from the endpoint |
 | `AWS_ACCESS_KEY_ID` | the Access Key ID from step 2 |

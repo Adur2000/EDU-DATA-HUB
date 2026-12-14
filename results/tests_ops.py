@@ -5,8 +5,10 @@ These cover the things that fail silently in production — a mailer that only
 prints to the log, an empty ADMINS list, an unlocked portal login, a backup
 that never leaves the container.
 """
+import io
 import sqlite3
 import sys
+from datetime import timedelta
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,9 +21,11 @@ from django.core.management import call_command
 from django.core.management.base import CommandError, OutputWrapper
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from results import backups, login_throttle, pg_backup
 from results.management.commands import backup_database
+from results.models import BackupLog
 from results.readiness import email_status, readiness_report
 
 CONSOLE = "django.core.mail.backends.console.EmailBackend"
@@ -186,6 +190,84 @@ class BackupUploadTests(SimpleTestCase):
         with override_settings(BACKUP_S3_BUCKET="bucket"):
             with self.assertRaises(RuntimeError):
                 backups.upload_backup("/nonexistent/db.sqlite3")
+
+
+class VerifyBackupCommandTests(TestCase):
+    """`verify_backup` must prove the copy is in the bucket, or say why not."""
+
+    KEY = "db/db-2026-12-13-0200.dump"
+
+    def _run(self, fake, **options):
+        out = StringIO()
+        with override_settings(
+            BACKUP_S3_BUCKET="edudatahub",
+            BACKUP_S3_PREFIX="db",
+            BACKUP_S3_ENDPOINT_URL="https://acc.r2.cloudflarestorage.com",
+            BACKUP_S3_REGION="auto",
+        ), mock.patch.dict(
+            sys.modules, {"boto3": SimpleNamespace(client=lambda *a, **k: fake)}
+        ):
+            call_command("verify_backup", stdout=out, **options)
+        return out.getvalue()
+
+    @staticmethod
+    def _fake(size=2048, age_hours=2, body=b"PGDMP\x01\x0e\x00\x07"):
+        stamp = timezone.now() - timedelta(hours=age_hours)
+
+        class Fake:
+            def list_objects_v2(self, Bucket, Prefix=""):
+                return {"Contents": [{"Key": VerifyBackupCommandTests.KEY,
+                                      "LastModified": stamp}]}
+
+            def head_object(self, Bucket, Key):
+                return {"ContentLength": size, "LastModified": stamp}
+
+            def get_object(self, Bucket, Key, Range=None):
+                return {"Body": io.BytesIO(body)}
+
+        return Fake()
+
+    @override_settings(BACKUP_S3_BUCKET="")
+    def test_no_bucket_is_refused_with_the_variable_names(self):
+        out = StringIO()
+        with self.assertRaises(CommandError) as caught:
+            call_command("verify_backup", stdout=out)
+        self.assertIn("BACKUP_S3_BUCKET", str(caught.exception))
+
+    def test_a_fresh_readable_copy_is_reported(self):
+        BackupLog.objects.create(
+            filename=f"backups/{Path(self.KEY).name}",
+            size_bytes=2048, status="success")
+        text = self._run(self._fake())
+        self.assertIn(f"Key:      {self.KEY}", text)
+        self.assertIn("header ok", text)
+        self.assertIn("matches the success row", text)
+        self.assertIn("Off-site backup present", text)
+
+    def test_an_empty_bucket_names_the_next_step(self):
+        fake = self._fake()
+        fake.list_objects_v2 = lambda **kwargs: {"Contents": []}
+        with self.assertRaises(CommandError) as caught:
+            self._run(fake)
+        self.assertIn("No backup is in bucket", str(caught.exception))
+
+    def test_a_stale_copy_fails_the_check(self):
+        with self.assertRaises(CommandError) as caught:
+            self._run(self._fake(age_hours=40), max_age_hours=30)
+        self.assertIn("nightly job did not run", str(caught.exception))
+
+    def test_a_cut_off_copy_is_not_called_a_backup(self):
+        with self.assertRaises(CommandError) as caught:
+            self._run(self._fake(body=b"not-a-dump"))
+        self.assertIn("not a PostgreSQL", str(caught.exception))
+
+    def test_a_size_that_disagrees_with_the_server_fails(self):
+        BackupLog.objects.create(
+            filename=f"backups/{Path(self.KEY).name}",
+            size_bytes=999999, status="success")
+        with self.assertRaises(CommandError) as caught:
+            self._run(self._fake())
+        self.assertIn("Size mismatch", str(caught.exception))
 
 
 class RestoreDrillTests(SimpleTestCase):

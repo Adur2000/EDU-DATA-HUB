@@ -37,18 +37,15 @@ def object_key(path):
     return f"{config['prefix']}/{name}" if config["prefix"] else name
 
 
-def upload_backup(path):
-    """Upload one backup file to the configured bucket; return its key.
+def s3_client():
+    """Build one S3 client from the backup settings.
 
-    Raises on any failure. The caller decides what a failed off-site copy
-    means, but it must be loud: this is the copy that outlives the container.
+    ``boto3`` is an optional dependency, so it is imported here and not at
+    startup. Credentials come from the usual ``AWS_*`` environment variables.
     """
     config = object_store_config()
     if not config["bucket"]:
         raise RuntimeError("BACKUP_S3_BUCKET is not configured")
-    path = Path(path)
-    if not path.is_file():
-        raise RuntimeError(f"Backup file not found: {path}")
     try:
         import boto3  # imported lazily: optional dependency
     except ImportError as exc:
@@ -62,7 +59,20 @@ def upload_backup(path):
         client_kwargs["endpoint_url"] = config["endpoint_url"]
     if config["region"]:
         client_kwargs["region_name"] = config["region"]
-    client = boto3.client("s3", **client_kwargs)
+    return boto3.client("s3", **client_kwargs)
+
+
+def upload_backup(path):
+    """Upload one backup file to the configured bucket; return its key.
+
+    Raises on any failure. The caller decides what a failed off-site copy
+    means, but it must be loud: this is the copy that outlives the container.
+    """
+    config = object_store_config()
+    path = Path(path)
+    if not path.is_file():
+        raise RuntimeError(f"Backup file not found: {path}")
+    client = s3_client()
     key = object_key(path)
     client.upload_file(str(path), config["bucket"], key)
     logger.info("Backup uploaded to s3://%s/%s", config["bucket"], key)
