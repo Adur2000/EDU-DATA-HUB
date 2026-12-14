@@ -447,6 +447,7 @@ _PORTAL_LAYOUTS = {
         )),
         ("Engagement & Community", (
             "Communication", "School Calendar", "News Centre", "Elections",
+            "FunZone",
         )),
         ("System & Support", (
             "HR & Staff Services", "Settings",
