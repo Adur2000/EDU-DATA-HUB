@@ -18,6 +18,10 @@ from .models import (
 
 class TenantIsolationTests(TestCase):
     def setUp(self):
+        # Dashboard cards are cached per school for 30 s. A test must never
+        # read a summary another test warmed for the same (re-used) id.
+        from django.core.cache import cache
+        cache.clear()
         self.school_a = School.objects.create(name="Alpha Academy")
         self.school_b = School.objects.create(name="Beta Academy")
 

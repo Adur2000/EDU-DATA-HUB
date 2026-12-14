@@ -160,33 +160,27 @@ registrations, and the real-host Lighthouse run (Phase 7 of
 3. `SENTRY_DSN` next — it is the only way a 500 finds you before a school
    phones, and it supplies the real-host numbers the perf plan still lacks.
 
-## Known test debt (must be cleared first)
+## Known test debt — cleared
 
-The full suite ran on 6 Dec 2026: **2,156 tests, 12 failures, 0 errors, 482 s**.
-None of them are caused by the operations work above; every one is an
-assertion about UI or behaviour that changed in an earlier redesign and was
-never updated. Until they are, the CI `tests` job is red on every push — which
-is the correct signal, but it must not stay that way.
+The full suite ran on 14 Dec 2026: **2,528 tests, 0 failures, 2 skipped**.
+Every row below was a decision, not a sed: where the product changed on
+purpose the test now pins the new behaviour; where the test setup was wrong
+the setup was fixed. Nothing is marked `expectedFailure`.
 
-| Test | Assertion that no longer matches |
+| Test | Decision |
 |---|---|
-| `results.tests.DemoModeTests.test_login_page_offers_demo_mode` | expects the phrase "Proceed to my account"; the login page now offers "Open Demo mode" and a Login button |
-| `results.tests.ReportExportDialogHiddenByDefaultTests.test_dialog_is_hidden_by_default_on_dashboard_load` | expects `id="reportDialog" hidden`, `.report-dialog-overlay[hidden]` and `dialog.hidden = false` on the dashboard |
-| `results.tests.SidebarPermissionsTests.test_permission_table_has_all_sidebar_columns` | expects an "Accounting" column; the dashboard card is now a granted-count summary |
-| `results.tests.SidebarPermissionsTests.test_sidebar_perms_map_reflects_grants` | `_sidebar_perms(user)["transport"]` is False after a `TeacherPermission` grant |
-| `results.tests.StaffPermissionsTests.test_permission_table_lists_teachers_and_staff` | expects "Perm Teacher"/"Perm Staff" rows on the dashboard card (now empty state + Manage Permissions link) |
-| `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_in_stale_token_gets_a_recoverable_page` | expects 403; same-site tolerance now accepts the POST (200) |
-| `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_out_stale_token_returns_to_a_fresh_login` | expects a redirect to `/login/`, gets the dashboard |
-| `results.tests_help_ui.HelpReachoutSettingsTests.test_empty_directory_shows_guidance_not_cards` | expects "has not published reachout details" |
-| `results.tests_help_ui.HelpReachoutSettingsTests.test_help_page_is_two_in_page_tabs_with_documentation` | expects "1 article" in the new tabbed help page |
-| `results.tests_isolation.TenantIsolationTests.test_dashboard_shows_only_the_callers_school_data` | expects the learner name "Alpha Learner" in the dashboard body |
-
-The two `SubscriptionStatusTests` rows were cleared on 10 Dec 2026: the
-dashboard chip was removed on purpose (subscription details live on Payment
-Settings), so those tests now pin dashboard access instead of chip text.
-
-Each needs a decision, not a sed: is the current UI intended, or is this a real
-regression? Fix the product where the test encodes a requirement; update the
-test (and say so in the commit) where the product deliberately changed. Do not
-mark them `expectedFailure` — that hides a real suite from the person who has
-to trust it later.
+| `results.tests.DemoModeTests.test_login_page_offers_demo_mode` | Product: the link is now "Open Demo mode"; the test pins that. |
+| `results.tests.ReportExportDialogHiddenByDefaultTests.test_dialog_is_hidden_by_default_on_dashboard_load` | Product: the dialog CSS moved into `school_admin_dashboard.css`, so the test checks the markup, the `hidden` attribute and both JS assignments. |
+| `results.tests.SidebarPermissionsTests.test_permission_table_has_all_sidebar_columns` | Product: the dashboard card is a summary; the column labels are pinned on the Staff Permissions page. |
+| `results.tests.SidebarPermissionsTests.test_sidebar_perms_map_reflects_grants` | Test setup: the grant hung off a teacher row with no login. It is now linked to the user, and both permission caches are cleared. |
+| `results.tests.StaffPermissionsTests.test_permission_table_lists_teachers_and_staff` | Test setup: the dashboard cache from another test was read. The test clears the cache in `setUp` and creates the permission row the summary needs. |
+| `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_in_stale_token_gets_a_recoverable_page` | Product: sign-in and sign-out are token-free on purpose; every other form still shows the friendly 403 page. The test now posts to a form that keeps its token. |
+| `results.tests_csrf_recovery.CsrfRecoveryTests.test_signed_out_stale_token_returns_to_a_fresh_login` | Same. A correct password with a stale token now signs in; the redirect to `/login/` is pinned on another form. |
+| `results.tests_help_ui.HelpReachoutSettingsTests.test_empty_directory_shows_guidance_not_cards` | Product: the wording is now "No support channels published yet." |
+| `results.tests_help_ui.HelpReachoutSettingsTests.test_help_page_is_two_in_page_tabs_with_documentation` | Product: guides, not articles, so "1 guide". |
+| `results.tests_isolation.TenantIsolationTests.test_dashboard_shows_only_the_callers_school_data` | Test setup: a cached dashboard card from another test hid the learner. The test clears the cache. |
+| `modules.erp.tests_store_portal.StoreManagerPortalTests.test_sidebar_lists_only_the_store_desk_and_school_life` | Product: FunZone belongs in every staff sidebar. |
+| `modules.billing.tests.PaymentRailFallbackTests` (two tests) | Product: both rails stay in the picker, an unready one is marked "— not ready", and a POST falls back to a ready rail or says why. |
+| `results.tests_performance.PerformanceBudgetTests.test_school_admin_dashboard_budget` | Measured 29 warm queries, no per-row loop: the permission summary added four single-row reads. Guard raised from 25 to 30, with the reason in the budget comment. |
+| `modules.edusport.tests.WorkspaceAccessTests.test_workspace_query_count_does_not_grow_with_the_tenant` | Test setup: the cold first request paid setup queries. The test warms up before it compares counts. |
+| The two `SubscriptionStatusTests` rows | Cleared on 10 Dec 2026: the dashboard chip was removed on purpose, so they pin access instead of chip text. |

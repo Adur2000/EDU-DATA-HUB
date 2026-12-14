@@ -110,14 +110,14 @@ class HelpReachoutSettingsTests(TestCase):
         self.assertIn('id="pane-help"', body)
         self.assertIn('id="pane-docs"', body)
         self.assertIn("localStorage", body)
-        # Module cards carry the label and the published article count
+        # Module cards carry the label and the published guide count
         self.assertIn("Attendance", body)
-        self.assertIn("1 article", body)
+        self.assertIn("1 guide", body)
 
     def test_empty_directory_shows_guidance_not_cards(self):
         self.client.force_login(self.admin)
         body = self.client.get(reverse("module_documentation:help_home")).content.decode()
-        self.assertIn("has not published reachout details", body)
+        self.assertIn("No support channels published yet", body)
 
 
 class BackButtonPresenceTests(TestCase):

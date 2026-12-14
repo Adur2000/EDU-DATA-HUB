@@ -1015,9 +1015,12 @@ class PaymentRailFallbackTests(BillingTestBase):
         return self.client.post(
             reverse("module_documentation:payment_settings"), payload)
 
-    def test_incomplete_daraja_fails_with_friendly_message(self):
-        """No M-Pesa config → attempt fails with an actionable message, not
-        the old generic 'try again shortly' traceback swallow."""
+    def test_incomplete_daraja_with_no_other_rail_says_why(self):
+        """No rail is ready → an actionable message and no payment attempt.
+
+        The form used to submit to a dead rail and leave a failed attempt
+        behind. It now refuses before charging anything and names the fix.
+        """
         # Mirror production: the Daraja provider row exists (it is seeded by
         # script in dev) but its PlatformPaymentConfiguration is incomplete.
         from .models import PaymentProviderConfig
@@ -1032,14 +1035,12 @@ class PaymentRailFallbackTests(BillingTestBase):
         self.client.force_login(admin)
         res = self._renew({"payment_method": "mpesa_stk"})
         self.assertEqual(res.status_code, 302)
-        attempt = PaymentAttempt.objects.filter(
-            payment_method="mpesa_stk").first()
-        self.assertIsNotNone(attempt)
-        self.assertEqual(attempt.status, "failed")
-        self.assertIn("PaymentConfigurationError", attempt.failure_reason)
+        self.assertFalse(
+            PaymentAttempt.objects.filter(payment_method="mpesa_stk").exists(),
+            "an unready rail must not leave a paid attempt behind")
         page = self.client.get(
             reverse("module_documentation:payment_settings"))
-        self.assertContains(page, "unavailable right now")
+        self.assertContains(page, "M-Pesa is not configured")
 
     def test_stale_default_form_falls_back_to_kcb(self):
         """A page rendered before KCB was saved still routes its default
@@ -1059,8 +1060,12 @@ class PaymentRailFallbackTests(BillingTestBase):
         self.assertIsNotNone(attempt, "stale default did not fall back to KCB")
         self.assertEqual(attempt.status, "pending")
 
-    def test_form_offers_only_configured_rails(self):
-        """With Daraja unconfigured and KCB live, the select offers only KCB."""
+    def test_form_marks_an_unready_rail_and_keeps_the_ready_one(self):
+        """With Daraja unconfigured and KCB live, the picker says so.
+
+        Both rails stay in the list on purpose: hiding the unready one used to
+        hide the whole choice when a key could not be read.
+        """
         self._enable_kcb()
         SchoolSubscription.objects.update_or_create(
             school=self.school,
@@ -1071,7 +1076,10 @@ class PaymentRailFallbackTests(BillingTestBase):
         res = self.client.get(
             reverse("module_documentation:payment_settings"))
         self.assertContains(res, 'value="kcb_stk"')
-        self.assertNotContains(res, 'value="mpesa_stk"')
+        self.assertContains(res, 'value="mpesa_stk"')
+        self.assertContains(res, "— not ready")
+        # The ready rail is the one the form opens on.
+        self.assertNotContains(res, 'value="mpesa_stk" selected')
 
 
 class PlanEditorSyncTests(BillingTestBase):

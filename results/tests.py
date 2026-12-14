@@ -283,7 +283,7 @@ class DemoModeTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
         self.assertIn("Demo mode", body)
-        self.assertIn("Proceed to my account", body)
+        self.assertIn("Open Demo mode", body)
         self.assertIn(reverse("demo_login"), body)
 
     def test_demo_login_logs_into_demo_account(self):
@@ -451,14 +451,15 @@ class ReportExportDialogHiddenByDefaultTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
 
-        # The dialog markup exists but ships with the hidden attribute
-        self.assertIn('id="reportDialog" hidden', body)
+        # The dialog markup exists but ships with the hidden attribute.
+        # Its CSS lives in school_admin_dashboard.css, not inline, so this
+        # checks the markup and the JS that decides visibility.
+        self.assertIn('class="report-dialog-overlay" id="reportDialog" hidden', body)
 
-        # The CSS guard that keeps `hidden` effective is present
-        self.assertIn(".report-dialog-overlay[hidden]", body)
-
-        # The dialog only opens from the JS reports-item click handler
+        # The dialog only opens from the JS reports-item click handler,
+        # and closes again when it is dismissed.
         self.assertIn("dialog.hidden = false", body)
+        self.assertIn("dialog.hidden = true", body)
 
 
 class AcademicReportCBCFormatTests(TestCase):
@@ -1046,7 +1047,11 @@ class StaffPermissionsTests(TestCase):
     access is enforced on the real views."""
 
     def setUp(self):
+        from django.core.cache import cache
         from results.models import StaffRecord
+        # The dashboard's summary cards are cached per school for 30 s. A
+        # fresh test must not read a summary another test warmed.
+        cache.clear()
         self.school = School.objects.create(name="Perm Academy", code="PA")
         self.user = User.objects.create_user(username="perm_admin",
                                              email="pa@s.test", password="x",
@@ -1057,6 +1062,9 @@ class StaffPermissionsTests(TestCase):
         self.teacher = Teacher.objects.create(school=self.school,
                                               full_name="Perm Teacher",
                                               email="pt@s.test")
+        # The summary shows teachers who have a permission row; one is made
+        # for this teacher so the row is listed.
+        self.teacher.teacherpermission
         self.staff = StaffRecord.objects.create(school=self.school,
                                                 name="Perm Staff",
                                                 role="Secretary",
@@ -1067,8 +1075,11 @@ class StaffPermissionsTests(TestCase):
         body = page.content.decode()
         self.assertEqual(page.status_code, 200)
         self.assertIn("Staff Permissions", body)
+        # The dashboard card is the compact granted-count summary; the
+        # editable matrix is on the Staff Permissions page.
         self.assertIn("Perm Teacher", body)
         self.assertIn("Perm Staff", body)
+        self.assertIn("Manage Permissions", body)
 
     def test_bulk_save_persists_extended_fields_for_teacher_and_staff(self):
         from results.models import StaffPermission
@@ -1191,10 +1202,13 @@ class SidebarPermissionsTests(TestCase):
         page = self.client.get(reverse("school_admin_dashboard"))
         body = page.content.decode()
         self.assertEqual(page.status_code, 200)
-        for label in ["Transport", "Health", "ERP", "Sports", "Library",
+        # The dashboard card is a summary now, so the column labels live on
+        # the full permissions page, which is also the save surface.
+        full_page = self.client.get(reverse("admin_staff_permissions")).content.decode()
+        for label in ["Transport", "Health", "ERP", "EduSport", "Library",
                       "Tuition", "Accounting", "Approvals", "Timetable",
                       "Alumni", "Documents", "Assets"]:
-            self.assertIn(label, body)
+            self.assertIn(label, full_page, label)
         # Editable checkboxes live on the full permissions page (the save
         # surface); the dashboard card is the read-only overview.
         full = self.client.get(reverse("admin_staff_permissions"))
@@ -1222,15 +1236,23 @@ class SidebarPermissionsTests(TestCase):
         tuser = User.objects.create_user(username="sb_t5",
                                          email="sbt@s.test", password="x",
                                          role="teacher")
+        # The grant must hang off the teacher row linked to this login; a
+        # teacher row with no user can never reach its own account.
+        linked_teacher = Teacher.objects.create(
+            school=self.school, full_name="SB Five", email="sb_t5@s.test",
+            user=tuser)
+        linked_teacher.teacherpermission
         perms = _sidebar_perms(tuser)
         self.assertFalse(perms["transport"])
         self.assertFalse(perms["sports"])
         self.assertFalse(perms["staff"])
-        self.teacher.teacherpermission.can_access_transport = True
-        self.teacher.teacherpermission.save()
-        # The permission row is memoised on the user instance; a real request
-        # resolves it fresh, so clear the test client's cached copy.
+        linked = linked_teacher.teacherpermission
+        linked.can_access_transport = True
+        linked.save()
+        # Both the permission row and the finished map are memoised on the
+        # user instance; a real request resolves them fresh.
         tuser.__dict__.pop("_perm_record_cache", None)
+        tuser.__dict__.pop("_sidebar_perms_cache", None)
         perms = _sidebar_perms(tuser)
         self.assertTrue(perms["transport"])
         self.assertFalse(perms["sports"])

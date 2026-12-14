@@ -365,6 +365,10 @@ class WorkspaceAccessTests(EduSportTestCase):
         from django.test.utils import CaptureQueriesContext
 
         SportTeam.objects.create(school=self.school, name="Baseline XI", sport="football")
+        # Warm the per-request caches first. The cold first request pays for
+        # setup lookups that every later request reuses; the rule here is that
+        # a bigger tenant must not add queries, not that it is cheaper cold.
+        self.client.get(reverse("edusport:workspace"))
         with CaptureQueriesContext(connection) as small:
             self.client.get(reverse("edusport:workspace"))
 
