@@ -1,5 +1,4 @@
 """Report an issue from a school, and track every issue in Control Tower."""
-from datetime import timedelta
 from functools import wraps
 
 from django.contrib import messages
@@ -12,12 +11,11 @@ from django.views.decorators.http import require_GET, require_POST
 
 from results.decorators import control_tower_required
 
-from .models import Issue, IssueEvent
+from .emails import send_reported
+from .models import RESPONSE_HOURS, Issue, IssueEvent
 
 #: Roles that may report for a school.
 REPORT_ROLES = ("admin", "group_admin", "ceo", "super_admin")
-#: First response target, in hours, by severity.
-RESPONSE_HOURS = {"critical": 1, "high": 4, "medium": 24, "low": 48}
 
 
 def school_admin_required(view):
@@ -94,6 +92,7 @@ def report(request):
             IssueEvent.objects.create(
                 issue=issue, author=request.user, kind="report",
                 body=f"Reported from {issue.page_url or 'the dashboard'}.")
+            send_reported(issue)
             messages.success(
                 request,
                 f"Thank you. Your report is {issue.reference}. "
@@ -146,13 +145,8 @@ def _ct_issues(request):
 @require_GET
 def ct_dashboard(request):
     issues, filters = _ct_issues(request)
-    now = timezone.now()
     open_qs = Issue.objects.filter(status__in=Issue.OPEN_STATUSES)
-    past_target = 0
-    for issue in open_qs:
-        limit = now - timedelta(hours=RESPONSE_HOURS.get(issue.severity, 24))
-        if issue.first_response_at is None and issue.created_at < limit:
-            past_target += 1
+    past_target = sum(1 for issue in open_qs if issue.is_past_target)
     # Average first response in hours, computed in Python for SQLite safety.
     gaps = [
         (i.first_response_at - i.created_at).total_seconds() / 3600

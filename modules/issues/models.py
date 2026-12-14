@@ -4,8 +4,18 @@ One report is one ``Issue``. Every reply, internal note, status change and
 notification is an ``IssueEvent``, so the whole story of a report is kept
 in one place and nothing is overwritten.
 """
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
+#: First reply target, in hours, by severity.
+RESPONSE_HOURS = {"critical": 1, "high": 4, "medium": 24, "low": 48}
+
+
+def response_target_hours(severity):
+    return RESPONSE_HOURS.get(severity, 24)
 
 
 class Issue(models.Model):
@@ -47,6 +57,7 @@ class Issue(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     first_response_at = models.DateTimeField(null=True, blank=True)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -68,6 +79,19 @@ class Issue(models.Model):
     @property
     def is_open(self):
         return self.status in self.OPEN_STATUSES
+
+    @property
+    def response_target_hours(self):
+        return response_target_hours(self.severity)
+
+    @property
+    def response_deadline(self):
+        return self.created_at + timedelta(hours=self.response_target_hours)
+
+    @property
+    def is_past_target(self):
+        return (self.is_open and self.first_response_at is None
+                and self.response_deadline < timezone.now())
 
     @property
     def severity_rank(self):

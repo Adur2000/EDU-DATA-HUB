@@ -228,6 +228,23 @@ backups use `db/`.
    `BackupLog`. A failed upload exits non-zero, so the run shows as failed
    instead of looking green while the only copy sits on a disk that is gone.
 
+### Issue reply reminders
+
+The issue tracker emails the reporter and `DJANGO_ADMINS` when a school reports
+a problem. It also emails the admins once when the first reply target passes
+(1 hour for critical, 4 for high, 24 for medium, 48 for low).
+
+Add one more cron service, or an extra schedule on the same one, and run:
+
+```bash
+python manage.py issue_reminders
+```
+
+Every 10 minutes is enough. Each issue is reminded once; an issue that already
+has a reply, or is closed, is skipped. Add `--dry-run` to see the list without
+sending. Mail uses the same `RESEND_API_KEY` settings as password resets, so
+check `send_test_email` first.
+
 ### The one restore rehearsal to run
 
 Run this once now, and after any change to the database settings. Use the

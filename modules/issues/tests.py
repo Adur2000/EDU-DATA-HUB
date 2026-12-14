@@ -1,10 +1,19 @@
 """Issue reports: the school survey page and the Control Tower tracker."""
-from django.test import TestCase
+from datetime import timedelta
+from io import StringIO
+
+from django.core import mail
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from results.models import School, User
 
 from .models import Issue, IssueEvent
+
+MAIL = {"EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend",
+        "ADMINS": [("Support", "support@example.com")]}
 
 
 class IssueReportTests(TestCase):
@@ -145,3 +154,95 @@ class ControlTowerIssueTests(TestCase):
         body = self.client.get(reverse("issues:ct_dashboard")).content.decode()
         self.assertIn(reverse("issues:ct_dashboard"), body)
         self.assertIn("Issues", body)
+
+
+@override_settings(**MAIL)
+class IssueEmailTests(TestCase):
+    """A report emails the reporter and the admins; a late reply is reminded."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Mail Academy", code="MAI1")
+        self.admin = User.objects.create_user(
+            username="mai_admin", email="reporter@mai.test", password="x",
+            role="admin", school=self.school)
+        self.ceo = User.objects.create_user(
+            username="mai_ceo", password="x", role="ceo")
+
+    def _report(self, severity="high"):
+        self.client.force_login(self.admin)
+        return self.client.post(reverse("issues:report"), {
+            "title": "Reports page is blank",
+            "trying": "Open the reports page.",
+            "happened": "The page shows no data.",
+            "severity": severity,
+        })
+
+    def _issue(self, severity="medium", age_hours=0):
+        issue = Issue.objects.create(
+            school=self.school, reporter=self.admin, title="Login loop",
+            trying="Reset a password.", happened="The new password is refused.",
+            severity=severity)
+        Issue.objects.filter(pk=issue.pk).update(
+            created_at=timezone.now() - timedelta(hours=age_hours))
+        issue.refresh_from_db()
+        return issue
+
+    def test_a_report_emails_the_reporter_and_the_admins(self):
+        self._report()
+        issue = Issue.objects.get()
+        self.assertEqual(len(mail.outbox), 2)
+        recipients = {address for email in mail.outbox
+                      for address in email.to}
+        self.assertEqual(recipients,
+                         {"reporter@mai.test", "support@example.com"})
+        reporter_mail = mail.outbox[0]
+        self.assertIn(issue.reference, reporter_mail.subject)
+        self.assertIn(issue.reference, reporter_mail.body)
+        self.assertIn(issue.reference, mail.outbox[1].subject)
+        self.assertIn("Reports page is blank", mail.outbox[1].body)
+
+    def test_a_reporter_without_email_does_not_block_the_admin_alert(self):
+        self.admin.email = ""
+        self.admin.save(update_fields=["email"])
+        self._report()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["support@example.com"])
+
+    def test_no_admins_configured_still_emails_the_reporter(self):
+        with override_settings(ADMINS=[]):
+            self._report()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["reporter@mai.test"])
+
+    def test_reminder_goes_out_once_after_the_reply_target(self):
+        issue = self._issue(severity="high", age_hours=5)
+        call_command("issue_reminders", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["support@example.com"])
+        self.assertIn("Reply overdue", mail.outbox[0].subject)
+        self.assertIn(issue.reference, mail.outbox[0].subject)
+        issue.refresh_from_db()
+        self.assertIsNotNone(issue.reminder_sent_at)
+        call_command("issue_reminders", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_no_reminder_inside_the_target(self):
+        self._issue(severity="high", age_hours=2)
+        call_command("issue_reminders", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_no_reminder_after_a_reply_or_when_closed(self):
+        replied = self._issue(severity="critical", age_hours=3)
+        replied.first_response_at = timezone.now()
+        replied.save(update_fields=["first_response_at"])
+        closed = self._issue(severity="critical", age_hours=3)
+        closed.status = "resolved"
+        closed.save(update_fields=["status"])
+        call_command("issue_reminders", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_dry_run_sends_nothing(self):
+        self._issue(severity="low", age_hours=50)
+        call_command("issue_reminders", "--dry-run", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertIsNone(Issue.objects.get().reminder_sent_at)
