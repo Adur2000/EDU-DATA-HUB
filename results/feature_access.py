@@ -61,6 +61,65 @@ def access_row(school):
     return row
 
 
+def control_row(school):
+    """The ``SchoolControl`` row for a school, read once per request.
+
+    The sidebar asks whether the school is suspended and the tuition
+    entitlement asks the same question; without this they were two SELECTs of
+    the same single row on the dashboard.
+    """
+    school_id = getattr(school, "pk", None)
+    if not school_id:
+        return None
+    store = _store()
+    key = ("control", school_id)
+    if store is not None and key in store:
+        return store[key]
+    from .models import SchoolControl
+
+    row = SchoolControl.objects.filter(school_id=school_id).first()
+    if store is not None:
+        store[key] = row
+    return row
+
+
+def subscription_row(school):
+    """The ``SchoolSubscription`` row (plan joined), read once per request.
+
+    The dashboard header shows the plan and the tuition entitlement checks
+    whether it has expired — the same one-to-one row, twice, before this.
+    """
+    school_id = getattr(school, "pk", None)
+    if not school_id:
+        return None
+    store = _store()
+    key = ("subscription", school_id)
+    if store is not None and key in store:
+        return store[key]
+    from .models import SchoolSubscription
+
+    row = (SchoolSubscription.objects.select_related("plan")
+           .filter(school_id=school_id).first())
+    if store is not None:
+        store[key] = row
+    return row
+
+
+def memo(key, builder):
+    """Run ``builder`` once per request and reuse its result.
+
+    For values that do not change while one request is served and that more
+    than one helper asks for (a login's picture, for example). Outside a
+    request it just calls ``builder``, so nothing stale outlives the page.
+    """
+    store = _store()
+    if store is None:
+        return builder()
+    if key not in store:
+        store[key] = builder()
+    return store[key]
+
+
 def feature_enabled(school, key, default=True):
     """``True`` unless the school's row explicitly switches ``key`` off."""
     row = access_row(school)

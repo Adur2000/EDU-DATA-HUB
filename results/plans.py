@@ -135,15 +135,17 @@ def seed_default_plans():
             plan_type=data["plan_type"], defaults=data)
 
 
-def plan_for_school(school):
+def plan_for_school(school, sub=None):
     """Return (SubscriptionPlan|None, SchoolSubscription|None) for a school.
 
     A grouped school is sold through its group, so the group's plan is the
     truth for display and capacity even before the cascade has written the
-    school's own subscription row.
+    school's own subscription row. Pass ``sub`` when the caller already holds
+    the row for this request (the plan-limit middleware does).
     """
-    sub = SchoolSubscription.objects.filter(school=school) \
-        .select_related("plan").first()
+    if sub is None:
+        sub = SchoolSubscription.objects.filter(school=school) \
+            .select_related("plan").first()
     group = getattr(school, "group", None)
     if group is not None and group.plan_id:
         return group.plan, sub

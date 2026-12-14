@@ -90,9 +90,29 @@ def entitlement_for(school):
     if school is None:
         return _DENIED_NO_WORKSPACE
     from .feature_access import cached_entitlement
-    return cached_entitlement(
+    return cached_entitlement(school, _entitlement_one_school)
+
+
+def _entitlement_one_school(school):
+    """Resolve one school's entitlement from rows already read this request.
+
+    Same policy as :func:`entitlement_map`, but the control, feature and
+    subscription rows come from ``feature_access`` so the dashboard header
+    and sidebar do not SELECT them a second time.
+    """
+    from .feature_access import access_row, control_row, subscription_row
+
+    control = control_row(school)
+    access = access_row(school)
+    sub = subscription_row(school)
+    ent = (TuitionEntitlement.objects.filter(school=school)
+           .select_related("updated_by").first())
+    return _entitlement_one(
         school,
-        lambda s: entitlement_map([s]).get(s.pk) or _DENIED_NO_WORKSPACE,
+        suspended=bool(control is not None and control.is_suspended),
+        ent=ent,
+        feature_on=None if access is None else access.tuition,
+        sub=sub,
     )
 
 

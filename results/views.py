@@ -985,7 +985,8 @@ def _sidebar_perms(user):
                     perms[key] = False
         school = getattr(user, "school", None)
         if school is not None:
-            control = SchoolControl.objects.filter(school=school).only("is_suspended").first()
+            from .feature_access import control_row as _control_row
+            control = _control_row(school)
             if control is not None and control.is_suspended:
                 perms = {key: False for key in perms}
         user._sidebar_perms_cache = perms
@@ -2136,7 +2137,10 @@ def edit_student(request, student_id):
 
     return render(request, "results/edit_student.html", {
         "form": form,
-        "student": student
+        "student": student,
+        # Set when this row was created by a group transfer: the campus can
+        # then see the term the family already paid for at the old campus.
+        "transfer_in": getattr(student, "transfer_in", None),
     })
 
 
@@ -4379,7 +4383,8 @@ def dashboard(request):
         _sub_key = "dash:subscription:%s" % school.pk
         subscription_info = cache.get(_sub_key)
         if subscription_info is None:
-            subscription = getattr(school, "schoolsubscription", None)
+            from .feature_access import subscription_row as _subscription_row
+            subscription = _subscription_row(school)
             subscription_info = None
             if subscription is not None:
                 _days_left = subscription.days_left()
@@ -10082,7 +10087,169 @@ def group_students(request):
     context.update({"rows": rows, "counts": counts, "query": query,
                     "state": state, "scope_campus": campus})
     context["admission_forms"] = _group_admission_forms(group, campus)
+    context["transfers"] = group_office.recent_transfers(group, campus)
     return render(request, "results/group_students.html", context)
+
+
+@login_required
+def group_student_transfer(request, pk):
+    """Move one learner from this campus to another campus of the group.
+
+    The origin register row stays with the campus that owns its fee and
+    result history and is marked *transferred*. The receiving campus gets a
+    new row carrying every personal detail, and a :class:`StudentTransfer`
+    record keeps the term and the fees the family already paid, so the new
+    campus can see the credit instead of billing the term again.
+    """
+    from . import group_office
+    from .group_access import campus_queryset
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    student = get_object_or_404(
+        Student.objects.select_related("school", "student_class"), pk=pk)
+    if getattr(student.school, "group_id", None) != group.pk:
+        raise Http404("This learner is not in your group.")
+
+    if student.enrolment_state != "active":
+        messages.error(
+            request,
+            "Only an active learner can be transferred. "
+            f"{student.name} is marked “{student.get_enrolment_state_display()}”.")
+        return redirect(f"{reverse('group_students')}?campus={student.school_id}")
+
+    campuses = list(campus_queryset(group).exclude(pk=student.school_id))
+    classes = list(SchoolClass.objects.filter(school__in=campuses)
+                   .select_related("school")
+                   .order_by("school__name", "name"))
+    term = group_office.current_term_name(group)
+    fee_totals = Fee.objects.filter(
+        student=student, term=term, date_paid__year=date.today().year,
+    ).aggregate(total=Sum("amount"), payments=Count("id"))
+    fees_paid = fee_totals["total"] or 0
+
+    if not campuses:
+        messages.info(
+            request,
+            "This group has only one campus, so there is nowhere to transfer to.")
+        return redirect(f"{reverse('group_students')}?campus={student.school_id}")
+
+    failure = None
+    if request.method == "POST":
+        target_id = (request.POST.get("to_school") or "").strip()
+        target = next((c for c in campuses if str(c.pk) == target_id), None)
+        class_id = (request.POST.get("student_class") or "").strip()
+        klass = None
+        if target is None:
+            failure = "Choose the campus that will receive this learner."
+        elif class_id:
+            klass = next((k for k in classes
+                          if str(k.pk) == class_id and k.school_id == target.pk),
+                         None)
+            if klass is None:
+                failure = "That class is not on the receiving campus."
+
+        keep_number = request.POST.get("keep_number") == "on"
+        note = (request.POST.get("note") or "").strip()[:200]
+        new_id = None
+        if failure is None and keep_number:
+            if (Student.objects.filter(school=target,
+                                       student_id__iexact=student.student_id)
+                    .exists()):
+                failure = ("The receiving campus already has a learner with "
+                           f"admission number {student.student_id}. "
+                           "Issue a new number instead.")
+            else:
+                new_id = student.student_id
+
+        if failure is None:
+            from django.db import transaction
+
+            from .models import StudentTransfer
+            from .student_ids import generate_student_id
+
+            try:
+                with transaction.atomic():
+                    new_id = new_id or generate_student_id(target, student)
+                    moved = Student.objects.create(
+                        school=target,
+                        student_id=new_id,
+                        name=student.name,
+                        gender=student.gender,
+                        date_of_birth=student.date_of_birth,
+                        student_class=klass,
+                        photo=student.photo.name or None,
+                        parent_name=student.parent_name,
+                        parent_phone=student.parent_phone,
+                        father_email=student.father_email,
+                        mother_email=student.mother_email,
+                        student_type=student.student_type,
+                        enrolment_state="active",
+                        modified_by=request.user,
+                    )
+                    StudentTransfer.objects.create(
+                        student=moved,
+                        previous_student=student,
+                        from_school=student.school,
+                        to_school=target,
+                        old_student_id=student.student_id,
+                        new_student_id=new_id,
+                        term=term,
+                        academic_year=date.today().year,
+                        fees_paid=fees_paid,
+                        note=note,
+                        moved_by=request.user,
+                    )
+                    from modules.admissions import services as admissions_services
+
+                    admissions_services.set_student_state(
+                        student, "transferred", actor=request.user,
+                        note=(f"Transferred to {target.name} "
+                              f"({new_id}).")[:255])
+                    AuditLog.objects.create(
+                        user=request.user, school=target,
+                        action="Student transferred in", action_type="create",
+                        action_details=(
+                            f"{student.name} ({student.student_id}) from "
+                            f"{student.school.name} as {new_id}. "
+                            f"Fees paid for {term}: {fees_paid}."),
+                        model_name="Student", object_id=str(moved.pk),
+                        after={"school": target.name,
+                               "student_id": new_id,
+                               "from": student.school.name,
+                               "term": term,
+                               "fees_paid": str(fees_paid)},
+                    )
+            except Exception:
+                failure = ("The transfer could not be completed. "
+                           "No records were changed. Please try again.")
+
+            if failure is None:
+                messages.success(
+                    request,
+                    f"{student.name} moved to {target.name} as {new_id}. "
+                    f"The {term} fees paid at {student.school.name} "
+                    f"({fees_paid}) travel with the record.")
+                return redirect(f"{reverse('group_students')}?campus={target.pk}")
+
+        if failure:
+            messages.error(request, failure)
+
+    context = group_office.shell(request, group, "students", student.school)
+    context.update({
+        "student": student,
+        "origin": student.school,
+        "campuses": campuses,
+        "classes": classes,
+        "term": term,
+        "fees_paid": fees_paid,
+        "payment_count": fee_totals["payments"] or 0,
+        "transfers": group_office.recent_transfers(group, student.school, 5),
+        "scope_school": student.school,
+    })
+    return render(request, "results/group_student_transfer.html", context)
 
 
 def _group_admission_forms(group, campus=None):

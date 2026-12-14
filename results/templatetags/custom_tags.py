@@ -147,9 +147,13 @@ def display_name(user):
         full = (get_full_name() or "").strip()
     if full:
         return full
+    # The profile and staff rows were already loaded by the header avatar's
+    # single select_related query; ask that copy instead of two fresh SELECTs.
+    from results.avatars import user_with_records
+    person = user_with_records(user)
     for relation in ("staff_record", "userprofile"):
         try:
-            obj = getattr(user, relation)
+            obj = getattr(person, relation)
         except Exception:
             continue
         for field in ("name", "full_name"):

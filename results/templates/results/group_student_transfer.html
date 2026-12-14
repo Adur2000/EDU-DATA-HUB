@@ -1,0 +1,154 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  <a href="{% url 'group_students' %}?campus={{ origin.pk }}">{{ origin.name }}</a><span>/</span>
+  Students<span>/</span> Transfer
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Transfer {{ student.name }}</h1>
+    <p class="gh-kicker">Move this learner to another campus of {{ group.name }}. The record travels with every detail and the fees already paid for {{ term }}.</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_students' %}?campus={{ origin.pk }}">Back to the register</a>
+  </div>
+</div>
+
+<div class="gh-kpis">
+  <div class="gh-kpi k-green">
+    <span class="gh-kpi-label">Admission no</span>
+    <span class="gh-kpi-value">{{ student.student_id }}</span>
+    <span class="gh-kpi-note">{{ origin.name }}</span>
+  </div>
+  <div class="gh-kpi k-blue">
+    <span class="gh-kpi-label">Class now</span>
+    <span class="gh-kpi-value">{{ student.student_class.name|default:"—" }}</span>
+    <span class="gh-kpi-note">at {{ origin.name }}</span>
+  </div>
+  <div class="gh-kpi k-gold">
+    <span class="gh-kpi-label">Fees paid · {{ term }}</span>
+    <span class="gh-kpi-value">KES {{ fees_paid|floatformat:2 }}</span>
+    <span class="gh-kpi-note">{{ payment_count }} payment{{ payment_count|pluralize }} at {{ origin.name }}</span>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>What moves to the new campus</h2>
+      <p>The learner's register record is created on the receiving campus with these details. The old record stays on {{ origin.name }} and is marked Transferred, so its results and fee history stay with the campus that owns them.</p>
+    </div>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table">
+      <tbody>
+        <tr><th>Name</th><td>{{ student.name }}</td></tr>
+        <tr><th>Gender</th><td>{{ student.gender|default:"—" }}</td></tr>
+        <tr><th>Date of birth</th><td>{{ student.date_of_birth|date:"d M Y"|default:"—" }}</td></tr>
+        <tr><th>Parent / guardian</th><td>{{ student.parent_name|default:"—" }}{% if student.parent_phone %} · {{ student.parent_phone }}{% endif %}</td></tr>
+        <tr><th>Parent emails</th><td>{{ student.father_email|default:"" }}{% if student.father_email and student.mother_email %} · {% endif %}{{ student.mother_email|default:"" }}{% if not student.father_email and not student.mother_email %}—{% endif %}</td></tr>
+        <tr><th>Boarding</th><td>{{ student.student_type|default:"Day Scholar" }}</td></tr>
+        <tr><th>Photo</th><td>{% if student.photo %}Copied with the record{% else %}No photo on record{% endif %}</td></tr>
+        <tr><th>Portal login</th><td>Not moved. The receiving campus can give the learner a new login.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>Transfer details</h2>
+      <p>Choose the campus that receives this learner. A new admission number is issued in that campus's own format unless you keep the old one.</p>
+    </div>
+  </div>
+  <form class="gh-member-form" method="post" action="{% url 'group_student_transfer' student.pk %}">
+    {% csrf_token %}
+    <div class="gh-form-grid">
+      <label class="gh-field">Receiving campus
+        <select class="gh-select" name="to_school" id="toSchool" required>
+          <option value="">Choose a campus</option>
+          {% for c in campuses %}
+          <option value="{{ c.pk }}" {% if request.POST.to_school == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}{% if c.code %} ({{ c.code }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="gh-field">Class at the new campus <em>optional</em>
+        <select class="gh-select" name="student_class" id="toClass">
+          <option value="">Let the campus place the learner</option>
+          {% for k in classes %}
+          <option value="{{ k.pk }}" data-campus="{{ k.school_id }}">{{ k.school.name }} · {{ k.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="gh-field">Note for both campuses <em>optional</em>
+        <input class="gh-input" type="text" name="note" maxlength="200" placeholder="Reason, or who approved the move"
+               value="{{ request.POST.note|default:'' }}">
+      </label>
+    </div>
+    <label class="gh-check" style="margin-top:10px">
+      <input type="checkbox" name="keep_number" {% if request.POST.keep_number == "on" %}checked{% endif %}>
+      Keep the admission number {{ student.student_id }} (only when the new campus has no learner using it)
+    </label>
+    <p class="gh-note" style="margin:10px 0 12px">
+      The {{ term }} fees paid at {{ origin.name }} (KES {{ fees_paid|floatformat:2 }}) are recorded on the transfer, so the receiving campus sees them and does not bill this term again.
+    </p>
+    <div class="gh-hero-actions">
+      <button class="gh-btn gh-btn-teal" type="submit">Transfer to the new campus</button>
+      <a class="gh-btn" href="{% url 'group_students' %}?campus={{ origin.pk }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% if transfers %}
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div><h2>Recent transfers on {{ origin.name }}</h2><p>Every move in or out of this campus, with the term fees that travelled with the learner.</p></div>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead><tr><th>Learner</th><th>From</th><th>To</th><th>Term</th><th>Fees paid</th><th>Moved</th></tr></thead>
+      <tbody>
+        {% for t in transfers %}
+        <tr>
+          <td>{{ t.student.name }}</td>
+          <td data-label="From">{{ t.from_school.name }}</td>
+          <td data-label="To">{{ t.to_school.name }}</td>
+          <td data-label="Term">{{ t.term|default:"—" }}</td>
+          <td data-label="Fees paid">KES {{ t.fees_paid|floatformat:2 }}</td>
+          <td data-label="Moved">{{ t.moved_at|date:"d M Y" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  var campus = document.getElementById('toSchool');
+  var klass = document.getElementById('toClass');
+  if (!campus || !klass) return;
+  var options = Array.prototype.slice.call(klass.options);
+  function sync() {
+    var chosen = campus.value;
+    options.forEach(function (option) {
+      if (!option.value) return;
+      var show = !chosen || option.getAttribute('data-campus') === chosen;
+      option.hidden = !show;
+      option.disabled = !show;
+    });
+    if (klass.selectedOptions.length && klass.selectedOptions[0].disabled) {
+      klass.value = '';
+    }
+  }
+  campus.addEventListener('change', sync);
+  sync();
+})();
+</script>
+
+{% endblock %}

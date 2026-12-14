@@ -553,6 +553,70 @@ class Student(models.Model):
 
 
 # =========================================================
+# INTER-CAMPUS TRANSFERS (school groups)
+# =========================================================
+class StudentTransfer(models.Model):
+    """One learner moved from one campus of a group to another.
+
+    The origin register keeps its own row, marked ``transferred`` so its fee
+    and result history stays with the campus that owns it. The receiving
+    campus gets a fresh row with the learner's details copied across, and
+    this record ties the two together with the term and the fees the family
+    already paid at the origin campus, so nobody is charged twice.
+    """
+
+    student = models.OneToOneField(
+        "Student",
+        on_delete=models.CASCADE,
+        related_name="transfer_in",
+        help_text="The new record on the receiving campus.",
+    )
+    previous_student = models.ForeignKey(
+        "Student",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transfer_out",
+        help_text="The origin register row, kept for its history.",
+    )
+
+    from_school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="transfers_out")
+    to_school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="transfers_in")
+
+    old_student_id = models.CharField(max_length=30, blank=True, default="")
+    new_student_id = models.CharField(max_length=30, blank=True, default="")
+
+    #: The term whose fees were settled at the origin campus, e.g. "Term 2".
+    term = models.CharField(max_length=20, blank=True, default="")
+    academic_year = models.IntegerField(null=True, blank=True)
+    fees_paid = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"))
+
+    note = models.CharField(max_length=255, blank=True, default="")
+    moved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    moved_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-moved_at"]
+        indexes = [
+            models.Index(fields=["to_school", "-moved_at"],
+                         name="transfer_to_school_idx"),
+            models.Index(fields=["from_school", "-moved_at"],
+                         name="transfer_from_school_idx"),
+        ]
+
+    def __str__(self):
+        return (f"{self.student} · {self.from_school} → {self.to_school}")
+
+
+# =========================================================
 # FEE STRUCTURE
 # =========================================================
 class FeeStructure(models.Model):

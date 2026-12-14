@@ -95,11 +95,43 @@
           <td data-label="Parent contact">{{ s.parent_phone|default:"—" }}</td>
           <td data-label="Actions"><span class="gh-row-acts">
             <a class="gh-row-act" href="{% url 'edit_student' s.pk %}?campus={{ s.school_id }}" title="Edit this learner on {{ s.school.name }}">Edit</a>
+            {% if s.enrolment_state == 'active' %}
+            <a class="gh-row-act" href="{% url 'group_student_transfer' s.pk %}" title="Move this learner to another campus of the group, with the fees paid this term">Transfer</a>
+            {% endif %}
             <a class="gh-row-act" href="{% url 'school_admin_dashboard' %}?campus={{ s.school_id }}" title="Open {{ s.school.name }}'s admin desk">Campus</a>
           </span></td>
         </tr>
         {% empty %}
         <tr><td colspan="8" class="gh-empty">No learners match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+  <div class="gh-card-head">
+    <div>
+      <h2>Inter-campus transfers</h2>
+      <p>Learners moved between campuses of this group. The term fees they paid at the old campus travel with them.</p>
+    </div>
+    <span class="gh-card-asof">{{ transfers|length }} shown</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead><tr><th>Learner</th><th>From</th><th>To</th><th>Term</th><th>Fees paid</th><th>Moved</th></tr></thead>
+      <tbody>
+        {% for t in transfers %}
+        <tr>
+          <td><span class="gh-campus-name">{{ t.student.name }}</span><span class="gh-campus-code">{{ t.new_student_id|default:"—" }}</span></td>
+          <td data-label="From">{{ t.from_school.name }}</td>
+          <td data-label="To">{{ t.to_school.name }}</td>
+          <td data-label="Term">{{ t.term|default:"—" }}</td>
+          <td data-label="Fees paid">KES {{ t.fees_paid|floatformat:2 }}</td>
+          <td data-label="Moved">{{ t.moved_at|date:"d M Y" }}{% if t.moved_by %}<span class="gh-campus-code">by {{ t.moved_by.get_full_name|default:t.moved_by.username }}</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="gh-empty">No learner has changed campus yet. Open a learner above and choose Transfer.</td></tr>
         {% endfor %}
       </tbody>
     </table>

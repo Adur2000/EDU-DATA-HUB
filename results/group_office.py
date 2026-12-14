@@ -30,6 +30,7 @@ from .models import (
     StaffRecord,
     Stream,
     Student,
+    StudentTransfer,
     Teacher,
     TeacherAttendance,
     Term,
@@ -846,6 +847,31 @@ def dashboard(request, group, start=None, end=None, all_time=False):
             set((group.plan.modules or [])) if group.plan_id else None),
         "active_nav": "overview",
     }
+
+
+def current_term_name(group):
+    """The term the group is in now, as the fee records name it ("Term 2")."""
+    today = date.today()
+    row = (Term.objects
+           .filter(school__group=group, start_date__isnull=False,
+                   end_date__isnull=False,
+                   start_date__lte=today, end_date__gte=today)
+           .order_by("start_date")
+           .first())
+    if row is not None and row.name:
+        return row.name
+    return f"Term {1 if today.month <= 4 else 2 if today.month <= 8 else 3}"
+
+
+def recent_transfers(group, campus=None, limit=12):
+    """The latest campus-to-campus moves touching this group (or campus)."""
+    qs = (StudentTransfer.objects
+          .filter(to_school__group=group)
+          .select_related("student", "from_school", "to_school",
+                          "moved_by"))
+    if campus is not None:
+        qs = qs.filter(Q(to_school=campus) | Q(from_school=campus))
+    return list(qs.order_by("-moved_at")[:limit])
 
 
 def group_kpis_safe(group):

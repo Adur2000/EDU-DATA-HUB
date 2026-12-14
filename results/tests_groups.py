@@ -2007,3 +2007,159 @@ class GroupTeacherBackfillTests(GroupBase):
         _, err = self._run("--apply")
         self.assertNotIn("failed:", err)
         self.assertIsNone(Teacher.objects.get(user=user).email)
+
+
+class GroupStudentTransferTests(GroupBase):
+    """A head office moves a learner from one campus of its group to another."""
+
+    def setUp(self):
+        super().setUp()
+        group_engine.apply_plan_to_group(self.plan, self.group)
+        self.attach(self.group, self.school_a, self.school_b)
+        self.head_user = User.objects.create_user(
+            username="transferhead", password="pass", role="group_admin",
+            school_group=self.group)
+        self.class_a = SchoolClass.objects.create(
+            name="Form 1", school=self.school_a)
+        self.class_b = SchoolClass.objects.create(
+            name="Form 1", school=self.school_b)
+        self.student = Student.objects.create(
+            school=self.school_a, student_id="RA-001", name="Amina Wanjiru",
+            gender="Female", student_class=self.class_a,
+            parent_name="Grace Wanjiru", parent_phone="0700000000",
+            father_email="grace@example.test", student_type="Boarding")
+        from .group_office import current_term_name
+        self.term = current_term_name(self.group)
+        Fee.objects.create(
+            school=self.school_a, student=self.student,
+            amount=Decimal("15000"), term=self.term)
+
+    def _url(self, student=None):
+        return reverse("group_student_transfer",
+                       args=[(student or self.student).pk])
+
+    def test_page_shows_the_learner_and_the_term_fees(self):
+        self.client.force_login(self.head_user)
+        response = self.client.get(self._url())
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Amina Wanjiru", body)
+        self.assertIn("15000", body)
+        self.assertIn(self.term, body)
+        self.assertIn(self.school_b.name, body)
+
+    def test_transfer_copies_details_and_carries_the_term_fees(self):
+        from .models import AuditLog, StudentTransfer
+
+        self.client.force_login(self.head_user)
+        response = self.client.post(self._url(), {
+            "to_school": self.school_b.pk,
+            "student_class": self.class_b.pk,
+            "note": "Parent relocated",
+        })
+        self.assertEqual(response.status_code, 302)
+
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.gender, "Female")
+        self.assertEqual(moved.parent_name, "Grace Wanjiru")
+        self.assertEqual(moved.parent_phone, "0700000000")
+        self.assertEqual(moved.father_email, "grace@example.test")
+        self.assertEqual(moved.student_type, "Boarding")
+        self.assertEqual(moved.student_class, self.class_b)
+        self.assertEqual(moved.enrolment_state, "active")
+        self.assertNotEqual(moved.student_id, "")
+
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "transferred")
+        self.assertIn(self.school_b.name, self.student.enrolment_state_note)
+
+        transfer = StudentTransfer.objects.get(student=moved)
+        self.assertEqual(transfer.previous_student, self.student)
+        self.assertEqual(transfer.from_school, self.school_a)
+        self.assertEqual(transfer.to_school, self.school_b)
+        self.assertEqual(transfer.term, self.term)
+        self.assertEqual(transfer.fees_paid, Decimal("15000"))
+        self.assertEqual(transfer.old_student_id, "RA-001")
+        self.assertEqual(transfer.new_student_id, moved.student_id)
+        self.assertEqual(transfer.moved_by, self.head_user)
+        self.assertEqual(transfer.note, "Parent relocated")
+
+        self.assertTrue(AuditLog.objects.filter(
+            school=self.school_b, model_name="Student",
+            object_id=str(moved.pk), action__icontains="transferred in").exists())
+
+    def test_transfer_keeps_the_admission_number_when_it_is_free(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "keep_number": "on"})
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.student_id, "RA-001")
+
+    def test_transfer_refuses_a_duplicate_admission_number(self):
+        Student.objects.create(
+            school=self.school_b, student_id="RA-001", name="Beta Pupil")
+        self.client.force_login(self.head_user)
+        response = self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "keep_number": "on"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Student.objects.filter(school=self.school_b,
+                                   name="Amina Wanjiru").exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
+    def test_transfer_refuses_a_campus_outside_the_group(self):
+        outsider = School.objects.create(name="Outsider Campus")
+        self.client.force_login(self.head_user)
+        response = self.client.post(self._url(), {"to_school": outsider.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Student.objects.filter(school=outsider).exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
+    def test_transfer_refuses_a_learner_from_another_group(self):
+        other_group = SchoolGroup.objects.create(
+            name="Other Group", group_type="chain")
+        other_school = School.objects.create(name="Other Campus")
+        group_engine.attach_school(other_group, other_school)
+        outsider = Student.objects.create(
+            school=other_school, student_id="OX-1", name="Other Learner")
+        self.client.force_login(self.head_user)
+        response = self.client.get(self._url(outsider))
+        self.assertEqual(response.status_code, 404)
+
+    def test_register_offers_transfer_and_lists_the_moves(self):
+        self.client.force_login(self.head_user)
+        body = self.client.get(reverse("group_students")).content.decode()
+        self.assertIn(reverse("group_student_transfer",
+                              args=[self.student.pk]), body)
+
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        body = self.client.get(reverse("group_students")).content.decode()
+        self.assertIn("Inter-campus transfers", body)
+        self.assertIn("Amina Wanjiru", body)
+        self.assertIn(self.school_b.name, body)
+
+    def test_receiving_campus_sees_the_carried_term_fees(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        response = self.client.get(
+            reverse("edit_student", args=[moved.pk]),
+            {"campus": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transferred in from", body)
+        self.assertIn("15000", body)
+        self.assertIn(self.term, body)
+
+    def test_a_campus_login_cannot_open_the_transfer_page(self):
+        clerk = User.objects.create_user(
+            username="campusclerk", password="pass", role="teacher",
+            school_group=self.group)
+        self.client.force_login(clerk)
+        response = self.client.get(self._url())
+        self.assertEqual(response.status_code, 302)
+        self.assertNotEqual(response["Location"], self._url())

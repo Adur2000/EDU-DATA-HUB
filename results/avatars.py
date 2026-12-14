@@ -36,25 +36,88 @@ def _record_photos(user):
             yield field
 
 
+_UNSET = object()
+
+
+def user_with_records(user):
+    """The same login with its picture-bearing rows loaded in one SELECT.
+
+    ``avatar_field`` must look at ``UserProfile``, ``Teacher``, ``StaffRecord``
+    and the student portal row, and the header's greeting reads the staff and
+    profile names as well. Read one at a time they cost three queries on every
+    page for a login with no picture, which is most of them. One
+    ``select_related`` answers all of them, once per request.
+    """
+    if not getattr(user, "pk", None):
+        return user
+    try:
+        from .feature_access import memo
+
+        return memo(("photo_records", user.pk),
+                    lambda: _load_user_with_records(user))
+    except Exception:
+        return _load_user_with_records(user)
+
+
+def _load_user_with_records(user):
+    try:
+        from django.contrib.auth import get_user_model
+
+        return (get_user_model().objects
+                .select_related("userprofile", "teacher", "staff_record",
+                                "student_profile")
+                .get(pk=user.pk))
+    except Exception:
+        return user
+
+
 def avatar_field(user):
-    """The first populated ImageField for ``user``, or ``None``."""
+    """The first populated ImageField for ``user``, or ``None``.
+
+    Memoised for the rest of the request: the header and the picture URL ask
+    for the same login's picture, and template filters can be called with a
+    fresh instance of that login each time.
+    """
     if not user:
         return None
-    candidates = [getattr(user, "image", None)]
+    pk = getattr(user, "pk", None)
+    if not pk:
+        return _avatar_field(user)
     try:
-        candidates.append(getattr(getattr(user, "userprofile"), "image", None))
+        from .feature_access import memo
+
+        return memo(("avatar", pk), lambda: _avatar_field(user))
+    except Exception:
+        return _avatar_field(user)
+
+
+def _avatar_field(user):
+    """Uncached body of :func:`avatar_field`."""
+    cached = getattr(user, "_avatar_field_cache", _UNSET)
+    if cached is not _UNSET:
+        return cached
+    source = user_with_records(user)
+    candidates = [getattr(source, "image", None)]
+    try:
+        candidates.append(getattr(getattr(source, "userprofile"), "image", None))
     except Exception:
         pass
-    candidates.extend(_record_photos(user))
-    for field in candidates:
-        if not field:
+    candidates.extend(_record_photos(source))
+    field = None
+    for candidate in candidates:
+        if not candidate:
             continue
         try:
-            if field.storage.exists(field.name):
-                return field
+            if candidate.storage.exists(candidate.name):
+                field = candidate
+                break
         except (ValueError, OSError, AttributeError):
             continue
-    return None
+    try:
+        user._avatar_field_cache = field
+    except (AttributeError, TypeError):
+        pass
+    return field
 
 
 def avatar_bytes(user):

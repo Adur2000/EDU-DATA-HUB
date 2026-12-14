@@ -64,8 +64,12 @@ class PlanLimitMiddleware:
 
         # Attach the plan for downstream gating (views, template tag).
         try:
+            from results.feature_access import subscription_row
             from results.plans import plan_for_school
-            plan, sub = plan_for_school(school)
+            # The dashboard header and the tuition entitlement read this same
+            # row; the per-request row cache makes the three reads one SELECT.
+            plan, sub = plan_for_school(
+                school, sub=subscription_row(school))
         except Exception:  # noqa: BLE001 — never break a request on plan lookup
             plan = sub = None
         request.school_plan = plan
