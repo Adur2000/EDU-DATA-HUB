@@ -2304,3 +2304,19 @@ body.dark-mode .chart-skeleton::after{
 @media (prefers-reduced-motion:reduce){
   .chart-skeleton::after{ animation:none; background-image:none; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   Phones: a stacked table row is a card. It was content-box, so every
+   card grew 28px wider than the table and the value on its right, such
+   as "Not assigned" or the last subject chip, was cut off at the edge.
+   Size the box, not what is inside it, and the row now fits.
+   ══════════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px){
+  .ana-table,
+  .ana-table thead,
+  .ana-table tbody,
+  .ana-table tr,
+  .ana-table td,
+  .ana-table th{ box-sizing: border-box; }
+  .ana-table tbody tr{ width: 100%; }
+}
