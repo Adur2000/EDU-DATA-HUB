@@ -2155,6 +2155,59 @@ class GroupStudentTransferTests(GroupBase):
         self.assertIn("15000", body)
         self.assertIn(self.term, body)
 
+    def test_second_submit_makes_no_second_move_and_no_second_success(self):
+        from .models import StudentTransfer
+
+        self.attach(self.group, self.school_c)
+        self.client.force_login(self.head_user)
+        first = self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk,
+        }, follow=True)
+        first_body = first.content.decode()
+        self.assertEqual(first_body.count("travel with the record"), 1)
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        pupils = Student.objects.count()
+
+        # The same form is sent again, this time naming a third campus.
+        second = self.client.post(self._url(), {
+            "to_school": self.school_c.pk}, follow=True)
+        second_body = second.content.decode()
+        self.assertEqual(Student.objects.count(), pupils)
+        self.assertFalse(
+            Student.objects.filter(school=self.school_c,
+                                   name="Amina Wanjiru").exists())
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        self.assertEqual(second_body.count("travel with the record"), 0)
+        self.assertIn("already transferred", second_body)
+        self.assertIn("No second move was made", second_body)
+
+        # A stale client reading the old record is refused the same way.
+        fresh = self.client.get(self._url())
+        self.assertEqual(fresh.status_code, 302)
+        self.assertIn("/group/students/", fresh["Location"])
+
+    def test_unexpected_failure_says_nothing_was_saved(self):
+        from unittest import mock
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        with mock.patch("results.student_ids.generate_student_id",
+                        side_effect=RuntimeError("id service down")):
+            response = self.client.post(self._url(), {
+                "to_school": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("The transfer did not complete", body)
+        self.assertIn("nothing from this request was saved", body)
+        self.assertNotIn("travel with the record", body)
+
+        self.assertFalse(StudentTransfer.objects.exists())
+        self.assertFalse(Student.objects.filter(
+            school=self.school_b, name="Amina Wanjiru").exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
     def test_a_campus_login_cannot_open_the_transfer_page(self):
         clerk = User.objects.create_user(
             username="campusclerk", password="pass", role="teacher",

@@ -10091,6 +10091,24 @@ def group_students(request):
     return render(request, "results/group_students.html", context)
 
 
+class _StudentAlreadyMoved(Exception):
+    """The origin row left the active register before this POST committed."""
+
+
+def _recorded_transfer(student):
+    """The move already recorded for this origin row, or ``None``.
+
+    Used after a resubmitted form or a failed request, so the page can tell
+    the head office what really happened rather than repeat "transferred" or
+    claim a move that did not take place.
+    """
+    try:
+        return (student.transfer_out.select_related("to_school")
+                .order_by("-moved_at").first())
+    except Exception:
+        return None
+
+
 @login_required
 def group_student_transfer(request, pk):
     """Move one learner from this campus to another campus of the group.
@@ -10114,10 +10132,20 @@ def group_student_transfer(request, pk):
         raise Http404("This learner is not in your group.")
 
     if student.enrolment_state != "active":
-        messages.error(
-            request,
-            "Only an active learner can be transferred. "
-            f"{student.name} is marked “{student.get_enrolment_state_display()}”.")
+        # A resubmitted form lands here. Say what really happened instead of
+        # a generic refusal, and never move the learner a second time.
+        done = _recorded_transfer(student)
+        if done is not None:
+            messages.info(
+                request,
+                f"{student.name} was already transferred to "
+                f"{done.to_school.name} on {done.moved_at:%d %b %Y}. "
+                "No second move was made.")
+        else:
+            messages.error(
+                request,
+                "Only an active learner can be transferred. "
+                f"{student.name} is marked “{student.get_enrolment_state_display()}”.")
         return redirect(f"{reverse('group_students')}?campus={student.school_id}")
 
     campuses = list(campus_queryset(group).exclude(pk=student.school_id))
@@ -10172,6 +10200,13 @@ def group_student_transfer(request, pk):
 
             try:
                 with transaction.atomic():
+                    # Lock the origin row: a double click, or the same form
+                    # opened in two tabs, must not create two moves.
+                    locked = Student.objects.select_for_update().get(
+                        pk=student.pk)
+                    if locked.enrolment_state != "active":
+                        raise _StudentAlreadyMoved()
+                    student = locked
                     new_id = new_id or generate_student_id(target, student)
                     moved = Student.objects.create(
                         school=target,
@@ -10222,9 +10257,43 @@ def group_student_transfer(request, pk):
                                "term": term,
                                "fees_paid": str(fees_paid)},
                     )
+            except _StudentAlreadyMoved:
+                student.refresh_from_db()
+                done = _recorded_transfer(student)
+                if done is not None:
+                    messages.info(
+                        request,
+                        f"{student.name} was already transferred to "
+                        f"{done.to_school.name} on {done.moved_at:%d %b %Y}. "
+                        "No second move was made.")
+                else:
+                    messages.error(
+                        request,
+                        f"{student.name} is no longer on the active register, "
+                        "so no move was made.")
+                return redirect(
+                    f"{reverse('group_students')}?campus={student.school_id}")
             except Exception:
-                failure = ("The transfer could not be completed. "
-                           "No records were changed. Please try again.")
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "Group student transfer failed for student %s", student.pk)
+                # The atomic block rolled back, so nothing from this request
+                # was saved. Check whether another tab moved the learner
+                # while this form was open, and say so instead of blaming
+                # the form.
+                student.refresh_from_db()
+                done = _recorded_transfer(student)
+                if done is not None and student.enrolment_state != "active":
+                    messages.info(
+                        request,
+                        f"{student.name} was already transferred to "
+                        f"{done.to_school.name} on {done.moved_at:%d %b %Y}. "
+                        "No second move was made.")
+                    return redirect(
+                        f"{reverse('group_students')}?campus={student.school_id}")
+                failure = ("The transfer did not complete, and nothing from "
+                           "this request was saved. Please try again.")
 
             if failure is None:
                 messages.success(
