@@ -176,6 +176,10 @@ table.adm tbody tr:hover{background:var(--a-tint);}
 .pill.boarder{background:rgba(11,58,74,.10);color:var(--a-deep);}
 .pill.day{background:rgba(21,128,61,.12);color:var(--a-success);}
 .pill.cls{background:var(--a-page);color:var(--a-text);border:1px solid var(--a-border);}
+.pill.transfer-in{background:rgba(3,105,161,.12);color:#0369A1;}
+.adm-transfer-in{display:flex;flex-direction:column;gap:2px;margin-top:4px;}
+.adm-transfer-in .adm-cell-sub{margin-top:0;}
+body.dark-mode .pill.transfer-in{background:rgba(56,189,248,.16);color:#7DD3FC;}
 .fee-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
   font-size:.66rem;font-weight:800;white-space:nowrap;}
 .fee-pill .amt{font-weight:800;}
@@ -575,6 +579,14 @@ body.modal-open{overflow:hidden;}
                             <div>
                                 <div class="adm-name">{{ student.name }}</div>
                                 <div class="adm-sid">{{ student.student_id }}</div>
+                                {% if student.transfer_in %}
+                                <div class="adm-transfer-in">
+                                    <span class="pill transfer-in">Transferred in</span>
+                                    <span class="adm-cell-sub">
+                                        from {{ student.transfer_in.from_school.name }} · {{ student.transfer_in.term }} fees paid: KES {{ student.transfer_in.fees_paid|floatformat:2 }}
+                                    </span>
+                                </div>
+                                {% endif %}
                             </div>
                         </div>
                     </td>

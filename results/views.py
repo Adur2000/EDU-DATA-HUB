@@ -1601,6 +1601,20 @@ def student_list(request):
     # exam rank per row, and the unused query was a full Result scan.
     exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
 
+    # Learners who arrived from another campus of the group: the register
+    # itself must show the move and the fees paid at the old campus, not only
+    # the Edit Student form. One query for the whole page.
+    from .models import StudentTransfer as _StudentTransfer
+
+    transfer_ins = {
+        row.student_id: row for row in
+        _StudentTransfer.objects
+        .filter(student_id__in=[s.id for s in page_students])
+        .select_related("from_school")
+    }
+    for _s in page_students:
+        _s.transfer_in = transfer_ins.get(_s.id)
+
     # Row-action payloads for the in-page edit/delete/view modals.
     from .portal import student_login_credentials
     for _s in page_students:

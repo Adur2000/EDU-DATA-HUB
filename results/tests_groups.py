@@ -2208,6 +2208,29 @@ class GroupStudentTransferTests(GroupBase):
         self.student.refresh_from_db()
         self.assertEqual(self.student.enrolment_state, "active")
 
+    def test_receiving_campus_register_shows_the_move_and_the_term_fees(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+
+        campus_admin = User.objects.create_user(
+            username="betaadmin", password="pass", role="admin",
+            school=self.school_b)
+        self.client.force_login(campus_admin)
+        response = self.client.get(reverse("student_list"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transferred in", body)
+        self.assertIn(self.school_a.name, body)
+        self.assertIn("fees paid", body)
+        self.assertIn("15000", body)
+        self.assertEqual(body.count("Transferred in"), 1)
+
+        # A learner with no transfer shows no badge.
+        Student.objects.create(
+            school=self.school_b, student_id="RB-9", name="Beta Local")
+        body = self.client.get(reverse("student_list")).content.decode()
+        self.assertEqual(body.count("Transferred in"), 1)
+
     def test_a_campus_login_cannot_open_the_transfer_page(self):
         clerk = User.objects.create_user(
             username="campusclerk", password="pass", role="teacher",
