@@ -144,6 +144,12 @@
             .p-user{padding:2px 5px;}
             .portal-content{padding:12px 10px 30px;}
         }
+
+        /* Leave space under the footer on phones so the floating Visit Website
+           and chat buttons never cover its text when scrolled to the bottom. */
+        @media (max-width:767px){
+            .portal-footer{margin-bottom:72px;}
+        }
     </style>
     <link rel="stylesheet" href="{% static 'css/app_shell_theme.css' %}?v=20261211">
     <link rel="stylesheet" href="{% static 'css/eye_comfort.css' %}?v=20261115">
