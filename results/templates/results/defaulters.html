@@ -911,6 +911,10 @@ canvas{
 
                     <td style="padding:10px;">
 
+                        {% if r.payment_method == "Transfer credit" %}
+                        <span style="color:#64748b;font-size:12px;font-weight:600;white-space:nowrap;"
+                              title="The term fees were received at the old campus">Paid at old campus</span>
+                        {% else %}
                         <div style="display:flex;gap:6px;flex-wrap:wrap;">
 
                             <a href="{% url 'generate_receipt' r.id %}"
@@ -928,6 +932,7 @@ canvas{
                             </a>
 
                         </div>
+                        {% endif %}
 
                     </td>
 

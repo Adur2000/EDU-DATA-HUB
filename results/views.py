@@ -257,7 +257,12 @@ def _fee_balance_rows(students):
         b = billed.get(sid, _D("0"))
         p = paid.get(sid, _D("0")) + (direct.get(sid, _D("0")) or _D("0"))
         bal = b - p
-        if b == 0:
+        # A transfer credit can exceed the bills at this campus. A learner
+        # never owes a negative amount: clamp at zero so a covered term shows
+        # as cleared, the same as the fee report.
+        if bal < _D("0"):
+            bal = _D("0")
+        if b == 0 and p == 0:
             status = None
         elif bal <= 0:
             status = "paid"
@@ -268,7 +273,7 @@ def _fee_balance_rows(students):
         out[sid] = {
             "billed": b, "paid": p, "balance": bal,
             "balance_display": f"KES {abs(int(round(bal))):,}" if b else "—",
-            "in_credit": bal < 0, "status": status,
+            "in_credit": False, "status": status,
         }
     return out
 
@@ -10889,9 +10894,13 @@ def group_analytics(request):
     """Analytics for every campus (or the campus in scope).
 
     The school admin's Analytics button opens charts and comparisons; the head
-    office's version of the same desk does that for the whole group, instead
-    of opening the Academic Hub and leaving the head to hunt for the charts.
+    office's version of the same desk does that for the whole group, across
+    every campus at once. The tabs mirror the school admin's analytics desk
+    (overview, academics, attendance, finance, campuses) and never leave the
+    analytics workspace for the main group dashboard.
     """
+    from urllib.parse import urlencode
+
     from . import group_office
 
     group, error = _group_page(request)
@@ -10900,11 +10909,57 @@ def group_analytics(request):
 
     campus = group_office.scope_context(request, group)[0]
     report = group_office.analytics_report(group, campus)
+    attendance = group_office.attendance_report(group, campus)
+    finance = group_office.finance_report(group, campus)
+
+    tabs = (
+        ("overview", "Overview"),
+        ("academics", "Academics"),
+        ("attendance", "Attendance"),
+        ("finance", "Finance"),
+        ("campuses", "Campuses"),
+    )
+    tab = (request.GET.get("tab") or "overview").strip().lower()
+    if tab not in {key for key, _label in tabs}:
+        tab = "overview"
+
+    base = reverse("group_analytics")
+    scope_query = {"campus": campus.pk} if campus is not None else {}
+    tab_links = []
+    for key, label in tabs:
+        query = dict(scope_query)
+        if key != "overview":
+            query["tab"] = key
+        tab_links.append({
+            "key": key, "label": label, "active": key == tab,
+            "url": base + ("?" + urlencode(query) if query else ""),
+        })
+
+    counts = finance.get("counts", {})
+    finance_summary = {
+        "invoices": counts.get("invoices", 0),
+        "overdue": counts.get("overdue", 0),
+        "overdue_amount": counts.get("overdue_amount", 0),
+        "billed": counts.get("billed", 0),
+        "paid": counts.get("paid", 0),
+        "balance": counts.get("balance", 0),
+        "collection_pct": counts.get("collection_pct"),
+    }
 
     context = group_office.shell(request, group, "data_analytics", campus)
     context.update(report)
-    context.update({"scope_campus": campus,
-                    "attention": group_office.attention_items(report["campus_rows"])})
+    context.update({
+        "scope_campus": campus,
+        "attention": group_office.attention_items(report["campus_rows"]),
+        "active_tab": tab,
+        "analytics_tabs": tab_links,
+        "attendance_rows": attendance.get("campus_rows", []),
+        "attendance_classes": attendance.get("class_rows", []),
+        "attendance_chronic": attendance.get("chronic", []),
+        "attendance_totals": attendance.get("totals", {}),
+        "finance_rows": finance.get("campus_rows", []),
+        "finance_summary": finance_summary,
+    })
     return render(request, "results/group_analytics.html", context)
 
 
@@ -13668,7 +13723,7 @@ def defaulters_view(request):
     saved_fee = None
     saved_fee_id = request.GET.get("saved_fee")
     if saved_fee_id:
-        saved_fee = Fee.objects.filter(
+        saved_fee = Fee.objects.cash().filter(
             id=saved_fee_id, student__school=school
         ).first()
 
@@ -13730,7 +13785,8 @@ def defaulters_view(request):
     if request.GET.get("download"):
         html_string = render_to_string("results/receipt_history_pdf.html", {
             "school": school,
-            "receipts": receipts,
+            # A transfer credit is not a receipt at this campus.
+            "receipts": receipts.exclude(payment_method="Transfer credit"),
         })
         result = io.BytesIO()
         pisa.CreatePDF(html_string, dest=result)
@@ -14446,7 +14502,9 @@ def student_statement(request, student_id):
         for i in invoices
     )
 
-    balance = float(total_billed) - float(total_paid)
+    # A transfer credit can be more than the bills here. Clamp outstanding
+    # at zero so a covered term shows as cleared, not as a negative debt.
+    balance = max(float(total_billed) - float(total_paid), 0.0)
 
     # ================= STATUS =================
     if balance <= 0:
@@ -14474,7 +14532,7 @@ def student_statement(request, student_id):
             "term": getattr(i, "term", "-"),
             "debit": debit,
             "credit": 0.0,
-            "balance": running_balance,
+            "balance": max(running_balance, 0.0),
         })
 
     # ================= PAYMENTS (CREDIT) =================
@@ -14498,7 +14556,7 @@ def student_statement(request, student_id):
             "term": getattr(p, "term", "-"),
             "debit": 0.0,
             "credit": credit,
-            "balance": running_balance,
+            "balance": max(running_balance, 0.0),
         })
 
     # ================= SORT =================
@@ -21432,7 +21490,8 @@ def accountant_dashboard(request):
             "student_class__name", flat=True).distinct():
         d = float(due_by_class.get(cls_name, 0) or 0)
         p = float(paid_by_class.get(cls_name, 0) or 0)
-        class_fee_stats.append({"name": cls_name, "due": d, "paid": p, "pending": d - p})
+        class_fee_stats.append({"name": cls_name, "due": d, "paid": p,
+                                "pending": max(d - p, 0.0)})
 
     # ---------------- CHART DATA ----------------
     monthly_map = {}
@@ -21463,7 +21522,7 @@ def accountant_dashboard(request):
 
     # ---------------- RECENT ACTIVITY FEED ----------------
     activity = []
-    for f in (Fee.objects.filter(student__school=school)
+    for f in (Fee.objects.cash().filter(student__school=school)
               .select_related("student").order_by("-date_paid", "-id")[:60]):
         activity.append({
             "icon": "💳", "title": f"Payment — {f.student.name}",
@@ -21621,12 +21680,14 @@ def accountant_dashboard(request):
     for s in Student.objects.filter(school=school).select_related("student_class"):
         due = float(invoiced_by_student.get(s.id, 0) or 0)
         paid = float(paid_by_student.get(s.id, 0) or 0)
-        balance = due - paid
+        # A transfer credit can be more than the bills here. Clamp pending at
+        # zero so the learner shows as cleared, never with a negative debt.
+        balance = max(due - paid, 0.0)
         s.fee_due_calc = due
         s.fee_paid_calc = paid
         s.balance_value = balance
         s.term_calc = latest_term.get(s.id, "")
-        if due == 0:
+        if due == 0 and paid == 0:
             s.status_calc = "No Invoice"
         elif balance <= 0:
             s.status_calc = "Cleared"
@@ -21658,7 +21719,7 @@ def accountant_dashboard(request):
         p = float(paid_by_class.get(cls_name, 0) or 0)
         summary_class_stats.append({
             "student_class__name": cls_name or "Unassigned",
-            "total_due": d, "total_paid": p, "pending": d - p,
+            "total_due": d, "total_paid": p, "pending": max(d - p, 0.0),
         })
 
     # ---------------- INCOME ANALYTICS ----------------
@@ -21819,7 +21880,7 @@ def accountant_dashboard(request):
 
     saved_fee_id = request.GET.get("saved_fee")
     if saved_fee_id:
-        context["saved_fee"] = Fee.objects.filter(
+        context["saved_fee"] = Fee.objects.cash().filter(
             id=saved_fee_id, student__school=school).first()
 
     # The Accountant works inside their own portal shell, so the finance

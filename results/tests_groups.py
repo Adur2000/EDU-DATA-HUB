@@ -1612,6 +1612,49 @@ class GroupStaffAccessTests(GroupBase):
         self.assertEqual([row["school"] for row in one.context["campus_rows"]],
                          [self.school_b])
 
+    def test_group_analytics_is_the_collective_analytics_desk(self):
+        """The sidebar's Data Analytics item and the main-dashboard Analytics
+        button both open the group analytics page, not the group main page.
+        The page covers every campus, keeps the school-admin tabs and stays on
+        analytics for each tab."""
+        from .group_office import nav_sections
+
+        Student.objects.create(
+            school=self.school_b, student_id="AN-2", name="Beta Analyst")
+        head = self.head()
+        sections = nav_sections(
+            head, self.school_a, "data_analytics",
+            set(self.group.plan.modules or []))
+        items = {item["key"]: item for section in sections
+                 for item in section["items"]}
+        self.assertEqual(items["data_analytics"]["url"],
+                         reverse("group_analytics"))
+        self.assertTrue(items["data_analytics"]["active"])
+
+        self.client.force_login(head)
+        console = self.client.get(reverse("group_console")).content.decode()
+        self.assertIn(reverse("group_analytics"), console)
+        self.assertIn("Data Analytics", console)
+
+        for tab in ("", "academics", "attendance", "finance", "campuses"):
+            url = reverse("group_analytics")
+            if tab:
+                url += "?tab=" + tab
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertEqual(response.context["active_tab"], tab or "overview")
+            body = response.content.decode()
+            self.assertIn("gh-crumbs", body)
+            self.assertIn(self.school_a.name, body)
+            self.assertIn(self.school_b.name, body)
+            # Never the group main dashboard.
+            self.assertNotIn("Open a campus desk", body)
+            self.assertNotIn('id="quick-actions"', body)
+            if not tab:
+                self.assertIn("Campus comparison", body)
+                self.assertIn("gh-chart-data", body)
+                self.assertEqual(len(response.context["campus_rows"]), 2)
+
     def test_exam_results_page_lists_approved_results_from_every_campus(self):
         """Exam Results is a real register across campuses, with group-wide
         filters, and only approved results appear."""
@@ -2230,6 +2273,104 @@ class GroupStudentTransferTests(GroupBase):
         self.assertEqual(ok.status_code, 200)
         self.assertEqual(ok.get("Content-Type"), "application/pdf")
         self.assertTrue(ok.content.startswith(b"%PDF"))
+
+    def test_fee_views_clamp_credit_and_hide_its_receipt_links(self):
+        from .finance_exports import _collect_collections, _collect_student_balances
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        moved = StudentTransfer.objects.get().student
+        credit = Fee.objects.get(student=moved)
+        cash = Fee.objects.create(
+            school=self.school_b, student=moved, amount=Decimal("500"),
+            term=self.term, payment_method="Cash")
+        credit_url = reverse("generate_receipt", args=[credit.pk])
+        credit_pdf = reverse("download_receipt_pdf", args=[credit.pk])
+        cash_url = reverse("generate_receipt", args=[cash.pk])
+
+        accountant = User.objects.create_user(
+            username="viewsbursar", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="views@beta.test")
+        self.client.force_login(accountant)
+
+        # Accountant dashboard: no negative balance, no receipt link for the
+        # transfer credit, and the learner reads as cleared.
+        response = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertNotIn("-15000", body)
+        self.assertNotIn(credit_url, body)
+        self.assertNotIn(credit_pdf, body)
+        self.assertIn(cash_url, body)
+        students_tab = body[body.find('id="tab-students"'):]
+        row = students_tab[
+            students_tab.find('<td class="left">Amina Wanjiru</td>'):]
+        row = row[:row.find("</tr>")]
+        self.assertIn("Cleared", row)
+        self.assertIn("KES 0.00", row)
+        self.assertNotIn("-15000", row)
+
+        # Defaulters receipt history at the old campus holds the credit row
+        # (the credit carries the old campus as its school). It says where
+        # the money went instead of offering receipt buttons.
+        admin = User.objects.create_user(
+            username="viewsadmin", password="x", role="admin",
+            school=self.school_b)
+        admin_a = User.objects.create_user(
+            username="viewsadmina", password="x", role="admin",
+            school=self.school_a)
+        self.client.force_login(admin_a)
+        response = self.client.get(
+            reverse("defaulters") + "?tab=receipt_history")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Paid at old campus", body)
+        self.assertNotIn(credit_url, body)
+        self.assertNotIn(credit_pdf, body)
+
+        # The receiving campus keeps the real receipt buttons and never puts
+        # the transfer credit on its receipt desk.
+        self.client.force_login(admin)
+        response = self.client.get(
+            reverse("defaulters") + "?tab=receipt_history")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn(cash_url, body)
+        self.assertNotIn(credit_url, body)
+        self.assertNotIn(credit_pdf, body)
+
+        # Learner statement: outstanding balance is zero, not negative.
+        self.client.force_login(accountant)
+        response = self.client.get(
+            reverse("student_statement", args=[moved.pk]))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertNotIn("-15000", body)
+        self.assertIn("Cleared", body)
+
+        # Exports: receipt register skips the credit; balances never go below
+        # zero and the covered learner shows as cleared.
+        _, _, rows, _ = _collect_collections(self.school_b, "", None)
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn("Transfer credit", " ".join(str(c) for c in rows[0]))
+        _, _, rows, _ = _collect_student_balances(self.school_b, "", None)
+        amina = next(r for r in rows if r[1] == "Amina Wanjiru")
+        self.assertEqual(amina[6], "0.00")
+        self.assertEqual(amina[7], "Cleared")
+        self.assertTrue(all(not str(r[6]).startswith("-") for r in rows))
+
+        # Admissions register: the covered learner shows as cleared.
+        self.client.force_login(admin)
+        response = self.client.get(reverse("student_list"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Cleared", body)
+        self.assertNotIn("in credit", body)
 
     def test_invoice_run_does_not_bill_the_transferred_term_again(self):
         from .models import Invoice
