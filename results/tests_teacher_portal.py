@@ -191,6 +191,27 @@ class Part2LearningMaterialTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Schemes of Work")
 
+    def test_lessons_tab_shows_only_adopted_lesson_plans(self):
+        from modules.curriculum.models import LessonPlan
+        subject = Subject.objects.create(school=self.school, name="Mathematics")
+        klass = SchoolClass.objects.create(
+            name="Grade 7", school=self.school, teacher=self.teacher)
+        draft = LessonPlan.objects.create(
+            school=self.school, teacher=self.tuser, school_class=klass,
+            subject=subject, lesson_date=date(2026, 12, 1),
+            title="Draft lesson plan", status="draft",
+        )
+        adopted = LessonPlan.objects.create(
+            school=self.school, teacher=self.tuser, school_class=klass,
+            subject=subject, lesson_date=date(2026, 12, 2),
+            title="Adopted lesson plan", status="approved",
+        )
+        r = self.client.get(reverse("teacher_materials") + "?tab=lessons")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, adopted.title)
+        self.assertNotContains(r, draft.title)
+        self.assertEqual(list(r.context["lessons"]), [adopted])
+
     def test_memos_stay_unread_until_opened(self):
         memo = LearningMaterial.objects.create(
             title="Staff Meeting Friday", material_type="memo",

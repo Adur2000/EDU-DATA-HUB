@@ -60,4 +60,11 @@
   .pt-cards tbody td:empty {
     display: none !important;
   }
+  /* Empty-state rows span every column, so they have no single label. */
+  .pt-cards tbody td[colspan] {
+    display: block !important;
+  }
+  .pt-cards tbody td[colspan]::before {
+    content: none !important;
+  }
 }

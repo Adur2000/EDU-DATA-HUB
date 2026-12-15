@@ -86,7 +86,7 @@
               <td><span class="tm-badge {% if l.status != 'approved' %}unread{% endif %}">{{ l.get_status_display }}</span></td>
               <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'lesson' l.id %}">⬇ Download</a></td></tr>
         {% empty %}
-          <tr><td colspan="6"><div class="empty">No lesson plans adopted by your school found{% if request.GET.week %} for that week{% endif %}.</div></td></tr>
+          <tr><td colspan="6"><div class="empty">No adopted lesson plans found for your school{% if request.GET.week %} for that week{% endif %}.</div></td></tr>
         {% endfor %}
         </tbody>
       </table>

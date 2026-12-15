@@ -125,9 +125,9 @@ def teacher_materials(request):
 
     elif tab == "lessons":
         from modules.curriculum.models import LessonPlan
-        # Show every lesson plan the school adopted, not only approved ones
-        # restricted to the teacher's own classes.
-        qs = LessonPlan.objects.filter(school=school)
+        # Only approved lesson plans count as adopted by the school. Drafts
+        # and plans still under review stay in the curriculum workspace.
+        qs = LessonPlan.objects.filter(school=school, status="approved")
         week = request.GET.get("week")
         year = request.GET.get("year")
         if week:
