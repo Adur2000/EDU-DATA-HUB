@@ -201,15 +201,21 @@ class Part2LearningMaterialTests(TestCase):
             subject=subject, lesson_date=date(2026, 12, 1),
             title="Draft lesson plan", status="draft",
         )
-        adopted = LessonPlan.objects.create(
+        submitted = LessonPlan.objects.create(
             school=self.school, teacher=self.tuser, school_class=klass,
             subject=subject, lesson_date=date(2026, 12, 2),
+            title="Submitted lesson plan", status="submitted",
+        )
+        adopted = LessonPlan.objects.create(
+            school=self.school, teacher=self.tuser, school_class=klass,
+            subject=subject, lesson_date=date(2026, 12, 3),
             title="Adopted lesson plan", status="approved",
         )
         r = self.client.get(reverse("teacher_materials") + "?tab=lessons")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, adopted.title)
         self.assertNotContains(r, draft.title)
+        self.assertNotContains(r, submitted.title)
         self.assertEqual(list(r.context["lessons"]), [adopted])
 
     def test_memos_stay_unread_until_opened(self):
