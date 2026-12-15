@@ -913,12 +913,17 @@ def notify_transfer_in(transfer):
     names the learner, the old campus and the fees paid there for the term,
     and links to the learner's record. Best effort: a failure is logged and
     never undoes the transfer.
+
+    Returns the number of admins notified, 0 when the campus has no admin
+    login to tell, or -1 when the notice could not be saved.
     """
     import logging
 
-    from modules.communication.models import Notification as InboxNotification
-
     try:
+        from modules.communication.models import (
+            Notification as InboxNotification,
+        )
+
         target = transfer.to_school
         admins = list(User.objects.filter(
             school=target, is_active=True,
@@ -950,7 +955,7 @@ def notify_transfer_in(transfer):
         logging.getLogger(__name__).exception(
             "Could not notify the receiving campus about transfer %s",
             getattr(transfer, "pk", None))
-        return 0
+        return -1
 
 
 def group_kpis_safe(group):

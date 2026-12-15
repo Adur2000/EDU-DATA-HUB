@@ -10219,6 +10219,28 @@ class _StudentAlreadyMoved(Exception):
     """The origin row left the active register before this POST committed."""
 
 
+def _clear_pending_messages(request):
+    """Drop unread banners from an earlier submit of the same form.
+
+    A resubmitted transfer form must show only the "already transferred"
+    note, never the first submit's success banner again.
+    """
+    from django.contrib.messages import get_messages
+
+    try:
+        list(get_messages(request))
+    except Exception:
+        pass
+
+
+def _transfer_date(transfer):
+    """The day a move was recorded, in the school's local time."""
+    when = transfer.moved_at
+    if timezone.is_aware(when):
+        when = timezone.localtime(when)
+    return when.strftime("%d %b %Y")
+
+
 def _recorded_transfer(student):
     """The move already recorded for this origin row, or ``None``.
 
@@ -10260,10 +10282,12 @@ def group_student_transfer(request, pk):
         # a generic refusal, and never move the learner a second time.
         done = _recorded_transfer(student)
         if done is not None:
+            if request.method == "POST":
+                _clear_pending_messages(request)
             messages.info(
                 request,
                 f"{student.name} was already transferred to "
-                f"{done.to_school.name} on {done.moved_at:%d %b %Y}. "
+                f"{done.to_school.name} on {_transfer_date(done)}. "
                 "No second move was made.")
         else:
             messages.error(
@@ -10407,10 +10431,11 @@ def group_student_transfer(request, pk):
                 student.refresh_from_db()
                 done = _recorded_transfer(student)
                 if done is not None:
+                    _clear_pending_messages(request)
                     messages.info(
                         request,
                         f"{student.name} was already transferred to "
-                        f"{done.to_school.name} on {done.moved_at:%d %b %Y}. "
+                        f"{done.to_school.name} on {_transfer_date(done)}. "
                         "No second move was made.")
                 else:
                     messages.error(
@@ -10427,14 +10452,21 @@ def group_student_transfer(request, pk):
                 # The atomic block rolled back, so nothing from this request
                 # was saved. Check whether another tab moved the learner
                 # while this form was open, and say so instead of blaming
-                # the form.
-                student.refresh_from_db()
-                done = _recorded_transfer(student)
+                # the form. A failed check must never hide the message.
+                done = None
+                try:
+                    student.refresh_from_db()
+                    done = _recorded_transfer(student)
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Could not re-read student %s after a failed transfer",
+                        student.pk)
                 if done is not None and student.enrolment_state != "active":
+                    _clear_pending_messages(request)
                     messages.info(
                         request,
                         f"{student.name} was already transferred to "
-                        f"{done.to_school.name} on {done.moved_at:%d %b %Y}. "
+                        f"{done.to_school.name} on {_transfer_date(done)}. "
                         "No second move was made.")
                     return redirect(
                         f"{reverse('group_students')}?campus={student.school_id}")
@@ -10442,13 +10474,31 @@ def group_student_transfer(request, pk):
                            "this request was saved. Please try again.")
 
             if failure is None:
-                # Tell the receiving campus admin after the move is saved.
-                group_office.notify_transfer_in(transfer)
+                # The move is committed. Tell the receiving campus admin;
+                # a failed notice must not turn a saved move into an error
+                # page, and the banner must say what really happened.
+                import logging
+
+                notified = None
+                try:
+                    notified = group_office.notify_transfer_in(transfer)
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Transfer %s saved, but the campus notice failed",
+                        transfer.pk)
+                    notified = -1
                 messages.success(
                     request,
                     f"{student.name} moved to {target.name} as {new_id}. "
                     f"The {term} fees paid at {student.school.name} "
                     f"({fees_paid}) travel with the record.")
+                if notified == -1:
+                    messages.warning(
+                        request,
+                        f"{student.name} is now on {target.name}, and the "
+                        "move is saved. The notification to the receiving "
+                        "campus admin could not be sent. Please tell the "
+                        "campus admin directly.")
                 return redirect(f"{reverse('group_students')}?campus={target.pk}")
 
         if failure:

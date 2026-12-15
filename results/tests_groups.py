@@ -2264,6 +2264,105 @@ class GroupStudentTransferTests(GroupBase):
         self.assertEqual(fresh.status_code, 302)
         self.assertIn("/group/students/", fresh["Location"])
 
+    def test_resubmit_shows_no_leftover_success_banner(self):
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        # First submit: its redirect is not loaded, so its success banner is
+        # still waiting in the session.
+        first = self.client.post(self._url(), {"to_school": self.school_b.pk})
+        self.assertEqual(first.status_code, 302)
+        pupils = Student.objects.count()
+        # The same form is sent again, and this time the redirect is loaded.
+        second = self.client.post(
+            self._url(), {"to_school": self.school_b.pk}, follow=True)
+        body = second.content.decode()
+        self.assertEqual(Student.objects.count(), pupils)
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        self.assertNotIn("travel with the record", body)
+        self.assertIn("already transferred", body)
+        self.assertIn("No second move was made", body)
+
+    def test_failure_after_partial_work_rolls_everything_back(self):
+        from unittest import mock
+
+        from .models import Ledger, StudentTransfer
+        from modules.communication.models import Notification as InboxNote
+
+        admin_b = User.objects.create_user(
+            username="rollbackadmin", password="x", role="admin",
+            school=self.school_b)
+        payments_before = Ledger.objects.filter(
+            transaction_type="PAYMENT").count()
+        self.client.force_login(self.head_user)
+        with mock.patch(
+                "modules.admissions.services.set_student_state",
+                side_effect=RuntimeError("state service down")):
+            response = self.client.post(
+                self._url(), {"to_school": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("The transfer did not complete", body)
+        self.assertIn("nothing from this request was saved", body)
+        self.assertNotIn("travel with the record", body)
+        self.assertNotIn("could not be sent", body)
+
+        self.assertFalse(StudentTransfer.objects.exists())
+        self.assertFalse(Student.objects.filter(school=self.school_b).exists())
+        self.assertFalse(
+            Fee.objects.filter(payment_method="Transfer credit").exists())
+        self.assertEqual(Fee.objects.count(), 1)
+        self.assertEqual(
+            Ledger.objects.filter(transaction_type="PAYMENT").count(),
+            payments_before)
+        self.assertFalse(InboxNote.objects.filter(user=admin_b).exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
+    def test_notice_failure_after_save_keeps_the_move_and_says_so(self):
+        from unittest import mock
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        with mock.patch("results.group_office.notify_transfer_in",
+                        side_effect=RuntimeError("notice down")):
+            response = self.client.post(
+                self._url(), {"to_school": self.school_b.pk}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("travel with the record", body)
+        self.assertIn("the move is saved", body)
+        self.assertIn(
+            "notification to the receiving campus admin could not be sent",
+            body)
+        self.assertNotIn("did not complete", body)
+        self.assertNotIn("nothing from this request was saved", body)
+
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.total_paid, Decimal("15000"))
+        self.assertTrue(Fee.objects.filter(
+            student=moved, payment_method="Transfer credit").exists())
+
+    def test_notice_that_cannot_be_saved_reports_the_move_truthfully(self):
+        from unittest import mock
+
+        admin_b = User.objects.create_user(
+            username="inboxfailadmin", password="x", role="admin",
+            school=self.school_b)
+        self.client.force_login(self.head_user)
+        with mock.patch(
+                "modules.communication.models.Notification.objects.bulk_create",
+                side_effect=RuntimeError("inbox down")):
+            response = self.client.post(
+                self._url(), {"to_school": self.school_b.pk}, follow=True)
+        body = response.content.decode()
+        self.assertIn("travel with the record", body)
+        self.assertIn("could not be sent", body)
+        self.assertNotIn("did not complete", body)
+        self.assertFalse(admin_b.notifications.exists())
+
     def test_unexpected_failure_says_nothing_was_saved(self):
         from unittest import mock
 
