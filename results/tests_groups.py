@@ -2374,6 +2374,54 @@ class GroupStudentTransferTests(GroupBase):
             reverse("group_transfer_letter", args=[transfer.pk]))
         self.assertEqual(response.status_code, 404)
 
+    def test_transfer_notifies_the_receiving_campus_admin(self):
+        from modules.communication.models import Notification as InboxNote
+
+        admin_b = User.objects.create_user(
+            username="betadmin", password="x", role="admin",
+            school=self.school_b)
+        admin_a = User.objects.create_user(
+            username="alphaadmin", password="x", role="admin",
+            school=self.school_a)
+        teacher_b = User.objects.create_user(
+            username="betteacher", password="x", role="teacher",
+            school=self.school_b)
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk,
+            "student_class": self.class_b.pk,
+        })
+        # A second submit must not send the notice again.
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        moved = Student.objects.get(school=self.school_b)
+
+        notes = list(InboxNote.objects.filter(user=admin_b))
+        self.assertEqual(len(notes), 1)
+        note = notes[0]
+        self.assertEqual(note.school, self.school_b)
+        self.assertFalse(note.is_read)
+        self.assertIn("Amina Wanjiru", note.title)
+        self.assertIn(self.school_a.name, note.title)
+        self.assertIn("Amina Wanjiru", note.body)
+        self.assertIn(self.school_a.name, note.body)
+        self.assertIn("15,000.00", note.body)
+        self.assertIn(self.term, note.body)
+        self.assertEqual(
+            note.action_url, reverse("edit_student", args=[moved.pk]))
+
+        # Only the receiving campus admin is told.
+        self.assertFalse(InboxNote.objects.filter(user=admin_a).exists())
+        self.assertFalse(InboxNote.objects.filter(user=teacher_b).exists())
+        self.assertFalse(InboxNote.objects.filter(user=self.head_user).exists())
+        self.assertEqual(admin_b.notifications.filter(is_read=False).count(), 1)
+
+        # The admin reads it in the school inbox.
+        self.client.force_login(admin_b)
+        inbox = self.client.get(reverse("module_communication:dashboard"))
+        self.assertEqual(inbox.status_code, 200)
+        self.assertContains(inbox, "Amina Wanjiru transferred in from")
+
     # ---- The head office transfers page ------------------------------------
 
     def _make_move(self, name, sid, from_school, to_school, term,

@@ -10442,6 +10442,8 @@ def group_student_transfer(request, pk):
                            "this request was saved. Please try again.")
 
             if failure is None:
+                # Tell the receiving campus admin after the move is saved.
+                group_office.notify_transfer_in(transfer)
                 messages.success(
                     request,
                     f"{student.name} moved to {target.name} as {new_id}. "

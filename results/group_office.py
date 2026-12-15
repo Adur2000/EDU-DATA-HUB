@@ -906,6 +906,53 @@ def transfers_report(group, campus=None, term=""):
     }
 
 
+def notify_transfer_in(transfer):
+    """Tell each admin of the receiving campus that a learner arrived.
+
+    One in-app notification per active admin of the receiving campus. It
+    names the learner, the old campus and the fees paid there for the term,
+    and links to the learner's record. Best effort: a failure is logged and
+    never undoes the transfer.
+    """
+    import logging
+
+    from modules.communication.models import Notification as InboxNotification
+
+    try:
+        target = transfer.to_school
+        admins = list(User.objects.filter(
+            school=target, is_active=True,
+            role__in=("admin", "school_admin")).order_by("pk"))
+        if not admins:
+            return 0
+        learner = transfer.student
+        fees = transfer.fees_paid or Decimal("0")
+        term = transfer.term or "the current term"
+        origin = transfer.from_school.name
+        title = f"{learner.name} transferred in from {origin}"[:255]
+        body = (
+            f"{learner.name} "
+            f"(admission no {transfer.new_student_id or learner.student_id}) "
+            f"moved from {origin} to {target.name}. "
+            f"Fees paid at {origin} for {term}: KES {fees:,.2f}. "
+            "The fees are on the learner's fee record, so do not bill the "
+            "term again."
+        )
+        action_url = reverse("edit_student", args=[learner.pk])
+        InboxNotification.objects.bulk_create([
+            InboxNotification(
+                school=target, user=admin, title=title, body=body,
+                notification_type="info", action_url=action_url)
+            for admin in admins
+        ])
+        return len(admins)
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Could not notify the receiving campus about transfer %s",
+            getattr(transfer, "pk", None))
+        return 0
+
+
 def group_kpis_safe(group):
     from .groups import group_kpis
 
