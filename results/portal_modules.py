@@ -106,24 +106,30 @@ def teacher_materials(request):
     }
 
     if tab == "schemes":
-        from modules.curriculum.models import SchemeOfWork
+        from modules.curriculum.models import SchemeOfWork, SchemeAdoption
+        # Schemes the school adopted (its editable copies) always show, plus
+        # any approved scheme for the teacher's assigned subjects.
+        adopted_ids = set(SchemeAdoption.objects.filter(
+            school=school, status="active"
+        ).values_list("school_scheme_id", flat=True))
+        adopted_q = Q(id__in=adopted_ids)
         qs = (SchemeOfWork.objects.filter(
-            Q(school=school) | Q(school__isnull=True), status="approved"
+            Q(school=school) | Q(school__isnull=True)
         )
+              .filter(adopted_q | Q(status="approved"))
               .select_related("subject", "grade", "term"))
         if subjects:
-            qs = qs.filter(subject_id__in=[s.id for s in subjects])
+            qs = qs.filter(adopted_q | Q(subject_id__in=[s.id for s in subjects]))
         ctx["schemes"] = qs[:100]
+        ctx["adopted_scheme_ids"] = adopted_ids
 
     elif tab == "lessons":
         from modules.curriculum.models import LessonPlan
-        qs = LessonPlan.objects.filter(school=school, status="approved")
+        # Show every lesson plan the school adopted, not only approved ones
+        # restricted to the teacher's own classes.
+        qs = LessonPlan.objects.filter(school=school)
         week = request.GET.get("week")
         year = request.GET.get("year")
-        if subjects:
-            qs = qs.filter(subject_id__in=[s.id for s in subjects])
-        if class_ids:
-            qs = qs.filter(school_class_id__in=class_ids)
         if week:
             qs = qs.filter(lesson_date__week=week)
         if year:
@@ -131,24 +137,27 @@ def teacher_materials(request):
         ctx["lessons"] = qs.select_related("subject", "school_class")[:100]
 
     elif tab == "memos":
-        qs = LearningMaterial.objects.filter(
-            school=school, material_type="memo").select_related("uploaded_by")
+        qs = (LearningMaterial.objects.filter(
+            school=school, material_type="memo")
+            .select_related("uploaded_by").order_by("-created_at"))
         urgency = request.GET.get("urgency")
         dfrom = request.GET.get("date_from")
         if urgency:
             qs = qs.filter(title__icontains=urgency)
         if dfrom:
             qs = qs.filter(created_at__date__gte=dfrom)
+        memos = list(qs)
+        ids = [m.id for m in memos]
         read_ids = set(MemoReadReceipt.objects.filter(
-            teacher=user, memo_id__in=list(qs.values_list("id", flat=True)[:200])
+            teacher=user, memo_id__in=ids
         ).values_list("memo_id", flat=True))
         # Auto-mark as read on view
-        unread = [m.id for m in qs[:50] if m.id not in read_ids]
+        unread = [i for i in ids if i not in read_ids]
         MemoReadReceipt.objects.bulk_create(
             [MemoReadReceipt(memo_id=i, teacher=user) for i in unread],
             ignore_conflicts=True)
-        ctx["memos"] = list(qs[:50])
-        ctx["memo_read_ids"] = {m.id for m in qs[:50]}  # all read after this view
+        ctx["memos"] = memos
+        ctx["memo_read_ids"] = set(ids)  # all read after this view
 
     else:  # curriculum intelligence
         from modules.curriculum.models import SchemeOfWork, LessonPlan, TeachingRecord
