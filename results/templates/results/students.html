@@ -49,7 +49,15 @@
 
                 <tr>
 
-                    <td class="bold">{{ student.name }}</td>
+                    <td class="bold">
+                        {{ student.name }}
+                        {% if student.transfer_in %}
+                        <div style="margin-top:3px;font-weight:600;font-size:.8rem;color:#0369A1;">
+                            <span style="display:inline-block;padding:1px 7px;border-radius:999px;background:rgba(3,105,161,.12);font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.02em;">Transferred in</span>
+                            from {{ student.transfer_in.from_school.name }} · {{ student.transfer_in.term }} fees paid: KES {{ student.transfer_in.fees_paid|floatformat:2 }}
+                        </div>
+                        {% endif %}
+                    </td>
 
                     <td>{{ student.school.name }}</td>
 

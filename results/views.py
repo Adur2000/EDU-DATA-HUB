@@ -11522,9 +11522,19 @@ def students(request):
         .values("student_id").annotate(t=Sum("amount"))
         .values_list("student_id", "t")
     )
+    # Learners who arrived from another campus of the group: show the move
+    # and the term fees paid at the old campus on this directory too. One
+    # query for the whole page.
+    from .models import StudentTransfer as _StudentTransfer
+    transfer_ins = {
+        row.student_id: row for row in
+        _StudentTransfer.objects.filter(student_id__in=student_ids)
+        .select_related("from_school")
+    }
     for student in page_students:
         student.fee_paid_value = paid.get(student.id) or 0
         student.fee_balance_value = (invoiced.get(student.id) or 0) - student.fee_paid_value
+        student.transfer_in = transfer_ins.get(student.id)
 
     return render(request, "results/students.html", {
         "students": page_students,

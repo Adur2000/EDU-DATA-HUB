@@ -2408,6 +2408,15 @@ class GroupStudentTransferTests(GroupBase):
         body = self.client.get(reverse("student_list")).content.decode()
         self.assertEqual(body.count("Transferred in"), 1)
 
+        # The campus Students Overview page shows the same move and fees.
+        overview = self.client.get(reverse("students"))
+        self.assertEqual(overview.status_code, 200)
+        text = overview.content.decode()
+        self.assertEqual(text.count("Transferred in"), 1)
+        self.assertIn(self.school_a.name, text)
+        self.assertIn(self.term, text)
+        self.assertIn("15000", text)
+
     def test_transfer_letter_names_both_campuses_numbers_and_term_fees(self):
         from django.utils import timezone
 
