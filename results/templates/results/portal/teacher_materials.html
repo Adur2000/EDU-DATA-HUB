@@ -106,7 +106,7 @@
         {% for m in memos %}
           <tr><td>{{ m.title }}</td><td>{{ m.uploaded_by.get_full_name|default:m.uploaded_by.username|default:"Admin" }}</td>
               <td>{{ m.created_at|date:"d M Y" }}</td>
-              <td><span class="tm-badge">read</span></td>
+              <td>{% if m.id in memo_read_ids %}<span class="tm-badge">read</span>{% else %}<span class="tm-badge unread">unread</span>{% endif %}</td>
               <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'memo' m.id %}">⬇ Download</a></td></tr>
         {% empty %}
           <tr><td colspan="5"><div class="empty">No memos sent to staff yet.</div></td></tr>

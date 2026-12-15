@@ -191,14 +191,21 @@ class Part2LearningMaterialTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Schemes of Work")
 
-    def test_memos_marked_read_on_view(self):
+    def test_memos_stay_unread_until_opened(self):
         memo = LearningMaterial.objects.create(
             title="Staff Meeting Friday", material_type="memo",
             file="learning_materials/x.pdf", school=self.school,
             uploaded_by=self.tuser,
         )
-        self.client.get(reverse("teacher_materials") + "?tab=memos")
+        r = self.client.get(reverse("teacher_materials") + "?tab=memos")
+        self.assertNotIn(memo.id, r.context["memo_read_ids"])
+        self.assertContains(r, 'tm-badge unread')
+        self.assertFalse(memo.read_receipts.filter(teacher=self.tuser).exists())
+
+        self.client.get(reverse("teacher_material_download", args=["memo", memo.id]))
         self.assertTrue(memo.read_receipts.filter(teacher=self.tuser).exists())
+        r = self.client.get(reverse("teacher_materials") + "?tab=memos")
+        self.assertIn(memo.id, r.context["memo_read_ids"])
 
     def test_download_logged(self):
         memo = LearningMaterial.objects.create(
@@ -212,6 +219,7 @@ class Part2LearningMaterialTests(TestCase):
         self.assertTrue(
             MaterialDownloadLog.objects.filter(teacher=self.tuser, material_id=memo.id).exists()
         )
+        self.assertTrue(memo.read_receipts.filter(teacher=self.tuser).exists())
 
 
 class Part3MarksEntryTests(TestCase):

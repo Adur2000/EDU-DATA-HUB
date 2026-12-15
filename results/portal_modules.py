@@ -151,13 +151,8 @@ def teacher_materials(request):
         read_ids = set(MemoReadReceipt.objects.filter(
             teacher=user, memo_id__in=ids
         ).values_list("memo_id", flat=True))
-        # Auto-mark as read on view
-        unread = [i for i in ids if i not in read_ids]
-        MemoReadReceipt.objects.bulk_create(
-            [MemoReadReceipt(memo_id=i, teacher=user) for i in unread],
-            ignore_conflicts=True)
         ctx["memos"] = memos
-        ctx["memo_read_ids"] = set(ids)  # all read after this view
+        ctx["memo_read_ids"] = read_ids
 
     else:  # curriculum intelligence
         from modules.curriculum.models import SchemeOfWork, LessonPlan, TeachingRecord
@@ -190,6 +185,7 @@ def teacher_material_download(request, kind, pk):
 
     if kind == "memo":
         obj = get_object_or_404(LearningMaterial, pk=pk, school=school, material_type="memo")
+        MemoReadReceipt.objects.get_or_create(memo=obj, teacher=user)
         title, fobj = obj.title, obj.file
     elif kind == "scheme":
         from modules.curriculum.models import SchemeOfWork

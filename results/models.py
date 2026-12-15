@@ -5466,7 +5466,7 @@ class MaterialDownloadLog(models.Model):
 
 
 class MemoReadReceipt(models.Model):
-    """Auto-marked when a teacher views a memo (Learning Material → Memos tab)."""
+    """Recorded when a teacher opens a memo (Learning Material → Memos tab)."""
 
     memo = models.ForeignKey(
         LearningMaterial, on_delete=models.CASCADE, related_name="read_receipts"
