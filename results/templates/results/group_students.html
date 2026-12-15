@@ -115,7 +115,10 @@
       <h2>Inter-campus transfers</h2>
       <p>Learners moved between campuses of this group. The term fees they paid at the old campus travel with them.</p>
     </div>
-    <span class="gh-card-asof">{{ transfers|length }} shown</span>
+    <div class="gh-hero-actions">
+      <a class="gh-btn" href="{% url 'group_transfers' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">View all transfers</a>
+      <span class="gh-card-asof">{{ transfers|length }} shown</span>
+    </div>
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">

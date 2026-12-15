@@ -874,6 +874,38 @@ def recent_transfers(group, campus=None, limit=12):
     return list(qs.order_by("-moved_at")[:limit])
 
 
+def transfers_report(group, campus=None, term=""):
+    """Every inter-campus move in this group, filterable by campus and term.
+
+    A campus filter matches moves out of that campus and moves into it, the
+    same rule the register card uses. ``term`` matches the term recorded on
+    the move, i.e. the term whose fees travelled with the learner.
+    """
+    base = (StudentTransfer.objects
+            .filter(to_school__group=group)
+            .select_related("student", "from_school", "to_school",
+                            "moved_by"))
+    terms = sorted({name for name in base.exclude(term="")
+                    .values_list("term", flat=True) if name})
+    qs = base
+    if term:
+        qs = qs.filter(term=term)
+    if campus is not None:
+        qs = qs.filter(Q(from_school=campus) | Q(to_school=campus))
+    rows = list(qs.order_by("-moved_at", "-pk"))
+    fees = sum((row.fees_paid or Decimal("0") for row in rows),
+               Decimal("0"))
+    campuses = ({row.from_school_id for row in rows}
+                | {row.to_school_id for row in rows})
+    return {
+        "rows": rows,
+        "terms": terms,
+        "term": term,
+        "summary": {"moves": len(rows), "fees": fees,
+                    "campuses": len(campuses)},
+    }
+
+
 def group_kpis_safe(group):
     from .groups import group_kpis
 
@@ -916,6 +948,7 @@ _SECTION_LAYOUT = (
     )),
     ("Academic & Admissions", "Daily school operations, all campuses", (
         ("students", "Admissions", "userplus", "group_students", None, ("head",)),
+        ("transfers", "Inter-campus transfers", "users", "group_transfers", None, ("head",)),
         ("admissions_centre", "Admissions Centre", "userplus", "module_admissions:overview", None, ("head",)),
         ("google_forms", "Google Forms", "upload", "module_admissions:connections", None, ("head",)),
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
@@ -965,7 +998,8 @@ _SECTION_LAYOUT = (
 #: Campus tools open the selected campus desk. The link still carries the
 #: campus so the middleware pins that campus for the request.
 _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit",
-                "group_students", "group_staff", "group_academics",
+                "group_students", "group_transfers", "group_staff",
+                "group_academics",
                 "group_attendance", "group_finance", "group_campuses",
                 "group_analytics", "group_exam_results", "group_store",
                 "group_kitchen"}
@@ -975,7 +1009,8 @@ _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit"
 #: open. A module the plan does not include is not shown (the school
 #: dashboard locks it; an aggregate head office simply omits it).
 _NAV_MODULE = {
-    "students": "students", "admissions_centre": "students",
+    "students": "students", "transfers": "students",
+    "admissions_centre": "students",
     "google_forms": "students", "staff": "staff", "academics": "results",
     "attendance": "attendance", "teacher_attendance": "attendance",
     "weekly_attendance": "attendance", "teacher_workload": "teachers",

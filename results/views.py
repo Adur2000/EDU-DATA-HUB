@@ -10133,6 +10133,88 @@ def group_transfer_letter(request, pk):
          "learner": transfer.student, "today": date.today()})
 
 
+@login_required
+def group_transfers(request):
+    """Every inter-campus move in the group, filterable by campus and term."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    term = (request.GET.get("term") or "").strip()
+    report = group_office.transfers_report(group, campus, term)
+
+    context = group_office.shell(request, group, "transfers", campus)
+    context.update(report)
+    context.update({
+        "scope_campus": campus,
+        "term_label_now": group_office.current_term_name(group),
+    })
+    return render(request, "results/group_transfers.html", context)
+
+
+@login_required
+def group_transfers_download(request, fmt):
+    """Download the inter-campus transfers list as Excel or PDF.
+
+    Uses the same campus and term filters as the page, so the file matches
+    what the head office sees on screen.
+    """
+    from . import group_office
+    from .report_exports import _excel_response, _pdf_response
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    if fmt not in ("excel", "pdf"):
+        raise Http404("Unknown download format.")
+
+    campus = group_office.scope_context(request, group)[0]
+    term = (request.GET.get("term") or "").strip()
+    report = group_office.transfers_report(group, campus, term)
+
+    headers = ["Learner", "Old admission no", "New admission no",
+               "From campus", "To campus", "Term", "Fees carried (KES)",
+               "Moved on", "Moved by"]
+    rows = []
+    for t in report["rows"]:
+        by = ""
+        if t.moved_by_id:
+            by = (t.moved_by.get_full_name()
+                  or t.moved_by.username)
+        rows.append([
+            t.student.name,
+            t.old_student_id or "—",
+            t.new_student_id or t.student.student_id or "—",
+            t.from_school.name,
+            t.to_school.name,
+            t.term or "—",
+            f"{t.fees_paid:.2f}",
+            f"{t.moved_at:%d %b %Y}",
+            by or "—",
+        ])
+
+    title = f"{group.name} — inter-campus transfers"
+    scope = campus.name if campus is not None else "All campuses"
+    if term:
+        scope = f"{scope} · {term}"
+    subtitle = f"{scope} · {report['summary']['moves']} moves · KES {report['summary']['fees']:,.2f} carried"
+    slug = "group_transfers"
+    if campus is not None:
+        slug += f"_{campus.pk}"
+    if term:
+        slug += f"_{term.replace(' ', '_').lower()}"
+
+    if fmt == "excel":
+        return _excel_response(
+            title, headers, rows, slug, school=campus, subtitle=subtitle,
+            org_name=group.name if campus is None else "")
+    return _pdf_response(
+        request, title, headers, rows, slug, school=campus, subtitle=subtitle)
+
+
 class _StudentAlreadyMoved(Exception):
     """The origin row left the active register before this POST committed."""
 

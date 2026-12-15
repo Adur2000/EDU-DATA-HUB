@@ -2374,6 +2374,151 @@ class GroupStudentTransferTests(GroupBase):
             reverse("group_transfer_letter", args=[transfer.pk]))
         self.assertEqual(response.status_code, 404)
 
+    # ---- The head office transfers page ------------------------------------
+
+    def _make_move(self, name, sid, from_school, to_school, term,
+                   fees, when, group=None):
+        from django.utils import timezone
+        from .models import StudentTransfer
+
+        if group is None:
+            group = self.group
+        origin = Student.objects.create(
+            school=from_school, student_id=sid, name=name,
+            enrolment_state="transferred")
+        moved = Student.objects.create(
+            school=to_school, student_id=sid + "-N", name=name)
+        return StudentTransfer.objects.create(
+            student=moved, previous_student=origin,
+            from_school=from_school, to_school=to_school,
+            old_student_id=sid, new_student_id=sid + "-N",
+            term=term, fees_paid=Decimal(fees), moved_at=when,
+            moved_by=self.head_user)
+
+    def _transfer_fixtures(self):
+        from django.utils import timezone
+        from .models import SchoolGroup
+
+        group_engine.attach_school(self.group, self.school_c)
+        self._make_move("Amina Wanjiru", "TA-001", self.school_a,
+                        self.school_b, "Term 1", "15000",
+                        timezone.now() - timedelta(days=3))
+        self._make_move("Baraka Otieno", "TB-010", self.school_b,
+                        self.school_c, "Term 2", "8000",
+                        timezone.now() - timedelta(days=2))
+        self._make_move("Cynthia Mwangi", "TA-020", self.school_a,
+                        self.school_b, "Term 2", "12000",
+                        timezone.now() - timedelta(days=1))
+        # Another group's move must never appear.
+        other_group = SchoolGroup.objects.create(
+            name="Other Transfers Group", group_type="chain")
+        other_a = School.objects.create(name="Other Transfers Alpha")
+        other_b = School.objects.create(name="Other Transfers Beta")
+        group_engine.attach_school(other_group, other_a)
+        group_engine.attach_school(other_group, other_b)
+        self._make_move("Zawadi Other", "OZ-001", other_a, other_b,
+                        "Term 1", "99000", timezone.now(),
+                        group=other_group)
+
+    def test_transfers_page_lists_every_move_with_fees_carried(self):
+        self._transfer_fixtures()
+        self.client.force_login(self.head_user)
+        response = self.client.get(reverse("group_transfers"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        for name in ("Amina Wanjiru", "Baraka Otieno", "Cynthia Mwangi"):
+            self.assertIn(name, body)
+        self.assertNotIn("Zawadi Other", body)
+        self.assertIn("15000.00", body)
+        self.assertIn("8000.00", body)
+        self.assertIn("12000.00", body)
+        self.assertIn("35000.00", body)  # fees carried, all three moves
+        self.assertIn(self.school_c.name, body)
+
+    def test_transfers_page_filters_by_campus_and_term(self):
+        self._transfer_fixtures()
+        self.client.force_login(self.head_user)
+
+        by_campus = self.client.get(
+            reverse("group_transfers"), {"campus": self.school_c.pk})
+        body = by_campus.content.decode()
+        self.assertIn("Baraka Otieno", body)
+        self.assertNotIn("Cynthia Mwangi", body)
+        self.assertNotIn("Amina Wanjiru", body)
+
+        by_term = self.client.get(
+            reverse("group_transfers"), {"term": "Term 2"})
+        body = by_term.content.decode()
+        self.assertIn("Baraka Otieno", body)
+        self.assertIn("Cynthia Mwangi", body)
+        self.assertNotIn("Amina Wanjiru", body)
+
+        both = self.client.get(
+            reverse("group_transfers"),
+            {"campus": self.school_a.pk, "term": "Term 2"})
+        body = both.content.decode()
+        self.assertIn("Cynthia Mwangi", body)
+        self.assertNotIn("Baraka Otieno", body)
+        self.assertNotIn("Amina Wanjiru", body)
+
+    def test_transfers_page_downloads_excel_and_pdf(self):
+        import io
+
+        from openpyxl import load_workbook
+
+        self._transfer_fixtures()
+        self.client.force_login(self.head_user)
+
+        response = self.client.get(
+            reverse("group_transfers_download", args=["excel"]))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("spreadsheet", response["Content-Type"])
+        sheet = load_workbook(io.BytesIO(response.content)).active
+        text = "\n".join(
+            str(cell.value) for row in sheet.iter_rows() for cell in row
+            if cell.value is not None)
+        self.assertIn("Amina Wanjiru", text)
+        self.assertIn("Cynthia Mwangi", text)
+        self.assertIn("35,000.00 carried", text)
+        self.assertNotIn("Zawadi Other", text)
+
+        filtered = self.client.get(
+            reverse("group_transfers_download", args=["excel"]),
+            {"campus": self.school_c.pk, "term": "Term 2"})
+        sheet = load_workbook(io.BytesIO(filtered.content)).active
+        text = "\n".join(
+            str(cell.value) for row in sheet.iter_rows() for cell in row
+            if cell.value is not None)
+        self.assertIn("Baraka Otieno", text)
+        self.assertNotIn("Cynthia Mwangi", text)
+
+        pdf = self.client.get(
+            reverse("group_transfers_download", args=["pdf"]),
+            {"term": "Term 2"})
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+
+    def test_transfers_page_is_head_office_only(self):
+        self._transfer_fixtures()
+        accountant = User.objects.create_user(
+            username="transferpageacc", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="accpage@beta.test")
+        self.client.force_login(accountant)
+        for url in (
+                reverse("group_transfers"),
+                reverse("group_transfers_download", args=["excel"])):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+
+    def test_register_links_to_the_transfers_page(self):
+        self.client.force_login(self.head_user)
+        response = self.client.get(reverse("group_students"))
+        self.assertContains(response, reverse("group_transfers"))
+
     def test_a_campus_login_cannot_open_the_transfer_page(self):
         clerk = User.objects.create_user(
             username="campusclerk", password="pass", role="teacher",

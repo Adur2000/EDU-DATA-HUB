@@ -1,0 +1,81 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
+  Inter-campus transfers
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>Inter-campus transfers</h1>
+    <p class="gh-kicker">Every learner moved between campuses of this group · filter by campus and term · the fees carried with each move</p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_transfers_download' 'excel' %}{% if scope_school or term %}?{% if scope_school %}campus={{ scope_school.pk }}{% endif %}{% if scope_school and term %}&amp;{% endif %}{% if term %}term={{ term|urlencode }}{% endif %}{% endif %}">Download Excel</a>
+    <a class="gh-btn" href="{% url 'group_transfers_download' 'pdf' %}{% if scope_school or term %}?{% if scope_school %}campus={{ scope_school.pk }}{% endif %}{% if scope_school and term %}&amp;{% endif %}{% if term %}term={{ term|urlencode }}{% endif %}{% endif %}">Download PDF</a>
+    <a class="gh-btn" href="{% url 'group_students' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Admissions register</a>
+  </div>
+</div>
+
+<div class="gh-kpis" id="gh-kpis">
+  <div class="gh-kpi k-blue"><span class="gh-kpi-label">Moves</span><span class="gh-kpi-value">{{ summary.moves }}</span><span class="gh-kpi-note">in this filter</span></div>
+  <div class="gh-kpi k-green"><span class="gh-kpi-label">Fees carried</span><span class="gh-kpi-value">KES {{ summary.fees|floatformat:2 }}</span><span class="gh-kpi-note">paid at the old campus</span></div>
+  <div class="gh-kpi k-mint"><span class="gh-kpi-label">Campuses involved</span><span class="gh-kpi-value">{{ summary.campuses }}</span><span class="gh-kpi-note">as origin or receiver</span></div>
+  <div class="gh-kpi k-gold"><span class="gh-kpi-label">Term in scope</span><span class="gh-kpi-value">{{ term|default:"All terms" }}</span><span class="gh-kpi-note">now: {{ term_label_now }}</span></div>
+</div>
+
+<form class="gh-filters" method="get" action="{{ request.path }}">
+  <select class="gh-select" name="campus" aria-label="Campus">
+    <option value="">All campuses</option>
+    {% for opt in scope_options %}
+    <option value="{{ opt.pk }}" {% if opt.selected %}selected{% endif %}>{{ opt.name }}</option>
+    {% endfor %}
+  </select>
+  <select class="gh-select" name="term" aria-label="Term">
+    <option value="">Any term</option>
+    {% for t in terms %}
+    <option value="{{ t }}" {% if term == t %}selected{% endif %}>{{ t }}</option>
+    {% endfor %}
+  </select>
+  <button class="gh-btn gh-btn-teal" type="submit">Filter</button>
+  {% if term or scope_school %}<a class="gh-btn" href="{{ request.path }}">Clear</a>{% endif %}
+</form>
+
+<div class="gh-card" data-gh-pager data-page-size="12" data-pager-item="tbody tr">
+  <div class="gh-card-head">
+    <div>
+      <h2>All transfers</h2>
+      <p>{% if scope_school %}Moves out of or into {{ scope_school.name }}.{% else %}Every move across the group.{% endif %}{% if term %} Term: {{ term }}.{% endif %} The fees paid at the old campus travel with the learner.</p>
+    </div>
+    <span class="gh-card-asof">{{ summary.moves }} move{{ summary.moves|pluralize }}</span>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead>
+        <tr><th>Learner</th><th>Admission no</th><th>From</th><th>To</th><th>Term</th><th>Fees carried</th><th>Moved</th><th>Letter</th></tr>
+      </thead>
+      <tbody>
+        {% for t in rows %}
+        <tr>
+          <td><span class="gh-campus-name">{{ t.student.name }}</span><span class="gh-campus-code">{{ t.student.student_class.name|default:"—" }}</span></td>
+          <td class="gh-mono" data-label="Admission no">{{ t.old_student_id|default:"—" }} → {{ t.new_student_id|default:t.student.student_id|default:"—" }}</td>
+          <td data-label="From">{{ t.from_school.name }}</td>
+          <td data-label="To">{{ t.to_school.name }}</td>
+          <td data-label="Term">{{ t.term|default:"—" }}</td>
+          <td data-label="Fees carried">KES {{ t.fees_paid|floatformat:2 }}</td>
+          <td data-label="Moved">{{ t.moved_at|date:"d M Y" }}{% if t.moved_by %}<span class="gh-campus-code">by {{ t.moved_by.get_full_name|default:t.moved_by.username }}</span>{% endif %}</td>
+          <td data-label="Letter">
+            <a class="gh-row-act" href="{% url 'group_transfer_letter' t.pk %}" target="_blank" rel="noopener" title="Printable transfer letter for the parent">Print letter</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="gh-empty">No transfers match this filter. Open a learner on the Admissions register and choose Transfer to move one.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
