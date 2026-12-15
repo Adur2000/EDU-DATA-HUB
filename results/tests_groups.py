@@ -2137,6 +2137,65 @@ class GroupStudentTransferTests(GroupBase):
         self.assertContains(statement, "fees paid at Riverside Alpha")
         self.assertContains(statement, "KES 15000.0")
 
+    def test_transfer_credit_clamps_fee_report_pending_to_zero(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.total_paid, Decimal("15000"))
+        self.assertLess(moved.balance, 0)
+
+        accountant = User.objects.create_user(
+            username="transferfeebursar", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="feebursar@beta.test")
+        self.client.force_login(accountant)
+        response = self.client.get(reverse("fee_report"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertNotIn("-15000", body)
+        row = body[body.find("Amina Wanjiru"):]
+        row = row[:row.find("</tr>")]
+        cells = [c.split("</td>")[0].strip() for c in row.split("<td>")[1:]]
+        # Cells after the name: Fee Due, Fee Paid, Pending (a campus user
+        # sees no School column).
+        self.assertEqual(cells[0], "0", msg=row)
+        self.assertIn("15000", cells[1], msg=row)
+        self.assertEqual(cells[2], "0", msg=row)
+        self.assertNotIn("defaulter", row)
+
+    def test_parent_statement_hides_receipt_link_for_a_transfer_credit(self):
+        from modules.payments.models import StudentParentLink
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+        credit = Fee.objects.get(student=moved)
+        cash = Fee.objects.create(
+            school=self.school_b, student=moved, amount=Decimal("500"),
+            term=self.term, payment_method="Cash")
+
+        parent = User.objects.create_user(
+            username="254700000000", password="x", role="parent")
+        StudentParentLink.objects.create(student=moved, parent=parent)
+        self.client.force_login(parent)
+        response = self.client.get(reverse("parent_fee_statement"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transfer credit", body)
+        self.assertIn("Paid at old campus", body)
+        # The credit has no receipt link: the money was received at the old
+        # campus. A normal payment keeps its receipt link.
+        self.assertNotIn(
+            reverse("download_receipt_pdf", args=[credit.pk]), body)
+        self.assertIn(reverse("download_receipt_pdf", args=[cash.pk]), body)
+
     def test_invoice_run_does_not_bill_the_transferred_term_again(self):
         from .models import Invoice
 

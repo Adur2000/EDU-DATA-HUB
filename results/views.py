@@ -5695,8 +5695,16 @@ def fee_report(request):
     if school_id:
         students = students.filter(school_id=school_id)
 
+    from decimal import Decimal as _D
     for s in students:
-        s.pending = s.balance
+        due = s.total_invoiced
+        paid = s.total_paid
+        s.fee_due = due
+        s.fee_paid = paid
+        # A transfer credit can be more than the bills raised at the new
+        # campus. The learner never owes a negative amount: clamp at zero
+        # so a covered term shows as cleared, not in credit.
+        s.pending = max(due - paid, _D("0"))
 
     context = {
         "students": students,
