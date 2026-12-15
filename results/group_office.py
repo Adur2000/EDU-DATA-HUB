@@ -166,7 +166,7 @@ def campus_metrics(group, start=None, end=None, attendance_days=ATTENDANCE_DAYS)
     staff = _counts(StaffRecord.objects.filter(school_id__in=ids))
 
     attendance_qs = Attendance.objects.filter(student__school_id__in=ids)
-    fees_qs = Fee.objects.filter(school_id__in=ids)
+    fees_qs = Fee.objects.cash().filter(school_id__in=ids)
     invoices_qs = Invoice.objects.filter(school_id__in=ids)
     results_qs = Result.objects.filter(school_id__in=ids)
     if start is not None:
@@ -1412,7 +1412,7 @@ def finance_report(group, campus=None, start=None, end=None):
     invoices by the date they were raised.
     """
     invoices = Invoice.objects.filter(school__group=group)
-    fees = Fee.objects.filter(school__group=group)
+    fees = Fee.objects.cash().filter(school__group=group)
     if campus is not None:
         invoices = invoices.filter(school=campus)
         fees = fees.filter(school=campus)

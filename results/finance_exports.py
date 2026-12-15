@@ -409,7 +409,7 @@ def _collect_payroll(school, term, year):
 
 
 def _collect_methods(school, term, year):
-    qs = Fee.objects.filter(student__school=school)
+    qs = Fee.objects.cash().filter(student__school=school)
     if term:
         qs = qs.filter(term=term)
     if year:

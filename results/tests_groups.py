@@ -2088,6 +2088,84 @@ class GroupStudentTransferTests(GroupBase):
             school=self.school_b, model_name="Student",
             object_id=str(moved.pk), action__icontains="transferred in").exists())
 
+    def test_transfer_credit_settles_the_term_and_group_counts_cash_once(self):
+        from . import group_office
+        from .models import Ledger, StudentTransfer
+
+        payments_before = Ledger.objects.filter(
+            transaction_type="PAYMENT").count()
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk,
+            "student_class": self.class_b.pk,
+        })
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+
+        # The receiving learner now has the term money on record.
+        credit = Fee.objects.get(student=moved)
+        self.assertEqual(credit.amount, Decimal("15000"))
+        self.assertEqual(credit.term, self.term)
+        self.assertEqual(credit.transfer_in, transfer)
+        self.assertEqual(credit.school, self.school_a)
+        self.assertEqual(credit.payment_method, "Transfer credit")
+        self.assertIsNone(credit.invoice_id)
+        # No second cash entry was written.
+        self.assertEqual(
+            Ledger.objects.filter(transaction_type="PAYMENT").count(),
+            payments_before)
+        self.assertEqual(moved.total_paid, Decimal("15000"))
+
+        # Group totals count the money once, at the campus that took it.
+        rows, totals = group_office.campus_metrics(self.group)
+        self.assertEqual(totals["collected"], Decimal("15000"))
+        by_school = {row["school"].pk: row["collected"] for row in rows}
+        self.assertEqual(by_school[self.school_a.pk], Decimal("15000"))
+        self.assertEqual(by_school[self.school_b.pk], Decimal("0"))
+
+        # The receiving campus statement names the old campus and the money.
+        accountant = User.objects.create_user(
+            username="transferbursar", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="bursar@beta.test")
+        self.client.force_login(accountant)
+        statement = self.client.get(
+            reverse("student_statement", args=[moved.pk]))
+        self.assertEqual(statement.status_code, 200)
+        self.assertContains(statement, "fees paid at Riverside Alpha")
+        self.assertContains(statement, "KES 15000.0")
+
+    def test_invoice_run_does_not_bill_the_transferred_term_again(self):
+        from .models import Invoice
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        moved = Student.objects.get(school=self.school_b)
+        accountant = User.objects.create_user(
+            username="transferbursar2", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="bursar2@beta.test")
+        self.client.force_login(accountant)
+
+        other_term = next(t for t in ("Term 1", "Term 2", "Term 3")
+                          if t != self.term)
+        for term in (self.term, other_term):
+            response = self.client.post(reverse("generate_invoice"), {
+                "scope": "student", "student": moved.pk, "term": term,
+                "tuition": "15000", "transport": "0", "other_fees": "0",
+            })
+            self.assertEqual(response.status_code, 302)
+
+        # The paid term is left alone; another term still gets an invoice.
+        self.assertFalse(
+            Invoice.objects.filter(student=moved, term=self.term).exists())
+        self.assertTrue(
+            Invoice.objects.filter(student=moved, term=other_term).exists())
+
     def test_transfer_keeps_the_admission_number_when_it_is_free(self):
         self.client.force_login(self.head_user)
         self.client.post(self._url(), {

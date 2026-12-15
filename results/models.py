@@ -823,13 +823,29 @@ from django.utils import timezone
 # =========================================================
 # PAYMENT / FEES MODEL (UPDATED WITH TERM)
 # =========================================================
+class FeeQuerySet(models.QuerySet):
+    """Fee rows with one extra filter for money totals."""
+
+    def cash(self):
+        """Rows that stand for money received.
+
+        A transfer credit copies fees paid at another campus. The old campus
+        keeps the cash, so collection totals skip the copy and count the
+        money once.
+        """
+        return self.exclude(transfer_in__isnull=False)
+
+
 class Fee(models.Model):
+
+    objects = FeeQuerySet.as_manager()
 
     PAYMENT_METHODS = [
         ("Cash", "Cash"),
         ("M-Pesa", "M-Pesa"),
         ("Bank", "Bank"),
         ("Cheque", "Cheque"),
+        ("Transfer credit", "Transfer credit"),
     ]
 
     CATEGORY_CHOICES = [
@@ -909,21 +925,39 @@ class Fee(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    #: Set on a credit row copied from a group transfer. The row shows on the
+    #: receiving campus learner, but the old campus keeps the cash, the ledger
+    #: entry and the invoice link, so the money is never counted twice.
+    transfer_in = models.OneToOneField(
+        "StudentTransfer",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="fee_credit",
+        help_text="Set when this row copies fees paid at the old campus.",
+    )
+
     # =========================================================
     # SAVE METHOD (SAFE + LEDGER + TERM READY + INVOICE AUTO-LINK)
     # =========================================================
     def save(self, *args, **kwargs):
 
         is_new = self.pk is None
+        is_transfer_credit = self.transfer_in_id is not None
 
         # Auto-assign school from student
         if self.student and not self.school:
             self.school = self.student.school
 
+        # A transfer credit is not new cash and not a new invoice payment:
+        # leave it unlinked so the invoice figures stay single-counted.
+        if is_transfer_credit:
+            self.invoice_id = None
+
         # Auto-link the matching invoice for this student + term
         # (falling back to the student's latest invoice) so the
         # invoice's paid / balance / status stay in sync.
-        if not self.invoice_id and self.student_id:
+        elif not self.invoice_id and self.student_id:
             invoice_qs = Invoice.objects.filter(
                 student_id=self.student_id,
                 term=self.term,
@@ -957,7 +991,7 @@ class Fee(models.Model):
             # =====================================================
             # LEDGER ENTRY (ONLY ON NEW PAYMENT, LINKS THE INVOICE)
             # =====================================================
-            if is_new:
+            if is_new and not is_transfer_credit:
 
                 Ledger.objects.create(
                     school=self.school,

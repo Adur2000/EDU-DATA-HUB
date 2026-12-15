@@ -10266,7 +10266,7 @@ def group_student_transfer(request, pk):
                         enrolment_state="active",
                         modified_by=request.user,
                     )
-                    StudentTransfer.objects.create(
+                    transfer = StudentTransfer.objects.create(
                         student=moved,
                         previous_student=student,
                         from_school=student.school,
@@ -10279,6 +10279,28 @@ def group_student_transfer(request, pk):
                         note=note,
                         moved_by=request.user,
                     )
+                    # Show the term money on the receiving campus learner so
+                    # nobody bills the family again. The row stays with the
+                    # old campus (school, no ledger entry, no invoice link),
+                    # so the cash is counted once.
+                    if fees_paid > 0 and term in {t for t, _ in Fee.TERM_CHOICES}:
+                        Fee.objects.create(
+                            school=student.school,
+                            student=moved,
+                            amount=fees_paid,
+                            term=term,
+                            category="Fee",
+                            payment_method="Transfer credit",
+                            transaction_code=(
+                                f"TRF-{transfer.pk:05d} · {student.school.name}"
+                            )[:100],
+                            notes=(
+                                f"{term} fees paid at {student.school.name} "
+                                "before the transfer."
+                            )[:255],
+                            date_paid=timezone.now(),
+                            transfer_in=transfer,
+                        )
                     from modules.admissions import services as admissions_services
 
                     admissions_services.set_student_state(
@@ -14310,10 +14332,17 @@ def student_statement(request, student_id):
 
         running_balance -= credit
 
+        if p.transfer_in_id:
+            description = (
+                f"{p.term} fees paid at "
+                f"{p.transfer_in.from_school.name} before transfer")
+        else:
+            description = f"Payment via {p.payment_method}"
+
         statement.append({
             "date": p.date_paid,
             "type": "Payment",
-            "description": f"Payment via {p.payment_method}",
+            "description": description,
             "term": getattr(p, "term", "-"),
             "debit": 0.0,
             "credit": credit,
@@ -14358,7 +14387,7 @@ def daily_collections(request):
     yesterday = today - timedelta(days=1)
 
     # ================= TODAY =================
-    collections = Fee.objects.filter(
+    collections = Fee.objects.cash().filter(
         student__school=school,
         date_paid__date=today
     ).select_related("student")
@@ -14366,7 +14395,7 @@ def daily_collections(request):
     total_today = collections.aggregate(total=Sum("amount"))["total"] or 0
 
     # ================= YESTERDAY =================
-    total_yesterday = Fee.objects.filter(
+    total_yesterday = Fee.objects.cash().filter(
         student__school=school,
         date_paid__date=yesterday
     ).aggregate(total=Sum("amount"))["total"] or 0
@@ -14382,7 +14411,7 @@ def daily_collections(request):
     for i in range(6, -1, -1):
         day = today - timedelta(days=i)
 
-        total = Fee.objects.filter(
+        total = Fee.objects.cash().filter(
             student__school=school,
             date_paid__date=day
         ).aggregate(total=Sum("amount"))["total"] or 0
@@ -14499,7 +14528,7 @@ def payment_methods(request):
     today = now().date()
 
     # ================= TOTALS BY METHOD =================
-    methods = Fee.objects.filter(
+    methods = Fee.objects.cash().filter(
         student__school=school
     ).values("payment_method").annotate(
         total_amount=Sum("amount"),
@@ -14507,7 +14536,7 @@ def payment_methods(request):
     )
 
     # ================= TODAY BREAKDOWN =================
-    today_methods = Fee.objects.filter(
+    today_methods = Fee.objects.cash().filter(
         student__school=school,
         date_paid__date=today
     ).values("payment_method").annotate(
@@ -14526,7 +14555,7 @@ def payment_methods(request):
     for i in range(6, -1, -1):
         day = today - timedelta(days=i)
 
-        day_data = Fee.objects.filter(
+        day_data = Fee.objects.cash().filter(
             student__school=school,
             date_paid__date=day
         ).values("payment_method").annotate(
@@ -14607,12 +14636,12 @@ def income_analytics(request):
     EXPECTED_FEE = 50000
 
     # ---------------- TOTAL INCOME ----------------
-    total_income = Fee.objects.filter(
+    total_income = Fee.objects.cash().filter(
         student__school=school
     ).aggregate(total=Sum("amount"))["total"] or 0
 
     # ---------------- MONTHLY INCOME ----------------
-    fees_qs = Fee.objects.filter(
+    fees_qs = Fee.objects.cash().filter(
         student__school=school,
         date_paid__isnull=False
     )
@@ -14629,7 +14658,7 @@ def income_analytics(request):
 
     # ---------------- PAYMENT METHOD ----------------
     method_data = (
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .values("payment_method")
         .annotate(total=Sum("amount"))
     )
@@ -14639,7 +14668,7 @@ def income_analytics(request):
 
     # ---------------- CLASS PERFORMANCE ----------------
     class_data = (
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .values("student__student_class__name")
         .annotate(total=Sum("amount"))
         .order_by("-total")
@@ -14728,7 +14757,7 @@ def ledger_view(request):
     # =========================================================
     # PAYMENTS
     # =========================================================
-    payments = Fee.objects.filter(student__school=school).select_related("student")
+    payments = Fee.objects.cash().filter(student__school=school).select_related("student")
 
     if student_id and student_id != "None":
         payments = payments.filter(student_id=student_id)
@@ -14981,9 +15010,14 @@ def generate_invoice(request):
                 f"There are no students to invoice for {scope_label}.")
             return redirect("generate_invoice")
 
-        created = skipped = 0
+        created = skipped = covered = 0
         with transaction.atomic():
             for student in targets:
+                if Fee.objects.filter(
+                    student=student, term=term, transfer_in__isnull=False
+                ).exists():
+                    covered += 1
+                    continue
                 if Invoice.objects.filter(
                     student=student, term=term, academic_year=academic_year
                 ).exists():
@@ -15028,7 +15062,13 @@ def generate_invoice(request):
                 request,
                 f"{skipped} student{'' if skipped == 1 else 's'} already "
                 f"had an invoice for {term} and {'was' if skipped == 1 else 'were'} skipped.")
-        if not created and not skipped:
+        if covered:
+            messages.info(
+                request,
+                f"{covered} student{'' if covered == 1 else 's'} already "
+                f"had {term} fees paid at another campus and "
+                f"{'was' if covered == 1 else 'were'} not billed again.")
+        if not created and not skipped and not covered:
             messages.info(request, "No invoice was created.")
         return redirect("generate_invoice")
 
@@ -20066,7 +20106,7 @@ def accounting_dashboard(request):
 
     # ── Income from fee system ────────────────────────────────────────
     total_fee_income = float(
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .aggregate(t=Sum("amount"))["t"] or 0
     )
 
@@ -20107,7 +20147,7 @@ def accounting_dashboard(request):
     # ── Fee monthly chart data ────────────────────────────────────────
     from collections import defaultdict as _dd
     monthly_map = _dd(float)
-    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
         if f.date_paid and f.date_paid.year == now.year:
             monthly_map[f.date_paid.strftime("%b")] += float(f.amount or 0)
     import calendar as _cal
@@ -21127,7 +21167,7 @@ def accountant_dashboard(request):
     form = FeeForm(user=request.user)
 
     # ---------------- KPIs (bulk queries, no N+1) ----------------
-    fee_qs = Fee.objects.filter(student__school=school)
+    fee_qs = Fee.objects.cash().filter(student__school=school)
     inv_qs = Invoice.objects.filter(school=school)
     if term_filter:
         fee_qs = fee_qs.filter(term=term_filter)
@@ -21235,7 +21275,7 @@ def accountant_dashboard(request):
 
     # ---------------- CHART DATA ----------------
     monthly_map = {}
-    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
         if f.date_paid and f.date_paid.year == year_filter:
             monthly_map[f.date_paid.strftime("%b")] = (
                 monthly_map.get(f.date_paid.strftime("%b"), 0) + float(f.amount or 0)
@@ -21445,8 +21485,8 @@ def accountant_dashboard(request):
     # disagreed with the Invoices and Defaulters tabs on the same page.
     total_paid_amount = collected
     today_total = float(
-        Fee.objects.filter(student__school=school,
-                           date_paid__date=timezone.now().date())
+        Fee.objects.cash().filter(student__school=school,
+                                  date_paid__date=timezone.now().date())
         .aggregate(t=Sum("amount"))["t"] or 0)
 
     # Per-class summary table (same shape as the old Fees Dashboard summary)
@@ -21462,24 +21502,24 @@ def accountant_dashboard(request):
 
     # ---------------- INCOME ANALYTICS ----------------
     total_income = float(
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .aggregate(t=Sum("amount"))["t"] or 0)
     income_months, income_totals = [], []
     _mi = _dd2(float)
-    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
         if f.date_paid:
             _mi[f.date_paid.strftime("%Y-%m")] += float(f.amount or 0)
     income_months = list(_mi.keys())
     income_totals = list(_mi.values())
     income_methods = []
     income_method_totals = []
-    for md in (Fee.objects.filter(student__school=school)
+    for md in (Fee.objects.cash().filter(student__school=school)
                .values("payment_method").annotate(total=Sum("amount"))):
         income_methods.append(md["payment_method"] or "Unknown")
         income_method_totals.append(float(md["total"] or 0))
     income_class_labels = []
     income_class_totals = []
-    for cd in (Fee.objects.filter(student__school=school)
+    for cd in (Fee.objects.cash().filter(student__school=school)
                .values("student__student_class__name")
                .annotate(total=Sum("amount")).order_by("-total")):
         income_class_labels.append(cd["student__student_class__name"] or "Unknown")
@@ -21490,10 +21530,10 @@ def accountant_dashboard(request):
     # ---------------- DAILY COLLECTIONS ----------------
     _today = timezone.now().date()
     _yesterday = _today - timezone.timedelta(days=1)
-    day_qs = Fee.objects.filter(student__school=school, date_paid__date=_today)
+    day_qs = Fee.objects.cash().filter(student__school=school, date_paid__date=_today)
     total_today = float(day_qs.aggregate(t=Sum("amount"))["t"] or 0)
     total_yesterday = float(
-        Fee.objects.filter(student__school=school, date_paid__date=_yesterday)
+        Fee.objects.cash().filter(student__school=school, date_paid__date=_yesterday)
         .aggregate(t=Sum("amount"))["t"] or 0)
     cash_total = float(day_qs.filter(payment_method__iexact="cash")
                        .aggregate(t=Sum("amount"))["t"] or 0)
@@ -21507,12 +21547,12 @@ def accountant_dashboard(request):
         week_data.append({
             "date": day.strftime("%a"),
             "total": float(
-                Fee.objects.filter(student__school=school, date_paid__date=day)
+                Fee.objects.cash().filter(student__school=school, date_paid__date=day)
                 .aggregate(t=Sum("amount"))["t"] or 0),
         })
 
     # ---------------- PAYMENT METHODS ----------------
-    methods_data = (Fee.objects.filter(student__school=school)
+    methods_data = (Fee.objects.cash().filter(student__school=school)
                     .values("payment_method")
                     .annotate(total_amount=Sum("amount"),
                               total_transactions=_Count("id"))
@@ -21522,7 +21562,7 @@ def accountant_dashboard(request):
     method_week_data = []
     for i in range(6, -1, -1):
         day = _today - timezone.timedelta(days=i)
-        day_data = (Fee.objects.filter(student__school=school, date_paid__date=day)
+        day_data = (Fee.objects.cash().filter(student__school=school, date_paid__date=day)
                     .values("payment_method").annotate(total=Sum("amount")))
         mc = mm = mb = 0.0
         for x in day_data:
@@ -21568,7 +21608,7 @@ def accountant_dashboard(request):
     context.update({
         "all_students": all_students,
         "today": timezone.now().date(),
-        "today_receipts": (Fee.objects.filter(
+        "today_receipts": (Fee.objects.cash().filter(
             student__school=school, date_paid__date=_today)
             .select_related("student", "student__student_class")
             .order_by("-date_paid", "-id")[:40]),
