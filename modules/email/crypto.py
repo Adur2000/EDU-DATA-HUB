@@ -7,6 +7,10 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+# One unreadable token is reported once per process. Without this, every page
+# that checks integration health wrote the same ERROR several times per load.
+_REPORTED_BAD_TOKENS = set()
+
 
 def _fernet():
     from cryptography.fernet import Fernet
@@ -34,5 +38,7 @@ def decrypt_secret(value):
     try:
         return _fernet().decrypt(value.encode()).decode()
     except Exception:
-        logger.error("Email credential decryption failed — check EMAIL_ENCRYPTION_KEY stability")
+        if value not in _REPORTED_BAD_TOKENS:
+            _REPORTED_BAD_TOKENS.add(value)
+            logger.error("Email credential decryption failed — check EMAIL_ENCRYPTION_KEY stability")
         return ""

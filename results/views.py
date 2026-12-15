@@ -1557,7 +1557,8 @@ def student_list(request):
         students = students.filter(enrolment_state=state_f)
 
     students = students.select_related(
-        "student_class", "student_class__stream", "user"
+        "student_class", "student_class__stream", "user",
+        "transfer_in__from_school",
     ).order_by("name")
 
     # Gender Statistics (school-wide, independent of the filter)
@@ -1606,19 +1607,9 @@ def student_list(request):
     # exam rank per row, and the unused query was a full Result scan.
     exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
 
-    # Learners who arrived from another campus of the group: the register
-    # itself must show the move and the fees paid at the old campus, not only
-    # the Edit Student form. One query for the whole page.
-    from .models import StudentTransfer as _StudentTransfer
-
-    transfer_ins = {
-        row.student_id: row for row in
-        _StudentTransfer.objects
-        .filter(student_id__in=[s.id for s in page_students])
-        .select_related("from_school")
-    }
-    for _s in page_students:
-        _s.transfer_in = transfer_ins.get(_s.id)
+    # Learners who arrived from another campus of the group are read through
+    # select_related("transfer_in__from_school") above: one join for the whole
+    # page, never one query per row.
 
     # Row-action payloads for the in-page edit/delete/view modals.
     from .portal import student_login_credentials
@@ -11559,7 +11550,9 @@ def students(request):
     if not is_control:
         school_id = request.user.school_id
 
-    students_qs = Student.objects.select_related("school", "student_class").all()
+    students_qs = Student.objects.select_related(
+        "school", "student_class", "transfer_in__from_school"
+    ).all()
 
     if school_id:
         students_qs = students_qs.filter(school_id=school_id)
@@ -11585,19 +11578,12 @@ def students(request):
         .values("student_id").annotate(t=Sum("amount"))
         .values_list("student_id", "t")
     )
-    # Learners who arrived from another campus of the group: show the move
-    # and the term fees paid at the old campus on this directory too. One
-    # query for the whole page.
-    from .models import StudentTransfer as _StudentTransfer
-    transfer_ins = {
-        row.student_id: row for row in
-        _StudentTransfer.objects.filter(student_id__in=student_ids)
-        .select_related("from_school")
-    }
+    # Learners who arrived from another campus are read through the
+    # select_related("transfer_in__from_school") join above, so the transfer
+    # note costs no extra query per row.
     for student in page_students:
         student.fee_paid_value = paid.get(student.id) or 0
         student.fee_balance_value = (invoiced.get(student.id) or 0) - student.fee_paid_value
-        student.transfer_in = transfer_ins.get(student.id)
 
     return render(request, "results/students.html", {
         "students": page_students,

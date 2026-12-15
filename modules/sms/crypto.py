@@ -7,6 +7,10 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+# One unreadable token is reported once per process. Without this, every page
+# that checks integration health wrote the same ERROR several times per load.
+_REPORTED_BAD_TOKENS = set()
+
 
 def _fernet():
     from cryptography.fernet import Fernet
@@ -34,5 +38,7 @@ def decrypt_secret(token):
     try:
         return _fernet().decrypt(token.encode()).decode()
     except Exception:
-        logger.error("SMS credential decryption failed - check SMS_ENCRYPTION_KEY")
+        if token not in _REPORTED_BAD_TOKENS:
+            _REPORTED_BAD_TOKENS.add(token)
+            logger.error("SMS credential decryption failed - check SMS_ENCRYPTION_KEY")
         return ""
