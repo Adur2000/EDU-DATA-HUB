@@ -249,7 +249,7 @@
                   <td>{{ p.payment_method|default:"—" }}</td>
                   <td>{{ p.transaction_code|default:"—" }}</td>
                   <td>{{ p.term|default:"—" }}</td>
-                  <td><a href="{% url 'download_receipt_pdf' p.id %}" title="Download PDF receipt" style="color:#0284c7;font-weight:700;text-decoration:none;white-space:nowrap;">🧾 Receipt</a></td>
+                  <td>{% if p.payment_method == "Transfer credit" %}<span title="The term fees were received at the old campus" style="color:#64748b;font-size:.72rem;font-weight:600;white-space:nowrap;">Paid at old campus</span>{% else %}<a href="{% url 'download_receipt_pdf' p.id %}" title="Download PDF receipt" style="color:#0284c7;font-weight:700;text-decoration:none;white-space:nowrap;">🧾 Receipt</a>{% endif %}</td>
                 </tr>
               {% endfor %}
               </tbody>

@@ -257,7 +257,12 @@ def _fee_balance_rows(students):
         b = billed.get(sid, _D("0"))
         p = paid.get(sid, _D("0")) + (direct.get(sid, _D("0")) or _D("0"))
         bal = b - p
-        if b == 0:
+        # A transfer credit can exceed the bills at this campus. A learner
+        # never owes a negative amount: clamp at zero so a covered term shows
+        # as cleared, the same as the fee report.
+        if bal < _D("0"):
+            bal = _D("0")
+        if b == 0 and p == 0:
             status = None
         elif bal <= 0:
             status = "paid"
@@ -268,7 +273,7 @@ def _fee_balance_rows(students):
         out[sid] = {
             "billed": b, "paid": p, "balance": bal,
             "balance_display": f"KES {abs(int(round(bal))):,}" if b else "—",
-            "in_credit": bal < 0, "status": status,
+            "in_credit": False, "status": status,
         }
     return out
 
@@ -985,7 +990,8 @@ def _sidebar_perms(user):
                     perms[key] = False
         school = getattr(user, "school", None)
         if school is not None:
-            control = SchoolControl.objects.filter(school=school).only("is_suspended").first()
+            from .feature_access import control_row as _control_row
+            control = _control_row(school)
             if control is not None and control.is_suspended:
                 perms = {key: False for key in perms}
         user._sidebar_perms_cache = perms
@@ -1600,6 +1606,20 @@ def student_list(request):
     # exam rank per row, and the unused query was a full Result scan.
     exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
 
+    # Learners who arrived from another campus of the group: the register
+    # itself must show the move and the fees paid at the old campus, not only
+    # the Edit Student form. One query for the whole page.
+    from .models import StudentTransfer as _StudentTransfer
+
+    transfer_ins = {
+        row.student_id: row for row in
+        _StudentTransfer.objects
+        .filter(student_id__in=[s.id for s in page_students])
+        .select_related("from_school")
+    }
+    for _s in page_students:
+        _s.transfer_in = transfer_ins.get(_s.id)
+
     # Row-action payloads for the in-page edit/delete/view modals.
     from .portal import student_login_credentials
     for _s in page_students:
@@ -2136,7 +2156,10 @@ def edit_student(request, student_id):
 
     return render(request, "results/edit_student.html", {
         "form": form,
-        "student": student
+        "student": student,
+        # Set when this row was created by a group transfer: the campus can
+        # then see the term the family already paid for at the old campus.
+        "transfer_in": getattr(student, "transfer_in", None),
     })
 
 
@@ -4379,7 +4402,8 @@ def dashboard(request):
         _sub_key = "dash:subscription:%s" % school.pk
         subscription_info = cache.get(_sub_key)
         if subscription_info is None:
-            subscription = getattr(school, "schoolsubscription", None)
+            from .feature_access import subscription_row as _subscription_row
+            subscription = _subscription_row(school)
             subscription_info = None
             if subscription is not None:
                 _days_left = subscription.days_left()
@@ -5676,8 +5700,16 @@ def fee_report(request):
     if school_id:
         students = students.filter(school_id=school_id)
 
+    from decimal import Decimal as _D
     for s in students:
-        s.pending = s.balance
+        due = s.total_invoiced
+        paid = s.total_paid
+        s.fee_due = due
+        s.fee_paid = paid
+        # A transfer credit can be more than the bills raised at the new
+        # campus. The learner never owes a negative amount: clamp at zero
+        # so a covered term shows as cleared, not in credit.
+        s.pending = max(due - paid, _D("0"))
 
     context = {
         "students": students,
@@ -10082,7 +10114,422 @@ def group_students(request):
     context.update({"rows": rows, "counts": counts, "query": query,
                     "state": state, "scope_campus": campus})
     context["admission_forms"] = _group_admission_forms(group, campus)
+    context["transfers"] = group_office.recent_transfers(group, campus)
     return render(request, "results/group_students.html", context)
+
+
+@login_required
+def group_transfer_letter(request, pk):
+    """Printable letter for a parent whose learner changed campus.
+
+    The head office hands this to the family. It names both campuses, both
+    admission numbers, the move date and the term fees already paid at the
+    old campus.
+    """
+    from .models import StudentTransfer
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    transfer = get_object_or_404(
+        StudentTransfer.objects.select_related(
+            "student", "previous_student", "from_school", "to_school",
+            "moved_by"),
+        pk=pk)
+    if getattr(transfer.to_school, "group_id", None) != group.pk:
+        raise Http404("This transfer is not in your group.")
+
+    return render(
+        request, "results/group_transfer_letter.html",
+        {"group": group, "transfer": transfer,
+         "learner": transfer.student, "today": date.today()})
+
+
+@login_required
+def group_transfers(request):
+    """Every inter-campus move in the group, filterable by campus and term."""
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    term = (request.GET.get("term") or "").strip()
+    report = group_office.transfers_report(group, campus, term)
+
+    context = group_office.shell(request, group, "transfers", campus)
+    context.update(report)
+    context.update({
+        "scope_campus": campus,
+        "term_label_now": group_office.current_term_name(group),
+    })
+    return render(request, "results/group_transfers.html", context)
+
+
+@login_required
+def group_transfers_download(request, fmt):
+    """Download the inter-campus transfers list as Excel or PDF.
+
+    Uses the same campus and term filters as the page, so the file matches
+    what the head office sees on screen.
+    """
+    from . import group_office
+    from .report_exports import _excel_response, _pdf_response
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    if fmt not in ("excel", "pdf"):
+        raise Http404("Unknown download format.")
+
+    campus = group_office.scope_context(request, group)[0]
+    term = (request.GET.get("term") or "").strip()
+    report = group_office.transfers_report(group, campus, term)
+
+    headers = ["Learner", "Old admission no", "New admission no",
+               "From campus", "To campus", "Term", "Fees carried (KES)",
+               "Moved on", "Moved by"]
+    rows = []
+    for t in report["rows"]:
+        by = ""
+        if t.moved_by_id:
+            by = (t.moved_by.get_full_name()
+                  or t.moved_by.username)
+        rows.append([
+            t.student.name,
+            t.old_student_id or "—",
+            t.new_student_id or t.student.student_id or "—",
+            t.from_school.name,
+            t.to_school.name,
+            t.term or "—",
+            f"{t.fees_paid:.2f}",
+            f"{t.moved_at:%d %b %Y}",
+            by or "—",
+        ])
+
+    title = f"{group.name} — inter-campus transfers"
+    scope = campus.name if campus is not None else "All campuses"
+    if term:
+        scope = f"{scope} · {term}"
+    subtitle = f"{scope} · {report['summary']['moves']} moves · KES {report['summary']['fees']:,.2f} carried"
+    slug = "group_transfers"
+    if campus is not None:
+        slug += f"_{campus.pk}"
+    if term:
+        slug += f"_{term.replace(' ', '_').lower()}"
+
+    if fmt == "excel":
+        return _excel_response(
+            title, headers, rows, slug, school=campus, subtitle=subtitle,
+            org_name=group.name if campus is None else "")
+    return _pdf_response(
+        request, title, headers, rows, slug, school=campus, subtitle=subtitle)
+
+
+class _StudentAlreadyMoved(Exception):
+    """The origin row left the active register before this POST committed."""
+
+
+def _clear_pending_messages(request):
+    """Drop unread banners from an earlier submit of the same form.
+
+    A resubmitted transfer form must show only the "already transferred"
+    note, never the first submit's success banner again.
+    """
+    from django.contrib.messages import get_messages
+
+    try:
+        list(get_messages(request))
+    except Exception:
+        pass
+
+
+def _transfer_date(transfer):
+    """The day a move was recorded, in the school's local time."""
+    when = transfer.moved_at
+    if timezone.is_aware(when):
+        when = timezone.localtime(when)
+    return when.strftime("%d %b %Y")
+
+
+def _recorded_transfer(student):
+    """The move already recorded for this origin row, or ``None``.
+
+    Used after a resubmitted form or a failed request, so the page can tell
+    the head office what really happened rather than repeat "transferred" or
+    claim a move that did not take place.
+    """
+    try:
+        return (student.transfer_out.select_related("to_school")
+                .order_by("-moved_at").first())
+    except Exception:
+        return None
+
+
+@login_required
+def group_student_transfer(request, pk):
+    """Move one learner from this campus to another campus of the group.
+
+    The origin register row stays with the campus that owns its fee and
+    result history and is marked *transferred*. The receiving campus gets a
+    new row carrying every personal detail, and a :class:`StudentTransfer`
+    record keeps the term and the fees the family already paid, so the new
+    campus can see the credit instead of billing the term again.
+    """
+    from . import group_office
+    from .group_access import campus_queryset
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    student = get_object_or_404(
+        Student.objects.select_related("school", "student_class"), pk=pk)
+    if getattr(student.school, "group_id", None) != group.pk:
+        raise Http404("This learner is not in your group.")
+
+    if student.enrolment_state != "active":
+        # A resubmitted form lands here. Say what really happened instead of
+        # a generic refusal, and never move the learner a second time.
+        done = _recorded_transfer(student)
+        if done is not None:
+            if request.method == "POST":
+                _clear_pending_messages(request)
+            messages.info(
+                request,
+                f"{student.name} was already transferred to "
+                f"{done.to_school.name} on {_transfer_date(done)}. "
+                "No second move was made.")
+        else:
+            messages.error(
+                request,
+                "Only an active learner can be transferred. "
+                f"{student.name} is marked “{student.get_enrolment_state_display()}”.")
+        return redirect(f"{reverse('group_students')}?campus={student.school_id}")
+
+    campuses = list(campus_queryset(group).exclude(pk=student.school_id))
+    classes = list(SchoolClass.objects.filter(school__in=campuses)
+                   .select_related("school")
+                   .order_by("school__name", "name"))
+    term = group_office.current_term_name(group)
+    fee_totals = Fee.objects.filter(
+        student=student, term=term, date_paid__year=date.today().year,
+    ).aggregate(total=Sum("amount"), payments=Count("id"))
+    fees_paid = fee_totals["total"] or 0
+
+    if not campuses:
+        messages.info(
+            request,
+            "This group has only one campus, so there is nowhere to transfer to.")
+        return redirect(f"{reverse('group_students')}?campus={student.school_id}")
+
+    failure = None
+    if request.method == "POST":
+        target_id = (request.POST.get("to_school") or "").strip()
+        target = next((c for c in campuses if str(c.pk) == target_id), None)
+        class_id = (request.POST.get("student_class") or "").strip()
+        klass = None
+        if target is None:
+            failure = "Choose the campus that will receive this learner."
+        elif class_id:
+            klass = next((k for k in classes
+                          if str(k.pk) == class_id and k.school_id == target.pk),
+                         None)
+            if klass is None:
+                failure = "That class is not on the receiving campus."
+
+        keep_number = request.POST.get("keep_number") == "on"
+        note = (request.POST.get("note") or "").strip()[:200]
+        new_id = None
+        if failure is None and keep_number:
+            if (Student.objects.filter(school=target,
+                                       student_id__iexact=student.student_id)
+                    .exists()):
+                failure = ("The receiving campus already has a learner with "
+                           f"admission number {student.student_id}. "
+                           "Issue a new number instead.")
+            else:
+                new_id = student.student_id
+
+        if failure is None:
+            from django.db import transaction
+
+            from .models import StudentTransfer
+            from .student_ids import generate_student_id
+
+            try:
+                with transaction.atomic():
+                    # Lock the origin row: a double click, or the same form
+                    # opened in two tabs, must not create two moves.
+                    locked = Student.objects.select_for_update().get(
+                        pk=student.pk)
+                    if locked.enrolment_state != "active":
+                        raise _StudentAlreadyMoved()
+                    student = locked
+                    new_id = new_id or generate_student_id(target, student)
+                    moved = Student.objects.create(
+                        school=target,
+                        student_id=new_id,
+                        name=student.name,
+                        gender=student.gender,
+                        date_of_birth=student.date_of_birth,
+                        student_class=klass,
+                        photo=student.photo.name or None,
+                        parent_name=student.parent_name,
+                        parent_phone=student.parent_phone,
+                        father_email=student.father_email,
+                        mother_email=student.mother_email,
+                        student_type=student.student_type,
+                        enrolment_state="active",
+                        modified_by=request.user,
+                    )
+                    transfer = StudentTransfer.objects.create(
+                        student=moved,
+                        previous_student=student,
+                        from_school=student.school,
+                        to_school=target,
+                        old_student_id=student.student_id,
+                        new_student_id=new_id,
+                        term=term,
+                        academic_year=date.today().year,
+                        fees_paid=fees_paid,
+                        note=note,
+                        moved_by=request.user,
+                    )
+                    # Show the term money on the receiving campus learner so
+                    # nobody bills the family again. The row stays with the
+                    # old campus (school, no ledger entry, no invoice link),
+                    # so the cash is counted once.
+                    if fees_paid > 0 and term in {t for t, _ in Fee.TERM_CHOICES}:
+                        Fee.objects.create(
+                            school=student.school,
+                            student=moved,
+                            amount=fees_paid,
+                            term=term,
+                            category="Fee",
+                            payment_method="Transfer credit",
+                            transaction_code=(
+                                f"TRF-{transfer.pk:05d} · {student.school.name}"
+                            )[:100],
+                            notes=(
+                                f"{term} fees paid at {student.school.name} "
+                                "before the transfer."
+                            )[:255],
+                            date_paid=timezone.now(),
+                            transfer_in=transfer,
+                        )
+                    from modules.admissions import services as admissions_services
+
+                    admissions_services.set_student_state(
+                        student, "transferred", actor=request.user,
+                        note=(f"Transferred to {target.name} "
+                              f"({new_id}).")[:255])
+                    AuditLog.objects.create(
+                        user=request.user, school=target,
+                        action="Student transferred in", action_type="create",
+                        action_details=(
+                            f"{student.name} ({student.student_id}) from "
+                            f"{student.school.name} as {new_id}. "
+                            f"Fees paid for {term}: {fees_paid}."),
+                        model_name="Student", object_id=str(moved.pk),
+                        after={"school": target.name,
+                               "student_id": new_id,
+                               "from": student.school.name,
+                               "term": term,
+                               "fees_paid": str(fees_paid)},
+                    )
+            except _StudentAlreadyMoved:
+                student.refresh_from_db()
+                done = _recorded_transfer(student)
+                if done is not None:
+                    _clear_pending_messages(request)
+                    messages.info(
+                        request,
+                        f"{student.name} was already transferred to "
+                        f"{done.to_school.name} on {_transfer_date(done)}. "
+                        "No second move was made.")
+                else:
+                    messages.error(
+                        request,
+                        f"{student.name} is no longer on the active register, "
+                        "so no move was made.")
+                return redirect(
+                    f"{reverse('group_students')}?campus={student.school_id}")
+            except Exception:
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "Group student transfer failed for student %s", student.pk)
+                # The atomic block rolled back, so nothing from this request
+                # was saved. Check whether another tab moved the learner
+                # while this form was open, and say so instead of blaming
+                # the form. A failed check must never hide the message.
+                done = None
+                try:
+                    student.refresh_from_db()
+                    done = _recorded_transfer(student)
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Could not re-read student %s after a failed transfer",
+                        student.pk)
+                if done is not None and student.enrolment_state != "active":
+                    _clear_pending_messages(request)
+                    messages.info(
+                        request,
+                        f"{student.name} was already transferred to "
+                        f"{done.to_school.name} on {_transfer_date(done)}. "
+                        "No second move was made.")
+                    return redirect(
+                        f"{reverse('group_students')}?campus={student.school_id}")
+                failure = ("The transfer did not complete, and nothing from "
+                           "this request was saved. Please try again.")
+
+            if failure is None:
+                # The move is committed. Tell the receiving campus admin;
+                # a failed notice must not turn a saved move into an error
+                # page, and the banner must say what really happened.
+                import logging
+
+                notified = None
+                try:
+                    notified = group_office.notify_transfer_in(transfer)
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Transfer %s saved, but the campus notice failed",
+                        transfer.pk)
+                    notified = -1
+                messages.success(
+                    request,
+                    f"{student.name} moved to {target.name} as {new_id}. "
+                    f"The {term} fees paid at {student.school.name} "
+                    f"({fees_paid}) travel with the record.")
+                if notified == -1:
+                    messages.warning(
+                        request,
+                        f"{student.name} is now on {target.name}, and the "
+                        "move is saved. The notification to the receiving "
+                        "campus admin could not be sent. Please tell the "
+                        "campus admin directly.")
+                return redirect(f"{reverse('group_students')}?campus={target.pk}")
+
+        if failure:
+            messages.error(request, failure)
+
+    context = group_office.shell(request, group, "students", student.school)
+    context.update({
+        "student": student,
+        "origin": student.school,
+        "campuses": campuses,
+        "classes": classes,
+        "term": term,
+        "fees_paid": fees_paid,
+        "payment_count": fee_totals["payments"] or 0,
+        "transfers": group_office.recent_transfers(group, student.school, 5),
+        "scope_school": student.school,
+    })
+    return render(request, "results/group_student_transfer.html", context)
 
 
 def _group_admission_forms(group, campus=None):
@@ -10447,9 +10894,13 @@ def group_analytics(request):
     """Analytics for every campus (or the campus in scope).
 
     The school admin's Analytics button opens charts and comparisons; the head
-    office's version of the same desk does that for the whole group, instead
-    of opening the Academic Hub and leaving the head to hunt for the charts.
+    office's version of the same desk does that for the whole group, across
+    every campus at once. The tabs mirror the school admin's analytics desk
+    (overview, academics, attendance, finance, campuses) and never leave the
+    analytics workspace for the main group dashboard.
     """
+    from urllib.parse import urlencode
+
     from . import group_office
 
     group, error = _group_page(request)
@@ -10458,11 +10909,57 @@ def group_analytics(request):
 
     campus = group_office.scope_context(request, group)[0]
     report = group_office.analytics_report(group, campus)
+    attendance = group_office.attendance_report(group, campus)
+    finance = group_office.finance_report(group, campus)
+
+    tabs = (
+        ("overview", "Overview"),
+        ("academics", "Academics"),
+        ("attendance", "Attendance"),
+        ("finance", "Finance"),
+        ("campuses", "Campuses"),
+    )
+    tab = (request.GET.get("tab") or "overview").strip().lower()
+    if tab not in {key for key, _label in tabs}:
+        tab = "overview"
+
+    base = reverse("group_analytics")
+    scope_query = {"campus": campus.pk} if campus is not None else {}
+    tab_links = []
+    for key, label in tabs:
+        query = dict(scope_query)
+        if key != "overview":
+            query["tab"] = key
+        tab_links.append({
+            "key": key, "label": label, "active": key == tab,
+            "url": base + ("?" + urlencode(query) if query else ""),
+        })
+
+    counts = finance.get("counts", {})
+    finance_summary = {
+        "invoices": counts.get("invoices", 0),
+        "overdue": counts.get("overdue", 0),
+        "overdue_amount": counts.get("overdue_amount", 0),
+        "billed": counts.get("billed", 0),
+        "paid": counts.get("paid", 0),
+        "balance": counts.get("balance", 0),
+        "collection_pct": counts.get("collection_pct"),
+    }
 
     context = group_office.shell(request, group, "data_analytics", campus)
     context.update(report)
-    context.update({"scope_campus": campus,
-                    "attention": group_office.attention_items(report["campus_rows"])})
+    context.update({
+        "scope_campus": campus,
+        "attention": group_office.attention_items(report["campus_rows"]),
+        "active_tab": tab,
+        "analytics_tabs": tab_links,
+        "attendance_rows": attendance.get("campus_rows", []),
+        "attendance_classes": attendance.get("class_rows", []),
+        "attendance_chronic": attendance.get("chronic", []),
+        "attendance_totals": attendance.get("totals", {}),
+        "finance_rows": finance.get("campus_rows", []),
+        "finance_summary": finance_summary,
+    })
     return render(request, "results/group_analytics.html", context)
 
 
@@ -11088,9 +11585,19 @@ def students(request):
         .values("student_id").annotate(t=Sum("amount"))
         .values_list("student_id", "t")
     )
+    # Learners who arrived from another campus of the group: show the move
+    # and the term fees paid at the old campus on this directory too. One
+    # query for the whole page.
+    from .models import StudentTransfer as _StudentTransfer
+    transfer_ins = {
+        row.student_id: row for row in
+        _StudentTransfer.objects.filter(student_id__in=student_ids)
+        .select_related("from_school")
+    }
     for student in page_students:
         student.fee_paid_value = paid.get(student.id) or 0
         student.fee_balance_value = (invoiced.get(student.id) or 0) - student.fee_paid_value
+        student.transfer_in = transfer_ins.get(student.id)
 
     return render(request, "results/students.html", {
         "students": page_students,
@@ -13216,7 +13723,7 @@ def defaulters_view(request):
     saved_fee = None
     saved_fee_id = request.GET.get("saved_fee")
     if saved_fee_id:
-        saved_fee = Fee.objects.filter(
+        saved_fee = Fee.objects.cash().filter(
             id=saved_fee_id, student__school=school
         ).first()
 
@@ -13278,7 +13785,8 @@ def defaulters_view(request):
     if request.GET.get("download"):
         html_string = render_to_string("results/receipt_history_pdf.html", {
             "school": school,
-            "receipts": receipts,
+            # A transfer credit is not a receipt at this campus.
+            "receipts": receipts.exclude(payment_method="Transfer credit"),
         })
         result = io.BytesIO()
         pisa.CreatePDF(html_string, dest=result)
@@ -13994,7 +14502,9 @@ def student_statement(request, student_id):
         for i in invoices
     )
 
-    balance = float(total_billed) - float(total_paid)
+    # A transfer credit can be more than the bills here. Clamp outstanding
+    # at zero so a covered term shows as cleared, not as a negative debt.
+    balance = max(float(total_billed) - float(total_paid), 0.0)
 
     # ================= STATUS =================
     if balance <= 0:
@@ -14022,7 +14532,7 @@ def student_statement(request, student_id):
             "term": getattr(i, "term", "-"),
             "debit": debit,
             "credit": 0.0,
-            "balance": running_balance,
+            "balance": max(running_balance, 0.0),
         })
 
     # ================= PAYMENTS (CREDIT) =================
@@ -14032,14 +14542,21 @@ def student_statement(request, student_id):
 
         running_balance -= credit
 
+        if p.transfer_in_id:
+            description = (
+                f"{p.term} fees paid at "
+                f"{p.transfer_in.from_school.name} before transfer")
+        else:
+            description = f"Payment via {p.payment_method}"
+
         statement.append({
             "date": p.date_paid,
             "type": "Payment",
-            "description": f"Payment via {p.payment_method}",
+            "description": description,
             "term": getattr(p, "term", "-"),
             "debit": 0.0,
             "credit": credit,
-            "balance": running_balance,
+            "balance": max(running_balance, 0.0),
         })
 
     # ================= SORT =================
@@ -14080,7 +14597,7 @@ def daily_collections(request):
     yesterday = today - timedelta(days=1)
 
     # ================= TODAY =================
-    collections = Fee.objects.filter(
+    collections = Fee.objects.cash().filter(
         student__school=school,
         date_paid__date=today
     ).select_related("student")
@@ -14088,7 +14605,7 @@ def daily_collections(request):
     total_today = collections.aggregate(total=Sum("amount"))["total"] or 0
 
     # ================= YESTERDAY =================
-    total_yesterday = Fee.objects.filter(
+    total_yesterday = Fee.objects.cash().filter(
         student__school=school,
         date_paid__date=yesterday
     ).aggregate(total=Sum("amount"))["total"] or 0
@@ -14104,7 +14621,7 @@ def daily_collections(request):
     for i in range(6, -1, -1):
         day = today - timedelta(days=i)
 
-        total = Fee.objects.filter(
+        total = Fee.objects.cash().filter(
             student__school=school,
             date_paid__date=day
         ).aggregate(total=Sum("amount"))["total"] or 0
@@ -14221,7 +14738,7 @@ def payment_methods(request):
     today = now().date()
 
     # ================= TOTALS BY METHOD =================
-    methods = Fee.objects.filter(
+    methods = Fee.objects.cash().filter(
         student__school=school
     ).values("payment_method").annotate(
         total_amount=Sum("amount"),
@@ -14229,7 +14746,7 @@ def payment_methods(request):
     )
 
     # ================= TODAY BREAKDOWN =================
-    today_methods = Fee.objects.filter(
+    today_methods = Fee.objects.cash().filter(
         student__school=school,
         date_paid__date=today
     ).values("payment_method").annotate(
@@ -14248,7 +14765,7 @@ def payment_methods(request):
     for i in range(6, -1, -1):
         day = today - timedelta(days=i)
 
-        day_data = Fee.objects.filter(
+        day_data = Fee.objects.cash().filter(
             student__school=school,
             date_paid__date=day
         ).values("payment_method").annotate(
@@ -14329,12 +14846,12 @@ def income_analytics(request):
     EXPECTED_FEE = 50000
 
     # ---------------- TOTAL INCOME ----------------
-    total_income = Fee.objects.filter(
+    total_income = Fee.objects.cash().filter(
         student__school=school
     ).aggregate(total=Sum("amount"))["total"] or 0
 
     # ---------------- MONTHLY INCOME ----------------
-    fees_qs = Fee.objects.filter(
+    fees_qs = Fee.objects.cash().filter(
         student__school=school,
         date_paid__isnull=False
     )
@@ -14351,7 +14868,7 @@ def income_analytics(request):
 
     # ---------------- PAYMENT METHOD ----------------
     method_data = (
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .values("payment_method")
         .annotate(total=Sum("amount"))
     )
@@ -14361,7 +14878,7 @@ def income_analytics(request):
 
     # ---------------- CLASS PERFORMANCE ----------------
     class_data = (
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .values("student__student_class__name")
         .annotate(total=Sum("amount"))
         .order_by("-total")
@@ -14450,7 +14967,7 @@ def ledger_view(request):
     # =========================================================
     # PAYMENTS
     # =========================================================
-    payments = Fee.objects.filter(student__school=school).select_related("student")
+    payments = Fee.objects.cash().filter(student__school=school).select_related("student")
 
     if student_id and student_id != "None":
         payments = payments.filter(student_id=student_id)
@@ -14703,9 +15220,14 @@ def generate_invoice(request):
                 f"There are no students to invoice for {scope_label}.")
             return redirect("generate_invoice")
 
-        created = skipped = 0
+        created = skipped = covered = 0
         with transaction.atomic():
             for student in targets:
+                if Fee.objects.filter(
+                    student=student, term=term, transfer_in__isnull=False
+                ).exists():
+                    covered += 1
+                    continue
                 if Invoice.objects.filter(
                     student=student, term=term, academic_year=academic_year
                 ).exists():
@@ -14750,7 +15272,13 @@ def generate_invoice(request):
                 request,
                 f"{skipped} student{'' if skipped == 1 else 's'} already "
                 f"had an invoice for {term} and {'was' if skipped == 1 else 'were'} skipped.")
-        if not created and not skipped:
+        if covered:
+            messages.info(
+                request,
+                f"{covered} student{'' if covered == 1 else 's'} already "
+                f"had {term} fees paid at another campus and "
+                f"{'was' if covered == 1 else 'were'} not billed again.")
+        if not created and not skipped and not covered:
             messages.info(request, "No invoice was created.")
         return redirect("generate_invoice")
 
@@ -17585,17 +18113,26 @@ import io
 
 @login_required
 def download_receipt_pdf(request, fee_id):
-    from .audit import log_event, EVENT_TYPE_DOWNLOAD
-    log_event(request.user, getattr(request.user, "school", None),
-              "Downloaded fee receipt (PDF)",
-              action_type=EVENT_TYPE_DOWNLOAD, module="accounts",
-              model_name="Fee", object_id=fee_id, request=request)
-
     school = get_school(request.user)
     fee = (
         get_object_or_404(Fee, id=fee_id, school=school)
         if school else get_object_or_404(Fee, id=fee_id)
     )
+
+    # A transfer credit is not money received at this campus, so no receipt
+    # exists for it. Block the PDF even when the URL is typed by hand; the
+    # family keeps the transfer letter from the head office instead.
+    if (fee.payment_method == "Transfer credit"
+            or getattr(fee, "transfer_in_id", None)):
+        return HttpResponse(
+            "This payment is a transfer credit from the old campus. "
+            "No receipt is issued for it.", status=403)
+
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded fee receipt (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="accounts",
+              model_name="Fee", object_id=fee_id, request=request)
 
     # Portal users may only download receipts they own: a parent for their
     # children's payments, a learner for their own. Office/accountant flows
@@ -19851,7 +20388,7 @@ def accounting_dashboard(request):
 
     # ── Income from fee system ────────────────────────────────────────
     total_fee_income = float(
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .aggregate(t=Sum("amount"))["t"] or 0
     )
 
@@ -19892,7 +20429,7 @@ def accounting_dashboard(request):
     # ── Fee monthly chart data ────────────────────────────────────────
     from collections import defaultdict as _dd
     monthly_map = _dd(float)
-    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
         if f.date_paid and f.date_paid.year == now.year:
             monthly_map[f.date_paid.strftime("%b")] += float(f.amount or 0)
     import calendar as _cal
@@ -20912,7 +21449,7 @@ def accountant_dashboard(request):
     form = FeeForm(user=request.user)
 
     # ---------------- KPIs (bulk queries, no N+1) ----------------
-    fee_qs = Fee.objects.filter(student__school=school)
+    fee_qs = Fee.objects.cash().filter(student__school=school)
     inv_qs = Invoice.objects.filter(school=school)
     if term_filter:
         fee_qs = fee_qs.filter(term=term_filter)
@@ -21016,11 +21553,12 @@ def accountant_dashboard(request):
             "student_class__name", flat=True).distinct():
         d = float(due_by_class.get(cls_name, 0) or 0)
         p = float(paid_by_class.get(cls_name, 0) or 0)
-        class_fee_stats.append({"name": cls_name, "due": d, "paid": p, "pending": d - p})
+        class_fee_stats.append({"name": cls_name, "due": d, "paid": p,
+                                "pending": max(d - p, 0.0)})
 
     # ---------------- CHART DATA ----------------
     monthly_map = {}
-    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
         if f.date_paid and f.date_paid.year == year_filter:
             monthly_map[f.date_paid.strftime("%b")] = (
                 monthly_map.get(f.date_paid.strftime("%b"), 0) + float(f.amount or 0)
@@ -21047,7 +21585,7 @@ def accountant_dashboard(request):
 
     # ---------------- RECENT ACTIVITY FEED ----------------
     activity = []
-    for f in (Fee.objects.filter(student__school=school)
+    for f in (Fee.objects.cash().filter(student__school=school)
               .select_related("student").order_by("-date_paid", "-id")[:60]):
         activity.append({
             "icon": "💳", "title": f"Payment — {f.student.name}",
@@ -21205,12 +21743,14 @@ def accountant_dashboard(request):
     for s in Student.objects.filter(school=school).select_related("student_class"):
         due = float(invoiced_by_student.get(s.id, 0) or 0)
         paid = float(paid_by_student.get(s.id, 0) or 0)
-        balance = due - paid
+        # A transfer credit can be more than the bills here. Clamp pending at
+        # zero so the learner shows as cleared, never with a negative debt.
+        balance = max(due - paid, 0.0)
         s.fee_due_calc = due
         s.fee_paid_calc = paid
         s.balance_value = balance
         s.term_calc = latest_term.get(s.id, "")
-        if due == 0:
+        if due == 0 and paid == 0:
             s.status_calc = "No Invoice"
         elif balance <= 0:
             s.status_calc = "Cleared"
@@ -21230,8 +21770,8 @@ def accountant_dashboard(request):
     # disagreed with the Invoices and Defaulters tabs on the same page.
     total_paid_amount = collected
     today_total = float(
-        Fee.objects.filter(student__school=school,
-                           date_paid__date=timezone.now().date())
+        Fee.objects.cash().filter(student__school=school,
+                                  date_paid__date=timezone.now().date())
         .aggregate(t=Sum("amount"))["t"] or 0)
 
     # Per-class summary table (same shape as the old Fees Dashboard summary)
@@ -21242,29 +21782,29 @@ def accountant_dashboard(request):
         p = float(paid_by_class.get(cls_name, 0) or 0)
         summary_class_stats.append({
             "student_class__name": cls_name or "Unassigned",
-            "total_due": d, "total_paid": p, "pending": d - p,
+            "total_due": d, "total_paid": p, "pending": max(d - p, 0.0),
         })
 
     # ---------------- INCOME ANALYTICS ----------------
     total_income = float(
-        Fee.objects.filter(student__school=school)
+        Fee.objects.cash().filter(student__school=school)
         .aggregate(t=Sum("amount"))["t"] or 0)
     income_months, income_totals = [], []
     _mi = _dd2(float)
-    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
         if f.date_paid:
             _mi[f.date_paid.strftime("%Y-%m")] += float(f.amount or 0)
     income_months = list(_mi.keys())
     income_totals = list(_mi.values())
     income_methods = []
     income_method_totals = []
-    for md in (Fee.objects.filter(student__school=school)
+    for md in (Fee.objects.cash().filter(student__school=school)
                .values("payment_method").annotate(total=Sum("amount"))):
         income_methods.append(md["payment_method"] or "Unknown")
         income_method_totals.append(float(md["total"] or 0))
     income_class_labels = []
     income_class_totals = []
-    for cd in (Fee.objects.filter(student__school=school)
+    for cd in (Fee.objects.cash().filter(student__school=school)
                .values("student__student_class__name")
                .annotate(total=Sum("amount")).order_by("-total")):
         income_class_labels.append(cd["student__student_class__name"] or "Unknown")
@@ -21275,10 +21815,10 @@ def accountant_dashboard(request):
     # ---------------- DAILY COLLECTIONS ----------------
     _today = timezone.now().date()
     _yesterday = _today - timezone.timedelta(days=1)
-    day_qs = Fee.objects.filter(student__school=school, date_paid__date=_today)
+    day_qs = Fee.objects.cash().filter(student__school=school, date_paid__date=_today)
     total_today = float(day_qs.aggregate(t=Sum("amount"))["t"] or 0)
     total_yesterday = float(
-        Fee.objects.filter(student__school=school, date_paid__date=_yesterday)
+        Fee.objects.cash().filter(student__school=school, date_paid__date=_yesterday)
         .aggregate(t=Sum("amount"))["t"] or 0)
     cash_total = float(day_qs.filter(payment_method__iexact="cash")
                        .aggregate(t=Sum("amount"))["t"] or 0)
@@ -21292,12 +21832,12 @@ def accountant_dashboard(request):
         week_data.append({
             "date": day.strftime("%a"),
             "total": float(
-                Fee.objects.filter(student__school=school, date_paid__date=day)
+                Fee.objects.cash().filter(student__school=school, date_paid__date=day)
                 .aggregate(t=Sum("amount"))["t"] or 0),
         })
 
     # ---------------- PAYMENT METHODS ----------------
-    methods_data = (Fee.objects.filter(student__school=school)
+    methods_data = (Fee.objects.cash().filter(student__school=school)
                     .values("payment_method")
                     .annotate(total_amount=Sum("amount"),
                               total_transactions=_Count("id"))
@@ -21307,7 +21847,7 @@ def accountant_dashboard(request):
     method_week_data = []
     for i in range(6, -1, -1):
         day = _today - timezone.timedelta(days=i)
-        day_data = (Fee.objects.filter(student__school=school, date_paid__date=day)
+        day_data = (Fee.objects.cash().filter(student__school=school, date_paid__date=day)
                     .values("payment_method").annotate(total=Sum("amount")))
         mc = mm = mb = 0.0
         for x in day_data:
@@ -21353,7 +21893,7 @@ def accountant_dashboard(request):
     context.update({
         "all_students": all_students,
         "today": timezone.now().date(),
-        "today_receipts": (Fee.objects.filter(
+        "today_receipts": (Fee.objects.cash().filter(
             student__school=school, date_paid__date=_today)
             .select_related("student", "student__student_class")
             .order_by("-date_paid", "-id")[:40]),
@@ -21403,7 +21943,7 @@ def accountant_dashboard(request):
 
     saved_fee_id = request.GET.get("saved_fee")
     if saved_fee_id:
-        context["saved_fee"] = Fee.objects.filter(
+        context["saved_fee"] = Fee.objects.cash().filter(
             id=saved_fee_id, student__school=school).first()
 
     # The Accountant works inside their own portal shell, so the finance

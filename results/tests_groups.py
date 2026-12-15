@@ -1612,6 +1612,49 @@ class GroupStaffAccessTests(GroupBase):
         self.assertEqual([row["school"] for row in one.context["campus_rows"]],
                          [self.school_b])
 
+    def test_group_analytics_is_the_collective_analytics_desk(self):
+        """The sidebar's Data Analytics item and the main-dashboard Analytics
+        button both open the group analytics page, not the group main page.
+        The page covers every campus, keeps the school-admin tabs and stays on
+        analytics for each tab."""
+        from .group_office import nav_sections
+
+        Student.objects.create(
+            school=self.school_b, student_id="AN-2", name="Beta Analyst")
+        head = self.head()
+        sections = nav_sections(
+            head, self.school_a, "data_analytics",
+            set(self.group.plan.modules or []))
+        items = {item["key"]: item for section in sections
+                 for item in section["items"]}
+        self.assertEqual(items["data_analytics"]["url"],
+                         reverse("group_analytics"))
+        self.assertTrue(items["data_analytics"]["active"])
+
+        self.client.force_login(head)
+        console = self.client.get(reverse("group_console")).content.decode()
+        self.assertIn(reverse("group_analytics"), console)
+        self.assertIn("Data Analytics", console)
+
+        for tab in ("", "academics", "attendance", "finance", "campuses"):
+            url = reverse("group_analytics")
+            if tab:
+                url += "?tab=" + tab
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertEqual(response.context["active_tab"], tab or "overview")
+            body = response.content.decode()
+            self.assertIn("gh-crumbs", body)
+            self.assertIn(self.school_a.name, body)
+            self.assertIn(self.school_b.name, body)
+            # Never the group main dashboard.
+            self.assertNotIn("Open a campus desk", body)
+            self.assertNotIn('id="quick-actions"', body)
+            if not tab:
+                self.assertIn("Campus comparison", body)
+                self.assertIn("gh-chart-data", body)
+                self.assertEqual(len(response.context["campus_rows"]), 2)
+
     def test_exam_results_page_lists_approved_results_from_every_campus(self):
         """Exam Results is a real register across campuses, with group-wide
         filters, and only approved results appear."""
@@ -2007,3 +2050,871 @@ class GroupTeacherBackfillTests(GroupBase):
         _, err = self._run("--apply")
         self.assertNotIn("failed:", err)
         self.assertIsNone(Teacher.objects.get(user=user).email)
+
+
+class GroupStudentTransferTests(GroupBase):
+    """A head office moves a learner from one campus of its group to another."""
+
+    def setUp(self):
+        super().setUp()
+        group_engine.apply_plan_to_group(self.plan, self.group)
+        self.attach(self.group, self.school_a, self.school_b)
+        self.head_user = User.objects.create_user(
+            username="transferhead", password="pass", role="group_admin",
+            school_group=self.group)
+        self.class_a = SchoolClass.objects.create(
+            name="Form 1", school=self.school_a)
+        self.class_b = SchoolClass.objects.create(
+            name="Form 1", school=self.school_b)
+        self.student = Student.objects.create(
+            school=self.school_a, student_id="RA-001", name="Amina Wanjiru",
+            gender="Female", student_class=self.class_a,
+            parent_name="Grace Wanjiru", parent_phone="0700000000",
+            father_email="grace@example.test", student_type="Boarding")
+        from .group_office import current_term_name
+        self.term = current_term_name(self.group)
+        Fee.objects.create(
+            school=self.school_a, student=self.student,
+            amount=Decimal("15000"), term=self.term)
+
+    def _url(self, student=None):
+        return reverse("group_student_transfer",
+                       args=[(student or self.student).pk])
+
+    def test_page_shows_the_learner_and_the_term_fees(self):
+        self.client.force_login(self.head_user)
+        response = self.client.get(self._url())
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Amina Wanjiru", body)
+        self.assertIn("15000", body)
+        self.assertIn(self.term, body)
+        self.assertIn(self.school_b.name, body)
+
+    def test_transfer_copies_details_and_carries_the_term_fees(self):
+        from .models import AuditLog, StudentTransfer
+
+        self.client.force_login(self.head_user)
+        response = self.client.post(self._url(), {
+            "to_school": self.school_b.pk,
+            "student_class": self.class_b.pk,
+            "note": "Parent relocated",
+        })
+        self.assertEqual(response.status_code, 302)
+
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.gender, "Female")
+        self.assertEqual(moved.parent_name, "Grace Wanjiru")
+        self.assertEqual(moved.parent_phone, "0700000000")
+        self.assertEqual(moved.father_email, "grace@example.test")
+        self.assertEqual(moved.student_type, "Boarding")
+        self.assertEqual(moved.student_class, self.class_b)
+        self.assertEqual(moved.enrolment_state, "active")
+        self.assertNotEqual(moved.student_id, "")
+
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "transferred")
+        self.assertIn(self.school_b.name, self.student.enrolment_state_note)
+
+        transfer = StudentTransfer.objects.get(student=moved)
+        self.assertEqual(transfer.previous_student, self.student)
+        self.assertEqual(transfer.from_school, self.school_a)
+        self.assertEqual(transfer.to_school, self.school_b)
+        self.assertEqual(transfer.term, self.term)
+        self.assertEqual(transfer.fees_paid, Decimal("15000"))
+        self.assertEqual(transfer.old_student_id, "RA-001")
+        self.assertEqual(transfer.new_student_id, moved.student_id)
+        self.assertEqual(transfer.moved_by, self.head_user)
+        self.assertEqual(transfer.note, "Parent relocated")
+
+        self.assertTrue(AuditLog.objects.filter(
+            school=self.school_b, model_name="Student",
+            object_id=str(moved.pk), action__icontains="transferred in").exists())
+
+    def test_transfer_credit_settles_the_term_and_group_counts_cash_once(self):
+        from . import group_office
+        from .models import Ledger, StudentTransfer
+
+        payments_before = Ledger.objects.filter(
+            transaction_type="PAYMENT").count()
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk,
+            "student_class": self.class_b.pk,
+        })
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+
+        # The receiving learner now has the term money on record.
+        credit = Fee.objects.get(student=moved)
+        self.assertEqual(credit.amount, Decimal("15000"))
+        self.assertEqual(credit.term, self.term)
+        self.assertEqual(credit.transfer_in, transfer)
+        self.assertEqual(credit.school, self.school_a)
+        self.assertEqual(credit.payment_method, "Transfer credit")
+        self.assertIsNone(credit.invoice_id)
+        # No second cash entry was written.
+        self.assertEqual(
+            Ledger.objects.filter(transaction_type="PAYMENT").count(),
+            payments_before)
+        self.assertEqual(moved.total_paid, Decimal("15000"))
+
+        # Group totals count the money once, at the campus that took it.
+        rows, totals = group_office.campus_metrics(self.group)
+        self.assertEqual(totals["collected"], Decimal("15000"))
+        by_school = {row["school"].pk: row["collected"] for row in rows}
+        self.assertEqual(by_school[self.school_a.pk], Decimal("15000"))
+        self.assertEqual(by_school[self.school_b.pk], Decimal("0"))
+
+        # The receiving campus statement names the old campus and the money.
+        accountant = User.objects.create_user(
+            username="transferbursar", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="bursar@beta.test")
+        self.client.force_login(accountant)
+        statement = self.client.get(
+            reverse("student_statement", args=[moved.pk]))
+        self.assertEqual(statement.status_code, 200)
+        self.assertContains(statement, "fees paid at Riverside Alpha")
+        self.assertContains(statement, "KES 15000.0")
+
+    def test_transfer_credit_clamps_fee_report_pending_to_zero(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.total_paid, Decimal("15000"))
+        self.assertLess(moved.balance, 0)
+
+        accountant = User.objects.create_user(
+            username="transferfeebursar", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="feebursar@beta.test")
+        self.client.force_login(accountant)
+        response = self.client.get(reverse("fee_report"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertNotIn("-15000", body)
+        row = body[body.find("Amina Wanjiru"):]
+        row = row[:row.find("</tr>")]
+        cells = [c.split("</td>")[0].strip() for c in row.split("<td>")[1:]]
+        # Cells after the name: Fee Due, Fee Paid, Pending (a campus user
+        # sees no School column).
+        self.assertEqual(cells[0], "0", msg=row)
+        self.assertIn("15000", cells[1], msg=row)
+        self.assertEqual(cells[2], "0", msg=row)
+        self.assertNotIn("defaulter", row)
+
+    def test_parent_statement_hides_receipt_link_for_a_transfer_credit(self):
+        from modules.payments.models import StudentParentLink
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+        credit = Fee.objects.get(student=moved)
+        cash = Fee.objects.create(
+            school=self.school_b, student=moved, amount=Decimal("500"),
+            term=self.term, payment_method="Cash")
+
+        parent = User.objects.create_user(
+            username="254700000000", password="x", role="parent")
+        StudentParentLink.objects.create(student=moved, parent=parent)
+        self.client.force_login(parent)
+        response = self.client.get(reverse("parent_fee_statement"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transfer credit", body)
+        self.assertIn("Paid at old campus", body)
+        # The credit has no receipt link: the money was received at the old
+        # campus. A normal payment keeps its receipt link.
+        self.assertNotIn(
+            reverse("download_receipt_pdf", args=[credit.pk]), body)
+        self.assertIn(reverse("download_receipt_pdf", args=[cash.pk]), body)
+
+    def test_parent_cannot_download_a_receipt_pdf_for_a_transfer_credit(self):
+        from modules.payments.models import StudentParentLink
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+        credit = Fee.objects.get(student=moved)
+        cash = Fee.objects.create(
+            school=self.school_b, student=moved, amount=Decimal("500"),
+            term=self.term, payment_method="Cash")
+
+        parent = User.objects.create_user(
+            username="254700000001", password="x", role="parent")
+        StudentParentLink.objects.create(student=moved, parent=parent)
+        self.client.force_login(parent)
+
+        url = reverse("download_receipt_pdf", args=[credit.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotEqual(response.get("Content-Type"), "application/pdf")
+        self.assertNotIn(b"%PDF", response.content[:8])
+        # The legacy alias goes through the same block.
+        legacy = self.client.get(
+            reverse("generate_receipt_pdf", args=[credit.pk]))
+        self.assertEqual(legacy.status_code, 403)
+        # A real payment still downloads its receipt.
+        ok = self.client.get(reverse("download_receipt_pdf", args=[cash.pk]))
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.get("Content-Type"), "application/pdf")
+        self.assertTrue(ok.content.startswith(b"%PDF"))
+
+    def test_fee_views_clamp_credit_and_hide_its_receipt_links(self):
+        from .finance_exports import _collect_collections, _collect_student_balances
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        moved = StudentTransfer.objects.get().student
+        credit = Fee.objects.get(student=moved)
+        cash = Fee.objects.create(
+            school=self.school_b, student=moved, amount=Decimal("500"),
+            term=self.term, payment_method="Cash")
+        credit_url = reverse("generate_receipt", args=[credit.pk])
+        credit_pdf = reverse("download_receipt_pdf", args=[credit.pk])
+        cash_url = reverse("generate_receipt", args=[cash.pk])
+
+        accountant = User.objects.create_user(
+            username="viewsbursar", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="views@beta.test")
+        self.client.force_login(accountant)
+
+        # Accountant dashboard: no negative balance, no receipt link for the
+        # transfer credit, and the learner reads as cleared.
+        response = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertNotIn("-15000", body)
+        self.assertNotIn(credit_url, body)
+        self.assertNotIn(credit_pdf, body)
+        self.assertIn(cash_url, body)
+        students_tab = body[body.find('id="tab-students"'):]
+        row = students_tab[
+            students_tab.find('<td class="left">Amina Wanjiru</td>'):]
+        row = row[:row.find("</tr>")]
+        self.assertIn("Cleared", row)
+        self.assertIn("KES 0.00", row)
+        self.assertNotIn("-15000", row)
+
+        # Defaulters receipt history at the old campus holds the credit row
+        # (the credit carries the old campus as its school). It says where
+        # the money went instead of offering receipt buttons.
+        admin = User.objects.create_user(
+            username="viewsadmin", password="x", role="admin",
+            school=self.school_b)
+        admin_a = User.objects.create_user(
+            username="viewsadmina", password="x", role="admin",
+            school=self.school_a)
+        self.client.force_login(admin_a)
+        response = self.client.get(
+            reverse("defaulters") + "?tab=receipt_history")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Paid at old campus", body)
+        self.assertNotIn(credit_url, body)
+        self.assertNotIn(credit_pdf, body)
+
+        # The receiving campus keeps the real receipt buttons and never puts
+        # the transfer credit on its receipt desk.
+        self.client.force_login(admin)
+        response = self.client.get(
+            reverse("defaulters") + "?tab=receipt_history")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn(cash_url, body)
+        self.assertNotIn(credit_url, body)
+        self.assertNotIn(credit_pdf, body)
+
+        # Learner statement: outstanding balance is zero, not negative.
+        self.client.force_login(accountant)
+        response = self.client.get(
+            reverse("student_statement", args=[moved.pk]))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertNotIn("-15000", body)
+        self.assertIn("Cleared", body)
+
+        # Exports: receipt register skips the credit; balances never go below
+        # zero and the covered learner shows as cleared.
+        _, _, rows, _ = _collect_collections(self.school_b, "", None)
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn("Transfer credit", " ".join(str(c) for c in rows[0]))
+        _, _, rows, _ = _collect_student_balances(self.school_b, "", None)
+        amina = next(r for r in rows if r[1] == "Amina Wanjiru")
+        self.assertEqual(amina[6], "0.00")
+        self.assertEqual(amina[7], "Cleared")
+        self.assertTrue(all(not str(r[6]).startswith("-") for r in rows))
+
+        # Admissions register: the covered learner shows as cleared.
+        self.client.force_login(admin)
+        response = self.client.get(reverse("student_list"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Cleared", body)
+        self.assertNotIn("in credit", body)
+
+    def test_invoice_run_does_not_bill_the_transferred_term_again(self):
+        from .models import Invoice
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        moved = Student.objects.get(school=self.school_b)
+        accountant = User.objects.create_user(
+            username="transferbursar2", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="bursar2@beta.test")
+        self.client.force_login(accountant)
+
+        other_term = next(t for t in ("Term 1", "Term 2", "Term 3")
+                          if t != self.term)
+        for term in (self.term, other_term):
+            response = self.client.post(reverse("generate_invoice"), {
+                "scope": "student", "student": moved.pk, "term": term,
+                "tuition": "15000", "transport": "0", "other_fees": "0",
+            })
+            self.assertEqual(response.status_code, 302)
+
+        # The paid term is left alone; another term still gets an invoice.
+        self.assertFalse(
+            Invoice.objects.filter(student=moved, term=self.term).exists())
+        self.assertTrue(
+            Invoice.objects.filter(student=moved, term=other_term).exists())
+
+    def test_transfer_keeps_the_admission_number_when_it_is_free(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "keep_number": "on"})
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.student_id, "RA-001")
+
+    def test_transfer_refuses_a_duplicate_admission_number(self):
+        Student.objects.create(
+            school=self.school_b, student_id="RA-001", name="Beta Pupil")
+        self.client.force_login(self.head_user)
+        response = self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "keep_number": "on"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Student.objects.filter(school=self.school_b,
+                                   name="Amina Wanjiru").exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
+    def test_transfer_refuses_a_campus_outside_the_group(self):
+        outsider = School.objects.create(name="Outsider Campus")
+        self.client.force_login(self.head_user)
+        response = self.client.post(self._url(), {"to_school": outsider.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Student.objects.filter(school=outsider).exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
+    def test_transfer_refuses_a_learner_from_another_group(self):
+        other_group = SchoolGroup.objects.create(
+            name="Other Group", group_type="chain")
+        other_school = School.objects.create(name="Other Campus")
+        group_engine.attach_school(other_group, other_school)
+        outsider = Student.objects.create(
+            school=other_school, student_id="OX-1", name="Other Learner")
+        self.client.force_login(self.head_user)
+        response = self.client.get(self._url(outsider))
+        self.assertEqual(response.status_code, 404)
+
+    def test_register_offers_transfer_and_lists_the_moves(self):
+        self.client.force_login(self.head_user)
+        body = self.client.get(reverse("group_students")).content.decode()
+        self.assertIn(reverse("group_student_transfer",
+                              args=[self.student.pk]), body)
+
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        body = self.client.get(reverse("group_students")).content.decode()
+        self.assertIn("Inter-campus transfers", body)
+        self.assertIn("Amina Wanjiru", body)
+        self.assertIn(self.school_b.name, body)
+
+    def test_receiving_campus_sees_the_carried_term_fees(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        response = self.client.get(
+            reverse("edit_student", args=[moved.pk]),
+            {"campus": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transferred in from", body)
+        self.assertIn("15000", body)
+        self.assertIn(self.term, body)
+
+    def test_second_submit_makes_no_second_move_and_no_second_success(self):
+        from .models import StudentTransfer
+
+        self.attach(self.group, self.school_c)
+        self.client.force_login(self.head_user)
+        first = self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk,
+        }, follow=True)
+        first_body = first.content.decode()
+        self.assertEqual(first_body.count("travel with the record"), 1)
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        pupils = Student.objects.count()
+
+        # The same form is sent again, this time naming a third campus.
+        second = self.client.post(self._url(), {
+            "to_school": self.school_c.pk}, follow=True)
+        second_body = second.content.decode()
+        self.assertEqual(Student.objects.count(), pupils)
+        self.assertFalse(
+            Student.objects.filter(school=self.school_c,
+                                   name="Amina Wanjiru").exists())
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        self.assertEqual(second_body.count("travel with the record"), 0)
+        self.assertIn("already transferred", second_body)
+        self.assertIn("No second move was made", second_body)
+
+        # A stale client reading the old record is refused the same way.
+        fresh = self.client.get(self._url())
+        self.assertEqual(fresh.status_code, 302)
+        self.assertIn("/group/students/", fresh["Location"])
+
+    def test_resubmit_shows_no_leftover_success_banner(self):
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        # First submit: its redirect is not loaded, so its success banner is
+        # still waiting in the session.
+        first = self.client.post(self._url(), {"to_school": self.school_b.pk})
+        self.assertEqual(first.status_code, 302)
+        pupils = Student.objects.count()
+        # The same form is sent again, and this time the redirect is loaded.
+        second = self.client.post(
+            self._url(), {"to_school": self.school_b.pk}, follow=True)
+        body = second.content.decode()
+        self.assertEqual(Student.objects.count(), pupils)
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        self.assertNotIn("travel with the record", body)
+        self.assertIn("already transferred", body)
+        self.assertIn("No second move was made", body)
+
+    def test_failure_after_partial_work_rolls_everything_back(self):
+        from unittest import mock
+
+        from .models import Ledger, StudentTransfer
+        from modules.communication.models import Notification as InboxNote
+
+        admin_b = User.objects.create_user(
+            username="rollbackadmin", password="x", role="admin",
+            school=self.school_b)
+        payments_before = Ledger.objects.filter(
+            transaction_type="PAYMENT").count()
+        self.client.force_login(self.head_user)
+        with mock.patch(
+                "modules.admissions.services.set_student_state",
+                side_effect=RuntimeError("state service down")):
+            response = self.client.post(
+                self._url(), {"to_school": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("The transfer did not complete", body)
+        self.assertIn("nothing from this request was saved", body)
+        self.assertNotIn("travel with the record", body)
+        self.assertNotIn("could not be sent", body)
+
+        self.assertFalse(StudentTransfer.objects.exists())
+        self.assertFalse(Student.objects.filter(school=self.school_b).exists())
+        self.assertFalse(
+            Fee.objects.filter(payment_method="Transfer credit").exists())
+        self.assertEqual(Fee.objects.count(), 1)
+        self.assertEqual(
+            Ledger.objects.filter(transaction_type="PAYMENT").count(),
+            payments_before)
+        self.assertFalse(InboxNote.objects.filter(user=admin_b).exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
+    def test_notice_failure_after_save_keeps_the_move_and_says_so(self):
+        from unittest import mock
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        with mock.patch("results.group_office.notify_transfer_in",
+                        side_effect=RuntimeError("notice down")):
+            response = self.client.post(
+                self._url(), {"to_school": self.school_b.pk}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("travel with the record", body)
+        self.assertIn("the move is saved", body)
+        self.assertIn(
+            "notification to the receiving campus admin could not be sent",
+            body)
+        self.assertNotIn("did not complete", body)
+        self.assertNotIn("nothing from this request was saved", body)
+
+        self.assertEqual(StudentTransfer.objects.count(), 1)
+        moved = Student.objects.get(school=self.school_b, name="Amina Wanjiru")
+        self.assertEqual(moved.total_paid, Decimal("15000"))
+        self.assertTrue(Fee.objects.filter(
+            student=moved, payment_method="Transfer credit").exists())
+
+    def test_notice_that_cannot_be_saved_reports_the_move_truthfully(self):
+        from unittest import mock
+
+        admin_b = User.objects.create_user(
+            username="inboxfailadmin", password="x", role="admin",
+            school=self.school_b)
+        self.client.force_login(self.head_user)
+        with mock.patch(
+                "modules.communication.models.Notification.objects.bulk_create",
+                side_effect=RuntimeError("inbox down")):
+            response = self.client.post(
+                self._url(), {"to_school": self.school_b.pk}, follow=True)
+        body = response.content.decode()
+        self.assertIn("travel with the record", body)
+        self.assertIn("could not be sent", body)
+        self.assertNotIn("did not complete", body)
+        self.assertFalse(admin_b.notifications.exists())
+
+    def test_unexpected_failure_says_nothing_was_saved(self):
+        from unittest import mock
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        with mock.patch("results.student_ids.generate_student_id",
+                        side_effect=RuntimeError("id service down")):
+            response = self.client.post(self._url(), {
+                "to_school": self.school_b.pk})
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("The transfer did not complete", body)
+        self.assertIn("nothing from this request was saved", body)
+        self.assertNotIn("travel with the record", body)
+
+        self.assertFalse(StudentTransfer.objects.exists())
+        self.assertFalse(Student.objects.filter(
+            school=self.school_b, name="Amina Wanjiru").exists())
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.enrolment_state, "active")
+
+    def test_receiving_campus_register_shows_the_move_and_the_term_fees(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+
+        campus_admin = User.objects.create_user(
+            username="betaadmin", password="pass", role="admin",
+            school=self.school_b)
+        self.client.force_login(campus_admin)
+        response = self.client.get(reverse("student_list"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transferred in", body)
+        self.assertIn(self.school_a.name, body)
+        self.assertIn("fees paid", body)
+        self.assertIn("15000", body)
+        self.assertEqual(body.count("Transferred in"), 1)
+
+        # A learner with no transfer shows no badge.
+        Student.objects.create(
+            school=self.school_b, student_id="RB-9", name="Beta Local")
+        body = self.client.get(reverse("student_list")).content.decode()
+        self.assertEqual(body.count("Transferred in"), 1)
+
+        # The campus Students Overview page shows the same move and fees.
+        overview = self.client.get(reverse("students"))
+        self.assertEqual(overview.status_code, 200)
+        text = overview.content.decode()
+        self.assertEqual(text.count("Transferred in"), 1)
+        self.assertIn(self.school_a.name, text)
+        self.assertIn(self.term, text)
+        self.assertIn("15000", text)
+
+    def test_transfer_letter_names_both_campuses_numbers_and_term_fees(self):
+        from django.utils import timezone
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+
+        response = self.client.get(
+            reverse("group_transfer_letter", args=[transfer.pk]))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Transfer letter", body)
+        self.assertIn("Amina Wanjiru", body)
+        self.assertIn(self.school_a.name, body)
+        self.assertIn(self.school_b.name, body)
+        self.assertIn("RA-001", body)
+        self.assertIn(moved.student_id, body)
+        self.assertIn(timezone.localtime(transfer.moved_at).strftime("%d %b %Y"),
+                      body)
+        self.assertIn("15000", body)
+        self.assertIn(self.term, body)
+        self.assertIn("TRF-", body)
+
+        # The register offers the same letter after the move.
+        register = self.client.get(reverse("group_students")).content.decode()
+        self.assertIn(
+            reverse("group_transfer_letter", args=[transfer.pk]), register)
+
+    def test_transfer_letter_is_head_office_only(self):
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        from .models import StudentTransfer
+        transfer = StudentTransfer.objects.get()
+
+        teacher = User.objects.create_user(
+            username="letterteacher", password="pass", role="teacher",
+            school=self.school_b)
+        self.client.force_login(teacher)
+        response = self.client.get(
+            reverse("group_transfer_letter", args=[transfer.pk]))
+        self.assertEqual(response.status_code, 302)
+
+    def test_transfer_letter_refuses_another_groups_move(self):
+        from .models import StudentTransfer
+
+        other_group = SchoolGroup.objects.create(
+            name="Other Letter Group", group_type="chain")
+        other_school = School.objects.create(name="Other Letter Campus")
+        group_engine.attach_school(other_group, other_school)
+        outsider = Student.objects.create(
+            school=other_school, student_id="OL-1", name="Other Learner")
+        transfer = StudentTransfer.objects.create(
+            student=outsider, from_school=self.school_a,
+            to_school=other_school, old_student_id="RA-9",
+            new_student_id="OL-1", term=self.term, fees_paid=Decimal("0"))
+
+        self.client.force_login(self.head_user)
+        response = self.client.get(
+            reverse("group_transfer_letter", args=[transfer.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_transfer_notifies_the_receiving_campus_admin(self):
+        from modules.communication.models import Notification as InboxNote
+
+        admin_b = User.objects.create_user(
+            username="betadmin", password="x", role="admin",
+            school=self.school_b)
+        admin_a = User.objects.create_user(
+            username="alphaadmin", password="x", role="admin",
+            school=self.school_a)
+        teacher_b = User.objects.create_user(
+            username="betteacher", password="x", role="teacher",
+            school=self.school_b)
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk,
+            "student_class": self.class_b.pk,
+        })
+        # A second submit must not send the notice again.
+        self.client.post(self._url(), {"to_school": self.school_b.pk})
+        moved = Student.objects.get(school=self.school_b)
+
+        notes = list(InboxNote.objects.filter(user=admin_b))
+        self.assertEqual(len(notes), 1)
+        note = notes[0]
+        self.assertEqual(note.school, self.school_b)
+        self.assertFalse(note.is_read)
+        self.assertIn("Amina Wanjiru", note.title)
+        self.assertIn(self.school_a.name, note.title)
+        self.assertIn("Amina Wanjiru", note.body)
+        self.assertIn(self.school_a.name, note.body)
+        self.assertIn("15,000.00", note.body)
+        self.assertIn(self.term, note.body)
+        self.assertEqual(
+            note.action_url, reverse("edit_student", args=[moved.pk]))
+
+        # Only the receiving campus admin is told.
+        self.assertFalse(InboxNote.objects.filter(user=admin_a).exists())
+        self.assertFalse(InboxNote.objects.filter(user=teacher_b).exists())
+        self.assertFalse(InboxNote.objects.filter(user=self.head_user).exists())
+        self.assertEqual(admin_b.notifications.filter(is_read=False).count(), 1)
+
+        # The admin reads it in the school inbox.
+        self.client.force_login(admin_b)
+        inbox = self.client.get(reverse("module_communication:dashboard"))
+        self.assertEqual(inbox.status_code, 200)
+        self.assertContains(inbox, "Amina Wanjiru transferred in from")
+
+    # ---- The head office transfers page ------------------------------------
+
+    def _make_move(self, name, sid, from_school, to_school, term,
+                   fees, when, group=None):
+        from django.utils import timezone
+        from .models import StudentTransfer
+
+        if group is None:
+            group = self.group
+        origin = Student.objects.create(
+            school=from_school, student_id=sid, name=name,
+            enrolment_state="transferred")
+        moved = Student.objects.create(
+            school=to_school, student_id=sid + "-N", name=name)
+        return StudentTransfer.objects.create(
+            student=moved, previous_student=origin,
+            from_school=from_school, to_school=to_school,
+            old_student_id=sid, new_student_id=sid + "-N",
+            term=term, fees_paid=Decimal(fees), moved_at=when,
+            moved_by=self.head_user)
+
+    def _transfer_fixtures(self):
+        from django.utils import timezone
+        from .models import SchoolGroup
+
+        group_engine.attach_school(self.group, self.school_c)
+        self._make_move("Amina Wanjiru", "TA-001", self.school_a,
+                        self.school_b, "Term 1", "15000",
+                        timezone.now() - timedelta(days=3))
+        self._make_move("Baraka Otieno", "TB-010", self.school_b,
+                        self.school_c, "Term 2", "8000",
+                        timezone.now() - timedelta(days=2))
+        self._make_move("Cynthia Mwangi", "TA-020", self.school_a,
+                        self.school_b, "Term 2", "12000",
+                        timezone.now() - timedelta(days=1))
+        # Another group's move must never appear.
+        other_group = SchoolGroup.objects.create(
+            name="Other Transfers Group", group_type="chain")
+        other_a = School.objects.create(name="Other Transfers Alpha")
+        other_b = School.objects.create(name="Other Transfers Beta")
+        group_engine.attach_school(other_group, other_a)
+        group_engine.attach_school(other_group, other_b)
+        self._make_move("Zawadi Other", "OZ-001", other_a, other_b,
+                        "Term 1", "99000", timezone.now(),
+                        group=other_group)
+
+    def test_transfers_page_lists_every_move_with_fees_carried(self):
+        self._transfer_fixtures()
+        self.client.force_login(self.head_user)
+        response = self.client.get(reverse("group_transfers"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        for name in ("Amina Wanjiru", "Baraka Otieno", "Cynthia Mwangi"):
+            self.assertIn(name, body)
+        self.assertNotIn("Zawadi Other", body)
+        self.assertIn("15000.00", body)
+        self.assertIn("8000.00", body)
+        self.assertIn("12000.00", body)
+        self.assertIn("35000.00", body)  # fees carried, all three moves
+        self.assertIn(self.school_c.name, body)
+
+    def test_transfers_page_filters_by_campus_and_term(self):
+        self._transfer_fixtures()
+        self.client.force_login(self.head_user)
+
+        by_campus = self.client.get(
+            reverse("group_transfers"), {"campus": self.school_c.pk})
+        body = by_campus.content.decode()
+        self.assertIn("Baraka Otieno", body)
+        self.assertNotIn("Cynthia Mwangi", body)
+        self.assertNotIn("Amina Wanjiru", body)
+
+        by_term = self.client.get(
+            reverse("group_transfers"), {"term": "Term 2"})
+        body = by_term.content.decode()
+        self.assertIn("Baraka Otieno", body)
+        self.assertIn("Cynthia Mwangi", body)
+        self.assertNotIn("Amina Wanjiru", body)
+
+        both = self.client.get(
+            reverse("group_transfers"),
+            {"campus": self.school_a.pk, "term": "Term 2"})
+        body = both.content.decode()
+        self.assertIn("Cynthia Mwangi", body)
+        self.assertNotIn("Baraka Otieno", body)
+        self.assertNotIn("Amina Wanjiru", body)
+
+    def test_transfers_page_downloads_excel_and_pdf(self):
+        import io
+
+        from openpyxl import load_workbook
+
+        self._transfer_fixtures()
+        self.client.force_login(self.head_user)
+
+        response = self.client.get(
+            reverse("group_transfers_download", args=["excel"]))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("spreadsheet", response["Content-Type"])
+        sheet = load_workbook(io.BytesIO(response.content)).active
+        text = "\n".join(
+            str(cell.value) for row in sheet.iter_rows() for cell in row
+            if cell.value is not None)
+        self.assertIn("Amina Wanjiru", text)
+        self.assertIn("Cynthia Mwangi", text)
+        self.assertIn("35,000.00 carried", text)
+        self.assertNotIn("Zawadi Other", text)
+
+        filtered = self.client.get(
+            reverse("group_transfers_download", args=["excel"]),
+            {"campus": self.school_c.pk, "term": "Term 2"})
+        sheet = load_workbook(io.BytesIO(filtered.content)).active
+        text = "\n".join(
+            str(cell.value) for row in sheet.iter_rows() for cell in row
+            if cell.value is not None)
+        self.assertIn("Baraka Otieno", text)
+        self.assertNotIn("Cynthia Mwangi", text)
+
+        pdf = self.client.get(
+            reverse("group_transfers_download", args=["pdf"]),
+            {"term": "Term 2"})
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+
+    def test_transfers_page_is_head_office_only(self):
+        self._transfer_fixtures()
+        accountant = User.objects.create_user(
+            username="transferpageacc", password="x", role="staff",
+            school=self.school_b)
+        StaffRecord.objects.create(
+            school=self.school_b, user=accountant, name="Bursar",
+            role="Accountant", email="accpage@beta.test")
+        self.client.force_login(accountant)
+        for url in (
+                reverse("group_transfers"),
+                reverse("group_transfers_download", args=["excel"])):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+
+    def test_register_links_to_the_transfers_page(self):
+        self.client.force_login(self.head_user)
+        response = self.client.get(reverse("group_students"))
+        self.assertContains(response, reverse("group_transfers"))
+
+    def test_a_campus_login_cannot_open_the_transfer_page(self):
+        clerk = User.objects.create_user(
+            username="campusclerk", password="pass", role="teacher",
+            school_group=self.group)
+        self.client.force_login(clerk)
+        response = self.client.get(self._url())
+        self.assertEqual(response.status_code, 302)
+        self.assertNotEqual(response["Location"], self._url())

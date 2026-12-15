@@ -30,6 +30,7 @@ from .models import (
     StaffRecord,
     Stream,
     Student,
+    StudentTransfer,
     Teacher,
     TeacherAttendance,
     Term,
@@ -165,7 +166,7 @@ def campus_metrics(group, start=None, end=None, attendance_days=ATTENDANCE_DAYS)
     staff = _counts(StaffRecord.objects.filter(school_id__in=ids))
 
     attendance_qs = Attendance.objects.filter(student__school_id__in=ids)
-    fees_qs = Fee.objects.filter(school_id__in=ids)
+    fees_qs = Fee.objects.cash().filter(school_id__in=ids)
     invoices_qs = Invoice.objects.filter(school_id__in=ids)
     results_qs = Result.objects.filter(school_id__in=ids)
     if start is not None:
@@ -848,6 +849,115 @@ def dashboard(request, group, start=None, end=None, all_time=False):
     }
 
 
+def current_term_name(group):
+    """The term the group is in now, as the fee records name it ("Term 2")."""
+    today = date.today()
+    row = (Term.objects
+           .filter(school__group=group, start_date__isnull=False,
+                   end_date__isnull=False,
+                   start_date__lte=today, end_date__gte=today)
+           .order_by("start_date")
+           .first())
+    if row is not None and row.name:
+        return row.name
+    return f"Term {1 if today.month <= 4 else 2 if today.month <= 8 else 3}"
+
+
+def recent_transfers(group, campus=None, limit=12):
+    """The latest campus-to-campus moves touching this group (or campus)."""
+    qs = (StudentTransfer.objects
+          .filter(to_school__group=group)
+          .select_related("student", "from_school", "to_school",
+                          "moved_by"))
+    if campus is not None:
+        qs = qs.filter(Q(to_school=campus) | Q(from_school=campus))
+    return list(qs.order_by("-moved_at")[:limit])
+
+
+def transfers_report(group, campus=None, term=""):
+    """Every inter-campus move in this group, filterable by campus and term.
+
+    A campus filter matches moves out of that campus and moves into it, the
+    same rule the register card uses. ``term`` matches the term recorded on
+    the move, i.e. the term whose fees travelled with the learner.
+    """
+    base = (StudentTransfer.objects
+            .filter(to_school__group=group)
+            .select_related("student", "from_school", "to_school",
+                            "moved_by"))
+    terms = sorted({name for name in base.exclude(term="")
+                    .values_list("term", flat=True) if name})
+    qs = base
+    if term:
+        qs = qs.filter(term=term)
+    if campus is not None:
+        qs = qs.filter(Q(from_school=campus) | Q(to_school=campus))
+    rows = list(qs.order_by("-moved_at", "-pk"))
+    fees = sum((row.fees_paid or Decimal("0") for row in rows),
+               Decimal("0"))
+    campuses = ({row.from_school_id for row in rows}
+                | {row.to_school_id for row in rows})
+    return {
+        "rows": rows,
+        "terms": terms,
+        "term": term,
+        "summary": {"moves": len(rows), "fees": fees,
+                    "campuses": len(campuses)},
+    }
+
+
+def notify_transfer_in(transfer):
+    """Tell each admin of the receiving campus that a learner arrived.
+
+    One in-app notification per active admin of the receiving campus. It
+    names the learner, the old campus and the fees paid there for the term,
+    and links to the learner's record. Best effort: a failure is logged and
+    never undoes the transfer.
+
+    Returns the number of admins notified, 0 when the campus has no admin
+    login to tell, or -1 when the notice could not be saved.
+    """
+    import logging
+
+    try:
+        from modules.communication.models import (
+            Notification as InboxNotification,
+        )
+
+        target = transfer.to_school
+        admins = list(User.objects.filter(
+            school=target, is_active=True,
+            role__in=("admin", "school_admin")).order_by("pk"))
+        if not admins:
+            return 0
+        learner = transfer.student
+        fees = transfer.fees_paid or Decimal("0")
+        term = transfer.term or "the current term"
+        origin = transfer.from_school.name
+        title = f"{learner.name} transferred in from {origin}"[:255]
+        body = (
+            f"{learner.name} "
+            f"(admission no {transfer.new_student_id or learner.student_id}) "
+            f"moved from {origin} to {target.name}. "
+            f"Fees paid at {origin} for {term}: KES {fees:,.2f}. "
+            "The fees are on the learner's fee record, so do not bill the "
+            "term again."
+        )
+        action_url = reverse("edit_student", args=[learner.pk])
+        InboxNotification.objects.bulk_create([
+            InboxNotification(
+                school=target, user=admin, title=title, body=body,
+                notification_type="info", action_url=action_url)
+            for admin in admins
+        ])
+        return len(admins)
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Could not notify the receiving campus about transfer %s",
+            getattr(transfer, "pk", None))
+        return -1
+
+
 def group_kpis_safe(group):
     from .groups import group_kpis
 
@@ -890,6 +1000,7 @@ _SECTION_LAYOUT = (
     )),
     ("Academic & Admissions", "Daily school operations, all campuses", (
         ("students", "Admissions", "userplus", "group_students", None, ("head",)),
+        ("transfers", "Inter-campus transfers", "users", "group_transfers", None, ("head",)),
         ("admissions_centre", "Admissions Centre", "userplus", "module_admissions:overview", None, ("head",)),
         ("google_forms", "Google Forms", "upload", "module_admissions:connections", None, ("head",)),
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
@@ -939,7 +1050,8 @@ _SECTION_LAYOUT = (
 #: Campus tools open the selected campus desk. The link still carries the
 #: campus so the middleware pins that campus for the request.
 _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit",
-                "group_students", "group_staff", "group_academics",
+                "group_students", "group_transfers", "group_staff",
+                "group_academics",
                 "group_attendance", "group_finance", "group_campuses",
                 "group_analytics", "group_exam_results", "group_store",
                 "group_kitchen"}
@@ -949,7 +1061,8 @@ _GROUP_PAGES = {"group_console", "group_members", "group_reports", "group_audit"
 #: open. A module the plan does not include is not shown (the school
 #: dashboard locks it; an aggregate head office simply omits it).
 _NAV_MODULE = {
-    "students": "students", "admissions_centre": "students",
+    "students": "students", "transfers": "students",
+    "admissions_centre": "students",
     "google_forms": "students", "staff": "staff", "academics": "results",
     "attendance": "attendance", "teacher_attendance": "attendance",
     "weekly_attendance": "attendance", "teacher_workload": "teachers",
@@ -1386,7 +1499,7 @@ def finance_report(group, campus=None, start=None, end=None):
     invoices by the date they were raised.
     """
     invoices = Invoice.objects.filter(school__group=group)
-    fees = Fee.objects.filter(school__group=group)
+    fees = Fee.objects.cash().filter(school__group=group)
     if campus is not None:
         invoices = invoices.filter(school=campus)
         fees = fees.filter(school=campus)

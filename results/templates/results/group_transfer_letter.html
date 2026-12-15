@@ -1,0 +1,135 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transfer letter · {{ learner.name }}</title>
+<style>
+  :root { --ink:#0f172a; --muted:#5f6b7a; --line:#cbd5e1; --brand:#0f766e; --soft:#f0fdfa; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color: var(--ink); background: #eef2f5; font-size: 14px; line-height: 1.5;
+  }
+  .toolbar { max-width: 820px; margin: 0 auto 14px; display: flex; gap: 10px; justify-content: flex-end; }
+  .btn {
+    border: 1px solid var(--brand); background: var(--brand); color: #fff;
+    border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer;
+    text-decoration: none;
+  }
+  .btn.light { background: #fff; color: var(--brand); }
+  .sheet {
+    max-width: 820px; margin: 0 auto; background: #fff; padding: 38px 44px 30px;
+    border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 24px rgba(15,23,42,.08);
+  }
+  .head { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid var(--brand); padding-bottom: 16px; }
+  .head img { height: 48px; width: auto; }
+  .head .org { flex: 1; }
+  .head .org strong { display: block; font-size: 16px; letter-spacing: .02em; }
+  .head .org span { color: var(--muted); font-size: 12px; }
+  .doc-title { margin: 22px 0 4px; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); }
+  .meta { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; margin-bottom: 20px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  p { margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 6px; }
+  th, td { text-align: left; padding: 9px 10px; border: 1px solid var(--line); vertical-align: top; }
+  th { width: 38%; background: var(--soft); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #115e59; }
+  td { font-size: 13.5px; }
+  .money { font-weight: 700; }
+  .note { background: var(--soft); border-left: 4px solid var(--brand); padding: 10px 12px; font-size: 13px; margin-top: 14px; }
+  .sign { display: flex; gap: 36px; margin-top: 46px; }
+  .sign div { flex: 1; }
+  .sign .line { border-top: 1px solid var(--ink); margin-top: 38px; padding-top: 6px; font-size: 11px; color: var(--muted); }
+  .stamp { border: 1px dashed var(--line); height: 86px; width: 190px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 11px; margin-top: 20px; }
+  footer { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: 10.5px; }
+  @media print {
+    body { background: #fff; padding: 0; font-size: 12.5px; }
+    .toolbar { display: none; }
+    .sheet { box-shadow: none; border: none; border-radius: 0; max-width: none; padding: 0; }
+    @page { size: A4; margin: 16mm 15mm; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <a class="btn light" href="{% url 'group_students' %}?campus={{ transfer.to_school.pk }}">Back to the register</a>
+  <button class="btn" type="button" onclick="window.print()">Print letter</button>
+</div>
+
+<div class="sheet">
+
+  <div class="head">
+    <img src="{% static 'images/EduData Hub logo design.png' %}" alt="">
+    <div class="org">
+      <strong>{{ group.name }}</strong>
+      <span>Head Office · Inter-campus administration</span>
+    </div>
+  </div>
+
+  <div class="doc-title">Transfer letter</div>
+  <div class="meta">
+    <span>Reference: TRF-{{ transfer.pk|stringformat:"05d" }}</span>
+    <span>Issued: {{ today|date:"d M Y" }}</span>
+  </div>
+
+  <h2>To the parent / guardian of {{ learner.name }}</h2>
+  <p>Dear {{ learner.parent_name|default:"Parent / Guardian" }},</p>
+  <p>
+    This letter confirms that <strong>{{ learner.name }}</strong> has been transferred
+    from <strong>{{ transfer.from_school.name }}</strong> to
+    <strong>{{ transfer.to_school.name }}</strong> within {{ group.name }},
+    with effect from <strong>{{ transfer.moved_at|date:"d M Y" }}</strong>.
+  </p>
+
+  <table>
+    <tbody>
+      <tr><th>Learner</th><td>{{ learner.name }}</td></tr>
+      <tr><th>Admission number at {{ transfer.from_school.name }}</th><td>{{ transfer.old_student_id|default:"—" }}</td></tr>
+      <tr><th>Admission number at {{ transfer.to_school.name }}</th><td>{{ transfer.new_student_id|default:learner.student_id|default:"—" }}</td></tr>
+      <tr><th>From campus</th><td>{{ transfer.from_school.name }}{% if transfer.from_school.code %} ({{ transfer.from_school.code }}){% endif %}</td></tr>
+      <tr><th>To campus</th><td>{{ transfer.to_school.name }}{% if transfer.to_school.code %} ({{ transfer.to_school.code }}){% endif %}</td></tr>
+      <tr><th>Class at the new campus</th><td>{{ learner.student_class.name|default:"To be placed by the campus" }}</td></tr>
+      <tr><th>Date of transfer</th><td>{{ transfer.moved_at|date:"d M Y" }}</td></tr>
+      <tr><th>Term</th><td>{{ transfer.term|default:"—" }}{% if transfer.academic_year %} · {{ transfer.academic_year }}{% endif %}</td></tr>
+      <tr><th>Fees paid for {{ transfer.term|default:"the term" }} at {{ transfer.from_school.name }}</th><td class="money">KES {{ transfer.fees_paid|floatformat:2 }}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    The fees shown above were paid at {{ transfer.from_school.name }} for
+    {{ transfer.term|default:"this term" }}. They are recorded with this transfer and travel with the
+    learner, so {{ transfer.to_school.name }} will not ask for the same term twice.
+  </div>
+
+  {% if transfer.note %}
+  <p style="margin-top:12px"><strong>Note:</strong> {{ transfer.note }}</p>
+  {% endif %}
+
+  <p style="margin-top:14px">
+    Please keep this letter for your records and present it at
+    {{ transfer.to_school.name }} when you report.
+  </p>
+
+  <div class="sign">
+    <div>
+      <div class="line">Head office · {{ transfer.moved_by.get_full_name|default:transfer.moved_by.username|default:group.name }}</div>
+      <div class="line">Date</div>
+    </div>
+    <div>
+      <div class="line">Parent / guardian signature</div>
+      <div class="line">Date</div>
+    </div>
+  </div>
+
+  <div class="stamp">School stamp</div>
+
+  <footer>
+    {{ group.name }} · Generated by EduData Hub on {{ today|date:"d M Y" }}.
+    Reference TRF-{{ transfer.pk|stringformat:"05d" }}.
+  </footer>
+
+</div>
+</body>
+</html>

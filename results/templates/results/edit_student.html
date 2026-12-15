@@ -44,6 +44,16 @@
             ✏️ Edit Student Details
         </h2>
 
+        {% if transfer_in %}
+        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:12px 14px;margin-bottom:16px;color:#065f46;font-size:.9rem">
+            <strong>Transferred in from {{ transfer_in.from_school.name }}</strong>
+            on {{ transfer_in.moved_at|date:"d M Y" }}.
+            {{ transfer_in.term }} fees paid there: <strong>KES {{ transfer_in.fees_paid|floatformat:2 }}</strong>
+            {% if transfer_in.old_student_id %}(old admission no. {{ transfer_in.old_student_id }}){% endif %}.
+            {% if transfer_in.note %}<br>{{ transfer_in.note }}{% endif %}
+        </div>
+        {% endif %}
+
         <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
 

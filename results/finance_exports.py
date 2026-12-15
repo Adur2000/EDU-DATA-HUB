@@ -109,7 +109,8 @@ def _can_export(user):
 # Collectors — each returns (title, headers, rows, subtitle)
 # ---------------------------------------------------------------------------
 def _collect_collections(school, term, year, student_id=None, class_name=None):
-    qs = (Fee.objects.filter(student__school=school)
+    # A transfer credit is not money collected at this campus.
+    qs = (Fee.objects.cash().filter(student__school=school)
           .select_related("student", "student__student_class")
           .order_by("-date_paid", "-id"))
     if term:
@@ -223,7 +224,7 @@ def _collect_class_summary(school, term, year):
     rows, total_due, total_paid = [], 0.0, 0.0
     for name in sorted(buckets):
         data = buckets[name]
-        bal = data["due"] - data["paid"]
+        bal = max(data["due"] - data["paid"], 0.0)
         total_due += data["due"]
         total_paid += data["paid"]
         rows.append([
@@ -251,7 +252,9 @@ def _collect_student_balances(school, term, year):
     for student in students:
         billed = due.get(student.pk, 0.0)
         recd = paid.get(student.pk, 0.0)
-        bal = billed - recd
+        # A transfer credit can exceed the bills here; never show a negative
+        # balance, so a covered term reads as cleared.
+        bal = max(billed - recd, 0.0)
         if billed == 0 and recd == 0:
             status = "No Invoice"
         elif bal <= 0.01:
@@ -409,7 +412,7 @@ def _collect_payroll(school, term, year):
 
 
 def _collect_methods(school, term, year):
-    qs = Fee.objects.filter(student__school=school)
+    qs = Fee.objects.cash().filter(student__school=school)
     if term:
         qs = qs.filter(term=term)
     if year:
