@@ -204,7 +204,7 @@
                         <thead><tr><th>Login</th><th>Email</th><th>Role</th></tr></thead>
                         <tbody>
                         {% for m in members %}
-                            <tr><td>{{ m.username }}</td><td>{{ m.email|default:"—" }}</td><td>{{ m.get_role_display }}</td></tr>
+                            <tr><td><a href="{% url 'ct_user_detail' m.id %}" style="color:#f5b942;">{{ m.username }}</a></td><td>{{ m.email|default:"—" }}</td><td>{{ m.get_role_display }}</td></tr>
                         {% empty %}
                             <tr><td colspan="3" style="color:#8ea0bd;text-align:center;">No group logins yet.</td></tr>
                         {% endfor %}

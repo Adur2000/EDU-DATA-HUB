@@ -1,0 +1,105 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ group.name }} — Users · Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
+<style>
+  .gu-card{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:18px;margin-top:16px;}
+  .gu-card h3{margin:0 0 4px;color:#fff;font-size:15px;}
+  .gu-card .p-sub{margin:0 0 14px;font-size:12px;color:#8ea0bd;}
+  .gu-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0;}
+  .gu-input{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:280px;box-sizing:border-box;}
+  .gu-input:focus{outline:none;border-color:#f5b942;}
+  .gu-tbl-wrap{overflow-x:auto;}
+  .gu-tbl{width:100%;border-collapse:collapse;font-size:13px;}
+  .gu-tbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:#8ea0bd;padding:8px 10px;border-bottom:1px solid #1e2a44;}
+  .gu-tbl td{padding:9px 10px;border-bottom:1px solid #16223a;color:#e2e8f0;vertical-align:middle;}
+  .gu-tbl tr:hover td{background:#132036;}
+  .gu-tbl a{color:#f5b942;text-decoration:none;font-weight:700;}
+  .gu-tbl a:hover{text-decoration:underline;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
+  .pill.on{background:#064e3b;color:#6ee7b7;}
+  .pill.off{background:#7f1d1d;color:#fecaca;}
+  .gu-empty{text-align:center;color:#8ea0bd;padding:40px 20px;}
+  .back-link{color:#f5b942;text-decoration:none;font-size:12.5px;font-weight:700;}
+  @media(max-width:640px){.gu-input{width:100%;}}
+</style>
+  {% include "partials/app_splash_styles.html" %}
+</head>
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="schools" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>👥 {{ group.name }} — Users</h1>
+            <p class="sub">{{ group.code }} · {{ group.get_group_type_display }}{% if group.plan %} · {{ group.plan.name }}{% endif %} · {{ group.status|title }}</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="light" fallback="/schools/?tab=groups" %}
+            <a class="ct-btn ghost" href="{% url 'ct_group_detail' group.id %}">🏫 Group page</a>
+            <a class="ct-btn ghost" href="{% url 'schools' %}?tab=groups">🏫🏫 All groups</a>
+        </div>
+    </div>
+
+    <div class="gu-card">
+        <h3>Users in this group</h3>
+        <p class="p-sub">{{ user_count }} user{{ user_count|pluralize }} — group admins, the director and every user of the group's schools. Click a user to see details.</p>
+        <form method="GET" class="gu-filters">
+            <input class="gu-input" type="text" name="q" value="{{ q }}" placeholder="🔍 Search name, username, email, school…">
+            <button class="ct-btn gold" type="submit">Search</button>
+            {% if q %}<a class="ct-btn ghost" href="{% url 'ct_group_users' group.id %}">Reset</a>{% endif %}
+        </form>
+        <div class="gu-tbl-wrap">
+            <table class="gu-tbl">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Full name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>School</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for u in users %}
+                    <tr>
+                        <td><a href="{% url 'ct_user_detail' u.id %}">{{ u.username }}</a></td>
+                        <td>{{ u.get_full_name|default:"—" }}</td>
+                        <td>{{ u.email|default:"—" }}</td>
+                        <td>{{ u.get_role_display }}</td>
+                        <td>{% if u.school %}{{ u.school.name }}{% elif u.school_group %}Group office{% else %}—{% endif %}</td>
+                        <td>{% if u.is_active %}<span class="pill on">Active</span>{% else %}<span class="pill off">Inactive</span>{% endif %}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="gu-empty">{% if q %}No user matches "{{ q }}".{% else %}This group has no users yet.{% endif %}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if campuses %}
+    <div class="gu-card">
+        <h3>Campuses in this group</h3>
+        <p class="p-sub">{{ campuses|length }} school{{ campuses|length|pluralize }}.</p>
+        <div class="sch-meta" style="display:flex;flex-wrap:wrap;gap:6px;">
+            {% for c in campuses %}
+            <a href="{% url 'schools' %}?q={{ c.name|urlencode }}" style="font-size:11.5px;padding:4px 10px;border-radius:20px;background:#15223c;border:1px solid #1e2a44;color:#aab8d0;text-decoration:none;">🏫 {{ c.name }}</a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</main>
+
+{% include "partials/app_speed.html" %}
+</body>
+</html>

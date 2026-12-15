@@ -11522,6 +11522,38 @@ def schools(request):
 
     rows.sort(key=lambda x: x["students"], reverse=True)
 
+    # ---- School groups tab --------------------------------------------
+    # Every group in the system, with its campus and user counts. Each card
+    # opens the group's user list, then one user's details.
+    tab = (request.GET.get("tab") or "schools").strip()
+    if tab not in ("schools", "groups"):
+        tab = "schools"
+
+    group_rows = []
+    total_group_users = 0
+    for group in (SchoolGroup.objects.select_related("plan", "director")
+                  .annotate(schools_count=Count("schools", distinct=True))
+                  .order_by("name")):
+        school_ids = list(
+            School.objects.filter(group=group).values_list("id", flat=True))
+        school_users = User.objects.filter(school_id__in=school_ids).count()
+        group_users = User.objects.filter(
+            Q(school_group=group) | Q(directed_school_groups=group)
+        ).distinct().count()
+        total_users = User.objects.filter(
+            Q(school_id__in=school_ids)
+            | Q(school_group=group)
+            | Q(directed_school_groups=group)
+        ).distinct().count()
+        total_group_users += total_users
+        group_rows.append({
+            "group": group,
+            "schools_count": group.schools_count,
+            "school_users": school_users,
+            "group_users": group_users,
+            "total_users": total_users,
+        })
+
     return render(request, "results/schools.html", {
         "schools": rows,
         "total_schools": len(rows),
@@ -11533,6 +11565,76 @@ def schools(request):
         "q": q,
         "status": st,
         "schools_all": School.objects.all().order_by("name"),
+        "tab": tab,
+        "group_rows": group_rows,
+        "total_groups": len(group_rows),
+        "total_group_users": total_group_users,
+    })
+
+
+@login_required
+def ct_group_users(request, group_id):
+    """Control Tower → Schools → School groups → one group's users.
+
+    Lists every login linked to the group: group admins, the director and
+    every user of the group's schools. Each row opens the user's details.
+    """
+    if not _can_manage_groups(request.user):
+        return redirect("dashboard")
+
+    group = get_object_or_404(
+        SchoolGroup.objects.select_related("plan", "director"), pk=group_id)
+    campuses = list(School.objects.filter(group=group).order_by("name"))
+    campus_ids = [c.pk for c in campuses]
+
+    query = (request.GET.get("q") or "").strip()
+    users = (User.objects.select_related("school", "school_group")
+             .filter(Q(school_id__in=campus_ids)
+                     | Q(school_group=group)
+                     | Q(directed_school_groups=group))
+             .distinct().order_by("role", "username"))
+    if query:
+        users = users.filter(
+            Q(username__icontains=query)
+            | Q(email__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(school__name__icontains=query)
+        )
+    user_list = list(users)
+
+    return render(request, "results/ct_group_users.html", {
+        "group": group,
+        "campuses": campuses,
+        "users": user_list,
+        "user_count": len(user_list),
+        "q": query,
+        "active": "schools",
+    })
+
+
+@login_required
+def ct_user_detail(request, user_id):
+    """Control Tower → Schools → School groups → one user's details."""
+    if not _can_manage_groups(request.user):
+        return redirect("dashboard")
+
+    member = get_object_or_404(
+        User.objects.select_related("school", "school_group"), pk=user_id)
+    group = member.school_group
+    if group is None and member.school_id and member.school.group_id:
+        group = member.school.group
+    teacher = (Teacher.objects.filter(user=member)
+               .select_related("school").first())
+    staff = (StaffRecord.objects.filter(user=member)
+             .select_related("school").first())
+
+    return render(request, "results/ct_user_detail.html", {
+        "member": member,
+        "group": group,
+        "teacher": teacher,
+        "staff": staff,
+        "active": "schools",
     })
 
 

@@ -1,0 +1,93 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ member.username }} — User details · Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
+<style>
+  .ud-card{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:18px;margin-top:16px;}
+  .ud-card h3{margin:0 0 12px;color:#fff;font-size:15px;}
+  .ud-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;}
+  .ud-item{background:#0f172a;border:1px solid #1e2a44;border-radius:10px;padding:10px 12px;}
+  .ud-item .l{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#8ea0bd;margin-bottom:3px;}
+  .ud-item .v{font-size:13.5px;color:#e2e8f0;font-weight:600;word-break:break-word;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
+  .pill.on{background:#064e3b;color:#6ee7b7;}
+  .pill.off{background:#7f1d1d;color:#fecaca;}
+</style>
+  {% include "partials/app_splash_styles.html" %}
+</head>
+<body class="ct-body">
+{% include "partials/app_splash.html" %}
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="schools" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>👤 {{ member.get_full_name|default:member.username }}</h1>
+            <p class="sub">User details · {{ member.username }} · {{ member.get_role_display }}</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% if group %}
+            <a class="ct-btn ghost" href="{% url 'ct_group_users' group.id %}">👥 Back to group users</a>
+            <a class="ct-btn ghost" href="{% url 'schools' %}?tab=groups">🏫🏫 All groups</a>
+            {% else %}
+            <a class="ct-btn ghost" href="{% url 'schools' %}">🏫 Schools</a>
+            {% endif %}
+            <a class="ct-btn gold" href="{% url 'edit_user' member.id %}">✏️ Edit user</a>
+        </div>
+    </div>
+
+    <div class="ud-card">
+        <h3>Account</h3>
+        <div class="ud-grid">
+            <div class="ud-item"><div class="l">Username</div><div class="v">{{ member.username }}</div></div>
+            <div class="ud-item"><div class="l">Full name</div><div class="v">{{ member.get_full_name|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Email</div><div class="v">{{ member.email|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Role</div><div class="v">{{ member.get_role_display }}</div></div>
+            <div class="ud-item"><div class="l">Status</div><div class="v">{% if member.is_active %}<span class="pill on">Active</span>{% else %}<span class="pill off">Inactive</span>{% endif %}</div></div>
+            <div class="ud-item"><div class="l">School</div><div class="v">{% if member.school %}{{ member.school.name }}{% else %}—{% endif %}</div></div>
+            <div class="ud-item"><div class="l">School group</div><div class="v">{% if group %}<a href="{% url 'ct_group_users' group.id %}" style="color:#f5b942;text-decoration:none;">{{ group.name }}</a>{% else %}—{% endif %}</div></div>
+            <div class="ud-item"><div class="l">Director of group</div><div class="v">{% for g in member.directed_school_groups.all %}{{ g.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</div></div>
+            <div class="ud-item"><div class="l">Last login</div><div class="v">{{ member.last_login|date:"d M Y H:i"|default:"Never" }}</div></div>
+            <div class="ud-item"><div class="l">Last activity</div><div class="v">{{ member.last_activity|date:"d M Y H:i"|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Date joined</div><div class="v">{{ member.date_joined|date:"d M Y" }}</div></div>
+            <div class="ud-item"><div class="l">Must change password</div><div class="v">{{ member.must_change_password|yesno:"Yes,No" }}</div></div>
+        </div>
+    </div>
+
+    {% if teacher %}
+    <div class="ud-card">
+        <h3>Teacher record</h3>
+        <div class="ud-grid">
+            <div class="ud-item"><div class="l">Full name</div><div class="v">{{ teacher.full_name|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Email</div><div class="v">{{ teacher.email|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">School</div><div class="v">{{ teacher.school.name|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Type</div><div class="v">{{ teacher.get_teacher_type_display }}</div></div>
+            <div class="ud-item"><div class="l">TSC number</div><div class="v">{{ teacher.tsc_number|default:"—" }}</div></div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if staff %}
+    <div class="ud-card">
+        <h3>Staff record</h3>
+        <div class="ud-grid">
+            <div class="ud-item"><div class="l">Name</div><div class="v">{{ staff.name|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Role</div><div class="v">{{ staff.role|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Email</div><div class="v">{{ staff.email|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">Phone</div><div class="v">{{ staff.phone|default:"—" }}</div></div>
+            <div class="ud-item"><div class="l">School</div><div class="v">{{ staff.school.name|default:"—" }}</div></div>
+        </div>
+    </div>
+    {% endif %}
+</main>
+
+{% include "partials/app_speed.html" %}
+</body>
+</html>

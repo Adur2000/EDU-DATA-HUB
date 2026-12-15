@@ -43,6 +43,18 @@
   .sch-foot{display:flex;gap:8px;margin-top:auto;}
   .sch-foot .ct-btn{flex:1;text-align:center;font-size:12px;padding:8px 10px;}
   .empty{text-align:center;color:#8ea0bd;padding:60px 20px;background:#101a30;border:1px dashed #2b3a5c;border-radius:14px;}
+  .sch-tabs{display:flex;gap:8px;margin:16px 0 4px;flex-wrap:wrap;}
+  .sch-tab{padding:9px 16px;border-radius:10px;border:1px solid #1e2a44;background:#101a30;color:#aab8d0;font-size:13px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:7px;}
+  .sch-tab:hover{border-color:#2b4a7a;color:#fff;}
+  .sch-tab.active{background:#15223c;border-color:#f5b942;color:#f5b942;}
+  .sch-tab .n{font-size:11px;background:#0f172a;border:1px solid #1e2a44;border-radius:99px;padding:1px 8px;color:#e2e8f0;}
+  .grp-card{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s;}
+  .grp-card:hover{border-color:#f5b942;transform:translateY(-2px);}
+  .grp-head{display:flex;gap:12px;align-items:center;}
+  .grp-head .avatar{width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,#1d3a5f,#0f2742);border:1px solid #2b3a5c;display:flex;align-items:center;justify-content:center;font-size:18px;}
+  .grp-head b{color:#fff;font-size:14.5px;line-height:1.3;display:block;}
+  .grp-head small{color:#8ea0bd;font-size:11px;}
+  .grp-open{font-size:12px;color:#f5b942;font-weight:700;margin-top:auto;}
   @media(max-width:640px){.sch-filters .ct-input{width:100%;}.sch-grid{grid-template-columns:1fr;}}
 </style>
   {% include "partials/app_splash_styles.html" %}
@@ -67,6 +79,49 @@
             <a class="ct-btn gold" href="{% url 'add_school' %}">➕ Add School</a>
         </div>
     </div>
+
+    <!-- TABS -->
+    <div class="sch-tabs">
+        <a class="sch-tab {% if tab == 'schools' %}active{% endif %}" href="{% url 'schools' %}">🏫 Schools <span class="n">{{ total_schools }}</span></a>
+        <a class="sch-tab {% if tab == 'groups' %}active{% endif %}" href="{% url 'schools' %}?tab=groups">🏫🏫 School groups <span class="n">{{ total_groups }}</span></a>
+    </div>
+
+    {% if tab == 'groups' %}
+    <!-- SCHOOL GROUPS -->
+    <div class="sch-grid" style="margin-top:14px;">
+        {% for g in group_rows %}
+        <a class="grp-card" href="{% url 'ct_group_users' g.group.id %}">
+            <div class="grp-head">
+                <div class="avatar">🏫🏫</div>
+                <div style="min-width:0;">
+                    <b>{{ g.group.name }}</b>
+                    <small>{{ g.group.code }} · {{ g.group.get_group_type_display }}</small>
+                </div>
+            </div>
+            <div class="sch-meta">
+                {% if g.group.status == 'suspended' %}<span class="sch-chip red">⛔ Suspended</span>
+                {% elif g.group.status == 'active' %}<span class="sch-chip green">● Active</span>
+                {% elif g.group.status == 'trial' %}<span class="sch-chip blue">● Trial</span>
+                {% else %}<span class="sch-chip">○ {{ g.group.get_status_display }}</span>{% endif %}
+                <span class="sch-chip cyan">🧩 {{ g.group.plan.name|default:"No plan" }}</span>
+                {% if g.group.director %}<span class="sch-chip">👤 {{ g.group.director.username }}</span>{% endif %}
+            </div>
+            <div class="sch-stats">
+                <div class="stat-mini cyan"><div class="v">{{ g.schools_count }}</div><div class="l">Schools</div></div>
+                <div class="stat-mini indigo"><div class="v">{{ g.school_users }}</div><div class="l">School users</div></div>
+                <div class="stat-mini gold"><div class="v">{{ g.group_users }}</div><div class="l">Group admins</div></div>
+            </div>
+            <div class="grp-open">👥 View {{ g.total_users }} user{{ g.total_users|pluralize }} →</div>
+        </a>
+        {% empty %}
+        <div class="empty" style="grid-column:1/-1;">
+            <div style="font-size:34px;margin-bottom:8px;">🏫🏫</div>
+            <b style="color:#e2e8f0;">No school groups yet</b><br>
+            Create a group in <a href="{% url 'ct_groups' %}" style="color:#f5b942;">Group Portfolio</a> to see it here.
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
 
     <!-- KPI STRIP -->
     <div class="ct-kpi-grid">
@@ -166,6 +221,7 @@
         </div>
         {% endfor %}
     </div>
+    {% endif %}
 </main>
 
 {% include "partials/app_speed.html" %}
