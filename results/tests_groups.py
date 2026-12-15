@@ -2196,6 +2196,41 @@ class GroupStudentTransferTests(GroupBase):
             reverse("download_receipt_pdf", args=[credit.pk]), body)
         self.assertIn(reverse("download_receipt_pdf", args=[cash.pk]), body)
 
+    def test_parent_cannot_download_a_receipt_pdf_for_a_transfer_credit(self):
+        from modules.payments.models import StudentParentLink
+
+        from .models import StudentTransfer
+
+        self.client.force_login(self.head_user)
+        self.client.post(self._url(), {
+            "to_school": self.school_b.pk, "student_class": self.class_b.pk})
+        transfer = StudentTransfer.objects.get()
+        moved = transfer.student
+        credit = Fee.objects.get(student=moved)
+        cash = Fee.objects.create(
+            school=self.school_b, student=moved, amount=Decimal("500"),
+            term=self.term, payment_method="Cash")
+
+        parent = User.objects.create_user(
+            username="254700000001", password="x", role="parent")
+        StudentParentLink.objects.create(student=moved, parent=parent)
+        self.client.force_login(parent)
+
+        url = reverse("download_receipt_pdf", args=[credit.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotEqual(response.get("Content-Type"), "application/pdf")
+        self.assertNotIn(b"%PDF", response.content[:8])
+        # The legacy alias goes through the same block.
+        legacy = self.client.get(
+            reverse("generate_receipt_pdf", args=[credit.pk]))
+        self.assertEqual(legacy.status_code, 403)
+        # A real payment still downloads its receipt.
+        ok = self.client.get(reverse("download_receipt_pdf", args=[cash.pk]))
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.get("Content-Type"), "application/pdf")
+        self.assertTrue(ok.content.startswith(b"%PDF"))
+
     def test_invoice_run_does_not_bill_the_transferred_term_again(self):
         from .models import Invoice
 

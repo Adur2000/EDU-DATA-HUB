@@ -18055,17 +18055,26 @@ import io
 
 @login_required
 def download_receipt_pdf(request, fee_id):
-    from .audit import log_event, EVENT_TYPE_DOWNLOAD
-    log_event(request.user, getattr(request.user, "school", None),
-              "Downloaded fee receipt (PDF)",
-              action_type=EVENT_TYPE_DOWNLOAD, module="accounts",
-              model_name="Fee", object_id=fee_id, request=request)
-
     school = get_school(request.user)
     fee = (
         get_object_or_404(Fee, id=fee_id, school=school)
         if school else get_object_or_404(Fee, id=fee_id)
     )
+
+    # A transfer credit is not money received at this campus, so no receipt
+    # exists for it. Block the PDF even when the URL is typed by hand; the
+    # family keeps the transfer letter from the head office instead.
+    if (fee.payment_method == "Transfer credit"
+            or getattr(fee, "transfer_in_id", None)):
+        return HttpResponse(
+            "This payment is a transfer credit from the old campus. "
+            "No receipt is issued for it.", status=403)
+
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded fee receipt (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="accounts",
+              model_name="Fee", object_id=fee_id, request=request)
 
     # Portal users may only download receipts they own: a parent for their
     # children's payments, a learner for their own. Office/accountant flows
