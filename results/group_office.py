@@ -588,13 +588,13 @@ LEVEL_BANDS = (("Excellent", 80, 101), ("Good", 60, 80),
                ("Average", 40, 60), ("Weak", 0, 40))
 
 
-def portfolio_charts(group, campus=None):
+def portfolio_charts(group, campus=None, start=None, end=None):
     """Chart data for the whole portfolio (or one campus).
 
     Every series is a grouped query, so the same cards answer for all campuses
     together or for the campus selected in the scope bar. Values are plain
     numbers/strings so the template can hand them to the browser with
-    ``json_script``.
+    ``json_script``. ``start``/``end`` restrict result marks to that period.
     """
     campus_ids = ([campus.pk] if campus is not None else list(
         campus_queryset(group).values_list("pk", flat=True)))
@@ -613,6 +613,10 @@ def portfolio_charts(group, campus=None):
         return empty
 
     base = Result.objects.filter(school_id__in=campus_ids)
+    if start is not None:
+        base = base.filter(created_at__date__gte=start)
+    if end is not None:
+        base = base.filter(created_at__date__lte=end)
 
     # ---- Subject performance (best eight subjects by average) ----
     subject_rows = list(
@@ -1733,31 +1737,33 @@ def _campus_url(name, school):
         return ""
 
 
-def analytics_report(group, campus=None):
+def analytics_report(group, campus=None, start=None, end=None):
     """The Analytics desk: charts, comparisons and subject standings.
 
     Same figures the group overview charts, gathered on one page per campus
     or for the whole group, so the button that says Analytics opens analytics
-    rather than the academic hub.
+    rather than the academic hub. ``start``/``end`` restrict the academic
+    figures and fee charts to that period.
     """
-    rows, totals = campus_metrics(group)
+    rows, totals = campus_metrics(group, start=start, end=end)
     if campus is not None:
         rows = [row for row in rows if row["school"].pk == campus.pk]
     return {
-        "charts": portfolio_charts(group, campus),
-        "academics": academics_report(group, campus),
+        "charts": portfolio_charts(group, campus, start=start, end=end),
+        "academics": academics_report(group, campus, start=start, end=end),
         "campus_rows": rows,
         "totals": totals,
     }
 
 
-def analytics_charts(group, campus=None):
+def analytics_charts(group, campus=None, start=None, end=None):
     """Extra chart series for the group analytics desk.
 
-    Monthly cash collections for the last eight months and the 30-day
-    attendance status split. The view merges these with the reports it
-    already builds so every analytics tab draws its own charts without
-    repeating the campus, subject and exam queries.
+    Monthly cash collections (last eight months, or the months inside the
+    selected date range) and the 30-day attendance status split. The view
+    merges these with the reports it already builds so every analytics tab
+    draws its own charts without repeating the campus, subject and exam
+    queries.
     """
     campus_ids = ([campus.pk] if campus is not None else list(
         campus_queryset(group).values_list("pk", flat=True)))
@@ -1773,19 +1779,46 @@ def analytics_charts(group, campus=None):
 
     today = date.today()
     months = []
-    year, month = today.year, today.month
-    for _ in range(8):
-        months.append((year, month))
-        month -= 1
-        if month == 0:
-            month = 12
-            year -= 1
-    months.reverse()
-    first_year, first_month = months[0]
+    if start or end:
+        range_end = end or today
+        if start:
+            range_start = date(start.year, start.month, 1)
+        else:
+            y, m = range_end.year, range_end.month
+            for _ in range(7):
+                m -= 1
+                if m == 0:
+                    m = 12
+                    y -= 1
+            range_start = date(y, m, 1)
+        y, m = range_start.year, range_start.month
+        end_y, end_m = range_end.year, range_end.month
+        while (y, m) <= (end_y, end_m) and len(months) < 24:
+            months.append((y, m))
+            m += 1
+            if m == 13:
+                m = 1
+                y += 1
+        # Keep the latest twelve months when the range is very wide.
+        months = months[-12:]
+    else:
+        year, month = today.year, today.month
+        for _ in range(8):
+            months.append((year, month))
+            month -= 1
+            if month == 0:
+                month = 12
+                year -= 1
+        months.reverse()
+    first_year, first_month = months[0] if months else (today.year, today.month)
     fees = Fee.objects.cash().filter(
         school_id__in=campus_ids,
         date_paid__date__gte=date(first_year, first_month, 1),
     )
+    if start is not None:
+        fees = fees.filter(date_paid__date__gte=start)
+    if end is not None:
+        fees = fees.filter(date_paid__date__lte=end)
     sums = {
         (row["date_paid__year"], row["date_paid__month"]): float(row["total"] or 0)
         for row in fees.values("date_paid__year", "date_paid__month")

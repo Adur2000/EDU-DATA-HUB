@@ -53,8 +53,29 @@
   .ga-insight-ic{flex:0 0 auto;width:22px;height:22px;border-radius:7px;background:#0f766e;
     color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;}
   .gh-chart-frame.ga-short{height:190px;}
+  .ga-range{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px;
+    padding:10px 12px;background:#fff;border:1px solid #e1e9e4;border-radius:12px;
+    box-shadow:0 1px 3px rgba(15,23,42,.04);}
+  .ga-range label{display:flex;align-items:center;gap:6px;font-size:11.5px;
+    font-weight:700;color:#52655f;}
+  .ga-range input[type=date]{padding:6px 8px;border:1px solid #d7e2dd;border-radius:8px;
+    font-size:12px;color:#0f172a;background:#fbfdfc;min-height:34px;}
+  .ga-range-btn{padding:7px 14px;border:0;border-radius:8px;background:#0f766e;color:#fff;
+    font-size:12px;font-weight:700;cursor:pointer;min-height:34px;}
+  .ga-range-link{font-size:11.5px;font-weight:700;color:#0f766e;text-decoration:none;}
+  .ga-range-note{font-size:11px;color:#7a8b86;margin-left:auto;}
   @media (max-width:900px){.gh-charts.ga-two{grid-template-columns:1fr;}}
-  @media (max-width:700px){.ga-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap;}}
+  @media (max-width:700px){
+    .ga-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap;}
+    .ga-range{gap:6px;padding:10px;}
+    .ga-range label{flex:1 1 140px;}
+    .ga-range input[type=date]{flex:1;width:100%;min-height:40px;font-size:16px;}
+    .ga-range-btn{flex:1 1 100%;min-height:42px;}
+    .ga-range-note{margin-left:0;flex:1 1 100%;}
+    .gh-charts.ga-two .gh-chart-card,
+    .gh-charts .gh-chart-card{min-width:0;}
+    .gh-chart-frame{margin:2px 10px 12px;}
+  }
 </style>
 
 <div class="gh-crumbs">
@@ -82,6 +103,16 @@
   {% endfor %}
 </nav>
 
+<form class="ga-range" method="get" action="{% url 'group_analytics' %}">
+  {% if active_tab != "overview" %}<input type="hidden" name="tab" value="{{ active_tab }}">{% endif %}
+  {% if scope_campus %}<input type="hidden" name="campus" value="{{ scope_campus.pk }}">{% endif %}
+  <label>From <input type="date" name="start" value="{% if range_start %}{{ range_start|date:'Y-m-d' }}{% endif %}"></label>
+  <label>To <input type="date" name="end" value="{% if range_end %}{{ range_end|date:'Y-m-d' }}{% endif %}"></label>
+  <button type="submit" class="ga-range-btn">Apply range</button>
+  {% if range_label %}<a class="ga-range-link" href="{{ range_clear_url }}">All time</a>{% endif %}
+  <span class="ga-range-note">{% if range_label %}Charts and totals cover <b>{{ range_label }}</b>. The Attendance tab shows the last 30 days.{% else %}Charts cover all time. The Attendance tab shows the last 30 days.{% endif %}</span>
+</form>
+
 {% if active_tab == "overview" %}
 
 <div class="gh-kpis" id="gh-kpis">
@@ -103,7 +134,7 @@
   <div class="gh-kpi k-amber">
     <span class="gh-kpi-label">Attendance</span>
     <span class="gh-kpi-value">{% if totals.attendance_pct %}{{ totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</span>
-    <span class="gh-kpi-note">last 30 days</span>
+    <span class="gh-kpi-note">{% if range_label %}{{ range_label }}{% else %}last 30 days{% endif %}</span>
   </div>
   <div class="gh-kpi k-lime">
     <span class="gh-kpi-label">Collection rate</span>
@@ -703,16 +734,6 @@
     <div class="gh-chart-frame gh-chart-no-data">No fee payments recorded yet</div>
     {% endif %}
   </div>
-  <div class="gh-card gh-chart-card">
-    <div class="gh-card-head">
-      <div><h2>Billed vs collected</h2><p>Fees by campus in scope.</p></div>
-    </div>
-    {% if charts.finance_campus.labels %}
-    <div class="gh-chart-frame"><canvas id="ghFinCampusMiniChart"></canvas></div>
-    {% else %}
-    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
-    {% endif %}
-  </div>
   <div class="gh-card gh-chart-card gh-chart-wide">
     <div class="gh-card-head">
       <div><h2>Finance by campus</h2><p>Billed, collected and outstanding for every campus.</p></div>
@@ -782,7 +803,7 @@
   <div class="gh-kpi k-amber">
     <span class="gh-kpi-label">Attendance</span>
     <span class="gh-kpi-value">{% if totals.attendance_pct %}{{ totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</span>
-    <span class="gh-kpi-note">last 30 days</span>
+    <span class="gh-kpi-note">{% if range_label %}{{ range_label }}{% else %}last 30 days{% endif %}</span>
   </div>
 </div>
 
@@ -799,7 +820,7 @@
   </div>
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
-      <div><h2>Performance radar</h2><p>All three measures on one 0–100 scale.</p></div>
+      <div><h2>Performance radar</h2><p>Top 6 campuses, all three measures on one 0–100 scale.</p></div>
     </div>
     {% if charts.campus_compare.labels %}
     <div class="gh-chart-frame"><canvas id="ghRadarChart"></canvas></div>
@@ -882,7 +903,10 @@
       var canvas = document.getElementById(id);
       if (canvas) new Chart(canvas, config);
     }
-    function num(v) { return (v === null || v === undefined || isNaN(v)) ? null : v; }
+    function shortText(value, max) {
+      var s = String(value === null || value === undefined ? '' : value);
+      return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    }
     function barDataset(label, values, color, extra) {
       var ds = { label: label, data: values, backgroundColor: color, borderRadius: 4, maxBarThickness: 30 };
       if (extra) { Object.keys(extra).forEach(function (k) { ds[k] = extra[k]; }); }
@@ -911,6 +935,57 @@
     }
     var moneyTooltip = { callbacks: { label: function (ctx) {
       return ctx.dataset.label + ': KES ' + Number(ctx.raw || 0).toLocaleString(); } } };
+
+    // Horizontal bars keep many campus names readable on phones and desktops.
+    function horizontalChart(id, cfg) {
+      var canvas = document.getElementById(id);
+      if (!canvas) return;
+      var labels = cfg.labels || [];
+      if (!labels.length) return;
+      var datasets = cfg.datasets || [];
+      var frame = canvas.parentElement;
+      var count = datasets.length;
+      var rowHeight = count > 2 ? 30 : (count > 1 ? 26 : 22);
+      if (frame) {
+        frame.style.height = Math.max(210, Math.min(760, labels.length * rowHeight + 58)) + 'px';
+      }
+      datasets.forEach(function (ds) {
+        ds.maxBarThickness = labels.length > 10 ? 9 : (labels.length > 6 ? 14 : 20);
+      });
+      var tip = cfg.tooltip || {};
+      var callbacks = Object.assign({}, tip.callbacks || {}, {
+        title: function (items) {
+          var i = items && items.length ? items[0].dataIndex : 0;
+          return labels[i];
+        }
+      });
+      var xTicks = { color: muted };
+      if (cfg.money) { xTicks.callback = moneyTick; }
+      if (cfg.pct) { xTicks.callback = function (v) { return v + '%'; }; }
+      make(id, {
+        type: 'bar',
+        data: { labels: labels, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: cfg.legend ? { position: 'top', align: 'end',
+                                   labels: { boxWidth: 8, usePointStyle: true } } : { display: false },
+            tooltip: Object.assign({}, tip, { callbacks: callbacks })
+          },
+          scales: {
+            x: { beginAtZero: true, max: cfg.pct ? 100 : undefined,
+                 grid: { color: border }, border: { display: false }, ticks: xTicks },
+            y: { grid: { display: false }, border: { display: false },
+                 ticks: { color: ink, font: { size: labels.length > 12 ? 9 : 10 },
+                          autoSkip: false,
+                          callback: function (value) {
+                            return shortText(this.getLabelForValue(value), cfg.maxLabel || 22);
+                          } } }
+          }
+        }
+      });
+    }
 
     make('ghSubjectChart', {
       type: 'bar',
@@ -945,32 +1020,42 @@
 
     // Campus scorecard (overview + campuses tab)
     ['ghCampusScoreChart', 'ghCompareChart'].forEach(function (id) {
-      if (!document.getElementById(id)) return;
-      make(id, {
-        type: 'bar',
-        data: { labels: data.campus_compare.labels, datasets: [
+      horizontalChart(id, {
+        labels: data.campus_compare.labels,
+        datasets: [
           barDataset('Avg score', data.campus_compare.scores, '#0f766e'),
           barDataset('Attendance %', data.campus_compare.attendance, '#2563eb'),
           barDataset('Collection %', data.campus_compare.collection, '#d97706')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   interaction: { mode: 'index', intersect: false },
-                   plugins: { legend: { position: 'top', align: 'end',
-                                        labels: { boxWidth: 8, usePointStyle: true } } },
-                   scales: pctScale }
+        ],
+        pct: true, legend: true, maxLabel: 24
       });
     });
 
     if (document.getElementById('ghRadarChart')) {
+      var campusLabels = data.campus_compare.labels || [];
+      var ranked = campusLabels.map(function (_label, index) {
+        var values = [data.campus_compare.scores[index],
+                      data.campus_compare.attendance[index],
+                      data.campus_compare.collection[index]]
+          .filter(function (v) { return v !== null && v !== undefined; });
+        var total = values.reduce(function (a, b) { return a + Number(b); }, 0);
+        return { index: index, rank: values.length ? total / values.length : -1 };
+      }).sort(function (a, b) { return b.rank - a.rank; }).slice(0, 6);
+      var radarLabels = ranked.map(function (item) { return campusLabels[item.index]; });
+      function pick(values) {
+        return ranked.map(function (item) {
+          var v = values[item.index];
+          return v === null || v === undefined ? 0 : v;
+        });
+      }
       var radarUp = [
-        barDataset('Avg score', data.campus_compare.scores, 'rgba(15,118,110,.18)', { borderColor: '#0f766e', borderWidth: 2, pointBackgroundColor: '#0f766e' }),
-        barDataset('Attendance %', data.campus_compare.attendance, 'rgba(37,99,235,.16)', { borderColor: '#2563eb', borderWidth: 2, pointBackgroundColor: '#2563eb' }),
-        barDataset('Collection %', data.campus_compare.collection, 'rgba(217,119,6,.16)', { borderColor: '#d97706', borderWidth: 2, pointBackgroundColor: '#d97706' })
+        barDataset('Avg score', pick(data.campus_compare.scores), 'rgba(15,118,110,.18)', { borderColor: '#0f766e', borderWidth: 2, pointBackgroundColor: '#0f766e' }),
+        barDataset('Attendance %', pick(data.campus_compare.attendance), 'rgba(37,99,235,.16)', { borderColor: '#2563eb', borderWidth: 2, pointBackgroundColor: '#2563eb' }),
+        barDataset('Collection %', pick(data.campus_compare.collection), 'rgba(217,119,6,.16)', { borderColor: '#d97706', borderWidth: 2, pointBackgroundColor: '#d97706' })
       ];
-      radarUp.forEach(function (ds) { ds.data = ds.data.map(function (v) { return v === null || v === undefined ? 0 : v; }); });
       make('ghRadarChart', {
         type: 'radar',
-        data: { labels: data.campus_compare.labels, datasets: radarUp },
+        data: { labels: radarLabels, datasets: radarUp },
         options: { responsive: true, maintainAspectRatio: false,
                    plugins: { legend: { position: 'bottom',
                                         labels: { boxWidth: 8, usePointStyle: true } } },
@@ -980,43 +1065,26 @@
       });
     }
 
-    if (document.getElementById('ghStudentsChart')) {
-      make('ghStudentsChart', {
-        type: 'bar',
-        data: { labels: data.campus_compare.labels, datasets: [
-          barDataset('Students', data.campus_compare.students, '#2563eb'),
-          barDataset('Teachers', data.campus_compare.teachers, '#7c3aed')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   plugins: { legend: { position: 'top', align: 'end',
-                                        labels: { boxWidth: 8, usePointStyle: true } } },
-                   scales: scale }
-      });
-    }
+    horizontalChart('ghStudentsChart', {
+      labels: data.campus_compare.labels,
+      datasets: [
+        barDataset('Students', data.campus_compare.students, '#2563eb'),
+        barDataset('Teachers', data.campus_compare.teachers, '#7c3aed')
+      ],
+      legend: true, maxLabel: 24
+    });
 
     // Academics tab
-    if (document.getElementById('ghAcadCampusChart')) {
-      make('ghAcadCampusChart', {
-        type: 'bar',
-        data: { labels: data.academics_campus.labels, datasets: [
-          barDataset('Average score', data.academics_campus.values, '#0f766e')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   plugins: { legend: { display: false } }, scales: scale }
-      });
-    }
-    if (document.getElementById('ghAcadSubjectChart')) {
-      make('ghAcadSubjectChart', {
-        type: 'bar',
-        data: { labels: data.academics_subjects.labels, datasets: [
-          barDataset('Average marks', data.academics_subjects.values, '#2563eb')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y',
-                   plugins: { legend: { display: false } },
-                   scales: { x: { beginAtZero: true, grid: { color: border }, border: { display: false }, ticks: { color: muted } },
-                             y: { grid: { display: false }, border: { display: false }, ticks: { color: ink } } } }
-      });
-    }
+    horizontalChart('ghAcadCampusChart', {
+      labels: data.academics_campus.labels,
+      datasets: [barDataset('Average score', data.academics_campus.values, '#0f766e')],
+      maxLabel: 24
+    });
+    horizontalChart('ghAcadSubjectChart', {
+      labels: data.academics_subjects.labels,
+      datasets: [barDataset('Average marks', data.academics_subjects.values, '#2563eb')],
+      maxLabel: 26
+    });
     if (document.getElementById('ghAcadExamChart')) {
       make('ghAcadExamChart', {
         type: 'line',
@@ -1030,18 +1098,13 @@
     doughnut('ghAcadLevelChart', data.level_series.labels, data.level_series.values);
 
     // Attendance tab
-    if (document.getElementById('ghAttCampusChart')) {
-      make('ghAttCampusChart', {
-        type: 'bar',
-        data: { labels: data.attendance_by_campus.labels, datasets: [
-          barDataset('Attendance %', data.attendance_by_campus.rates.map(function (v) {
-            return v === null || v === undefined ? 0 : Number(Number(v).toFixed(1));
-          }), '#0f766e')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   plugins: { legend: { display: false } }, scales: pctScale }
-      });
-    }
+    horizontalChart('ghAttCampusChart', {
+      labels: data.attendance_by_campus.labels,
+      datasets: [barDataset('Attendance %', data.attendance_by_campus.rates.map(function (v) {
+        return v === null || v === undefined ? 0 : Number(Number(v).toFixed(1));
+      }), '#0f766e')],
+      pct: true, maxLabel: 24
+    });
     doughnut('ghAttStatusChart', data.attendance_status.labels, data.attendance_status.values);
     if (document.getElementById('ghAttTrendChart')) {
       make('ghAttTrendChart', {
@@ -1057,21 +1120,13 @@
                    scales: scale }
       });
     }
-    if (document.getElementById('ghAttClassChart')) {
-      make('ghAttClassChart', {
-        type: 'bar',
-        data: { labels: data.attendance_classes.labels, datasets: [
-          barDataset('Attendance %', data.attendance_classes.rates.map(function (v) {
-            return v === null || v === undefined ? 0 : Number(Number(v).toFixed(1));
-          }), '#d97706')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y',
-                   plugins: { legend: { display: false } },
-                   scales: { x: { beginAtZero: true, max: 100, grid: { color: border },
-                                   border: { display: false }, ticks: { color: muted } },
-                             y: { grid: { display: false }, border: { display: false }, ticks: { color: ink } } } }
-      });
-    }
+    horizontalChart('ghAttClassChart', {
+      labels: data.attendance_classes.labels,
+      datasets: [barDataset('Attendance %', data.attendance_classes.rates.map(function (v) {
+        return v === null || v === undefined ? 0 : Number(Number(v).toFixed(1));
+      }), '#d97706')],
+      pct: true, maxLabel: 28
+    });
 
     // Finance tab
     if (document.getElementById('ghFinMonthlyChart')) {
@@ -1086,22 +1141,14 @@
                                                 border: { display: false }, ticks: { color: muted, callback: moneyTick } } } }
       });
     }
-    ['ghFinCampusMiniChart', 'ghFinCampusChart'].forEach(function (id) {
-      if (!document.getElementById(id)) return;
-      make(id, {
-        type: 'bar',
-        data: { labels: data.finance_campus.labels, datasets: [
-          barDataset('Billed', data.finance_campus.billed, '#94a3b8'),
-          barDataset('Collected', data.finance_campus.collected, '#0f766e'),
-          barDataset('Outstanding', data.finance_campus.outstanding, '#dc2626')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   interaction: { mode: 'index', intersect: false },
-                   plugins: { legend: { position: 'top', align: 'end',
-                                        labels: { boxWidth: 8, usePointStyle: true } }, tooltip: moneyTooltip },
-                   scales: { x: scale.x, y: { beginAtZero: true, grid: { color: border },
-                                                border: { display: false }, ticks: { color: muted, callback: moneyTick } } } }
-      });
+    horizontalChart('ghFinCampusChart', {
+      labels: data.finance_campus.labels,
+      datasets: [
+        barDataset('Billed', data.finance_campus.billed, '#94a3b8'),
+        barDataset('Collected', data.finance_campus.collected, '#0f766e'),
+        barDataset('Outstanding', data.finance_campus.outstanding, '#dc2626')
+      ],
+      money: true, tooltip: moneyTooltip, legend: true, maxLabel: 24
     });
   }
   if (document.readyState === 'loading') {

@@ -10870,7 +10870,7 @@ def group_reports(request):
                             for row in finance.get("campus_rows", [])],
         },
     }
-    charts.update(group_office.analytics_charts(group, campus))
+    charts.update(group_office.analytics_charts(group, campus, start=start, end=end))
 
     context = group_office.shell(request, group, "reports", campus)
     context.update({"metrics": metrics, "academics": academics,
@@ -10938,9 +10938,10 @@ def group_analytics(request):
         return error
 
     campus = group_office.scope_context(request, group)[0]
-    report = group_office.analytics_report(group, campus)
+    start, end = group_office.parse_date_range(request)
+    report = group_office.analytics_report(group, campus, start=start, end=end)
     attendance = group_office.attendance_report(group, campus)
-    finance = group_office.finance_report(group, campus)
+    finance = group_office.finance_report(group, campus, start=start, end=end)
 
     tabs = (
         ("overview", "Overview"),
@@ -10954,7 +10955,12 @@ def group_analytics(request):
         tab = "overview"
 
     base = reverse("group_analytics")
-    scope_query = {"campus": campus.pk} if campus is not None else {}
+    campus_query = {"campus": campus.pk} if campus is not None else {}
+    scope_query = dict(campus_query)
+    if start is not None:
+        scope_query["start"] = start.isoformat()
+    if end is not None:
+        scope_query["end"] = end.isoformat()
     tab_links = []
     for key, label in tabs:
         query = dict(scope_query)
@@ -10979,7 +10985,15 @@ def group_analytics(request):
     # Every tab gets its own chart series, built from the reports above so
     # the page keeps one query per metric for the whole group.
     charts = dict(report.get("charts", {}))
-    charts.update(group_office.analytics_charts(group, campus))
+    charts.update(group_office.analytics_charts(group, campus, start=start, end=end))
+    charts["fees"] = {
+        "labels": ["Collected", "Outstanding"],
+        "values": [round(float(finance_summary["paid"] or 0)),
+                   round(float(finance_summary["balance"] or 0))],
+        "pct": finance_summary["collection_pct"],
+        "collected": group_office.money_short(finance_summary["paid"]),
+        "outstanding": group_office.money_short(finance_summary["balance"]),
+    }
     campus_rows = report.get("campus_rows", [])
     charts["campus_compare"] = {
         "labels": [row["school"].name for row in campus_rows],
@@ -11053,6 +11067,17 @@ def group_analytics(request):
         "attendance_totals": attendance.get("totals", {}),
         "finance_rows": finance.get("campus_rows", []),
         "finance_summary": finance_summary,
+        "range_start": start,
+        "range_end": end,
+        "range_label": group_office.range_label(start, end),
+        "range_clear_url": base + (
+            "?" + urlencode({
+                **({"tab": tab} if tab != "overview" else {}),
+                **campus_query,
+            })
+            if ((tab != "overview") or campus_query)
+            else ""
+        ),
     })
     return render(request, "results/group_analytics.html", context)
 

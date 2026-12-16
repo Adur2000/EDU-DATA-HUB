@@ -93,7 +93,7 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
-  <div class="gh-card gh-chart-card">
+  <div class="gh-card gh-chart-card gh-chart-wide">
     <div class="gh-card-head"><div><h2>Academic averages</h2><p>Mean marks by campus.</p></div></div>
     {% if charts.academics_campus.labels %}
     <div class="gh-chart-frame"><canvas id="grAcadCampusChart"></canvas></div>
@@ -101,7 +101,7 @@
     <div class="gh-chart-frame gh-chart-no-data">No results recorded</div>
     {% endif %}
   </div>
-  <div class="gh-card gh-chart-card">
+  <div class="gh-card gh-chart-card gh-chart-wide">
     <div class="gh-card-head"><div><h2>Subject performance</h2><p>Average marks by subject, best ten.</p></div></div>
     {% if charts.academics_subjects.labels %}
     <div class="gh-chart-frame"><canvas id="grAcadSubjectChart"></canvas></div>
@@ -109,7 +109,7 @@
     <div class="gh-chart-frame gh-chart-no-data">No subject results recorded</div>
     {% endif %}
   </div>
-  <div class="gh-card gh-chart-card">
+  <div class="gh-card gh-chart-card gh-chart-wide">
     <div class="gh-card-head"><div><h2>Fees by campus</h2><p>Billed, collected and outstanding.</p></div></div>
     {% if charts.finance_campus.labels %}
     <div class="gh-chart-frame"><canvas id="grFinanceChart"></canvas></div>
@@ -230,6 +230,10 @@
       var canvas = document.getElementById(id);
       if (canvas) new Chart(canvas, config);
     }
+    function shortText(value, max) {
+      var s = String(value === null || value === undefined ? '' : value);
+      return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    }
     function bar(label, values, color) {
       return { label: label, data: values, backgroundColor: color, borderRadius: 4, maxBarThickness: 30 };
     }
@@ -243,58 +247,83 @@
     var legend = { position: 'top', align: 'end',
                    labels: { boxWidth: 8, usePointStyle: true } };
 
-    if (document.getElementById('grCampusScoreChart')) {
-      make('grCampusScoreChart', {
+    function horizontalChart(id, cfg) {
+      var canvas = document.getElementById(id);
+      if (!canvas) return;
+      var labels = cfg.labels || [];
+      if (!labels.length) return;
+      var datasets = cfg.datasets || [];
+      var frame = canvas.parentElement;
+      var count = datasets.length;
+      var rowHeight = count > 2 ? 30 : (count > 1 ? 26 : 22);
+      if (frame) {
+        frame.style.height = Math.max(210, Math.min(760, labels.length * rowHeight + 58)) + 'px';
+      }
+      datasets.forEach(function (ds) {
+        ds.maxBarThickness = labels.length > 10 ? 9 : (labels.length > 6 ? 14 : 20);
+      });
+      var tip = cfg.tooltip || {};
+      var callbacks = Object.assign({}, tip.callbacks || {}, {
+        title: function (items) {
+          var i = items && items.length ? items[0].dataIndex : 0;
+          return labels[i];
+        }
+      });
+      var xTicks = { color: muted };
+      if (cfg.money) { xTicks.callback = moneyTick; }
+      if (cfg.pct) { xTicks.callback = function (v) { return v + '%'; }; }
+      make(id, {
         type: 'bar',
-        data: { labels: data.campus_compare.labels, datasets: [
-          bar('Avg score', data.campus_compare.scores, '#0f766e'),
-          bar('Attendance %', data.campus_compare.attendance, '#2563eb'),
-          bar('Collection %', data.campus_compare.collection, '#d97706')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   interaction: { mode: 'index', intersect: false },
-                   plugins: { legend: legend }, scales: pct }
+        data: { labels: labels, datasets: datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: cfg.legend ? legend : { display: false },
+            tooltip: Object.assign({}, tip, { callbacks: callbacks })
+          },
+          scales: {
+            x: { beginAtZero: true, max: cfg.pct ? 100 : undefined,
+                 grid: { color: border }, border: { display: false }, ticks: xTicks },
+            y: { grid: { display: false }, border: { display: false },
+                 ticks: { color: ink, font: { size: labels.length > 12 ? 9 : 10 },
+                          autoSkip: false,
+                          callback: function (value) {
+                            return shortText(this.getLabelForValue(value), cfg.maxLabel || 24);
+                          } } }
+          }
+        }
       });
     }
-    if (document.getElementById('grAcadCampusChart')) {
-      make('grAcadCampusChart', {
-        type: 'bar',
-        data: { labels: data.academics_campus.labels, datasets: [
-          bar('Average score', data.academics_campus.values, '#0f766e')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   plugins: { legend: { display: false } }, scales: grid }
-      });
-    }
-    if (document.getElementById('grAcadSubjectChart')) {
-      make('grAcadSubjectChart', {
-        type: 'bar',
-        data: { labels: data.academics_subjects.labels, datasets: [
-          bar('Average marks', data.academics_subjects.values, '#2563eb')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y',
-                   plugins: { legend: { display: false } },
-                   scales: { x: { beginAtZero: true, grid: { color: border },
-                                   border: { display: false }, ticks: { color: muted } },
-                             y: { grid: { display: false }, border: { display: false },
-                                  ticks: { color: ink } } } }
-      });
-    }
-    if (document.getElementById('grFinanceChart')) {
-      make('grFinanceChart', {
-        type: 'bar',
-        data: { labels: data.finance_campus.labels, datasets: [
-          bar('Billed', data.finance_campus.billed, '#94a3b8'),
-          bar('Collected', data.finance_campus.collected, '#0f766e'),
-          bar('Outstanding', data.finance_campus.outstanding, '#dc2626')
-        ] },
-        options: { responsive: true, maintainAspectRatio: false,
-                   interaction: { mode: 'index', intersect: false },
-                   plugins: { legend: legend, tooltip: moneyTooltip },
-                   scales: { x: grid.x, y: { beginAtZero: true, grid: { color: border },
-                                             border: { display: false }, ticks: { color: muted, callback: moneyTick } } } }
-      });
-    }
+
+    horizontalChart('grCampusScoreChart', {
+      labels: data.campus_compare.labels,
+      datasets: [
+        bar('Avg score', data.campus_compare.scores, '#0f766e'),
+        bar('Attendance %', data.campus_compare.attendance, '#2563eb'),
+        bar('Collection %', data.campus_compare.collection, '#d97706')
+      ],
+      pct: true, legend: true, maxLabel: 24
+    });
+    horizontalChart('grAcadCampusChart', {
+      labels: data.academics_campus.labels,
+      datasets: [bar('Average score', data.academics_campus.values, '#0f766e')],
+      maxLabel: 24
+    });
+    horizontalChart('grAcadSubjectChart', {
+      labels: data.academics_subjects.labels,
+      datasets: [bar('Average marks', data.academics_subjects.values, '#2563eb')],
+      maxLabel: 26
+    });
+    horizontalChart('grFinanceChart', {
+      labels: data.finance_campus.labels,
+      datasets: [
+        bar('Billed', data.finance_campus.billed, '#94a3b8'),
+        bar('Collected', data.finance_campus.collected, '#0f766e'),
+        bar('Outstanding', data.finance_campus.outstanding, '#dc2626')
+      ],
+      money: true, tooltip: moneyTooltip, legend: true, maxLabel: 24
+    });
     if (document.getElementById('grAttendanceStatusChart')) {
       var vals = data.attendance_status.values || [];
       if (vals.reduce(function (a, b) { return a + (b || 0); }, 0)) {
