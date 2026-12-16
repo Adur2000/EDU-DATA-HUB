@@ -5,9 +5,9 @@ from django.urls import reverse
 from . import groups as group_engine
 from . import joint_exams
 from .models import (
-    Exam, GroupExam, MarkEntryBatch, Result, ResultApproval, School,
-    SchoolClass, SchoolGroup, Student, Subject, SubscriptionPlan, Teacher,
-    User,
+    Exam, GroupExam, MarkEntryBatch, Result, ResultApproval, ResultPublication,
+    School, SchoolClass, SchoolGroup, Student, Subject, SubscriptionPlan,
+    Teacher, User,
 )
 from .plans import seed_default_plans
 
@@ -200,6 +200,100 @@ class JointExamTests(TestCase):
             "subject": self.subject_a.pk,
         })
         self.assertEqual(response.status_code, 302)
+
+    def _admin(self, school, username="jointadmin"):
+        return User.objects.create_user(
+            username=username, password="pass", role="admin", school=school,
+        )
+
+    def test_school_admin_publishes_linked_joint_exam_and_group_sees_it(self):
+        """School publish sets the linked exam on the publication; monitoring
+        reads that publication, and group publish does not disturb it."""
+        exam = self._create()
+        linked_a = exam.campuses.get(school=self.school_a).exam
+        self._submit(self.teacher_a, self.school_a, self.class_a, linked_a,
+                     self.subject_a, [(self.student_a1, 80), (self.student_a2, 40)])
+        admin = self._admin(self.school_a)
+        self.client.force_login(admin)
+        batch = MarkEntryBatch.objects.get(exam=linked_a)
+        resp = self.client.post(
+            reverse("admin_marks_batch_action", args=[batch.pk, "approve"]))
+        self.assertEqual(resp.status_code, 302)
+
+        # Publish with no exam chosen: the view must resolve the latest exam
+        # and store it on ResultPublication, not NULL.
+        resp = self.client.post(reverse("admin_publish_confirm"), {
+            "class": self.class_a.id,
+        })
+        self.assertEqual(resp.status_code, 302)
+        pub = ResultPublication.objects.get(school=self.school_a, exam=linked_a)
+        self.assertEqual(pub.status, "published")
+
+        monitor = joint_exams.monitoring(exam)
+        row_a = next(r for r in monitor["rows"] if r["school"].pk == self.school_a.pk)
+        self.assertTrue(row_a["published"])
+        self.assertEqual(row_a["status"], "Published")
+
+        # Group publish after school publication keeps the school publication.
+        self.client.force_login(self.head)
+        self.client.post(reverse("group_joint_exam_action", args=[exam.pk, "publish"]))
+        pub.refresh_from_db()
+        exam.refresh_from_db()
+        self.assertEqual(exam.status, "published")
+        self.assertEqual(pub.status, "published")
+        monitor = joint_exams.monitoring(exam)
+        row_a = next(r for r in monitor["rows"] if r["school"].pk == self.school_a.pk)
+        self.assertTrue(row_a["published"])
+
+    def test_group_publish_does_not_block_school_approval_or_publish(self):
+        exam = self._create()
+        linked_a = exam.campuses.get(school=self.school_a).exam
+        self._submit(self.teacher_a, self.school_a, self.class_a, linked_a,
+                     self.subject_a, [(self.student_a1, 70), (self.student_a2, 55)])
+
+        # Group publishes first, while the school batch is still submitted.
+        self.client.force_login(self.head)
+        self.client.post(reverse("group_joint_exam_action", args=[exam.pk, "publish"]))
+
+        admin = self._admin(self.school_a)
+        self.client.force_login(admin)
+        batch = MarkEntryBatch.objects.get(exam=linked_a)
+        resp = self.client.post(
+            reverse("admin_marks_batch_action", args=[batch.pk, "approve"]))
+        self.assertEqual(resp.status_code, 302)
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "approved")
+
+        resp = self.client.post(reverse("admin_publish_confirm"), {
+            "class": self.class_a.id, "exam": linked_a.id,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(ResultPublication.is_published(
+            self.school_a, self.class_a, exam=linked_a))
+        monitor = joint_exams.monitoring(exam)
+        row_a = next(r for r in monitor["rows"] if r["school"].pk == self.school_a.pk)
+        self.assertTrue(row_a["published"])
+
+    def test_unpublish_hides_campus_in_group_monitoring(self):
+        exam = self._create()
+        linked_a = exam.campuses.get(school=self.school_a).exam
+        self._submit(self.teacher_a, self.school_a, self.class_a, linked_a,
+                     self.subject_a, [(self.student_a1, 65), (self.student_a2, 50)])
+        admin = self._admin(self.school_a)
+        self.client.force_login(admin)
+        batch = MarkEntryBatch.objects.get(exam=linked_a)
+        self.client.post(
+            reverse("admin_marks_batch_action", args=[batch.pk, "approve"]))
+        self.client.post(reverse("admin_publish_confirm"), {
+            "class": self.class_a.id, "exam": linked_a.id,
+        })
+        pub = ResultPublication.objects.get(school=self.school_a, exam=linked_a)
+        self.client.post(reverse("admin_unpublish", args=[pub.id]))
+        row_a = next(
+            r for r in joint_exams.monitoring(exam)["rows"]
+            if r["school"].pk == self.school_a.pk
+        )
+        self.assertFalse(row_a["published"])
 
     def test_outsider_cannot_open_another_groups_exam(self):
         exam = self._create()

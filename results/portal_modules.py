@@ -986,14 +986,9 @@ def admin_marks_batch_action(request, batch_id, action):
         return golive
     school = _admin_school(request)
     batch = get_object_or_404(MarkEntryBatch, pk=batch_id, school=school)
-    if (batch.exam.group_exam_id
-            and batch.exam.group_exam.status in ("published", "archived")):
-        messages.error(
-            request,
-            f"'{batch.exam.name}' is {batch.exam.group_exam.get_status_display().lower()} "
-            "by the group head office. This batch is locked.",
-        )
-        return redirect("/school-admin/marks-entry/?tab=queue")
+    # The group head office may publish a joint exam before every campus has
+    # finished approvals. A school admin must still be able to approve and
+    # publish its own results; only mark editing is closed.
     now = timezone.now()
     if action == "approve":
         with transaction.atomic():
@@ -1031,7 +1026,7 @@ def admin_marks_bulk_approve(request):
     now = timezone.now()
     batches = list(MarkEntryBatch.objects.filter(
         school=school, pk__in=ids, status="submitted"
-    ).exclude(exam__group_exam__status__in=("published", "archived")))
+    ))
     written = 0
     with transaction.atomic():
         for batch in batches:
@@ -1864,6 +1859,14 @@ def _publish_back_url(pub):
     return f"/school-admin/publish-results/?class={pub.school_class_id}"
 
 
+def _resolve_publish_exam(school, raw_exam):
+    """The chosen school exam, or the latest one when no exam is chosen."""
+    qs = Exam.objects.filter(school=school)
+    raw_exam = str(raw_exam or "").strip()
+    exam = qs.filter(pk=raw_exam).first() if raw_exam.isdigit() else None
+    return exam or qs.order_by("-id").first()
+
+
 @login_required
 def admin_publish_results(request):
     user = request.user
@@ -1888,15 +1891,24 @@ def admin_publish_results(request):
     sel_exam = request.GET.get("exam") or ""
     target_kind, target = _resolve_selection_target(school, sel_class, sel_stream)
     if target is not None:
-        exam = exams_all.filter(pk=sel_exam).first() if sel_exam else None
+        exam = _resolve_publish_exam(school, sel_exam)
+        if exam is not None:
+            publication = ResultPublication.objects.filter(
+                school=school, exam=exam)
+            if target_kind == "class":
+                publication = publication.filter(school_class=target)
+            else:
+                publication = publication.filter(school_class__stream=target)
+            publication = publication.order_by("-published_at").first()
+        else:
+            publication = None
         ctx.update({
             "target_kind": target_kind,
             "target": target,
             "sel_stream": target.pk if target_kind == "stream" else "",
             "exam_sel": exam,
             "checklist": _publish_checklist(school, target_kind, target, exam),
-            "publication": ResultPublication.objects.filter(
-                school=school, school_class=target).first() if target_kind == "class" else None,
+            "publication": publication,
         })
     ctx["log"] = (ResultNotification.objects.filter(
         publication__school=school).select_related("student", "publication")[:100])
@@ -1915,19 +1927,28 @@ def admin_publish_confirm(request):
     sel_class = request.POST.get("class") or ""
     sel_stream = request.POST.get("stream") or ""
     target_kind, target = _resolve_selection_target(school, sel_class, sel_stream)
-    exam = Exam.objects.filter(pk=request.POST.get("exam"), school=school).first()
-    if target is None:
+    exam = _resolve_publish_exam(school, request.POST.get("exam"))
+    if target is None or exam is None:
+        messages.error(request, "Choose a class and an exam before publishing.")
         return redirect("admin_publish_results")
     check = _publish_checklist(school, target_kind, target, exam)
     if not check["can_publish"]:
         messages.error(request, "Cannot publish — resolve the checklist issues first.")
         back = (f"stream={target.id}" if target_kind == "stream"
                 else f"class={target.id}")
-        return redirect(f"/school-admin/publish-results/?{back}")
+        return redirect(f"/school-admin/publish-results/?{back}&exam={exam.id}")
+
+    def _already_live(klass):
+        latest = (ResultPublication.objects
+                  .filter(school=school, school_class=klass, exam=exam)
+                  .order_by("-published_at").first())
+        return bool(latest and latest.status == "published")
+
     # ResultPublication.school_class is NOT NULL, so a stream publish fans
     # out into one publication per class in the stream — every student keeps
     # a class-scoped publication row that the portals' is_published() check
     # understands.
+    published_labels = []
     with transaction.atomic():
         if target_kind == "stream":
             classes_in_stream = list(
@@ -1935,12 +1956,14 @@ def admin_publish_confirm(request):
             )
             pubs_by_class_id = {}
             for klass in classes_in_stream:
+                if _already_live(klass):
+                    continue
                 pub = ResultPublication.objects.create(
                     school=school,
                     school_class=klass,
                     exam=exam,
-                    term=(exam.term.name if exam and exam.term else ""),
-                    year=(exam.year if exam else timezone.localdate().year),
+                    term=(exam.term.name if exam.term else ""),
+                    year=exam.year,
                     published_by=user, status="published")
                 pubs_by_class_id[klass.id] = pub
             students = Student.objects.filter(
@@ -1956,13 +1979,19 @@ def admin_publish_confirm(request):
                         publication=pub, student=s, channel=ch,
                         status="pending", recipient_label=s.parent_name or s.name))
             ResultNotification.objects.bulk_create(rows)
+        elif _already_live(target):
+            messages.info(
+                request,
+                f"Results for {target.name} ({exam.name}) are already published.")
+            return redirect(
+                f"/school-admin/publish-results/?class={target.id}&exam={exam.id}")
         else:
             pub = ResultPublication.objects.create(
                 school=school,
                 school_class=target,
                 exam=exam,
-                term=(exam.term.name if exam and exam.term else ""),
-                year=(exam.year if exam else timezone.localdate().year),
+                term=(exam.term.name if exam.term else ""),
+                year=exam.year,
                 published_by=user, status="published")
             students = Student.objects.filter(school=school, student_class=target)
             rows = []
@@ -1976,7 +2005,7 @@ def admin_publish_confirm(request):
     messages.success(request, f"Results published for {label}. Send notifications below.")
     back = (f"stream={target.id}" if target_kind == "stream"
             else f"class={target.id}")
-    return redirect(f"/school-admin/publish-results/?{back}")
+    return redirect(f"/school-admin/publish-results/?{back}&exam={exam.id}")
 
 
 @login_required

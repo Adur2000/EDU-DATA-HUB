@@ -198,15 +198,41 @@ def create_joint_exam(group, user, data):
     return group_exam
 
 
+def _published_exam_ids(exam_ids):
+    """Linked exam ids whose latest class publication is live.
+
+    A class can accumulate several publication rows (publish, unpublish,
+    republish). Only the newest row for that class and exam decides the
+    state, so a revoked publication never stays counted as published.
+    """
+    exam_ids = list(exam_ids)
+    if not exam_ids:
+        return set()
+    pubs = (ResultPublication.objects.filter(exam_id__in=exam_ids)
+            .order_by("-published_at", "-id"))
+    latest = {}
+    for pub in pubs:
+        latest.setdefault((pub.school_class_id, pub.exam_id), pub)
+    return {
+        exam_id for (_class_id, exam_id), pub in latest.items()
+        if pub.status == "published"
+    }
+
+
 def set_exam_status(group_exam, status, user=None):
-    """Open/close mark entry or publish the joint results."""
+    """Open/close mark entry or publish the joint results.
+
+    Group publication is separate from each school's own ResultPublication.
+    It never creates, changes or removes a school publication row, so a
+    campus can still approve and publish its results before or after this.
+    """
     valid = dict(GroupExam.STATUS_CHOICES)
     if status not in valid:
         raise ValueError("Unknown exam status.")
     changed = group_exam.status != status
     group_exam.status = status
     fields = ["status"]
-    if status == "published":
+    if status == "published" and (changed or group_exam.published_at is None):
         group_exam.published_by = user
         group_exam.published_at = timezone.now()
         fields += ["published_by", "published_at"]
@@ -290,10 +316,7 @@ def monitoring(group_exam):
         approval_counts[(row["result__school_id"], row["status"])] = row["n"]
     entry_counts = dict(Result.objects.filter(exam_id__in=exam_ids)
                         .values_list("school_id").annotate(n=Count("id")))
-    published_schools = set(
-        ResultPublication.objects.filter(exam_id__in=exam_ids, status="published")
-        .values_list("school_id", flat=True)
-    )
+    published_exam_ids = _published_exam_ids(exam_ids)
     offered = defaultdict(set)
     for school_id, name in Subject.objects.filter(
         school_id__in=[row.school_id for row in campuses],
@@ -328,7 +351,7 @@ def monitoring(group_exam):
         )
         approved_results = approval_counts.get((school.pk, "approved"), 0)
         results_total = entry_counts.get(school.pk, 0)
-        published = school.pk in published_schools
+        published = row.exam_id in published_exam_ids
         if published:
             campus_status, tone = "Published", "ok"
         elif approved_results and not pending_approvals and not submitted:
@@ -396,10 +419,7 @@ def results_data(group_exam, campus=None):
     if campus is not None:
         campuses = [row for row in campuses if row.school_id == campus.pk]
     exam_ids = [row.exam_id for row in campuses]
-    published_schools = set(
-        ResultPublication.objects.filter(exam_id__in=exam_ids, status="published")
-        .values_list("school_id", flat=True)
-    )
+    published_exam_ids = _published_exam_ids(exam_ids)
 
     approved_ids = ResultApproval.objects.filter(
         status="approved", result__exam_id__in=exam_ids,
@@ -502,7 +522,7 @@ def results_data(group_exam, campus=None):
             "average": average,
             "pass_rate": round(passed * 100 / len(percentages), 1) if percentages else None,
             "best": campus_learners[0] if campus_learners else None,
-            "published": school.pk in published_schools,
+            "published": campus_row.exam_id in published_exam_ids,
         })
     campus_rows.sort(key=lambda row: (
         -(row["average"] if row["average"] is not None else -1),
