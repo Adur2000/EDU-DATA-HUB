@@ -278,7 +278,6 @@ def report_card_pdf_response(pack, filename):
                          for row in (section.get("rows") or [])],
                 "ncols": max(len(section.get("headers") or []), 1),
                 "empty": section.get("empty") or "No data in this scope yet.",
-                "chart_png": "",
                 "insights": [],
             })
         groups.append({"tab_label": group["tab_label"],

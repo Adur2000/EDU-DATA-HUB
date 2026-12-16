@@ -914,10 +914,10 @@ PDF and Excel reporting across results, finance, attendance and more — every e
 
 ## Key Features
 - **Analytics board exports carry the graphs**: PDF, Excel and CSV bundles embed the same charts you see on screen, and a standalone **Chart image (PNG)** export is available per card.
-- **Every export respects the filters**: term, exam, class and stream are applied to the numbers, the charts and the filters note written into the file.
+- **Every export respects the filters**: term, exam, class and stream are applied to the numbers and the filters note written into the file.
 - **Board pack (PDF)**: every card, in your saved order, with the school logo and name.
 - **Excel workbook**: one sheet per card, with its chart embedded under the table.
-- **CSV bundle (ZIP)**: one CSV per card, `charts/*.png`, and `filters.txt` describing the scope.
+- **CSV bundle (ZIP)**: one CSV per card, `summary.csv`, and `filters.txt` describing the scope.
 - Report cards (PDF) with your school's grading legend, finance and attendance reports, and branded PDFs.
 
 ## Step-by-Step Guide

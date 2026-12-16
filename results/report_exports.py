@@ -558,8 +558,8 @@ _COLLECTORS = {
 # ---------------------------------------------------------------------------
 def _excel_response(title, headers, rows, filename, school=None, subtitle="",
                     org_name="", chart_type="", note=""):
-    """Branded workbook: client/EduData Hub masthead, report title, data and
-    the report's chart. Never KPI cards or dashboard chrome."""
+    """Branded workbook: client/EduData Hub masthead, report title and data
+    tables. Never charts, KPI cards or dashboard chrome."""
     wb = Workbook()
     ws = wb.active
     # Sheet titles may be built from school/exam names — Excel forbids
@@ -635,24 +635,7 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle="",
         ws.auto_filter.ref = f"A{start_row}:{last_col}{start_row + len(rows)}"
     ws.freeze_panes = f"A{start_row + 1}"
 
-    # Charts travel with the workbook: only when the report has at least two
-    # numeric rows, so no sheet gets a meaningless empty graphic.
-    if rows and len(headers) >= 2:
-        try:
-            import io
-            from .analytics import _chart_png
-            png = _chart_png({
-                "title": subtitle or title,
-                "headers": headers,
-                "rows": [list(r) for r in rows[:40]],
-                "type": chart_type,
-            })
-            if png:
-                chart = XLImage(io.BytesIO(png))
-                chart.width, chart.height = 760, 276
-                ws.add_image(chart, f"A{start_row + len(rows) + 3}")
-        except Exception:  # pragma: no cover - chart is best effort
-            pass
+    # Report workbooks carry data tables only — no chart images.
     for col_idx in range(1, len(headers) + 1):
         ws.column_dimensions[chr(64 + col_idx)].width = 24
 
@@ -719,11 +702,10 @@ def _column_widths(headers, rows, total_pt=774.0):
 def _pdf_response(request, title, headers, rows, filename, school=None, subtitle="",
                   chart=None, chart_type=""):
     """Client-branded PDF report: logo, client name, report title, generated
-    date, the report's chart and the data table — no KPI cards or page chrome.
+    date and the data table — no charts, KPI cards or page chrome.
 
-    ``chart`` optionally overrides the chart source with its own
-    ``{"title", "headers", "rows"}`` spec (used when the table has no numeric
-    column of its own, e.g. a status register).
+    ``chart`` and ``chart_type`` are accepted for call compatibility and
+    ignored; report PDFs never embed chart images.
     """
     school_name = school.name if school is not None else "EduData Hub"
     logo_url = ""
@@ -743,31 +725,8 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
     widths = _column_widths(headers, rows)
     cols = [{"label": str(h), "width": w} for h, w in zip(headers, widths)]
 
-    # A chart of the report's own numeric columns (or the supplied chart
-    # spec), embedded above the table.
-    chart_png = ""
-    try:
-        import base64
-        from .analytics import _chart_png
-        spec = chart or {
-            "headers": headers,
-            "rows": [list(r) for r in rows[:40]],
-        }
-        png = _chart_png({
-            "title": heading or title,
-            "headers": spec.get("headers") or headers,
-            "rows": spec.get("rows") or [],
-            "type": spec.get("type") or chart_type,
-        })
-        if png:
-            chart_png = ("data:image/png;base64,"
-                         + base64.b64encode(png).decode("ascii"))
-    except Exception:  # pragma: no cover - chart is best effort
-        chart_png = ""
-
     html = render_to_string("results/report_pdf.html", {
         "title": title,
-        "chart_png": chart_png,
         "report_heading": heading or "Report",
         "headers": headers,
         "cols": cols,

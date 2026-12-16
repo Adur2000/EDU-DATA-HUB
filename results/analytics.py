@@ -3660,24 +3660,20 @@ def analytics_pdf(request):
 
     all_sections, groups = [], []
     if feature_on:
-        # Build the cards first. Rendering the chart PNG of every card before
-        # filtering to one made a single-card export do the whole board's work
-        # (dozens of images), which is what users felt as a stalled download.
+        # Report PDFs carry tables and insights only, never chart images.
         built = _build_sections(ctx, [k for k, _ in _TABS])
         if section_key:
             match = next((s for s in built if s["key"] == section_key), None)
             if match is None:
                 raise Http404("Unknown analytics section")
-            match = dict(match, chart_png=_chart_data_uri(match))
             tab_label = dict(_TABS).get(match["tab"], "Analytics")
             groups = [{"tab_label": f"{tab_label} · {match['title']}",
                        "sections": [match]}]
             report_heading = match["title"]
             insights = match["insights"][:]
         else:
-            # The board pack carries every card, each with its own chart.
-            all_sections = [dict(spec, chart_png=_chart_data_uri(spec))
-                            for spec in built]
+            # The board pack carries every card as a table.
+            all_sections = built
             per_tab = {k: [] for k, _ in _TABS}
             for s in all_sections:
                 per_tab[s["tab"]].append(s)
@@ -4257,16 +4253,6 @@ def analytics_export_xlsx(request):
         for col in range(1, min(max(len(headers), 3), 12) + 1):
             ws.column_dimensions[get_column_letter(col)].width = 18
         ws.sheet_view.showGridLines = False
-        # Visual first: the same PNG that heads the PDF lands under the table,
-        # so a spreadsheet reader sees the shape of the data too.
-        png = _chart_png(section)
-        if png:
-            import io
-
-            from openpyxl.drawing.image import Image as XLImage
-            chart = XLImage(io.BytesIO(png))
-            chart.width, chart.height = 760, 276
-            ws.add_image(chart, f"A{row + 2}")
 
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -4323,17 +4309,12 @@ def analytics_export_csv(request):
             safe = "".join(ch if ch.isalnum() or ch in "-_" else "_"
                            for ch in section["key"])[:40]
             zf.writestr(f"{index:02d}_{safe}.csv", out.getvalue())
-            png = _chart_png(section)
-            if png:
-                zf.writestr(f"charts/{index:02d}_{safe}.png", png)
 
         zf.writestr("filters.txt", "\n".join([
             f"School: {pack['school'].name}",
             f"View: {pack['view_name']}",
             f"Filters: {pack['scope_label']}",
             f"Exported: {timezone.localtime().strftime('%d %b %Y %H:%M')}",
-            "Charts: each card's own chart (bar, line, doughnut or scatter) "
-            "is in charts/ whenever the card has data to draw.",
         ]) + "\n")
 
     response = HttpResponse(buffer.getvalue(), content_type="application/zip")

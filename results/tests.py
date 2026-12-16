@@ -408,6 +408,20 @@ class QuickReportExportTests(TestCase):
             self.assertEqual(pdf.status_code, 200, f"pdf {r['key']} -> {pdf.status_code}")
             self.assertEqual(pdf["Content-Type"], "application/pdf", f"pdf {r['key']}")
 
+    def test_report_exports_contain_no_chart_images(self):
+        import io
+        import zipfile
+
+        excel = self.client.get(reverse("report_export", args=["academic", "excel"]))
+        self.assertEqual(excel.status_code, 200)
+        names = zipfile.ZipFile(io.BytesIO(excel.content)).namelist()
+        self.assertFalse(any(n.startswith("xl/media/") for n in names),
+                         "workbook must not embed chart images")
+        pdf = self.client.get(reverse("report_export", args=["academic", "pdf"]))
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf.content.count(b"/Subtype /Image"), 0,
+                         "PDF must not embed a chart image")
+
     def test_unknown_report_or_format_404(self):
         resp = self.client.get(reverse("report_export", args=["does_not_exist", "excel"]))
         self.assertEqual(resp.status_code, 404)

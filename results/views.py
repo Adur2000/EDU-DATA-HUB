@@ -11854,15 +11854,6 @@ def _group_analytics_export_pack(request, group):
     }
 
 
-def _group_export_chart_png(section):
-    """Chart PNG for a section, or None when nothing can be drawn."""
-    from . import analytics as ana
-    try:
-        return ana._chart_png(section)
-    except Exception:
-        return None
-
-
 @login_required
 def group_analytics_export_xlsx(request):
     """Excel workbook: summary + one sheet per chosen group analytics card."""
@@ -11923,13 +11914,6 @@ def group_analytics_export_xlsx(request):
         for col in range(1, min(max(len(headers), 3), 12) + 1):
             ws.column_dimensions[get_column_letter(col)].width = 18
         ws.sheet_view.showGridLines = False
-        png = _group_export_chart_png(section)
-        if png:
-            import io
-            from openpyxl.drawing.image import Image as XLImage
-            chart = XLImage(io.BytesIO(png))
-            chart.width, chart.height = 760, 276
-            ws.add_image(chart, f"A{row + 2}")
     response = HttpResponse(
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     wb.save(response)
@@ -11940,7 +11924,7 @@ def group_analytics_export_xlsx(request):
 
 @login_required
 def group_analytics_export_csv(request):
-    """ZIP of one CSV per chosen card, plus summary, filters and charts."""
+    """ZIP of one CSV per chosen card, plus summary and filters."""
     import csv
     import io
     import zipfile
@@ -11979,9 +11963,6 @@ def group_analytics_export_csv(request):
             safe = "".join(ch if ch.isalnum() or ch in "-_" else "_"
                            for ch in section["key"])[:40]
             zf.writestr(f"{index:02d}_{safe}.csv", out.getvalue())
-            png = _group_export_chart_png(section)
-            if png:
-                zf.writestr(f"charts/{index:02d}_{safe}.png", png)
         zf.writestr("filters.txt", "\n".join([
             f"Group: {group.name}",
             f"View: {pack['view_name']}",
@@ -11997,7 +11978,6 @@ def group_analytics_export_csv(request):
 @login_required
 def group_analytics_export_pdf(request):
     """Branded PDF board pack of the chosen group analytics cards."""
-    import base64
     from django.utils import timezone as _tz
     from .group_analytics_custom import TABS
 
@@ -12014,7 +11994,6 @@ def group_analytics_export_pdf(request):
             continue
         rendered_sections = []
         for section in tab_sections:
-            png = _group_export_chart_png(section)
             rendered_sections.append({
                 "title": section["title"],
                 "subtitle": section.get("subtitle", ""),
@@ -12023,8 +12002,6 @@ def group_analytics_export_pdf(request):
                          for row in (section.get("rows") or [])],
                 "ncols": max(len(section.get("headers") or []), 1),
                 "empty": section.get("empty") or "No data in this scope yet.",
-                "chart_png": ("data:image/png;base64," +
-                              base64.b64encode(png).decode("ascii")) if png else "",
                 "insights": [],
             })
         groups.append({"tab_label": labels.get(tab_key, tab_key),

@@ -488,15 +488,15 @@
             <div class="ana-menu-panel">
                 <a href="{% url 'analytics_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
                     <span class="tile">PDF</span>
-                    <span><b>Board pack PDF</b><small>Every card in this view, charts included</small></span>
+                    <span><b>Board pack PDF</b><small>Every card in this view, tables and insights</small></span>
                 </a>
                 <a href="{% url 'analytics_export_xlsx' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
                     <span class="tile">XLS</span>
-                    <span><b>Excel workbook</b><small>One sheet per card, each with its chart</small></span>
+                    <span><b>Excel workbook</b><small>One sheet per card, tables only</small></span>
                 </a>
                 <a href="{% url 'analytics_export_csv' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
                     <span class="tile">CSV</span>
-                    <span><b>CSV files (ZIP)</b><small>Data plus a charts/ folder of PNG graphs</small></span>
+                    <span><b>CSV files (ZIP)</b><small>One CSV per card with summary and filters</small></span>
                 </a>
             </div>
         </details>
@@ -792,7 +792,7 @@
                                 {% if preview.key %}
                                 <a href="{% url 'analytics_pdf' %}?section={{ preview.key }}{% if base_qs %}&{{ base_qs }}{% endif %}">
                                     <span class="tile">PDF</span>
-                                    <span><b>This card (PDF)</b><small>{{ preview.title }} with its chart and the current filters</small></span>
+                                    <span><b>This card (PDF)</b><small>{{ preview.title }} with its data table and the current filters</small></span>
                                 </a>
                                 {% if preview.chart %}
                                 <a href="{% url 'analytics_export_png' %}?section={{ preview.key }}{% if base_qs %}&{{ base_qs }}{% endif %}">
@@ -803,15 +803,15 @@
                                 {% endif %}
                                 <a href="{% url 'analytics_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
                                     <span class="tile">PDF</span>
-                                    <span><b>Board pack PDF</b><small>Every card in this view, charts included</small></span>
+                                    <span><b>Board pack PDF</b><small>Every card in this view, tables and insights</small></span>
                                 </a>
                                 <a href="{% url 'analytics_export_xlsx' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
                                     <span class="tile">XLS</span>
-                                    <span><b>Excel workbook</b><small>One sheet per card, each with its chart</small></span>
+                                    <span><b>Excel workbook</b><small>One sheet per card, tables only</small></span>
                                 </a>
                                 <a href="{% url 'analytics_export_csv' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
                                     <span class="tile">CSV</span>
-                                    <span><b>CSV files (ZIP)</b><small>Data plus a charts/ folder of PNG graphs</small></span>
+                                    <span><b>CSV files (ZIP)</b><small>One CSV per card with summary and filters</small></span>
                                 </a>
                             </div>
                         </details>

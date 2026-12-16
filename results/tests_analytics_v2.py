@@ -269,16 +269,16 @@ class AnalyticsPdfTests(AnalyticsV2Base):
                                {"section": "does_not_exist"})
         self.assertEqual(resp.status_code, 404)
 
-    def test_single_card_pdf_renders_only_that_cards_chart(self):
-        """A one-card export must not draw the whole board's images first."""
+    def test_single_card_pdf_does_not_render_chart_images(self):
+        """Report PDFs carry tables and insights only, never chart images."""
         from unittest.mock import patch
 
         with patch("results.analytics._chart_data_uri", return_value="") as chart:
             resp = self.client.get(reverse("analytics_pdf"),
                                    {"section": "exam_trend"})
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(chart.call_count, 1,
-                         "only the exported card's chart may be rendered")
+        self.assertEqual(chart.call_count, 0,
+                         "report PDFs must not render chart images")
 
     def test_pdf_denied_for_other_school_admins_missing_feature_is_graceful(self):
         f = SchoolFeatureAccess.objects.get(school=self.school)
@@ -374,7 +374,7 @@ class AnalyticsPermissionTests(AnalyticsV2Base):
 
 
 class AnalyticsExportVisualsTests(AnalyticsV2Base):
-    """Exports carry graphs and always use the active filters."""
+    """Report exports keep tables and filters without embedded chart images."""
 
     def test_png_chart_endpoint_returns_a_chart_and_respects_filters(self):
         import io
@@ -400,13 +400,13 @@ class AnalyticsExportVisualsTests(AnalyticsV2Base):
                                {"section": "does_not_exist"})
         self.assertEqual(resp.status_code, 404)
 
-    def test_pdf_carries_the_card_chart(self):
+    def test_pdf_has_no_chart_image(self):
         resp = self.client.get(reverse("analytics_pdf"), {"section": "exam_trend"})
         self.assertEqual(resp.status_code, 200)
-        self.assertGreater(resp.content.count(b"/Subtype /Image"), 0,
-                           "PDF export should embed the chart image")
+        self.assertEqual(resp.content.count(b"/Subtype /Image"), 0,
+                         "PDF export must not embed a chart image")
 
-    def test_xlsx_carries_the_card_chart(self):
+    def test_xlsx_has_no_chart_image(self):
         import io
         import zipfile
 
@@ -414,10 +414,10 @@ class AnalyticsExportVisualsTests(AnalyticsV2Base):
                                {"section": "exam_trend"})
         self.assertEqual(resp.status_code, 200)
         names = zipfile.ZipFile(io.BytesIO(resp.content)).namelist()
-        self.assertTrue(any(n.startswith("xl/media/image") for n in names),
-                        "workbook should embed the chart image")
+        self.assertFalse(any(n.startswith("xl/media/image") for n in names),
+                         "workbook must not embed a chart image")
 
-    def test_csv_zip_includes_charts_and_the_filter_line(self):
+    def test_csv_zip_has_no_charts_and_the_filter_line(self):
         import io
         import zipfile
 
@@ -427,9 +427,11 @@ class AnalyticsExportVisualsTests(AnalyticsV2Base):
         zf = zipfile.ZipFile(io.BytesIO(resp.content))
         names = zf.namelist()
         self.assertIn("filters.txt", names)
-        self.assertTrue(any(n.startswith("charts/") for n in names),
-                        "CSV bundle should ship the chart PNGs")
-        self.assertIn("Class: Grade 5", zf.read("filters.txt").decode())
+        self.assertFalse(any(n.startswith("charts/") for n in names),
+                         "CSV bundle must not ship chart PNGs")
+        filters_text = zf.read("filters.txt").decode()
+        self.assertIn("Class: Grade 5", filters_text)
+        self.assertNotIn("Charts:", filters_text)
 
     def test_builder_export_links_keep_filters_and_focus_the_card(self):
         resp = self.client.get(reverse("analytics_dashboard"),

@@ -11,8 +11,6 @@
   table.data{width:100%;border-collapse:collapse;margin-top:4px}
   table.data th{background:#163a5f;color:#fff;text-align:left;padding:7px;font-size:10px}
   table.data td{padding:7px;border-bottom:1px solid #e5e7eb}
-  .chart{margin:6px 0 10px;text-align:center;page-break-inside:avoid}
-  .chart img{width:680px}
   .foot{margin-top:14px}
 </style>
 </head>
@@ -29,10 +27,6 @@
       </td>
     </tr>
   </table>
-
-  {% if chart_png %}
-  <div class="chart"><img src="{{ chart_png }}" alt="Most borrowed books"></div>
-  {% endif %}
 
   <h3>Most borrowed books in {{ year }}</h3>
   <table class="data">

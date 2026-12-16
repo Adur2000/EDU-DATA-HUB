@@ -1021,22 +1021,6 @@ def _export_brand(school, title, subtitle=""):
     }
 
 
-def _report_chart(title, headers, rows):
-    """The report's own data as a chart, ready to embed in a PDF template."""
-    try:
-        import base64
-        from results.analytics import _chart_png
-        png = _chart_png({
-            "title": title, "headers": headers,
-            "rows": [list(r) for r in rows[:40]],
-        })
-        if png:
-            return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
-    except Exception:  # pragma: no cover - chart is best effort
-        pass
-    return ""
-
-
 def _pdf_response(request, template, context, filename):
     html = render_to_string(template, context, request=request)
     response = HttpResponse(content_type="application/pdf")
@@ -1056,13 +1040,6 @@ def overdue_pdf(request):
         "school": school,
         "currency": library_settings_for(school).currency,
         "brand": _export_brand(school, "Overdue Borrowings Report"),
-        "chart_png": _report_chart(
-            "Overdue days by loan",
-            ["Loan", "Days overdue"],
-            [[f"{loan.copy.book.title}"[:24],
-              max((today - loan.due_date).days, 0)]
-             for loan in overdue[:40]],
-        ),
     }
     return _pdf_response(request, "library/pdf/overdue.html", context, "library_overdue_report.pdf")
 
@@ -1088,11 +1065,6 @@ def annual_pdf(request):
         "popular": Book.objects.filter(copies__loans__borrowed_at__year=year).annotate(n=Count("copies__loans")).order_by("-n", "title")[:10],
         "brand": _export_brand(school, "Annual Library Report", str(year)),
     }
-    context["chart_png"] = _report_chart(
-        f"Most borrowed books in {year}",
-        ["Book", "Borrowings"],
-        [[book.title[:24], book.n] for book in context["popular"]],
-    )
     return _pdf_response(request, "library/pdf/annual.html", context, "library_annual_report.pdf")
 
 
