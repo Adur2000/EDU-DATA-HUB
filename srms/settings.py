@@ -286,6 +286,15 @@ else:
         }
     }
 
+# Tests use a persistent file database so repeated runs reuse the schema
+# instead of creating an in-memory database and replaying every migration.
+# The ReusableTestRunner keeps it between runs; delete the file to rebuild.
+if DATABASES['default']['ENGINE'].endswith('sqlite3'):
+    DATABASES['default'].setdefault('TEST', {})['NAME'] = os.environ.get(
+        'DJANGO_TEST_DB_PATH', str(BASE_DIR / '.test_db.sqlite3')
+    )
+TEST_RUNNER = 'srms.test_runner.ReusableTestRunner'
+
 # ------------------------------------------------------------------
 # Caching. Local-memory by default (per-process, zero setup); set
 # REDIS_URL on Railway to share cache across gunicorn workers.
