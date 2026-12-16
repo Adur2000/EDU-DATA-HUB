@@ -288,9 +288,9 @@ function toggleSubmenu(caret) {
                 data-label="Analytics Summary"
                 data-icon="🧠"
                 data-analytics="1"
-                title="Export the synthesised analytics as a PDF with insights">
+                title="Export the synthesised analytics as PDF or Excel with insights">
             <span class="reports-item-icon">🧠</span>
-            <span class="reports-item-label">Analytics Summary (PDF)</span>
+            <span class="reports-item-label">Analytics Summary (PDF &amp; Excel)</span>
         </button>
 
         <!-- Onboarding: import existing school data -->
@@ -383,7 +383,7 @@ function toggleSubmenu(caret) {
                 {% endfor %}
             </select>
             <p style="font-size:12px;color:#64748b;margin:10px 0 0;">
-                Exports a designed PDF with headline KPIs, key insights,
+                Exports a designed PDF or Excel workbook with headline KPIs, key insights,
                 class/subject/gender breakdowns, trends and top/bottom students —
                 respecting the term, exam and class filters above.
             </p>
@@ -653,12 +653,11 @@ function toggleSubmenu(caret) {
         if (analyticsClassSelect && analyticsClassSelect.value) {
             q.push('class=' + encodeURIComponent(analyticsClassSelect.value));
         }
-        var base = '{% url 'analytics_pdf' %}';
-        var url = q.length ? base + '?' + q.join('&') : base;
-        pdfBtn.href = url;
+        var qs = q.length ? '?' + q.join('&') : '';
+        pdfBtn.href = '{% url 'analytics_pdf' %}' + qs;
+        excelBtn.href = '{% url 'analytics_export_xlsx' %}' + qs;
         pdfBtn.classList.remove('disabled');
-        excelBtn.classList.add('disabled');
-        excelBtn.removeAttribute('href');
+        excelBtn.classList.remove('disabled');
     }
 
     if (termSelect) termSelect.addEventListener('change', buildAnalyticsUrl);
@@ -710,15 +709,16 @@ function toggleSubmenu(caret) {
             dialogLabel.textContent = label;
             var isAnalytics = item.getAttribute('data-analytics') === '1';
             if (isAnalytics) {
-                // Analytics Summary: PDF-only export with term/class filters.
-                excelBtn.removeAttribute('href');
-                pdfBtn.href = '{% url 'analytics_pdf' %}';
+                // Analytics Summary: PDF and Excel export with term/exam/class filters.
                 if (analyticsRow) {
                     analyticsRow.hidden = false;
                     if (termSelect) termSelect.value = '';
                     if (analyticsClassSelect) analyticsClassSelect.value = '';
                     if (analyticsExamSelect) analyticsExamSelect.value = '';
                 }
+                pdfBtn.href = '{% url 'analytics_pdf' %}';
+                excelBtn.href = '{% url 'analytics_export_xlsx' %}';
+                buildAnalyticsUrl();
                 if (examRow) examRow.hidden = true;
                 if (dateRow) dateRow.hidden = true;
                 if (fmtActions) fmtActions.hidden = false;

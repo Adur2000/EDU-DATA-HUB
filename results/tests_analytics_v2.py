@@ -443,6 +443,38 @@ class AnalyticsExportVisualsTests(AnalyticsV2Base):
         self.assertIn("Chart image (PNG)", body)
 
 
+class SchoolAdminAnalyticsDirectExportTests(AnalyticsV2Base):
+    """School admin Analytics page shows direct PDF and Excel export buttons."""
+
+    def test_analytics_page_has_direct_pdf_and_excel_links_with_filters(self):
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "finance", "class": str(self.klass2.pk)})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn('id="anaPdfTopBtn"', body)
+        self.assertIn('id="anaXlsxTopBtn"', body)
+        self.assertIn(f'{reverse("analytics_pdf")}?class={self.klass2.pk}', body)
+        self.assertIn(f'{reverse("analytics_export_xlsx")}?class={self.klass2.pk}', body)
+        pdf = self.client.get(reverse("analytics_pdf"),
+                              {"class": str(self.klass2.pk)})
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        xlsx = self.client.get(reverse("analytics_export_xlsx"),
+                               {"class": str(self.klass2.pk)})
+        self.assertEqual(xlsx.status_code, 200)
+        self.assertEqual(
+            xlsx["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    def test_dashboard_analytics_summary_enables_pdf_and_excel(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Analytics Summary (PDF &amp; Excel)", body)
+        self.assertIn(reverse("analytics_export_xlsx"), body)
+        self.assertNotIn("PDF-only", body)
+
+
 class AnalyticsPerformanceTests(AnalyticsV2Base):
 
     def test_query_budget_does_not_scale_with_learners(self):

@@ -54,7 +54,7 @@
 .ana-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brand-green, #0CA678); box-shadow: 0 0 0 3px rgba(12, 166, 120, .15); }
 .ana-sub { margin-top: 7px !important; font-size: 12.5px; color: var(--a-muted); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .ana-sub .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--a-line-strong); }
-.ana-head-actions { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
+.ana-head-actions { display: flex; align-items: center; gap: 8px; padding-top: 6px; flex-wrap: wrap; }
 
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 .ana-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 14px; border: 1px solid var(--a-line-strong); border-radius: 10px; background: var(--a-card); color: var(--a-ink); font-size: 12.5px; font-weight: 700; text-decoration: none !important; cursor: pointer; transition: border-color .15s, background .15s, color .15s, transform .15s; }
@@ -403,6 +403,7 @@
     .ana-card-body.has-chart > .ana-table-wrap { max-height: 380px; }
     .ana-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ana-head-actions { width: 100%; }
+    .ana-head-actions .ana-btn { flex: 1 1 auto; }
     .ana-head-actions .ana-menu { flex: 1; }
     .ana-head-actions .ana-menu > summary { width: 100%; }
     .ana-filters select { min-width: 0; width: 100%; max-width: none; }
@@ -473,6 +474,12 @@
     </div>
     <div class="ana-head-actions">
         {% if feature_on %}
+        <a class="ana-btn" id="anaPdfTopBtn"
+           href="{% url 'analytics_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}"
+           title="Download the cards in this view as a PDF board pack">PDF</a>
+        <a class="ana-btn" id="anaXlsxTopBtn"
+           href="{% url 'analytics_export_xlsx' %}{% if base_qs %}?{{ base_qs }}{% endif %}"
+           title="Download the cards in this view as an Excel workbook">Excel</a>
         <details class="ana-menu" id="anaExportMenu">
             <summary class="ana-btn primary">
                 Export
