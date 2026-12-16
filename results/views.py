@@ -10851,11 +10851,20 @@ def group_joint_exam_detail(request, pk):
         }
     results = joint_exams.results_data(exam, campus=campus)
     context = group_office.shell(request, group, "academics", campus)
+    campus_rows = []
+    for row in exam.campuses.select_related("school").all():
+        campus_rows.append({
+            "pk": row.school_id,
+            "name": row.school.name,
+            "code": row.school.code,
+            "selected": bool(campus and campus.pk == row.school_id),
+        })
     context.update({
         "exam": exam,
         "monitoring": monitor,
         "results": results,
         "scope_campus": campus,
+        "campus_filter_options": campus_rows,
         "grade_scale": results["grade_scale"],
     })
     return render(request, "results/group_joint_exam_detail.html", context)
@@ -10873,6 +10882,18 @@ def group_joint_exam_action(request, pk, action):
         return error
     exam = get_object_or_404(GroupExam, pk=pk, group=group)
 
+    # Keep the campus filter active after an action from the detail page.
+    scope_raw = (request.POST.get("scope_campus") or request.GET.get("campus") or "").strip()
+    scope_campus = None
+    if scope_raw.isdigit():
+        scope_campus = School.objects.filter(
+            pk=int(scope_raw), group=group,
+        ).first()
+
+    def _back():
+        url = reverse("group_joint_exam_detail", args=[exam.pk])
+        return f"{url}?campus={scope_campus.pk}" if scope_campus else url
+
     if action in ("open", "close", "publish", "archive"):
         status = {
             "open": "open", "close": "closed",
@@ -10884,11 +10905,14 @@ def group_joint_exam_action(request, pk, action):
             f"'{exam.name}' is now {exam.get_status_display().lower()}.",
         )
     elif action == "approve_all":
-        totals = joint_exams.approve_pending_all(exam, request.user)
+        totals = joint_exams.approve_pending_all(
+            exam, request.user, campus=scope_campus,
+        )
+        scope_note = f" for {scope_campus.name}" if scope_campus else " across the exam"
         messages.success(
             request,
             f"Approved {totals['batches']} marks batch(es) and "
-            f"{totals['approvals']} result approval(s) across the exam.",
+            f"{totals['approvals']} result approval(s){scope_note}.",
         )
     elif action == "approve_campus":
         school = get_object_or_404(
@@ -10909,7 +10933,7 @@ def group_joint_exam_action(request, pk, action):
             )
     else:
         messages.error(request, "Unknown action.")
-    return redirect("group_joint_exam_detail", pk=exam.pk)
+    return redirect(_back())
 
 
 @login_required

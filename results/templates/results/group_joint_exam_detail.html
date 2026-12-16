@@ -21,23 +21,27 @@
     {% if exam.status == "open" %}
     <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'close' %}">
       {% csrf_token %}
+      <input type="hidden" name="scope_campus" value="{% if scope_campus %}{{ scope_campus.pk }}{% endif %}">
       <button type="submit" class="je-btn">Close mark entry</button>
     </form>
     {% elif exam.status == "closed" %}
     <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'open' %}">
       {% csrf_token %}
+      <input type="hidden" name="scope_campus" value="{% if scope_campus %}{{ scope_campus.pk }}{% endif %}">
       <button type="submit" class="je-btn">Reopen mark entry</button>
     </form>
     {% endif %}
     {% if exam.status != "published" and exam.status != "archived" %}
     <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'publish' %}">
       {% csrf_token %}
+      <input type="hidden" name="scope_campus" value="{% if scope_campus %}{{ scope_campus.pk }}{% endif %}">
       <button type="submit" class="je-btn primary">Publish joint results</button>
     </form>
     {% endif %}
     {% if exam.status == "published" %}
     <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'archive' %}">
       {% csrf_token %}
+      <input type="hidden" name="scope_campus" value="{% if scope_campus %}{{ scope_campus.pk }}{% endif %}">
       <button type="submit" class="je-btn">Archive exam</button>
     </form>
     {% endif %}
@@ -56,6 +60,31 @@
   <p style="margin:4px 0 0;font-size:12.5px;color:#334155;">{{ exam.instructions }}</p>
 </div>
 {% endif %}
+
+<div class="gh-card" style="padding:12px 16px;">
+  <form method="get" action="{{ request.path }}"
+        style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <label for="jointCampusFilter"
+           style="font-size:12px;font-weight:700;color:#0f766e;text-transform:uppercase;letter-spacing:.04em;">
+      Campus filter
+    </label>
+    <select id="jointCampusFilter" name="campus" class="gh-scope-select"
+            onchange="this.form.submit()"
+            style="min-width:200px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-size:13px;">
+      <option value="">All campuses ({{ exam.campuses.count }})</option>
+      {% for c in campus_filter_options %}
+      <option value="{{ c.pk }}" {% if c.selected %}selected{% endif %}>{{ c.name }}{% if c.code %} ({{ c.code }}){% endif %}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="je-btn">Apply</button>
+    {% if scope_campus %}
+      <span class="gh-kpi-note">Showing monitoring, results and exports for <b>{{ scope_campus.name }}</b>.</span>
+      <a class="je-btn" href="{{ request.path }}">Clear filter</a>
+    {% else %}
+      <span class="gh-kpi-note">Showing monitoring, results and exports for all campuses.</span>
+    {% endif %}
+  </form>
+</div>
 
 <div class="gh-kpis">
   <div class="gh-kpi k-green">
@@ -104,7 +133,8 @@
     {% if monitoring.has_pending %}
     <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'approve_all' %}">
       {% csrf_token %}
-      <button type="submit" class="je-btn primary">Approve all pending</button>
+      <input type="hidden" name="scope_campus" value="{% if scope_campus %}{{ scope_campus.pk }}{% endif %}">
+      <button type="submit" class="je-btn primary">{% if scope_campus %}Approve pending for {{ scope_campus.name }}{% else %}Approve all pending{% endif %}</button>
     </form>
     {% endif %}
   </div>
@@ -140,6 +170,7 @@
             <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'approve_campus' %}" style="margin:0;">
               {% csrf_token %}
               <input type="hidden" name="campus" value="{{ row.school.pk }}">
+              <input type="hidden" name="scope_campus" value="{% if scope_campus %}{{ scope_campus.pk }}{% endif %}">
               <button type="submit" class="je-btn">Approve pending</button>
             </form>
             {% else %}

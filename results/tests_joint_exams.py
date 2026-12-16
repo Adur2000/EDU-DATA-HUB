@@ -295,6 +295,58 @@ class JointExamTests(TestCase):
         )
         self.assertFalse(row_a["published"])
 
+    def test_detail_campus_filter_scopes_monitoring_results_and_exports(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        exam = self._create()
+        linked_a = exam.campuses.get(school=self.school_a).exam
+        linked_b = exam.campuses.get(school=self.school_b).exam
+        self._submit(self.teacher_a, self.school_a, self.class_a, linked_a,
+                     self.subject_a, [(self.student_a1, 80), (self.student_a2, 40)])
+        self._submit(self.teacher_b, self.school_b, self.class_b, linked_b,
+                     self.subject_b, [(self.student_b1, 60)])
+        self.client.force_login(self.head)
+        self.client.post(reverse("group_joint_exam_action", args=[exam.pk, "approve_all"]))
+
+        url = reverse("group_joint_exam_detail", args=[exam.pk])
+        page = self.client.get(url, {"campus": self.school_a.pk})
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Campus filter")
+        self.assertEqual(len(page.context["monitoring"]["rows"]), 1)
+        self.assertEqual(
+            page.context["monitoring"]["rows"][0]["school"].pk, self.school_a.pk)
+        learner_schools = {
+            row["school"].pk for row in page.context["results"]["learner_rows"]
+        }
+        self.assertEqual(learner_schools, {self.school_a.pk})
+        self.assertContains(page, f"?campus={self.school_a.pk}")
+
+        export = self.client.get(
+            reverse("group_joint_exam_export", args=[exam.pk, "results", "xlsx"]),
+            {"campus": self.school_a.pk},
+        )
+        self.assertEqual(export.status_code, 200)
+        workbook = load_workbook(BytesIO(export.content))
+        values = " ".join(
+            str(cell.value)
+            for sheet in workbook
+            for row in sheet.iter_rows()
+            for cell in row
+            if cell.value is not None
+        )
+        self.assertIn("Alpha One", values)
+        self.assertNotIn("Beta One", values)
+
+        # Actions keep the selected campus filter on the next page.
+        action = self.client.post(
+            reverse("group_joint_exam_action", args=[exam.pk, "close"]),
+            {"scope_campus": self.school_a.pk},
+        )
+        self.assertEqual(action.status_code, 302)
+        self.assertIn(f"campus={self.school_a.pk}", action["Location"])
+
     def test_outsider_cannot_open_another_groups_exam(self):
         exam = self._create()
         other_group = SchoolGroup.objects.create(name="Other Group", group_type="chain")
