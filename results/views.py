@@ -3748,6 +3748,145 @@ def report_cards_bulk_pdf(request):
     )
     return response
 
+
+def _report_card_export_scope(request, school):
+    """Resolve (exam, students, class label, term label) for report card exports.
+
+    Filter by class and/or term. If no exam is chosen, the newest exam that
+    matches the term/year (and has marks for the chosen class) is used.
+    """
+    from .models import SchoolClass
+    from .report_card_exports import REPORT_CARD_EXPORT_MAX_STUDENTS
+
+    class_id = (request.GET.get("class_id") or "").strip()
+    class_name = (request.GET.get("class_name") or "").strip()
+    stream_id = (request.GET.get("stream_id") or "").strip()
+    student_id = (request.GET.get("student_id") or "").strip()
+    raw_ids = (request.GET.get("student_ids") or "").strip()
+    term_id = (request.GET.get("term_id") or "").strip()
+    year = (request.GET.get("year") or "").strip()
+    exam_id = (request.GET.get("exam_id") or "").strip()
+
+    if not (class_id or class_name or stream_id or student_id or raw_ids
+            or term_id or year or exam_id):
+        raise Http404("Choose a class or term to export report cards.")
+
+    qs = Student.objects.filter(school=school).select_related(
+        "student_class", "student_class__stream", "student_class__teacher")
+    class_label = ""
+    if class_id:
+        if not class_id.isdigit():
+            raise Http404("That class is not available for your school.")
+        klass = SchoolClass.objects.filter(pk=int(class_id), school=school).first()
+        if klass is None:
+            raise Http404("That class is not available for your school.")
+        qs = qs.filter(student_class=klass)
+        class_label = klass.name
+    if class_name:
+        qs = qs.filter(student_class__name=class_name)
+        class_label = class_label or class_name
+    if stream_id:
+        if not stream_id.isdigit():
+            raise Http404("That stream is not available for your school.")
+        stream = Stream.objects.filter(pk=int(stream_id), school=school).first()
+        if stream is None:
+            raise Http404("That stream is not available for your school.")
+        qs = qs.filter(student_class__stream=stream)
+    if student_id:
+        if not student_id.isdigit():
+            raise Http404("That student is not available for your school.")
+        qs = qs.filter(pk=int(student_id))
+    if raw_ids:
+        ids = [int(x) for x in raw_ids.split(",") if x.strip().isdigit()]
+        qs = qs.filter(id__in=ids)
+    if term_id and not term_id.isdigit():
+        raise Http404("That term is not available for your school.")
+    if year and not year.isdigit():
+        raise Http404("That year is not available for your school.")
+
+    if exam_id:
+        if not exam_id.isdigit():
+            raise Http404("That examination is not available for your school.")
+        exam = (Exam.objects.filter(pk=int(exam_id), school=school)
+                .select_related("term").first())
+        if exam is None:
+            raise Http404("That examination is not available for your school.")
+    else:
+        candidates = list(Exam.objects.filter(school=school)
+                          .select_related("term").order_by("-year", "-id"))
+        if term_id.isdigit():
+            candidates = [e for e in candidates if e.term_id == int(term_id)]
+        if year.isdigit():
+            candidates = [e for e in candidates if str(e.year) == year]
+        if candidates and (class_id or class_name or stream_id
+                           or student_id or raw_ids):
+            student_ids = list(qs.values_list("id", flat=True))
+            with_marks = set(
+                Result.objects.filter(exam__in=candidates,
+                                      student_id__in=student_ids)
+                .values_list("exam_id", flat=True))
+            scoped = [e for e in candidates if e.id in with_marks]
+            candidates = scoped or candidates
+        exam = candidates[0] if candidates else None
+    if exam is None:
+        raise Http404("No examination matches the selected class or term.")
+
+    students = list(qs.order_by("student_class__name", "name")[
+        :REPORT_CARD_EXPORT_MAX_STUDENTS])
+    if not students:
+        raise Http404("No students match the selected class or term.")
+    term_label = exam.term.name if exam.term else ""
+    return exam, students, class_label, term_label
+
+
+def _report_card_export_log(request, school, exam, pack, label):
+    from .audit import log_event, EVENT_TYPE_REPORT_CARD
+
+    log_event(request.user, school,
+              f"Generated report card export ({label}): {exam}",
+              action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+              model_name="ReportCard",
+              details=f"{pack['students_count']} student(s), exam {exam}",
+              request=request)
+
+
+@login_required
+def report_cards_export_xlsx(request):
+    """Excel workbook of report card summaries, marks and remarks by class/term."""
+    from . import report_card_exports as rce
+
+    school = get_school(request.user)
+    if school is None:
+        raise Http404("No school is linked to your account.")
+    exam, students, class_label, term_label = _report_card_export_scope(
+        request, school)
+    pack = rce.build_report_card_export_pack(
+        school, exam, students, class_label=class_label, term_label=term_label)
+    if not pack["sections"]:
+        raise Http404("No report cards could be generated for the selected students.")
+    _report_card_export_log(request, school, exam, pack, "Excel")
+    return rce.report_card_xlsx_response(
+        pack, rce.export_filename(school, exam, class_label, "xlsx"))
+
+
+@login_required
+def report_cards_export_pdf(request):
+    """PDF board pack of report card summaries, marks and remarks by class/term."""
+    from . import report_card_exports as rce
+
+    school = get_school(request.user)
+    if school is None:
+        raise Http404("No school is linked to your account.")
+    exam, students, class_label, term_label = _report_card_export_scope(
+        request, school)
+    pack = rce.build_report_card_export_pack(
+        school, exam, students, class_label=class_label, term_label=term_label)
+    if not pack["sections"]:
+        raise Http404("No report cards could be generated for the selected students.")
+    _report_card_export_log(request, school, exam, pack, "PDF")
+    return rce.report_card_pdf_response(
+        pack, rce.export_filename(school, exam, class_label, "pdf"))
+
 from django.db.models import Sum, Avg, Count
 from django.db.models.functions import TruncMonth
 from django.contrib.auth.decorators import login_required

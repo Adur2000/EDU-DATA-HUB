@@ -1684,6 +1684,82 @@ def teacher_report_card_print(request):
     })
 
 
+def _teacher_export_scope(request, school):
+    """Resolve (klass, exam, students, error) for a teacher report card export."""
+    from .report_card_exports import REPORT_CARD_EXPORT_MAX_STUDENTS
+
+    raw_class = (request.GET.get("class") or "").strip()
+    klass = (SchoolClass.objects.filter(pk=raw_class, school=school).first()
+             if raw_class.isdigit() else None)
+    if not klass or not _check_teacher_class_access(request.user, klass):
+        return None, None, None, "You are not assigned to this class."
+    published = _class_published_exams(school, klass)
+    sel_term = (request.GET.get("term") or "").strip()
+    sel_year = (request.GET.get("year") or "").strip()
+    if sel_term.isdigit():
+        published = [e for e in published if e.term_id == int(sel_term)]
+    if sel_year.isdigit():
+        published = [e for e in published if str(e.year) == sel_year]
+    wanted = (request.GET.get("exam") or "").strip()
+    chosen = next((e for e in published if str(e.id) == wanted), None) if wanted else None
+    if chosen is None and not wanted and published:
+        chosen = published[0]
+    if chosen is None:
+        return klass, None, None, "Results for this class have not been published yet."
+    students = Student.objects.filter(
+        school=school, student_class=klass).order_by("name")
+    sel_student = (request.GET.get("student") or "").strip()
+    if sel_student.isdigit():
+        students = students.filter(pk=int(sel_student))
+    students = list(students[:REPORT_CARD_EXPORT_MAX_STUDENTS])
+    if not students:
+        return klass, chosen, [], "No students match the selected filters."
+    return klass, chosen, students, ""
+
+
+def _teacher_export_response(request, ext):
+    from . import report_card_exports as rce
+
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    school = _school_of(user)
+    klass, exam, students, error = _teacher_export_scope(request, school)
+    if error:
+        messages.error(request, error)
+        return redirect("teacher_report_cards")
+    term_label = exam.term.name if exam.term else ""
+    pack = rce.build_report_card_export_pack(
+        school, exam, students, class_label=klass.name,
+        term_label=term_label)
+    if not pack["sections"]:
+        messages.warning(request, "No report cards could be generated for this class.")
+        return redirect("teacher_report_cards")
+    from .audit import log_event, EVENT_TYPE_REPORT_CARD
+    label = "PDF" if ext == "pdf" else "Excel"
+    log_event(user, school,
+              f"Generated report card export ({label}): {klass.name}",
+              action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+              model_name="ReportCard",
+              details=f"{pack['students_count']} student(s), exam {exam}",
+              request=request)
+    filename = rce.export_filename(school, exam, klass.name, ext)
+    if ext == "pdf":
+        return rce.report_card_pdf_response(pack, filename)
+    return rce.report_card_xlsx_response(pack, filename)
+
+
+@login_required
+def teacher_report_cards_export_pdf(request):
+    return _teacher_export_response(request, "pdf")
+
+
+@login_required
+def teacher_report_cards_export_xlsx(request):
+    return _teacher_export_response(request, "xlsx")
+
+
 # =========================================================================
 # PART 10 — Admin: Publish Results
 # =========================================================================

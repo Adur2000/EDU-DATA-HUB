@@ -94,6 +94,12 @@ urlpatterns = [
          portal_modules.teacher_report_card_pdf, name="teacher_report_card_pdf"),
     path("teacher/report-cards/zip/", portal_modules.teacher_report_card_zip, name="teacher_report_card_zip"),
     path("teacher/report-cards/print/", portal_modules.teacher_report_card_print, name="teacher_report_card_print"),
+    path("teacher/report-cards/export/pdf/",
+         portal_modules.teacher_report_cards_export_pdf,
+         name="teacher_report_cards_export_pdf"),
+    path("teacher/report-cards/export/xlsx/",
+         portal_modules.teacher_report_cards_export_xlsx,
+         name="teacher_report_cards_export_xlsx"),
 
     # ---- SCHOOL ADMIN MODULES (Parts 4.4, 5, 10) ----
     path("school-admin/attendance-overview/", portal_modules.admin_attendance_overview, name="admin_attendance_overview"),
@@ -563,6 +569,10 @@ path("upload-material/<int:pk>/file/", views.download_material,
          name="report_cards_bulk_print"),
     path("report-cards/pdf/", views.report_cards_bulk_pdf,
          name="report_cards_bulk_pdf"),
+    path("report-cards/export/pdf/", views.report_cards_export_pdf,
+         name="report_cards_export_pdf"),
+    path("report-cards/export/xlsx/", views.report_cards_export_xlsx,
+         name="report_cards_export_xlsx"),
 
 
 

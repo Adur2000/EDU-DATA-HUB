@@ -47,7 +47,7 @@ school.
       color: #92400e; background: #FFF4D6; border: 1px solid #F3B72F;
       border-radius: 8px; padding: 8px 12px; font-size: 10pt;
     }
-    .rc-export-row { margin-top: 12px; }
+    .rc-export-row { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
     /* ---------- modal ---------- */
     .rc-modal { display: none; position: fixed; inset: 0; z-index: 2000; }
@@ -232,6 +232,13 @@ school.
     {% else %}
       <span class="rc-warning">Select a student to export their report card</span>
     {% endif %}
+    {% if selected_class_id or selected_term_id or selected_exam_id %}
+      <span class="rc-hint" style="flex-basis:auto;margin-left:8px;">Class / term export:</span>
+      <a class="rc-btn rc-btn-ghost"
+         href="{% url 'report_cards_export_pdf' %}?class_id={{ selected_class_id }}&amp;term_id={{ selected_term_id }}&amp;year={{ selected_year }}&amp;exam_id={{ selected_exam_id }}&amp;student_id={{ selected_student_id }}">⬇️ Export PDF</a>
+      <a class="rc-btn rc-btn-ghost"
+         href="{% url 'report_cards_export_xlsx' %}?class_id={{ selected_class_id }}&amp;term_id={{ selected_term_id }}&amp;year={{ selected_year }}&amp;exam_id={{ selected_exam_id }}&amp;student_id={{ selected_student_id }}">⬇️ Export Excel</a>
+    {% endif %}
   </div>
 </div>
 
@@ -307,6 +314,7 @@ school.
       <button type="button" class="rc-btn rc-btn-ghost" id="rcPreviewBtn" disabled>👁 Preview</button>
       <button type="button" class="rc-btn rc-btn-primary" id="rcPrintBtn" disabled>🖨️ Print All</button>
       <button type="button" class="rc-btn rc-btn-primary" id="rcPdfBtn" disabled>⬇️ Download PDF</button>
+      <button type="button" class="rc-btn rc-btn-primary" id="rcXlsxBtn" disabled>⬇️ Download Excel</button>
     </div>
   </div>
 </div>
@@ -319,7 +327,8 @@ school.
   const URLS = {
     students: "{% url 'report_cards_bulk_students' %}",
     print: "{% url 'report_cards_bulk_print' %}",
-    pdf: "{% url 'report_cards_bulk_pdf' %}"
+    pdf: "{% url 'report_cards_bulk_pdf' %}",
+    xlsx: "{% url 'report_cards_export_xlsx' %}"
   };
 
   const el = {
@@ -345,7 +354,8 @@ school.
     progress: document.getElementById('rcProgress'),
     btnPreview: document.getElementById('rcPreviewBtn'),
     btnPrint: document.getElementById('rcPrintBtn'),
-    btnPdf: document.getElementById('rcPdfBtn')
+    btnPdf: document.getElementById('rcPdfBtn'),
+    btnXlsx: document.getElementById('rcXlsxBtn')
   };
   if (!el.modal || !el.open) return;
 
@@ -400,6 +410,7 @@ school.
     el.btnPreview.disabled = !ok;
     el.btnPrint.disabled = !ok;
     el.btnPdf.disabled = !ok;
+    if (el.btnXlsx) el.btnXlsx.disabled = !ok;
     el.selCount.textContent = n + ' of ' + students.length + ' students selected';
     el.total.textContent = students.length;
     el.selAll.checked = students.length > 0 && n === students.length;
@@ -612,6 +623,25 @@ school.
     window.setTimeout(finish, 45000);
   }
 
+  function downloadXlsx() {
+    const ids = selectedIds();
+    if (!ids.length || busy) return;
+    setBusy(true);
+    setProgress('Building Excel workbook with ' + ids.length + ' report card' + (ids.length > 1 ? 's' : '') + '…');
+    const url = URLS.xlsx + '?' + bulkQuery(ids);
+    const frame = ensureFrame('rcXlsxFrame');
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setBusy(false);
+      setProgress('');
+    };
+    frame.onload = finish;
+    frame.src = url;
+    window.setTimeout(finish, 45000);
+  }
+
   /* ---------------- open / close ---------------- */
 
   function openModal() {
@@ -667,6 +697,7 @@ school.
   });
   el.btnPrint.addEventListener('click', printAll);
   el.btnPdf.addEventListener('click', downloadPdf);
+  if (el.btnXlsx) el.btnXlsx.addEventListener('click', downloadXlsx);
 
   buildFilters();
 })();

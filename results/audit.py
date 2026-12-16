@@ -82,6 +82,11 @@ _URL_NAME_MODULES = {
     "school_admin_results": "academic_hub", "upload_marks": "academic_hub",
     "download_marks_template": "academic_hub", "upload_summary": "academic_hub",
     "grading": "academic_hub",
+    "report_cards_bulk_students": "academic_hub",
+    "report_cards_bulk_print": "academic_hub",
+    "report_cards_bulk_pdf": "academic_hub",
+    "report_cards_export_pdf": "academic_hub",
+    "report_cards_export_xlsx": "academic_hub",
     # curriculum
     "module_curriculum:": "curriculum",
     # calendar
@@ -154,6 +159,8 @@ _URL_NAME_MODULES = {
     "teacher_report_cards": "teacher_portal", "teacher_report_card_pdf": "teacher_portal",
     "teacher_report_card_zip": "teacher_portal",
     "teacher_report_card_print": "teacher_portal",
+    "teacher_report_cards_export_pdf": "teacher_portal",
+    "teacher_report_cards_export_xlsx": "teacher_portal",
 }
 
 # URL-path prefixes -> module key (checked before name resolution; covers the

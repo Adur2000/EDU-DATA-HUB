@@ -87,6 +87,8 @@
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
           <a class="btn btn-g" href="{% url 'teacher_report_card_zip' %}?class={{ klass.id }}{% if chosen_exam %}&exam={{ chosen_exam.id }}{% endif %}{% if selected_student %}&student={{ selected_student }}{% endif %}">⬇ Bulk Download (ZIP)</a>
           <a class="btn btn-p" href="{% url 'teacher_report_card_print' %}?class={{ klass.id }}{% if chosen_exam %}&exam={{ chosen_exam.id }}{% endif %}{% if selected_student %}&student={{ selected_student }}{% endif %}" target="_blank">🖨 Bulk Print</a>
+          <a class="btn btn-g" href="{% url 'teacher_report_cards_export_pdf' %}?class={{ klass.id }}{% if chosen_exam %}&exam={{ chosen_exam.id }}{% endif %}{% if selected_term %}&term={{ selected_term }}{% endif %}{% if selected_year %}&year={{ selected_year }}{% endif %}{% if selected_student %}&student={{ selected_student }}{% endif %}">⬇ Export PDF</a>
+          <a class="btn btn-p" href="{% url 'teacher_report_cards_export_xlsx' %}?class={{ klass.id }}{% if chosen_exam %}&exam={{ chosen_exam.id }}{% endif %}{% if selected_term %}&term={{ selected_term }}{% endif %}{% if selected_year %}&year={{ selected_year }}{% endif %}{% if selected_student %}&student={{ selected_student }}{% endif %}">⬇ Export Excel</a>
         </div>
         <table class="t">
           <thead><tr><th>#</th><th>Student</th><th>Adm. #</th><th>Exam</th><th>Actions</th></tr></thead>
