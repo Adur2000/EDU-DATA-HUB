@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
 
@@ -50,27 +50,69 @@ def normalise_subject(name):
     return " ".join((name or "").lower().replace("-", " ").split())
 
 
-def joint_grade(percent):
-    """Grade one percentage on the joint exam's common scale."""
+def available_grading_systems(group):
+    """Active grading systems the group head may pick for a joint exam.
+
+    Includes platform templates (school=NULL) and the active systems of the
+    group's campuses. Picking one only sets it on the GroupExam; it never
+    activates, copies or edits a campus grading system.
+    """
+    from .models import GradingSystem
+
+    school_ids = [school.pk for school in campuses_in_group(group)]
+    return list(
+        GradingSystem.objects.filter(status="active")
+        .filter(Q(school__isnull=True) | Q(school_id__in=school_ids))
+        .select_related("school")
+        .order_by("school__name", "name")
+    )
+
+
+def grade_scale(group_exam=None):
+    """Grade bands for one joint exam (or the default A-E joint scale)."""
+    system = getattr(group_exam, "grading_system", None) if group_exam is not None else None
+    if system is None:
+        return [
+            {"code": c, "min": m, "name": n, "points": p, "pass": ok, "color": col}
+            for c, m, n, p, ok, col in JOINT_GRADE_BANDS
+        ]
+    factor = 100.0 / float(system.max_mark or 100)
+    bands = []
+    for rule in system.rules.all():
+        points = rule.points
+        points = int(points) if points == int(points) else float(points)
+        bands.append({
+            "code": rule.grade_code,
+            "min": round(float(rule.min_mark) * factor, 2),
+            "name": rule.grade_name or rule.grade_code,
+            "points": points,
+            "pass": bool(rule.is_pass),
+            "color": rule.color or "#6b7280",
+            "remark": rule.remark or "",
+        })
+    bands.sort(key=lambda band: band["min"], reverse=True)
+    return bands
+
+
+def joint_grade(percent, group_exam=None):
+    """Grade one percentage on the joint exam's selected scale."""
     value = float(percent or 0)
-    for code, minimum, label, points, is_pass, colour in JOINT_GRADE_BANDS:
-        if value >= minimum:
-            return {
-                "code": code, "name": label, "points": points,
-                "pass": is_pass, "color": colour, "min": minimum,
-            }
-    code, minimum, label, points, is_pass, colour = JOINT_GRADE_BANDS[-1]
-    return {
-        "code": code, "name": label, "points": points,
-        "pass": is_pass, "color": colour, "min": minimum,
+    bands = grade_scale(group_exam)
+    for band in bands:
+        if value >= band["min"]:
+            return dict(band)
+    return dict(bands[-1]) if bands else {
+        "code": "", "name": "", "points": 0, "pass": False,
+        "color": "#6b7280", "min": 0,
     }
 
 
-def grade_scale():
-    return [
-        {"code": c, "min": m, "name": n, "points": p, "pass": ok, "color": col}
-        for c, m, n, p, ok, col in JOINT_GRADE_BANDS
-    ]
+def _pass_mark(group_exam=None):
+    """Pass threshold as a percentage for the exam's selected scale."""
+    system = getattr(group_exam, "grading_system", None) if group_exam is not None else None
+    if system is not None and system.max_mark:
+        return float(system.passing_mark or 0) * 100 / float(system.max_mark)
+    return float(JOINT_PASS_MARK)
 
 
 def campuses_in_group(group):
@@ -152,6 +194,22 @@ def create_joint_exam(group, user, data):
     if not chosen:
         raise ValueError("Choose at least one campus.")
 
+    grading_raw = str(data.get("grading_system") or "").strip()
+    grading_system = None
+    if grading_raw:
+        if not grading_raw.isdigit():
+            raise ValueError("Choose a valid grading system for this joint exam.")
+        grading_system = next(
+            (s for s in available_grading_systems(group)
+             if s.pk == int(grading_raw)),
+            None,
+        )
+        if grading_system is None:
+            raise ValueError(
+                "Choose an active grading system from this group's campuses "
+                "or the built-in templates."
+            )
+
     subjects = []
     seen = set()
     for raw in _values("subjects"):
@@ -171,7 +229,8 @@ def create_joint_exam(group, user, data):
     with transaction.atomic():
         group_exam = GroupExam.objects.create(
             group=group, name=name, exam_type=exam_type, year=year,
-            term_name=term_name, max_score=max_score, start_date=start_date,
+            term_name=term_name, max_score=max_score,
+            grading_system=grading_system, start_date=start_date,
             end_date=end_date, instructions=instructions, status="open",
             created_by=user,
         )
@@ -421,6 +480,9 @@ def results_data(group_exam, campus=None):
     exam_ids = [row.exam_id for row in campuses]
     published_exam_ids = _published_exam_ids(exam_ids)
 
+    pass_mark = _pass_mark(group_exam)
+    scale = grade_scale(group_exam)
+
     approved_ids = ResultApproval.objects.filter(
         status="approved", result__exam_id__in=exam_ids,
     ).values_list("result_id", flat=True)
@@ -452,7 +514,7 @@ def results_data(group_exam, campus=None):
         stat["sum_pct"] += pct
         stat["highest"] = pct if stat["highest"] is None else max(stat["highest"], pct)
         stat["lowest"] = pct if stat["lowest"] is None else min(stat["lowest"], pct)
-        stat["passed"] += 1 if pct >= JOINT_PASS_MARK else 0
+        stat["passed"] += 1 if pct >= pass_mark else 0
         stat["campuses"].add(result.school_id)
 
         learner_key = (result.student_id, result.school_id)
@@ -482,7 +544,7 @@ def results_data(group_exam, campus=None):
             continue
         average = round(sum(v["pct"] for v in values) / len(values), 1)
         total_percent = round(sum(v["pct"] for v in values), 1)
-        grade = joint_grade(average)
+        grade = joint_grade(average, group_exam)
         learner_rows.append({
             "name": learner["name"],
             "student_id": learner["student_id"],
@@ -514,7 +576,7 @@ def results_data(group_exam, campus=None):
             max_score = (subject.max_score if subject else group_exam.max_score) or 100
             percentages.append(max(0.0, min(100.0, float(result.marks) * 100 / max_score)))
         average = round(sum(percentages) / len(percentages), 1) if percentages else None
-        passed = sum(1 for p in percentages if p >= JOINT_PASS_MARK)
+        passed = sum(1 for p in percentages if p >= pass_mark)
         campus_rows.append({
             "campus": campus_row, "school": school,
             "learners": len(campus_learners),
@@ -545,14 +607,16 @@ def results_data(group_exam, campus=None):
             "pass_rate": round(stat["passed"] * 100 / entries, 1) if entries else None,
         })
 
-    grade_counts = {code: 0 for code, *_rest in JOINT_GRADE_BANDS}
+    grade_counts = {band["code"]: 0 for band in scale}
     for row in learner_rows:
-        grade_counts[row["grade"]["code"]] += 1
+        grade_counts[row["grade"]["code"]] = grade_counts.get(row["grade"]["code"], 0) + 1
     grade_rows = [
-        {"code": code, "name": label, "count": grade_counts.get(code, 0),
-         "percent": round(grade_counts.get(code, 0) * 100 / len(learner_rows), 1)
-         if learner_rows else 0, "min": minimum, "pass": ok, "color": colour}
-        for code, minimum, label, _points, ok, colour in JOINT_GRADE_BANDS
+        {"code": band["code"], "name": band["name"],
+         "count": grade_counts.get(band["code"], 0),
+         "percent": round(grade_counts.get(band["code"], 0) * 100 / len(learner_rows), 1)
+         if learner_rows else 0, "min": band["min"], "pass": band["pass"],
+         "color": band["color"]}
+        for band in scale
     ]
 
     overall = None
@@ -573,7 +637,10 @@ def results_data(group_exam, campus=None):
         "overall_average": overall,
         "pass_rate": pass_rate,
         "published": group_exam.status == "published",
-        "grade_scale": grade_scale(),
+        "grade_scale": scale,
+        "grading_system_name": (
+            group_exam.grading_system.name if group_exam.grading_system_id else ""
+        ),
     }
 
 
@@ -700,10 +767,14 @@ def export_joint_exam(request, group_exam, kind="results", fmt="xlsx",
         ]
         title = f"{scope} — {group_exam.name} · joint results"
         filename = f"joint_exam_{group_exam.pk}_results"
+    scale_label = (
+        group_exam.grading_system.name if group_exam.grading_system_id
+        else "Default joint scale (A–E)"
+    )
     subtitle = (
         f"{title_type} · {group_exam.year}"
         + (f" · {group_exam.term_name}" if group_exam.term_name else "")
-        + " · common grading scale"
+        + f" · grading: {scale_label}"
     )
     return _pdf_response(request, title, headers, rows, filename,
                          subtitle=subtitle)

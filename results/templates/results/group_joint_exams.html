@@ -11,7 +11,7 @@
 <div class="gh-hero">
   <div>
     <h1>Joint Exams</h1>
-    <p class="gh-kicker">Mock and joint exams for every campus · one common grading scale</p>
+    <p class="gh-kicker">Mock and joint exams for every campus · grading scale chosen per exam</p>
   </div>
   <div class="gh-hero-actions">
     <a class="gh-btn" href="{% url 'group_academics' %}">Academic hub</a>
@@ -42,9 +42,9 @@
     <span class="gh-kpi-note">across the group</span>
   </div>
   <div class="gh-kpi k-mint">
-    <span class="gh-kpi-label">Common scale</span>
-    <span class="gh-kpi-value">A–E</span>
-    <span class="gh-kpi-note">used for joint ranking</span>
+    <span class="gh-kpi-label">Grading scale</span>
+    <span class="gh-kpi-value" style="font-size:15px;">Per exam</span>
+    <span class="gh-kpi-note">chosen when creating each exam</span>
   </div>
 </div>
 
@@ -93,6 +93,18 @@
       <div class="je-field">
         <label for="jeEnd">End date</label>
         <input id="jeEnd" type="date" name="end_date" value="{{ form.end_date|default:'' }}">
+      </div>
+      <div class="je-field">
+        <label for="jeGrading">Grading system for this exam</label>
+        <select id="jeGrading" name="grading_system">
+          <option value="">Default joint scale (A–E, pass at 50%)</option>
+          {% for system in grading_systems %}
+          <option value="{{ system.pk }}" {% if form.grading_system == system.pk|stringformat:"s" %}selected{% endif %}>
+            {{ system.name }} — {{ system.get_grading_type_display }}{% if system.school %} · {{ system.school.name }}{% else %} · Template{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+        <span class="gh-kpi-note">Used only for this joint exam's ranking and analysis. It does not change any school's own grading system.</span>
       </div>
     </div>
 
@@ -148,7 +160,7 @@
     <table class="gh-table gh-stack-table">
       <thead>
         <tr>
-          <th>Exam</th><th>Type</th><th>Year / term</th><th>Campuses</th>
+          <th>Exam</th><th>Type</th><th>Year / term</th><th>Grading system</th><th>Campuses</th>
           <th>Subjects</th><th>Status</th><th>Progress</th><th>Actions</th>
         </tr>
       </thead>
@@ -161,6 +173,7 @@
           </td>
           <td data-label="Type"><span class="je-pill">{{ row.exam.get_exam_type_display }}</span></td>
           <td data-label="Year / term">{{ row.exam.year }}{% if row.exam.term_name %} · {{ row.exam.term_name }}{% endif %}</td>
+          <td data-label="Grading system">{% if row.exam.grading_system %}{{ row.exam.grading_system.name }}{% else %}Default joint scale (A–E){% endif %}</td>
           <td class="gh-mono" data-label="Campuses">{{ row.campuses }}</td>
           <td class="gh-mono" data-label="Subjects">{{ row.subjects }}</td>
           <td data-label="Status">
@@ -177,7 +190,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="gh-empty">No joint exams yet. Create the first one above.</td></tr>
+        <tr><td colspan="9" class="gh-empty">No joint exams yet. Create the first one above.</td></tr>
         {% endfor %}
       </tbody>
     </table>

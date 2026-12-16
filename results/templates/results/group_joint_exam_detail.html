@@ -15,6 +15,7 @@
     <p class="gh-kicker">
       {{ exam.get_exam_type_display }} · {{ exam.year }}{% if exam.term_name %} · {{ exam.term_name }}{% endif %}
       · {{ scope_school.name|default:"All campuses" }}
+      · {% if exam.grading_system %}{{ exam.grading_system.name }}{% else %}Default joint scale (A–E){% endif %}
     </p>
   </div>
   <div class="gh-hero-actions je-actions">
@@ -329,7 +330,7 @@
 {% endif %}
 
 <div class="gh-card">
-  <div class="gh-card-head"><div><h2>Common grading scale</h2><p>Used for every learner in the joint ranking, whatever the school's own report card scale.</p></div></div>
+  <div class="gh-card-head"><div><h2>Joint exam grading scale{% if exam.grading_system %} · {{ exam.grading_system.name }}{% endif %}</h2><p>Used for every learner in this joint exam's ranking and analysis. Each school keeps its own grading system for its report cards.</p></div></div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
       <thead><tr><th>Grade</th><th>Remark</th><th>Minimum %</th><th>Points</th><th>Pass</th></tr></thead>

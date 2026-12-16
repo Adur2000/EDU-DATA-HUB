@@ -10810,6 +10810,7 @@ def group_joint_exams(request):
         "exams": rows,
         "campuses": joint_exams.campuses_in_group(group),
         "subject_options": joint_exams.available_subjects(group),
+        "grading_systems": joint_exams.available_grading_systems(group),
         "exam_types": GroupExam.TYPE_CHOICES,
         "current_year": date.today().year,
         "form": request.POST if request.method == "POST" else {},

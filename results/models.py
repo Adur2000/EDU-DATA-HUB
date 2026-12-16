@@ -1254,6 +1254,15 @@ class GroupExam(models.Model):
     year = models.PositiveIntegerField()
     term_name = models.CharField(max_length=40, blank=True, default="")
     max_score = models.PositiveIntegerField(default=100)
+    # Optional grading system used only for this joint exam's ranking/analysis.
+    # Empty = the built-in joint scale (A to E, pass at 50%). Selecting a
+    # system never changes any campus's own active grading system.
+    grading_system = models.ForeignKey(
+        "GradingSystem",
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name="joint_exams",
+    )
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     instructions = models.TextField(blank=True, default="")

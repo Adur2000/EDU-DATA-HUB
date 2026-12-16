@@ -347,6 +347,54 @@ class JointExamTests(TestCase):
         self.assertEqual(action.status_code, 302)
         self.assertIn(f"campus={self.school_a.pk}", action["Location"])
 
+    def test_create_joint_exam_with_own_grading_system_without_touching_school(self):
+        from . import grading
+        from .models import GradingSystem
+
+        grading.ensure_builtin_templates()
+        descriptor = GradingSystem.objects.get(
+            school__isnull=True, name="Descriptor-Based (Performance Levels)")
+        cbc = GradingSystem.objects.get(
+            school__isnull=True, name="Kenyan CBC (Competency-Based)")
+        admin = self._admin(self.school_a, "gradingadmin")
+        school_system = grading.duplicate_for_school(cbc, self.school_a, admin)
+        grading.activate_system(school_system, admin)
+        self.assertEqual(
+            grading.get_active_system(self.school_a).pk, school_system.pk)
+
+        self.client.force_login(self.head)
+        response = self.client.post(reverse("group_joint_exams"), {
+            "name": "Descriptor Mock", "exam_type": "mock", "year": "2026",
+            "term_name": "Term 2", "max_score": "100",
+            "campuses": [str(self.school_a.pk)],
+            "subjects": ["Mathematics"],
+            "grading_system": str(descriptor.pk),
+        })
+        self.assertEqual(response.status_code, 302)
+        exam = GroupExam.objects.get(group=self.group, name="Descriptor Mock")
+        self.assertEqual(exam.grading_system_id, descriptor.pk)
+
+        # The campus grading system the school chose is unchanged.
+        self.assertEqual(
+            grading.get_active_system(self.school_a).pk, school_system.pk)
+        self.assertEqual(
+            set(system.pk for system in GradingSystem.objects.filter(
+                school=self.school_a, status="active")),
+            {school_system.pk},
+        )
+
+        scale = joint_exams.grade_scale(exam)
+        self.assertEqual([b["code"] for b in scale], ["EXC", "MET", "APP", "BLW"])
+        self.assertEqual(joint_exams.joint_grade(60, exam)["code"], "MET")
+        self.assertTrue(joint_exams.joint_grade(60, exam)["pass"])
+        # Another joint exam with no choice still uses the default A-E scale.
+        default_exam = self._create()
+        self.assertIsNone(default_exam.grading_system_id)
+        self.assertEqual(
+            [b["code"] for b in joint_exams.grade_scale(default_exam)][:2],
+            ["A", "A-"],
+        )
+
     def test_outsider_cannot_open_another_groups_exam(self):
         exam = self._create()
         other_group = SchoolGroup.objects.create(name="Other Group", group_type="chain")
