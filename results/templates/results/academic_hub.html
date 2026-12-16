@@ -3,8 +3,9 @@
 {% block content %}
 <style>
 /* ══════════════════════════════════════════════════════════════════════
-   Academic Hub — same shell and palette as the other school-admin
-   dashboards (school_theme.css --sa-* tokens).
+   Academic Hub — one cohesive workspace: compact hero with summary strip,
+   a single-row tab bar and clean content panels. Every tab keeps its
+   original form actions, links and scripts unchanged.
    ══════════════════════════════════════════════════════════════════════ */
 .ah-wrap{
   --h-brand:var(--sa-brand,#0F766E); --h-brand-dark:var(--sa-brand-hover,#0B5F58);
@@ -14,83 +15,224 @@
   --h-page:var(--sa-page,#F2F7F8); --h-success:var(--sa-success,#15803D);
   --h-warning:var(--sa-warning,#B45309); --h-danger:var(--sa-danger,#B91C1C);
   --h-info:var(--sa-info,#1D6FA5);
-  max-width:1500px;margin:auto;padding:18px 24px 30px;color:var(--h-text);
+  max-width:1500px;margin:auto;padding:18px 24px 32px;color:var(--h-text);
 }
-.ah-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
-  flex-wrap:wrap;margin-bottom:14px;}
-.ah-head h1{margin:0;font-size:1.6rem;line-height:1.2;font-weight:800;letter-spacing:-.01em;}
-.ah-head p{margin:3px 0 0;font-size:.85rem;color:var(--h-muted);}
 
-/* Underlined tabs */
-.ah-tabs{display:flex;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--h-border);margin-bottom:14px;}
-.ah-tab{display:inline-flex;align-items:center;gap:7px;padding:8px 2px 11px;
-  margin-bottom:-1px;border-bottom:2px solid transparent;text-decoration:none;
-  color:var(--h-muted);font-size:.83rem;font-weight:800;white-space:nowrap;}
-.ah-tab:hover{color:var(--h-brand);}
-.ah-tab.active{color:var(--h-brand);border-bottom-color:var(--h-brand);}
+/* ---------- Hero with summary strip ---------- */
+.ah-hero{
+  position:relative;overflow:hidden;border-radius:18px;padding:20px 22px;
+  background:linear-gradient(118deg,#0B3A4A 0%,#0E5A63 48%,#0F766E 100%);
+  color:#fff;box-shadow:0 18px 38px -26px rgba(11,58,74,.8);margin-bottom:14px;
+}
+.ah-hero::after{
+  content:"";position:absolute;right:-70px;top:-90px;width:280px;height:280px;
+  border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 68%);
+  pointer-events:none;
+}
+.ah-hero-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;}
+.ah-hero-title{display:flex;align-items:center;gap:13px;min-width:240px;}
+.ah-hero-badge{
+  width:46px;height:46px;flex:0 0 46px;border-radius:13px;display:flex;align-items:center;
+  justify-content:center;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
+}
+.ah-hero-badge svg{width:24px;height:24px;color:#fff;}
+.ah-eyebrow{margin:0 0 2px;font-size:.62rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.68);}
+.ah-hero h1{margin:0;font-size:1.55rem;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#fff;}
+.ah-hero-sub{margin:3px 0 0;font-size:.82rem;color:rgba(255,255,255,.78);}
+.ah-hero-sub strong{color:#fff;font-weight:700;}
+.ah-hero-stats{
+  display:grid;grid-template-columns:repeat(5,minmax(76px,1fr));gap:4px;
+  flex:1 1 520px;max-width:760px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  border-radius:13px;padding:6px;
+}
+.ah-hero-stat{padding:8px 12px;border-radius:9px;min-width:0;}
+.ah-hero-stat + .ah-hero-stat{border-left:1px solid rgba(255,255,255,.14);}
+.ah-hero-stat .v{font-size:1.3rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;color:#fff;}
+.ah-hero-stat .k{margin-top:3px;font-size:.58rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.68);white-space:nowrap;}
+
+/* ---------- Messages ---------- */
+.ah-msgs{display:flex;flex-direction:column;gap:7px;margin-bottom:12px;}
+.ah-msg{padding:10px 14px;border-radius:10px;font-size:.82rem;font-weight:600;line-height:1.4;}
+.ah-msg.success{background:#E8F7EF;color:#166534;border:1px solid #B7E4C9;}
+.ah-msg.error{background:#FDECEC;color:#991B1B;border:1px solid #F5BDBD;}
+.ah-msg.warning{background:#FEF5E7;color:#92400E;border:1px solid #F3D6A2;}
+.ah-noSchool{background:#fff;border:1px solid #F3D6A2;border-radius:14px;padding:18px 20px;color:#92400E;font-size:.86rem;font-weight:600;}
+
+/* ---------- Tab bar: one compact strip, scrolls on small screens ---------- */
+.ah-tabsbar{
+  position:relative;background:#fff;border:1px solid var(--h-border);border-radius:14px;
+  padding:5px;margin-bottom:14px;box-shadow:0 6px 18px -18px rgba(11,58,74,.55);
+}
+.ah-tabs{
+  display:flex;gap:2px;align-items:center;flex-wrap:nowrap;
+  overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;
+  -webkit-overflow-scrolling:touch;scroll-behavior:smooth;
+}
+.ah-tabs::-webkit-scrollbar{display:none;}
+.ah-tab{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  padding:8px 12px;border-radius:9px;text-decoration:none;white-space:nowrap;
+  color:#52655F;font-size:.78rem;font-weight:700;letter-spacing:-.005em;
+  transition:background .15s,color .15s,box-shadow .15s;
+}
+.ah-tab:hover{background:#F1F8F6;color:#0F766E;}
+.ah-tab.active{
+  background:linear-gradient(135deg,#0F766E,#0C6660);color:#fff;
+  box-shadow:0 6px 14px -8px rgba(15,118,110,.75);
+}
+.ah-tab.active:hover{color:#fff;}
+
+/* ---------- Panel and unified partial surfaces ---------- */
+.ah-panel{min-width:0;}
+.ah-panel > .cl-wrap,.ah-panel > .st-wrap,.ah-panel > .sb-wrap,
+.ah-panel > .ex-wrap,.ah-panel > .rc-wrap{
+  background:#fff;border:1px solid var(--h-border);border-radius:16px;
+  padding:18px 20px 22px;box-shadow:0 10px 28px -24px rgba(11,58,74,.55);
+  max-width:none;margin:0;
+}
+.ah-panel .cl-stats{display:none;}
+.ah-panel .cl-head,.ah-panel .st-head,.ah-panel .sb-head{margin-bottom:14px;}
+.ah-panel .cl-head h3,.ah-panel .st-head h3,.ah-panel .sb-head h3{
+  font-size:16.5px;letter-spacing:-.01em;
+}
+.ah-panel .cl-head .sub,.ah-panel .st-head .sub,.ah-panel .sb-head .sub{
+  font-size:12px;line-height:1.45;margin-top:3px;
+}
+.ah-panel .cl-card,.ah-panel .st-card,.ah-panel .sb-card,.ah-panel .ex-table-box{
+  border-radius:12px;border-color:#E4ECEF;box-shadow:none;max-width:100%;overflow-x:auto;
+}
+.ah-panel .cl-table thead th,.ah-panel .st-table thead th,.ah-panel .sb-table thead th,
+.ah-panel .ex-table thead th{
+  background:#F6FAFB;color:#52655F;font-size:10.5px;padding:11px 14px;
+  border-bottom:1px solid #E4ECEF;
+}
+.ah-panel .cl-table td,.ah-panel .st-table td,.ah-panel .sb-table td{
+  padding:11px 14px;border-bottom:1px solid #F0F4F6;font-size:13px;
+}
+.ah-panel .cl-table thead th:first-child,.ah-panel .cl-table td:first-child{width:54px;color:#94A3B8;font-weight:700;}
+.ah-panel .cl-table thead th:last-child,.ah-panel .cl-table td:last-child{width:112px;}
+.ah-panel .cl-btn-primary,.ah-panel .sb-btn-primary,.ah-panel .st-btn-primary{
+  background:linear-gradient(135deg,#0F766E,#0B5F58);box-shadow:0 6px 14px -8px rgba(15,118,110,.7);
+  padding:9px 15px;border-radius:9px;font-size:12.5px;
+}
+.ah-panel .cl-btn-primary:hover{filter:brightness(1.06);}
+.ah-panel .cl-search input,.ah-panel .sb-search input{
+  padding:8px 12px 8px 34px;border-radius:9px;font-size:13px;border-color:#D7E2E6;
+  background:#FBFDFD;min-height:38px;
+}
+.ah-panel .cl-search input:focus,.ah-panel .sb-search input:focus{
+  border-color:#0F766E;box-shadow:0 0 0 3px rgba(15,118,110,.14);
+}
+.ah-panel .cl-edit{background:#F1F8F6;border-color:#BFE0D9;color:#0F766E;padding:6px 11px;}
+.ah-panel .cl-edit:hover{background:#E3F2EF;}
+.ah-panel .st-btn-primary{background:linear-gradient(135deg,#12805C,#0F766E);}
+.ah-panel .ex-wrap{font-size:12.5px;}
+.ah-panel .ex-wrap .ex-header{margin-bottom:14px;padding-bottom:12px;}
+.ah-panel .ex-wrap .ex-header h2{font-size:16.5px;letter-spacing:-.01em;}
+.ah-panel .ex-wrap .ex-btn.add{background:linear-gradient(135deg,#0F766E,#0B5F58);border-radius:9px;}
+.ah-panel .ex-wrap .ex-stat{border-radius:10px;border-color:#E4ECEF;}
+.ah-panel .upload-card{
+  max-width:760px;margin:0 auto;border:1px solid var(--h-border);border-radius:16px;
+  box-shadow:0 10px 28px -24px rgba(11,58,74,.55);padding:22px 24px;
+}
+.ah-panel .gr-card{
+  border:1px solid var(--h-border);border-radius:16px;padding:20px 22px;margin:0;
+  box-shadow:0 10px 28px -24px rgba(11,58,74,.55);
+}
+.ah-panel .gr-head h3{font-size:16.5px;color:var(--h-text);}
+.ah-panel .gr-btn-primary{background:#0F766E;border-radius:9px;}
+.ah-panel .gr-btn-primary:hover{background:#0B5F58;}
+.ah-panel > .container-fluid{padding:0 !important;}
+.ah-panel .results-container .d-flex{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+.ah-panel .results-container h2{font-size:18px;margin:0;letter-spacing:-.01em;}
+.ah-panel .results-container .btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;
+  border-radius:9px;font-size:12.5px;font-weight:700;line-height:1.2;text-decoration:none;
+  border:1px solid transparent;cursor:pointer;white-space:nowrap;
+}
+.ah-panel .results-container .btn-sm{padding:5px 9px;font-size:11.5px;border-radius:7px;}
+.ah-panel .results-container .btn-success{background:linear-gradient(135deg,#0F766E,#0B5F58);color:#fff;}
+.ah-panel .results-container .btn-primary{background:#0F766E;color:#fff;border-color:#0F766E;}
+.ah-panel .results-container .btn-secondary{background:#fff;color:#52655F;border-color:#D7E2E6;}
+.ah-panel .results-container .btn-danger{background:#FDECEC;color:#B91C1C;border-color:#F5BDBD;}
+.ah-panel .results-container .filter-bar label{font-size:12.5px;color:#334155;}
+.ah-panel .results-container .table thead,
+.ah-panel .results-container .table thead th,
+.ah-panel .results-container .subject-header{
+  background:#F6FAFB !important;color:#52655F !important;
+}
+.ah-panel .results-container .table td,
+.ah-panel .results-container .table th{border-color:#EEF3F5;}
+.ah-panel .results-container .btn-success{
+  background:linear-gradient(135deg,#0F766E,#0B5F58);border-color:#0F766E;border-radius:9px;
+}
+.ah-panel .results-container{
+  background:#fff;border:1px solid var(--h-border);border-radius:16px;padding:20px 22px;
+  box-shadow:0 10px 28px -24px rgba(11,58,74,.55);
+}
+.ah-panel .results-container .filter-bar{
+  background:#F7FBFA;border:1px solid #E6EEEC;border-radius:12px;padding:12px;
+}
+.ah-panel .results-container .filter-bar select{border:1px solid #D7E2E6;border-radius:8px;padding:8px 10px;font-size:13px;background:#fff;}
+
 @media(max-width:900px){
-  .ah-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;}
+  .ah-hero{padding:16px;}
+  .ah-hero-top{gap:12px;}
+  .ah-hero-stats{grid-template-columns:repeat(3,minmax(0,1fr));flex-basis:100%;}
+  .ah-hero-stat:nth-child(4){border-left:none;}
 }
-
-/* Metric cards */
-.ah-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px;}
-@media(min-width:760px){.ah-stats{grid-template-columns:repeat(3,minmax(0,1fr));}}
-@media(min-width:1180px){.ah-stats{grid-template-columns:repeat(5,minmax(0,1fr));}}
-.ah-stat{position:relative;background:linear-gradient(180deg,var(--wash,rgba(15,118,110,.07)),var(--h-card) 70%);
-  border:1px solid var(--h-border);border-radius:12px;padding:12px 14px 11px;overflow:hidden;
-  transition:transform .15s,box-shadow .15s;}
-.ah-stat::before{content:"";position:absolute;left:14px;right:14px;top:0;height:3px;
-  border-radius:0 0 3px 3px;background:var(--tone,var(--h-brand));}
-.ah-stat:hover{transform:translateY(-2px);box-shadow:0 12px 24px -18px rgba(11,58,74,.55);}
-.ah-stat .v{font-size:1.32rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;}
-.ah-stat .k{margin-top:3px;font-size:.62rem;font-weight:800;letter-spacing:.07em;
-  text-transform:uppercase;color:var(--h-muted);}
-.ah-stat.t-brand{--tone:#0F766E;--wash:rgba(15,118,110,.08);}
-.ah-stat.t-blue{--tone:#1D6FA5;--wash:rgba(29,111,165,.08);}
-.ah-stat.t-deep{--tone:#0B3A4A;--wash:rgba(11,58,74,.07);}
-.ah-stat.t-green{--tone:#15803D;--wash:rgba(21,128,61,.07);}
-.ah-stat.t-amber{--tone:#B45309;--wash:rgba(180,83,9,.08);}
-
-/* Panel that hosts the existing tab partials */
-.ah-panel{background:var(--h-card);border:1px solid var(--h-border);border-radius:14px;
-  padding:6px;box-shadow:0 6px 20px -18px rgba(11,58,74,.6);}
-.ah-msgs{margin-bottom:12px;}
-.ah-msg{padding:10px 14px;border-radius:9px;font-size:.84rem;font-weight:700;margin-bottom:8px;}
-.ah-msg.success{background:rgba(21,128,61,.1);color:var(--h-success);
-  border:1px solid rgba(21,128,61,.25);}
-.ah-msg.error{background:rgba(185,28,28,.09);color:var(--h-danger);
-  border:1px solid rgba(185,28,28,.25);}
-.ah-msg.warning{background:rgba(180,83,9,.1);color:var(--h-warning);
-  border:1px solid rgba(180,83,9,.25);}
-.ah-noSchool{background:var(--h-card);border:1px solid rgba(180,83,9,.3);border-radius:12px;
-  padding:18px;color:var(--h-warning);font-size:.86rem;font-weight:600;}
-@media (max-width:767px){
-  .ah-wrap{padding:14px;}
-  .ah-head h1{font-size:1.3rem;}
-  /* Tables are wider than a phone. Let each card scroll sideways, so no
-     column is cut off and every part of the table can be reached. */
-  .ah-panel{padding:3px;}
+@media(max-width:767px){
+  .ah-wrap{padding:12px 12px 24px;}
+  .ah-hero h1{font-size:1.28rem;}
+  .ah-hero-badge{width:40px;height:40px;flex-basis:40px;border-radius:11px;}
+  .ah-hero-stat{padding:7px 9px;}
+  .ah-hero-stat .v{font-size:1.12rem;}
+  .ah-tabsbar{padding:4px;margin-left:-2px;margin-right:-2px;}
+  .ah-tab{padding:7px 10px;font-size:.75rem;}
+  .ah-panel > .cl-wrap,.ah-panel > .st-wrap,.ah-panel > .sb-wrap,
+  .ah-panel > .ex-wrap,.ah-panel > .rc-wrap{padding:14px 12px 16px;border-radius:14px;}
   .ah-panel .cl-wrap,.ah-panel .st-wrap,.ah-panel .sb-wrap{padding:12px;}
   .ah-panel .cl-card,.ah-panel .st-card,.ah-panel .sb-card,
-  .ah-panel .table-responsive,.ah-panel .format-guide{
-    overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .ah-panel .table-responsive,.ah-panel .format-guide{overflow-x:auto;-webkit-overflow-scrolling:touch;}
   .ah-panel .cl-table,.ah-panel .st-table,.ah-panel .sb-table,
-  .ah-panel .ex-table,.ah-panel .gr-table,.ah-panel .table{
-    min-width:600px;}
+  .ah-panel .ex-table,.ah-panel .gr-table,.ah-panel .table{min-width:600px;}
   .ah-panel .cl-tools,.ah-panel .sb-tools{width:100%;}
   .ah-panel .cl-search,.ah-panel .sb-search{flex:1 1 140px;}
   .ah-panel .cl-search input,.ah-panel .sb-search input{width:100%;}
-  .ah-panel .cl-head h3,.ah-panel .st-head h3,.ah-panel .sb-head h3{font-size:15.5px;}
+  .ah-panel .cl-head h3,.ah-panel .st-head h3,.ah-panel .sb-head h3{font-size:15px;}
 }
 </style>
 
 <div class="ah-wrap">
-    <header class="ah-head">
-        <div>
-            <h1>Academic Hub</h1>
-            <p>
-                {% if school %}Academic management for <strong>{{ school.name }}</strong>{% else %}All academic tools in one place{% endif %}
-            </p>
+    <header class="ah-hero">
+        <div class="ah-hero-top">
+            <div class="ah-hero-title">
+                <span class="ah-hero-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5Z"/>
+                        <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>
+                        <path d="M8 7.5h8M8 11h6"/>
+                    </svg>
+                </span>
+                <div>
+                    <p class="ah-eyebrow">School workspace</p>
+                    <h1>Academic Hub</h1>
+                    <p class="ah-hero-sub">
+                        {% if school %}Academic management for <strong>{{ school.name }}</strong>{% else %}All academic tools in one place{% endif %}
+                    </p>
+                </div>
+            </div>
+            {% if school or request.user.is_superuser %}
+            <div class="ah-hero-stats" aria-label="Academic summary">
+                <div class="ah-hero-stat"><div class="v">{{ metrics.classes }}</div><div class="k">Classes</div></div>
+                <div class="ah-hero-stat"><div class="v">{{ metrics.streams }}</div><div class="k">Streams</div></div>
+                <div class="ah-hero-stat"><div class="v">{{ metrics.subjects }}</div><div class="k">Subjects</div></div>
+                <div class="ah-hero-stat"><div class="v">{{ metrics.exams }}</div><div class="k">Exams</div></div>
+                <div class="ah-hero-stat"><div class="v">{{ metrics.students }}</div><div class="k">Learners</div></div>
+            </div>
+            {% endif %}
         </div>
     </header>
 
@@ -102,19 +244,21 @@
     </div>
     {% endif %}
 
-    <nav class="ah-tabs" aria-label="Academic sections">
-        {% if sidebar_perms.classes %}<a class="ah-tab {% if active_tab == 'classes' %}active{% endif %}" href="?tab=classes">🏫 Classes</a>{% endif %}
-        {% if sidebar_perms.streams %}<a class="ah-tab {% if active_tab == 'streams' %}active{% endif %}" href="?tab=streams">🔀 Manage Stream</a>{% endif %}
-        {% if sidebar_perms.subjects %}<a class="ah-tab {% if active_tab == 'subjects' %}active{% endif %}" href="?tab=subjects">📖 Subjects</a>{% endif %}
-        {% if sidebar_perms.exams %}<a class="ah-tab {% if active_tab == 'exams' %}active{% endif %}" href="?tab=exams">📘 Exams</a>{% endif %}
-        {% if sidebar_perms.results %}<a class="ah-tab {% if active_tab == 'results' %}active{% endif %}" href="?tab=results">📊 Results</a>{% endif %}
-        {% if sidebar_perms.upload %}<a class="ah-tab {% if active_tab == 'upload' %}active{% endif %}" href="?tab=upload">📂 Upload Marks</a>{% endif %}
-        <a class="ah-tab {% if active_tab == 'marksentry' %}active{% endif %}" href="{% url 'admin_marks_entry' %}">✏️ Marks Entry</a>
-        {% if sidebar_perms.export_results %}<a class="ah-tab {% if active_tab == 'export' %}active{% endif %}" href="?tab=export">📄 Export Results</a>{% endif %}
-        <a class="ah-tab {% if active_tab == 'grading' %}active{% endif %}" href="?tab=grading">🎯 Grading System</a>
-        {% if sidebar_perms.analytics %}<a class="ah-tab {% if active_tab == 'reportcards' %}active{% endif %}" href="?tab=reportcards">📄 Report Cards</a>{% endif %}
-        <a class="ah-tab {% if active_tab == 'publish' %}active{% endif %}" href="{% url 'admin_publish_results' %}">📣 Publish Results</a>
-    </nav>
+    <div class="ah-tabsbar">
+        <nav class="ah-tabs" aria-label="Academic sections">
+            {% if sidebar_perms.classes %}<a class="ah-tab {% if active_tab == 'classes' %}active{% endif %}" href="?tab=classes">Classes</a>{% endif %}
+            {% if sidebar_perms.streams %}<a class="ah-tab {% if active_tab == 'streams' %}active{% endif %}" href="?tab=streams">Manage Stream</a>{% endif %}
+            {% if sidebar_perms.subjects %}<a class="ah-tab {% if active_tab == 'subjects' %}active{% endif %}" href="?tab=subjects">Subjects</a>{% endif %}
+            {% if sidebar_perms.exams %}<a class="ah-tab {% if active_tab == 'exams' %}active{% endif %}" href="?tab=exams">Exams</a>{% endif %}
+            {% if sidebar_perms.results %}<a class="ah-tab {% if active_tab == 'results' %}active{% endif %}" href="?tab=results">Results</a>{% endif %}
+            {% if sidebar_perms.upload %}<a class="ah-tab {% if active_tab == 'upload' %}active{% endif %}" href="?tab=upload">Upload Marks</a>{% endif %}
+            <a class="ah-tab {% if active_tab == 'marksentry' %}active{% endif %}" href="{% url 'admin_marks_entry' %}">Marks Entry</a>
+            {% if sidebar_perms.export_results %}<a class="ah-tab {% if active_tab == 'export' %}active{% endif %}" href="?tab=export">Export Results</a>{% endif %}
+            <a class="ah-tab {% if active_tab == 'grading' %}active{% endif %}" href="?tab=grading">Grading System</a>
+            {% if sidebar_perms.analytics %}<a class="ah-tab {% if active_tab == 'reportcards' %}active{% endif %}" href="?tab=reportcards">Report Cards</a>{% endif %}
+            <a class="ah-tab {% if active_tab == 'publish' %}active{% endif %}" href="{% url 'admin_publish_results' %}">Publish Results</a>
+        </nav>
+    </div>
 
     {% if not school and not request.user.is_superuser %}
     <div class="ah-noSchool">
@@ -122,29 +266,6 @@
         Ask the CEO/Super Admin to set your account's <strong>School</strong> field.
     </div>
     {% else %}
-    <section class="ah-stats" aria-label="Academic summary">
-        <div class="ah-stat t-brand">
-            <div class="v">{{ metrics.classes }}</div>
-            <div class="k">Classes</div>
-        </div>
-        <div class="ah-stat t-blue">
-            <div class="v">{{ metrics.streams }}</div>
-            <div class="k">Streams</div>
-        </div>
-        <div class="ah-stat t-deep">
-            <div class="v">{{ metrics.subjects }}</div>
-            <div class="k">Subjects</div>
-        </div>
-        <div class="ah-stat t-green">
-            <div class="v">{{ metrics.exams }}</div>
-            <div class="k">Exams</div>
-        </div>
-        <div class="ah-stat t-amber">
-            <div class="v">{{ metrics.students }}</div>
-            <div class="k">Learners</div>
-        </div>
-    </section>
-
     <div class="ah-panel">
         {% if active_tab == 'classes' %}{% include "results/academic_hub/partials/classes.html" %}
         {% elif active_tab == 'streams' %}{% include "results/academic_hub/partials/streams.html" %}
