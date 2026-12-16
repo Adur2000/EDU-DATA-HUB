@@ -248,6 +248,68 @@ class Part2LearningMaterialTests(TestCase):
         )
         self.assertTrue(memo.read_receipts.filter(teacher=self.tuser).exists())
 
+    def test_approved_scheme_and_lesson_download_and_view(self):
+        from .models import AcademicYear, Term
+        from modules.curriculum.models import (
+            Curriculum, CurriculumLevel, Grade, LessonPlan, SchemeOfWork,
+        )
+        year = AcademicYear.objects.create(school=self.school, name="2026")
+        term = Term.objects.create(
+            school=self.school, academic_year=year, name="Term 1",
+        )
+        curriculum = Curriculum.objects.create(name="CBC", code="cbc-mat")
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        grade = Grade.objects.create(level=level, name="Grade 7", code="grade-7")
+        subject = Subject.objects.create(school=self.school, name="Integrated Science")
+        klass = SchoolClass.objects.create(
+            name="Grade 7 East", school=self.school, teacher=self.teacher,
+        )
+        scheme = SchemeOfWork.objects.create(
+            school=self.school, teacher=self.tuser, academic_year=year,
+            term=term, grade=grade, subject=subject,
+            title="Integrated Science Scheme", status="approved",
+            approved_at=timezone.now(),
+        )
+        lesson = LessonPlan.objects.create(
+            school=self.school, teacher=self.tuser, school_class=klass,
+            subject=subject, lesson_date=date(2026, 12, 3),
+            title="Integrated Science Lesson", status="approved",
+        )
+        # The page shows a View button next to Download.
+        page = self.client.get(reverse("teacher_materials") + "?tab=schemes")
+        self.assertContains(page, "?view=1")
+        page = self.client.get(reverse("teacher_materials") + "?tab=lessons")
+        self.assertContains(page, "?view=1")
+
+        url = reverse("teacher_material_download", args=["scheme", scheme.id])
+        download = self.client.get(url)
+        self.assertEqual(download.status_code, 200)
+        self.assertIn("wordprocessingml.document", download["Content-Type"])
+        self.assertIn("attachment", download["Content-Disposition"])
+        view = self.client.get(url + "?view=1")
+        self.assertEqual(view.status_code, 200)
+        self.assertEqual(view["Content-Type"], "application/pdf")
+        self.assertIn("inline", view["Content-Disposition"])
+
+        url = reverse("teacher_material_download", args=["lesson", lesson.id])
+        download = self.client.get(url)
+        self.assertEqual(download.status_code, 200)
+        self.assertIn("wordprocessingml.document", download["Content-Type"])
+        view = self.client.get(url + "?view=1")
+        self.assertEqual(view.status_code, 200)
+        self.assertEqual(view["Content-Type"], "application/pdf")
+
+        # A draft scheme is not served from the teacher portal.
+        draft = SchemeOfWork.objects.create(
+            school=self.school, teacher=self.tuser, academic_year=year,
+            term=term, grade=grade, subject=subject,
+            title="Draft Scheme", status="draft",
+        )
+        draft_view = self.client.get(
+            reverse("teacher_material_download", args=["scheme", draft.id])
+        )
+        self.assertEqual(draft_view.status_code, 404)
+
 
 class Part3MarksEntryTests(TestCase):
     def setUp(self):

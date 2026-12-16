@@ -61,7 +61,7 @@
               <td>{{ s.term.name|default:"—" }}</td>
               <td>{% if s.id in adopted_scheme_ids %}<span class="tm-badge">Adopted by school</span>{% else %}<span class="tm-badge unread">{{ s.get_status_display }}</span>{% endif %}</td>
               <td>{{ s.approved_at|date:"d M Y"|default:"—" }}</td>
-              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'scheme' s.id %}">⬇ Download</a></td></tr>
+              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'scheme' s.id %}">⬇ Download</a> <a class="btn btn-s" target="_blank" rel="noopener" href="{% url 'teacher_material_download' 'scheme' s.id %}?view=1">👁 View</a></td></tr>
         {% empty %}
           <tr><td colspan="7"><div class="empty">No schemes adopted by your school yet.</div></td></tr>
         {% endfor %}
@@ -84,7 +84,7 @@
           <tr><td>{{ l.title }}</td><td>{{ l.subject.name }}</td><td>{{ l.school_class.name }}</td>
               <td>{{ l.lesson_date }}</td>
               <td><span class="tm-badge {% if l.status != 'approved' %}unread{% endif %}">{{ l.get_status_display }}</span></td>
-              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'lesson' l.id %}">⬇ Download</a></td></tr>
+              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'lesson' l.id %}">⬇ Download</a> <a class="btn btn-s" target="_blank" rel="noopener" href="{% url 'teacher_material_download' 'lesson' l.id %}?view=1">👁 View</a></td></tr>
         {% empty %}
           <tr><td colspan="6"><div class="empty">No adopted lesson plans found for your school{% if request.GET.week %} for that week{% endif %}.</div></td></tr>
         {% endfor %}
@@ -107,7 +107,7 @@
           <tr><td>{{ m.title }}</td><td>{{ m.uploaded_by.get_full_name|default:m.uploaded_by.username|default:"Admin" }}</td>
               <td>{{ m.created_at|date:"d M Y" }}</td>
               <td>{% if m.id in memo_read_ids %}<span class="tm-badge">read</span>{% else %}<span class="tm-badge unread">unread</span>{% endif %}</td>
-              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'memo' m.id %}">⬇ Download</a></td></tr>
+              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'memo' m.id %}">⬇ Download</a> <a class="btn btn-s" target="_blank" rel="noopener" href="{% url 'teacher_material_download' 'memo' m.id %}?view=1">👁 View</a></td></tr>
         {% empty %}
           <tr><td colspan="5"><div class="empty">No memos sent to staff yet.</div></td></tr>
         {% endfor %}

@@ -174,29 +174,122 @@ def teacher_materials(request):
     return render(request, "results/portal/teacher_materials.html", ctx)
 
 
+def _safe_material_filename(title, suffix):
+    import re
+    stem = re.sub(r"[^A-Za-z0-9]+", "-", (title or "").strip()).strip("-")
+    return f"{stem or 'document'}{suffix}"
+
+
+def _curriculum_file_response(request, kind, obj, inline):
+    """Build a Word (download) or PDF (view) file for a curriculum record."""
+    from modules.curriculum.services import (
+        lesson_docx, render_pdf, scheme_docx, scheme_rows,
+    )
+    from modules.curriculum.views import _export_brand
+
+    teacher = _teacher_of(request.user)
+    tsc_number = getattr(teacher, "tsc_number", "") or ""
+    if kind == "scheme":
+        if inline:
+            stream = render_pdf(
+                "curriculum/scheme_pdf.html",
+                {
+                    "scheme": obj,
+                    "tsc_number": tsc_number,
+                    "rows": scheme_rows(obj),
+                    "brand": _export_brand(
+                        obj.school, "Scheme of Work",
+                        f"{obj.subject.name} · {obj.grade.name}",
+                    ),
+                },
+            )
+            return FileResponse(
+                stream, as_attachment=False,
+                filename=_safe_material_filename(obj.title, ".pdf"),
+                content_type="application/pdf",
+            )
+        stream = scheme_docx(obj, tsc_number=tsc_number)
+        stream.seek(0)
+        return FileResponse(
+            stream, as_attachment=True,
+            filename=_safe_material_filename(obj.title, ".docx"),
+            content_type=(
+                "application/vnd.openxmlformats-officedocument"
+                ".wordprocessingml.document"
+            ),
+        )
+
+    if inline:
+        stream = render_pdf(
+            "curriculum/lesson_pdf.html",
+            {
+                "lesson": obj,
+                "tsc_number": tsc_number,
+                "brand": _export_brand(
+                    obj.school, "Lesson Plan",
+                    f"{obj.subject.name} · {obj.school_class.name}",
+                ),
+            },
+        )
+        return FileResponse(
+            stream, as_attachment=False,
+            filename=_safe_material_filename(obj.title, ".pdf"),
+            content_type="application/pdf",
+        )
+    stream = lesson_docx(obj, tsc_number=tsc_number)
+    stream.seek(0)
+    return FileResponse(
+        stream, as_attachment=True,
+        filename=_safe_material_filename(obj.title, ".docx"),
+        content_type=(
+            "application/vnd.openxmlformats-officedocument"
+            ".wordprocessingml.document"
+        ),
+    )
+
+
 @login_required
 def teacher_material_download(request, kind, pk):
-    """Logs engagement, then serves the file (or a friendly redirect)."""
+    """Logs engagement, then serves the file inline (view) or attached."""
     user = request.user
     golive = _require_teacher(user)
     if golive:
         return golive
     school = _school_of(user)
+    inline = request.GET.get("view") == "1"
 
     if kind == "memo":
         obj = get_object_or_404(LearningMaterial, pk=pk, school=school, material_type="memo")
         MemoReadReceipt.objects.get_or_create(memo=obj, teacher=user)
         title, fobj = obj.title, obj.file
     elif kind == "scheme":
-        from modules.curriculum.models import SchemeOfWork
+        from modules.curriculum.models import SchemeAdoption, SchemeOfWork
+        adopted_ids = set(SchemeAdoption.objects.filter(
+            school=school, status="active"
+        ).values_list("school_scheme_id", flat=True))
         obj = get_object_or_404(
-            SchemeOfWork.objects.filter(Q(school=school) | Q(school__isnull=True)),
+            SchemeOfWork.objects.filter(
+                Q(school=school) | Q(school__isnull=True)
+            )
+            .filter(Q(id__in=adopted_ids) | Q(status="approved"))
+            .select_related(
+                "school", "subject", "grade", "term", "academic_year",
+                "teacher", "calendar",
+            ),
             pk=pk,
         )
         title, fobj = obj.title, None
     else:
         from modules.curriculum.models import LessonPlan
-        obj = get_object_or_404(LessonPlan, pk=pk, school=school)
+        obj = get_object_or_404(
+            LessonPlan.objects.filter(
+                school=school, status="approved"
+            ).select_related(
+                "school", "subject", "school_class", "teacher",
+                "scheme_entry",
+            ),
+            pk=pk,
+        )
         title, fobj = obj.title, None
 
     MaterialDownloadLog.objects.create(
@@ -208,12 +301,26 @@ def teacher_material_download(request, kind, pk):
               model_name="MaterialDownload", object_id=pk,
               details=kind, request=request)
 
+    if kind in ("scheme", "lesson"):
+        try:
+            return _curriculum_file_response(request, kind, obj, inline)
+        except Exception:
+            messages.error(request, f"Could not prepare '{title}' for download.")
+            return redirect("teacher_materials")
+
     if fobj:
         try:
-            return FileResponse(fobj.open("rb"), as_attachment=True)
+            filename = fobj.name.rsplit("/", 1)[-1]
+            if inline:
+                return FileResponse(
+                    fobj.open("rb"), as_attachment=False, filename=filename,
+                )
+            return FileResponse(
+                fobj.open("rb"), as_attachment=True, filename=filename,
+            )
         except Exception:
             pass
-    messages.info(request, f"'{title}' opens in the curriculum module (no file attached).")
+    messages.error(request, f"The file for '{title}' is not available.")
     return redirect("teacher_materials")
 
 
