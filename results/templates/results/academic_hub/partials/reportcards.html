@@ -171,7 +171,7 @@ school.
       <option value="">Class</option>
       {% for c in classes %}
         <option value="{{ c.id }}"
-          {% if request.GET.class_id|stringformat:"s" == c.id|stringformat:"s" %}selected{% endif %}>
+          {% if selected_class_id == c.id|stringformat:"s" %}selected{% endif %}>
           {{ c.name }}
         </option>
       {% endfor %}
@@ -181,8 +181,28 @@ school.
       <option value="">Student</option>
       {% for s in students %}
         <option value="{{ s.id }}"
-          {% if request.GET.student_id|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>
+          {% if selected_student_id == s.id|stringformat:"s" %}selected{% endif %}>
           {{ s.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="term_id" aria-label="Term" onchange="this.form.submit()">
+      <option value="">Term</option>
+      {% for t in term_options %}
+        <option value="{{ t.id }}"
+          {% if selected_term_id == t.id|stringformat:"s" %}selected{% endif %}>
+          {{ t.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="year" aria-label="Year of Examination" onchange="this.form.submit()">
+      <option value="">Year of Examination</option>
+      {% for y in year_options %}
+        <option value="{{ y }}"
+          {% if selected_year == y|stringformat:"s" %}selected{% endif %}>
+          {{ y }}
         </option>
       {% endfor %}
     </select>
@@ -191,8 +211,8 @@ school.
       <option value="">Exam</option>
       {% for e in exams %}
         <option value="{{ e.id }}"
-          {% if request.GET.exam_id|stringformat:"s" == e.id|stringformat:"s" %}selected{% endif %}>
-          {{ e.name }}
+          {% if selected_exam_id == e.id|stringformat:"s" %}selected{% endif %}>
+          {{ e.name }}{% if e.term %} — {{ e.term.name }}{% endif %}, {{ e.year }}
         </option>
       {% endfor %}
     </select>
@@ -200,14 +220,14 @@ school.
     <button type="submit" class="rc-btn rc-btn-primary"
             formaction="{% url 'student_report' %}">📄 Generate</button>
 
-    {% if request.GET.class_id or request.GET.student_id or request.GET.exam_id %}
+    {% if selected_class_id or selected_student_id or selected_term_id or selected_year or selected_exam_id %}
     <a href="{% url 'academic_hub' %}?tab=reportcards" class="rc-hint">✕ Clear filters</a>
     {% endif %}
   </form>
 
   <div class="rc-export-row">
-    {% if request.GET.student_id %}
-      <a href="{% url 'student_report' %}?class_id={{ request.GET.class_id }}&amp;student_id={{ request.GET.student_id }}&amp;exam_id={{ request.GET.exam_id }}"
+    {% if selected_student_id %}
+      <a href="{% url 'student_report' %}?class_id={{ selected_class_id }}&amp;student_id={{ selected_student_id }}&amp;term_id={{ selected_term_id }}&amp;year={{ selected_year }}&amp;exam_id={{ selected_exam_id }}"
          class="rc-btn rc-btn-primary">📄 Export Report</a>
     {% else %}
       <span class="rc-warning">Select a student to export their report card</span>

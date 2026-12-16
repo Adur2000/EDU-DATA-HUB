@@ -2,12 +2,19 @@
 {% comment %}Responsive handled by portal.css grid/table safety net + portal_base media queries.{% endcomment %}
 {% block portal_content %}
 <style>
-  .rc-wrap{max-width:1000px;margin:0 auto;}
+  .rc-wrap{max-width:1080px;margin:0 auto;}
   .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:14px;}
   .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
   .btn-p{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
   .btn-g{background:#059669;color:#fff;} .btn-s{background:#e2e8f0;color:#334155;}
-  select{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  select{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;background:#fff;color:#1e293b;font-size:13px;min-height:38px;}
+  .rc-filter-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;}
+  .rc-filter-form label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#475569;margin-bottom:4px;}
+  .rc-filter-form select{width:100%;box-sizing:border-box;}
+  .rc-filter-form .btn{min-height:38px;white-space:nowrap;}
+  .rc-hint{margin:8px 0 0;font-size:12px;color:#64748b;}
+  .rc-exam-chip{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-radius:9px;background:#f1f7f5;border:1px solid #d6e8e3;font-size:12.5px;color:#0f3f3a;font-weight:600;}
+  .rc-exam-chip span{font-weight:500;color:#52655f;}
   .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
   .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;}
   .b-pub{background:#dcfce7;color:#166534;} .b-no{background:#fef3c7;color:#92400e;}
@@ -16,13 +23,16 @@
   table.t td{padding:7px 10px;border-bottom:1px solid #eef2f7;}
 
   /* ---- Android / phone (<768px) ---- */
+  @media (max-width:900px){
+    .rc-filter-form{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .rc-filter-form .btn{grid-column:1/-1;}
+  }
   @media (max-width:767px){
     .rc-wrap{padding:0 4px;}
     .card{padding:14px;}
-    .card form[style]{gap:8px !important;}
-    .card form label{display:block;width:100%;}
-    .card form select{width:100%;min-height:44px;box-sizing:border-box;font-size:16px;}
-    .card form .btn{width:100%;min-height:44px;}
+    .rc-filter-form{grid-template-columns:1fr;}
+    .rc-filter-form select{width:100%;min-height:44px;font-size:16px;}
+    .rc-filter-form .btn{width:100%;min-height:44px;}
     table.t{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
     table.t th,table.t td{white-space:nowrap;padding:9px 8px;}
     .btn{min-height:44px;}
@@ -31,37 +41,77 @@
 
 <div class="rc-wrap">
   <div class="card">
-    <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
-      <label>Class<br><select name="class" required><option value="">—</option>
-        {% for c in classes %}<option value="{{ c.id }}" {% if klass and klass.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
-      <button class="btn btn-p">Check Publication</button>
+    <form method="get" class="rc-filter-form">
+      <label>Class
+        <select name="class" required>
+          <option value="">— Select class —</option>
+          {% for c in classes %}<option value="{{ c.id }}" {% if selected_class == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Student
+        <select name="student">
+          <option value="">All students</option>
+          {% for s in student_options %}
+          <option value="{{ s.id }}" {% if selected_student == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}{% if s.student_id %} · {{ s.student_id }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Term
+        <select name="term">
+          <option value="">All terms</option>
+          {% for t in terms %}<option value="{{ t.id }}" {% if selected_term == t.id|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Year of Examination
+        <select name="year">
+          <option value="">All years</option>
+          {% for y in years %}<option value="{{ y }}" {% if selected_year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-p">Show Report Cards</button>
     </form>
+    <p class="rc-hint">Choose a class first. Then filter by student, term or year of examination. Years come from the exams created for your school.</p>
   </div>
 
   {% if klass %}
     {% if published %}
       <div class="card">
-        <h3 style="margin:0 0 12px;font-size:12pt;color:#1e293b;">{{ klass.name }}
+        <h3 style="margin:0 0 10px;font-size:12pt;color:#1e293b;">{{ klass.name }}
           <span class="badge b-pub">Published ✓</span></h3>
+        {% if chosen_exam %}
+        <div class="rc-exam-chip">
+          {{ chosen_exam.name }}
+          <span>{% if chosen_exam.term %}Term: {{ chosen_exam.term.name }} · {% endif %}Year: {{ chosen_exam.year }}</span>
+        </div>
+        {% endif %}
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
-          <a class="btn btn-g" href="{% url 'teacher_report_card_zip' %}?class={{ klass.id }}">⬇ Bulk Download (ZIP)</a>
-          <a class="btn btn-p" href="{% url 'teacher_report_card_print' %}?class={{ klass.id }}" target="_blank">🖨 Bulk Print</a>
+          <a class="btn btn-g" href="{% url 'teacher_report_card_zip' %}?class={{ klass.id }}{% if chosen_exam %}&exam={{ chosen_exam.id }}{% endif %}{% if selected_student %}&student={{ selected_student }}{% endif %}">⬇ Bulk Download (ZIP)</a>
+          <a class="btn btn-p" href="{% url 'teacher_report_card_print' %}?class={{ klass.id }}{% if chosen_exam %}&exam={{ chosen_exam.id }}{% endif %}{% if selected_student %}&student={{ selected_student }}{% endif %}" target="_blank">🖨 Bulk Print</a>
         </div>
         <table class="t">
-          <thead><tr><th>#</th><th>Student</th><th>Adm. #</th><th>Actions</th></tr></thead>
+          <thead><tr><th>#</th><th>Student</th><th>Adm. #</th><th>Exam</th><th>Actions</th></tr></thead>
           <tbody>
           {% for s in students %}
             <tr><td>{{ forloop.counter }}</td><td>{{ s.name }}</td><td>{{ s.student_id }}</td>
+              <td>{{ chosen_exam.name }}{% if chosen_exam.term %} · {{ chosen_exam.term.name }}{% endif %} · {{ chosen_exam.year }}</td>
               <td>
-                <a class="btn btn-p" style="padding:4px 10px;" href="{% url 'teacher_report_card_pdf' s.id %}">⬇ PDF</a>
-                <a class="btn btn-s" style="padding:4px 10px;" href="{% url 'teacher_report_card_print' %}?class={{ klass.id }}#{{ s.id }}" target="_blank">🖨</a>
+                <a class="btn btn-p" style="padding:4px 10px;" href="{% url 'teacher_report_card_pdf' s.id %}{% if chosen_exam %}?exam={{ chosen_exam.id }}{% endif %}">⬇ PDF</a>
+                <a class="btn btn-s" style="padding:4px 10px;" href="{% url 'teacher_report_card_print' %}?class={{ klass.id }}{% if chosen_exam %}&exam={{ chosen_exam.id }}{% endif %}&student={{ s.id }}#{{ s.id }}" target="_blank">🖨</a>
               </td></tr>
+          {% empty %}
+            <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">No student matches these filters.</td></tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
     {% else %}
-      <div class="empty">Results for this class have not been published yet — check back after the School Admin publishes.</div>
+      <div class="empty">
+        {% if has_publications %}
+          No published results match the selected term and year for this class. Try another term or year.
+        {% else %}
+          Results for this class have not been published yet — check back after the School Admin publishes.
+        {% endif %}
+      </div>
     {% endif %}
   {% endif %}
 </div>

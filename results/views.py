@@ -3461,13 +3461,30 @@ def student_report(request):
     class_id = request.GET.get("class_id")
     student_id = request.GET.get("student_id")
     exam_id = request.GET.get("exam_id")
+    term_id = (request.GET.get("term_id") or "").strip()
+    year = (request.GET.get("year") or "").strip()
 
     school = get_school(request.user)
 
     # ---- school-scoped option lists -----------------------------------------
     classes = SchoolClass.objects.filter(school=school) if school else SchoolClass.objects.none()
     students = Student.objects.filter(school=school) if school else Student.objects.none()
-    exams = Exam.objects.filter(school=school) if school else Exam.objects.none()
+    if class_id:
+        if str(class_id).isdigit():
+            students = students.filter(student_class_id=int(class_id))
+    all_exams = list(
+        Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
+        if school else Exam.objects.none()
+    )
+    term_options = school_terms(school).order_by("name") if school else Term.objects.none()
+    year_options = sorted({e.year for e in all_exams if e.year}, reverse=True)
+    exams = all_exams
+    if term_id.isdigit():
+        exams = [e for e in exams if e.term_id == int(term_id)]
+    if year.isdigit():
+        exams = [e for e in exams if str(e.year) == year]
+    if exam_id and not any(str(e.id) == str(exam_id) for e in exams):
+        exam_id = None
     subjects = Subject.objects.filter(school=school) if school else Subject.objects.none()
 
     student = None
@@ -3492,6 +3509,10 @@ def student_report(request):
         "students": students,
         "exams": exams,
         "subjects": subjects,
+        "term_options": term_options,
+        "year_options": year_options,
+        "term_id": term_id,
+        "year": year,
         "class_id": class_id,
         "student_id": student_id,
         "exam_id": exam_id,

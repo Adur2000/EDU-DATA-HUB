@@ -1451,6 +1451,30 @@ def _teacher_report_classes(teacher, school):
     return SchoolClass.objects.filter(school=school, id__in=class_ids)
 
 
+def _class_published_exams(school, klass):
+    """Published exams for a class, newest first (latest publication wins)."""
+    pubs = (ResultPublication.objects
+            .filter(school=school, school_class=klass, exam__isnull=False)
+            .select_related("exam", "exam__term")
+            .order_by("-published_at"))
+    newest = {}
+    for pub in pubs:
+        newest.setdefault(pub.exam_id, pub)
+    exams = [pub.exam for pub in newest.values() if pub.status == "published"]
+    exams.sort(key=lambda e: (e.year or 0, e.id), reverse=True)
+    return exams
+
+
+def _teacher_exam_for(request, school, klass):
+    """Published exam matching ?exam=... or the newest one; None if locked."""
+    exams = _class_published_exams(school, klass)
+    wanted = (request.GET.get("exam") or "").strip()
+    if wanted:
+        chosen = next((e for e in exams if str(e.id) == wanted), None)
+        return chosen
+    return exams[0] if exams else None
+
+
 @login_required
 def teacher_report_cards(request):
     user = request.user
@@ -1460,24 +1484,54 @@ def teacher_report_cards(request):
     teacher = _teacher_of(user)
     school = _school_of(user)
     classes = _teacher_report_classes(teacher, school)
-    terms = Term.objects.filter(school=school) if hasattr(Term, "school") else Term.objects.all()
+    from .views import school_terms
+    terms = school_terms(school).order_by("name")
+    years = sorted({
+        y for y in Exam.objects.filter(school=school)
+        .values_list("year", flat=True) if y
+    }, reverse=True)
+    sel_class = (request.GET.get("class") or "").strip()
+    sel_student = (request.GET.get("student") or "").strip()
+    sel_term = (request.GET.get("term") or "").strip()
+    sel_year = (request.GET.get("year") or "").strip()
     ctx = {
         "classes": classes,
-        "terms": terms[:12],
+        "terms": terms[:24],
+        "years": years,
+        "selected_class": sel_class,
+        "selected_student": sel_student,
+        "selected_term": sel_term,
+        "selected_year": sel_year,
         "page_title": "Report Cards",
         "page_subtitle": "Visible after the School Admin publishes results",
     }
-    sel_class = request.GET.get("class")
     if sel_class:
         klass = classes.filter(pk=sel_class).first()
         if klass:
-            published = ResultPublication.is_published(school, klass)
+            published_exams = _class_published_exams(school, klass)
+            filtered = published_exams
+            if sel_term.isdigit():
+                filtered = [e for e in filtered if e.term_id == int(sel_term)]
+            if sel_year.isdigit():
+                filtered = [e for e in filtered if str(e.year) == sel_year]
+            chosen = None
+            wanted_exam = (request.GET.get("exam") or "").strip()
+            if wanted_exam:
+                chosen = next((e for e in filtered if str(e.id) == wanted_exam), None)
+            if chosen is None and filtered:
+                chosen = filtered[0]
+            published = chosen is not None
+            students_qs = (Student.objects.filter(
+                school=school, student_class=klass).order_by("name"))
             ctx["klass"] = klass
             ctx["published"] = published
-            if published:
-                students = Student.objects.filter(school=school, student_class=klass)
-                ctx["students"] = students
-                ctx["exam_id"] = request.GET.get("exam", "")
+            ctx["has_publications"] = bool(published_exams)
+            ctx["chosen_exam"] = chosen
+            ctx["exam_id"] = chosen.id if chosen else ""
+            ctx["student_options"] = students_qs
+            if sel_student.isdigit():
+                students_qs = students_qs.filter(pk=sel_student)
+            ctx["students"] = students_qs
     return render(request, "results/portal/teacher_report_cards.html", ctx)
 
 
@@ -1526,10 +1580,11 @@ def teacher_report_card_pdf(request, student_id):
     if not klass or not _check_teacher_class_access(user, klass):
         messages.error(request, "You are not assigned to this class.")
         return redirect("teacher_report_cards")
-    if not ResultPublication.is_published(school, klass):
+    exam = _teacher_exam_for(request, school, klass)
+    if exam is None:
         messages.warning(request, "Results for this class have not been published yet.")
         return redirect("teacher_report_cards")
-    pdf = _render_report_pdf(school, student, _published_exam_for(school, klass), request)
+    pdf = _render_report_pdf(school, student, exam, request)
     if pdf is None:
         messages.warning(request, "No report card could be generated for this student.")
         return redirect("teacher_report_cards")
@@ -1555,14 +1610,18 @@ def teacher_report_card_zip(request):
     if not klass or not _check_teacher_class_access(user, klass):
         messages.error(request, "You are not assigned to this class.")
         return redirect("teacher_report_cards")
-    if not ResultPublication.is_published(school, klass):
+    exam = _teacher_exam_for(request, school, klass)
+    if exam is None:
         messages.warning(request, "Results have not been published yet.")
         return redirect("teacher_report_cards")
-    exam = _published_exam_for(school, klass)
+    students = Student.objects.filter(school=school, student_class=klass)
+    sel_student = (request.GET.get("student") or "").strip()
+    if sel_student.isdigit():
+        students = students.filter(pk=sel_student)
     buf = BytesIO()
     made = 0
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for s in Student.objects.filter(school=school, student_class=klass):
+        for s in students:
             pdf = _render_report_pdf(school, s, exam, request)
             if pdf:
                 zf.writestr(f"{s.student_id or s.id}_{s.name}.pdf", pdf)
@@ -1594,13 +1653,17 @@ def teacher_report_card_print(request):
     if not klass or not _check_teacher_class_access(user, klass):
         messages.error(request, "You are not assigned to this class.")
         return redirect("teacher_report_cards")
-    if not ResultPublication.is_published(school, klass):
+    exam = _teacher_exam_for(request, school, klass)
+    if exam is None:
         messages.warning(request, "Results have not been published yet.")
         return redirect("teacher_report_cards")
-    exam = _published_exam_for(school, klass)
     cache = ReportCardCache()
     cards, failures = [], []
-    for s in Student.objects.filter(school=school, student_class=klass):
+    students = Student.objects.filter(school=school, student_class=klass)
+    sel_student = (request.GET.get("student") or "").strip()
+    if sel_student.isdigit():
+        students = students.filter(pk=sel_student)
+    for s in students:
         ctx = build_report_card_context(s, exam, school, cache=cache, request=request)
         if ctx.get("rows"):
             cards.append(render_to_string("results/report_card_body.html", ctx))
@@ -2068,22 +2131,40 @@ def parent_results(request):
     if sel:
         child = children.filter(pk=sel).first()
     child = child or children.first()
+    from .report_cards import build_report_card_context, published_exam_rows
+
+    rows = published_exam_rows(child) if child else []
+    years = sorted({str(r["year"]) for r in rows if r["year"]}, reverse=True)
+    terms = sorted({r["term"] for r in rows if r["term"]})
+    sel_year = (request.GET.get("year") or "").strip()
+    sel_term = (request.GET.get("term") or "").strip()
+    sel_exam = (request.GET.get("exam") or "").strip()
+    filtered = [
+        r for r in rows
+        if (not sel_year or str(r["year"]) == sel_year)
+        and (not sel_term or r["term"] == sel_term)
+    ]
+    chosen = None
+    if sel_exam.isdigit():
+        chosen = next((r for r in rows if r["exam"].id == int(sel_exam)), None)
+    if chosen is None and filtered:
+        chosen = filtered[-1]
+
     card_ctx = None
     card_html = ""
-    if child:
-        from .report_cards import build_report_card_context, latest_published_exam
-
-        exam = latest_published_exam(child)
-        if exam is not None:
-            try:
-                card_ctx = build_report_card_context(child, exam, child.school)
-            except Exception:
-                card_ctx = None
+    if child and chosen:
+        try:
+            card_ctx = build_report_card_context(child, chosen["exam"], child.school)
+        except Exception:
+            card_ctx = None
     if card_ctx and card_ctx.get("rows"):
         card_html = render_to_string("results/report_card_body.html", card_ctx)
     return render(request, "results/portal/parent_results.html", {
         "children": children, "child": child, "card": card_ctx,
         "card_html": card_html,
+        "all_rows": rows, "chosen": chosen,
+        "years": years, "terms": terms,
+        "sel_year": sel_year, "sel_term": sel_term, "sel_exam": sel_exam,
         "page_title": "Results",
         "page_subtitle": "Published report cards for your children",
     })

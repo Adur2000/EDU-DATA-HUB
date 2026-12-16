@@ -11,7 +11,7 @@ from django.shortcuts import redirect, render
 from . import grading
 from .grading import get_active_system, grading_legend
 from .models import Exam, Result, SchoolClass, Stream, Student, Subject, Teacher, Term
-from .views import get_school
+from .views import get_school, school_terms
 
 
 @login_required
@@ -215,17 +215,47 @@ def academic_hub(request):
             SchoolClass.objects.filter(school=school).select_related("stream").order_by("name")
             if school else SchoolClass.objects.none()
         )
-        exams = (
+        all_exams = list(
             Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
             if school else Exam.objects.none()
         )
+        term_options = school_terms(school).order_by("name") if school else Term.objects.none()
+        year_options = sorted({e.year for e in all_exams if e.year}, reverse=True)
+        sel_class_id = (request.GET.get("class_id") or "").strip()
+        sel_student_id = (request.GET.get("student_id") or "").strip()
+        sel_top_term = (request.GET.get("term_id") or "").strip()
+        sel_top_year = (request.GET.get("year") or "").strip()
+        sel_exam_id = (request.GET.get("exam_id") or "").strip()
+
+        students = (
+            Student.objects.filter(school=school).order_by("name")
+            if school else Student.objects.none()
+        )
+        if sel_class_id.isdigit():
+            students = students.filter(student_class_id=int(sel_class_id))
+        students = list(students)
+        if sel_student_id and not any(str(s.id) == sel_student_id for s in students):
+            sel_student_id = ""
+
+        picker_exams = all_exams
+        if sel_top_term.isdigit():
+            picker_exams = [e for e in picker_exams if e.term_id == int(sel_top_term)]
+        if sel_top_year.isdigit():
+            picker_exams = [e for e in picker_exams if str(e.year) == sel_top_year]
+        if sel_exam_id and not any(str(e.id) == sel_exam_id for e in picker_exams):
+            sel_exam_id = ""
+
         context.update({
             "classes": classes,
-            "students": (
-                Student.objects.filter(school=school).order_by("name")
-                if school else Student.objects.none()
-            ),
-            "exams": exams,
+            "students": students,
+            "exams": picker_exams,
+            "term_options": term_options,
+            "year_options": year_options,
+            "selected_class_id": sel_class_id,
+            "selected_student_id": sel_student_id,
+            "selected_term_id": sel_top_term,
+            "selected_year": sel_top_year,
+            "selected_exam_id": sel_exam_id,
         })
 
         # ---- bulk print filter options (school-scoped, never hardcoded) ----
@@ -241,7 +271,7 @@ def academic_hub(request):
                      "classes": sorted(stream_classes.get(s.id, set()))}
                     for s in Stream.objects.filter(school=school).order_by("name")
                 ],
-                "years": sorted({e.year for e in exams}, reverse=True),
+                "years": year_options,
                 "terms": [
                     {"id": t.id, "name": t.name}
                     for t in Term.objects.filter(school=school).order_by("name")
@@ -250,7 +280,7 @@ def academic_hub(request):
                     {"id": e.id, "name": e.name, "year": e.year,
                      "term_id": e.term_id,
                      "term_name": e.term.name if e.term else ""}
-                    for e in exams
+                    for e in all_exams
                 ],
             }
         else:

@@ -44,13 +44,50 @@
   {% endif %}
 
   {% if child %}
+    {% if all_rows %}
+      <div class="card no-print" style="margin-bottom:14px;">
+        <h2 style="margin:0 0 10px;font-size:13pt;color:#1e293b;">🔎 Filter report cards</h2>
+        <form method="get" action="{% url 'parent_results' %}" class="sr-filters" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
+          <input type="hidden" name="child" value="{{ child.id }}">
+          <div class="sr-field" style="display:flex;flex-direction:column;gap:4px;">
+            <label for="p-exam" style="font-size:11px;font-weight:700;text-transform:uppercase;color:#475569;">Exam</label>
+            <select name="exam" id="p-exam" style="padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;">
+              <option value="">Latest matching</option>
+              {% for r in all_rows %}
+                <option value="{{ r.exam.id }}" {% if sel_exam == r.exam.id|stringformat:"s" %}selected{% endif %}>
+                  {{ r.exam.name }}{% if r.term %} — {{ r.term }}{% endif %}, {{ r.year }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sr-field" style="display:flex;flex-direction:column;gap:4px;">
+            <label for="p-year" style="font-size:11px;font-weight:700;text-transform:uppercase;color:#475569;">Year of Examination</label>
+            <select name="year" id="p-year" style="padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;">
+              <option value="">All years</option>
+              {% for y in years %}<option value="{{ y }}" {% if sel_year == y %}selected{% endif %}>{{ y }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="sr-field" style="display:flex;flex-direction:column;gap:4px;">
+            <label for="p-term" style="font-size:11px;font-weight:700;text-transform:uppercase;color:#475569;">Term</label>
+            <select name="term" id="p-term" style="padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;">
+              <option value="">All terms</option>
+              {% for t in terms %}<option value="{{ t }}" {% if sel_term == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="sr-btn primary">Apply</button>
+          {% if sel_year or sel_term or sel_exam %}
+            <a class="sr-btn ghost" href="{% url 'parent_results' %}?child={{ child.id }}">Clear</a>
+          {% endif %}
+        </form>
+      </div>
+    {% endif %}
     {% if card and card_html %}
       <h3 style="margin:0 0 10px;font-size:15px;" class="no-print">Report Card — {{ child.name }}</h3>
       <div class="pr-sheet">
         <div id="report-sheet">{{ card_html|safe }}</div>
       </div>
     {% else %}
-      <div class="empty">Results for this term have not been published yet.</div>
+      <div class="empty">{% if all_rows %}No published report card matches these filters.{% else %}Results for this term have not been published yet.{% endif %}</div>
     {% endif %}
   {% else %}
     <div class="empty">No children are linked to your account. Contact the school office.</div>

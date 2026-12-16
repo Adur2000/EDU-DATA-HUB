@@ -96,11 +96,23 @@
           {% if student_id|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
       {% endfor %}
     </select>
-    <select name="exam_id">
+    <select name="term_id" id="filter-term">
+      <option value="">All Terms</option>
+      {% for t in term_options %}
+        <option value="{{ t.id }}" {% if term_id == t.id|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="year" id="filter-year">
+      <option value="">All Years</option>
+      {% for y in year_options %}
+        <option value="{{ y }}" {% if year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+    <select name="exam_id" id="filter-exam">
       <option value="">Select Exam</option>
       {% for e in exams %}
-        <option value="{{ e.id }}" {% if exam_id|stringformat:"s" == e.id|stringformat:"s" %}selected{% endif %}>
-          {{ e.name }}{% if e.term %} — {{ e.term.name }}, {{ e.year }}{% endif %}</option>
+        <option value="{{ e.id }}" data-year="{{ e.year }}" data-term="{{ e.term_id|default:'' }}" {% if exam_id|stringformat:"s" == e.id|stringformat:"s" %}selected{% endif %}>
+          {{ e.name }}{% if e.term %} — {{ e.term.name }}{% endif %}, {{ e.year }}</option>
       {% endfor %}
     </select>
     <button type="submit" class="rc-btn gen">📄 Generate Report</button>
@@ -142,9 +154,32 @@
                 if (!o.value) { o.hidden = false; return; }
                 o.hidden = Boolean(cid) && o.dataset.class !== cid;
             });
+            if (studentSel.selectedOptions.length && studentSel.selectedOptions[0].hidden) {
+                studentSel.value = '';
+            }
         }
         classSel.addEventListener('change', filterStudents);
         filterStudents();
+    }
+    const termSel = document.getElementById('filter-term');
+    const yearSel = document.getElementById('filter-year');
+    const examSel = document.getElementById('filter-exam');
+    if (termSel && yearSel && examSel) {
+        function filterExams() {
+            const tid = termSel.value;
+            const yr = yearSel.value;
+            Array.from(examSel.options).forEach(function (o) {
+                if (!o.value) { o.hidden = false; return; }
+                o.hidden = (Boolean(tid) && o.dataset.term !== tid) ||
+                           (Boolean(yr) && o.dataset.year !== yr);
+            });
+            if (examSel.selectedOptions.length && examSel.selectedOptions[0].hidden) {
+                examSel.value = '';
+            }
+        }
+        termSel.addEventListener('change', filterExams);
+        yearSel.addEventListener('change', filterExams);
+        filterExams();
     }
 })();
 </script>
