@@ -11117,6 +11117,7 @@ def group_analytics(request):
         ("attendance", "Attendance"),
         ("finance", "Finance"),
         ("campuses", "Campuses"),
+        ("modify", "Custom analytics"),
     )
     tab = (request.GET.get("tab") or "overview").strip().lower()
     if tab not in {key for key, _label in tabs}:
@@ -11222,13 +11223,64 @@ def group_analytics(request):
     }
     report["charts"] = charts
 
+    from . import group_analytics_custom as custom
+
+    attention = group_office.attention_items(report["campus_rows"])
+    cards = custom.build_cards(report, attendance, finance, charts, attention)
+    selected_view, view_token = custom.resolve_view(request, group)
+    if selected_view is not None:
+        config = custom.clean_config(selected_view.config)
+    else:
+        config = custom.group_config(group)
+    hidden_sections, card_cols = custom.apply_config(cards, config)
+    modify_groups = custom.catalog(cards, config)
+    preview = (custom.preview_payload(cards, config, request.GET.get("preview"))
+               if tab == "modify" else None)
+    views = custom.view_options(request, group)
+    view_name = (selected_view.name if selected_view is not None else
+                 (custom.MY_VIEW_NAME if view_token == "my"
+                  else "Group default"))
+    filter_query = {}
+    if campus is not None:
+        filter_query["campus"] = campus.pk
+    if start is not None:
+        filter_query["start"] = start.isoformat()
+    if end is not None:
+        filter_query["end"] = end.isoformat()
+    scope_qs = urlencode(filter_query)
+    base_query = dict(filter_query)
+    if view_token != "group":
+        base_query["view"] = view_token
+    base_qs = urlencode(base_query)
+
     context = group_office.shell(request, group, "data_analytics", campus)
     context.update(report)
     context.update({
         "scope_campus": campus,
-        "attention": group_office.attention_items(report["campus_rows"]),
+        "attention": attention,
         "active_tab": tab,
         "analytics_tabs": tab_links,
+        "hidden_sections": hidden_sections,
+        "card_cols": card_cols,
+        "modify_groups": modify_groups,
+        "preview": preview,
+        "views": views,
+        "active_view": view_token,
+        "active_view_obj": selected_view,
+        "view_name": view_name,
+        "view_scope": ("group" if view_token == "group" else "private"),
+        "view_shared": bool(selected_view and selected_view.is_shared),
+        "can_share": bool(selected_view is not None and
+                          selected_view.name != custom.MY_VIEW_NAME and
+                          selected_view.owner_id == request.user.id),
+        "can_delete": bool(selected_view is not None and
+                           selected_view.name != custom.MY_VIEW_NAME and
+                           selected_view.owner_id == request.user.id),
+        "cards_shown": sum(g["shown"] for g in modify_groups),
+        "cards_total": sum(g["total"] for g in modify_groups),
+        "scope_qs": scope_qs,
+        "base_qs": base_qs,
+        "today": date.today(),
         "attendance_rows": attendance.get("campus_rows", []),
         "attendance_classes": attendance.get("class_rows", []),
         "attendance_chronic": attendance.get("chronic", []),
@@ -11248,6 +11300,197 @@ def group_analytics(request):
         ),
     })
     return render(request, "results/group_analytics.html", context)
+
+
+def _group_analytics_custom_cards(group, campus, start, end):
+    """Build the group analytics card catalogue for the current scope."""
+    from . import group_analytics_custom as custom, group_office
+
+    report = group_office.analytics_report(group, campus, start=start, end=end)
+    attendance = group_office.attendance_report(group, campus)
+    finance = group_office.finance_report(group, campus, start=start, end=end)
+    charts = dict(report.get("charts", {}))
+    charts.update(group_office.analytics_charts(
+        group, campus, start=start, end=end))
+    attention = group_office.attention_items(report["campus_rows"])
+    return custom.build_cards(report, attendance, finance, charts, attention)
+
+
+def _group_analytics_back(request, view_token=""):
+    """Return URL to the Custom analytics tab, keeping the scope filters."""
+    from urllib.parse import urlencode
+
+    query = {"tab": "modify"}
+    for key in ("campus", "start", "end"):
+        value = (request.GET.get(key) or "").strip()
+        if value:
+            query[key] = value
+    if view_token and view_token != "group":
+        query["view"] = view_token
+    return reverse("group_analytics") + "?" + urlencode(query)
+
+
+@login_required
+def group_analytics_preview(request):
+    """One card's preview markup for the group Custom analytics builder."""
+    from . import group_analytics_custom as custom, group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return JsonResponse({"error": "Not allowed."}, status=403)
+    campus = group_office.scope_context(request, group)[0]
+    start, end = group_office.parse_date_range(request)
+    cards = _group_analytics_custom_cards(group, campus, start, end)
+    selected, _token = custom.resolve_view(request, group)
+    config = (custom.clean_config(selected.config) if selected is not None
+              else custom.group_config(group))
+    payload = custom.preview_payload(cards, config, request.GET.get("card"))
+    html = render_to_string("results/_group_analytics_preview.html",
+                            {"preview": payload}, request=request)
+    return JsonResponse({"html": html, "key": payload.get("key") or "",
+                         "title": payload.get("title") or ""})
+
+
+@login_required
+@require_POST
+def group_analytics_preferences(request):
+    """Save the group default, My view or a named group analytics view."""
+    from . import group_analytics_custom as custom, group_office
+    from .models import GroupAnalyticsView
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    target = (request.POST.get("view") or "group").strip()
+    campus = group_office.scope_context(request, group)[0]
+    start, end = group_office.parse_date_range(request)
+    cards = _group_analytics_custom_cards(group, campus, start, end)
+    config = custom.config_from_post(request, cards)
+
+    if target in ("", "group"):
+        stored = custom.config_json(config)
+        group.analytics_hidden_sections = stored["hidden_sections"]
+        group.analytics_hidden_columns = stored["hidden_columns"]
+        group.save(update_fields=["analytics_hidden_sections",
+                                  "analytics_hidden_columns"])
+        redirect_view = "group"
+    elif target == "my":
+        view = custom.my_view(group, request.user)
+        if view is None:
+            GroupAnalyticsView.objects.create(
+                group=group, owner=request.user, name=custom.MY_VIEW_NAME,
+                config=custom.config_json(config))
+        else:
+            view.config = custom.config_json(config)
+            view.save(update_fields=["config", "updated_at"])
+        redirect_view = "my"
+    elif target.isdigit():
+        view = custom.accessible_views(request, group).filter(
+            pk=int(target)).first()
+        if view is None:
+            return HttpResponse("Unknown analytics view.", status=404)
+        if view.owner_id != request.user.id:
+            return HttpResponse("You cannot edit this view.", status=403)
+        view.config = custom.config_json(config)
+        view.save(update_fields=["config", "updated_at"])
+        redirect_view = str(view.pk)
+    else:
+        return HttpResponse("Unknown analytics view.", status=404)
+
+    messages.success(
+        request,
+        "Analytics board updated. Hidden cards stay in this catalogue so you "
+        "can bring them back at any time.",
+    )
+    return redirect(_group_analytics_back(request, redirect_view))
+
+
+@login_required
+@require_POST
+def group_analytics_view_create(request):
+    """Create a private group analytics view from the current board."""
+    from . import group_analytics_custom as custom, group_office
+    from .models import GroupAnalyticsView
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    name = " ".join((request.POST.get("name") or "").split())[:80]
+    if not name:
+        messages.error(request, "Give the view a name first.")
+        return redirect(_group_analytics_back(request))
+    if name.lower() == custom.MY_VIEW_NAME.lower():
+        name = f"{custom.MY_VIEW_NAME} copy"
+    source = (request.POST.get("source") or "group").strip()
+    source_view, _token = custom.resolve_view(request, group, source)
+    config = (custom.clean_config(source_view.config)
+              if source_view is not None else custom.group_config(group))
+    existing = GroupAnalyticsView.objects.filter(
+        group=group, owner=request.user, name=name).first()
+    if existing is not None:
+        messages.error(request, f"You already have a view called “{name}”.")
+        return redirect(_group_analytics_back(request, str(existing.pk)))
+    view = GroupAnalyticsView.objects.create(
+        group=group, owner=request.user, name=name,
+        config=custom.config_json(config))
+    messages.success(
+        request, f"“{name}” created. It is private until you share it.")
+    return redirect(_group_analytics_back(request, str(view.pk)))
+
+
+@login_required
+@require_POST
+def group_analytics_view_share(request):
+    """Share or unshare one of the caller's saved group analytics views."""
+    from . import group_analytics_custom as custom
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    raw = (request.POST.get("view") or "").strip()
+    if not raw.isdigit():
+        return HttpResponse("Unknown analytics view.", status=404)
+    view = custom.accessible_views(request, group).filter(pk=int(raw)).first()
+    if view is None:
+        return HttpResponse("Unknown analytics view.", status=404)
+    if view.owner_id != request.user.id:
+        return HttpResponse("You cannot share this view.", status=403)
+    if view.name == custom.MY_VIEW_NAME:
+        messages.error(
+            request,
+            "My view is your private layer. Create a named view to share it.")
+        return redirect(_group_analytics_back(request, "my"))
+    view.is_shared = not view.is_shared
+    view.save(update_fields=["is_shared", "updated_at"])
+    messages.success(
+        request,
+        (f"“{view.name}” is now shared with the group head office."
+         if view.is_shared else f"“{view.name}” is private again."))
+    return redirect(_group_analytics_back(request, str(view.pk)))
+
+
+@login_required
+@require_POST
+def group_analytics_view_delete(request):
+    """Delete a saved group analytics view (never the group default)."""
+    from . import group_analytics_custom as custom
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    raw = (request.POST.get("view") or "").strip()
+    if not raw.isdigit():
+        return HttpResponse("Unknown analytics view.", status=404)
+    view = custom.accessible_views(request, group).filter(pk=int(raw)).first()
+    if view is None:
+        return HttpResponse("Unknown analytics view.", status=404)
+    if view.owner_id != request.user.id:
+        return HttpResponse("You cannot delete this view.", status=403)
+    name = view.name
+    view.delete()
+    messages.success(
+        request, f"“{name}” deleted. The group default is unchanged.")
+    return redirect(_group_analytics_back(request))
 
 
 @login_required

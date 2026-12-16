@@ -1,0 +1,50 @@
+{% if preview.empty %}
+<div class="ga-preview-empty">
+  <b>{{ preview.title }}</b>
+  <p>Capture some results, attendance or fees and the first card will appear here automatically.</p>
+</div>
+{% else %}
+<div class="ga-preview-head">
+  <div>
+    <span class="ga-preview-kicker">Report preview{% if preview.tab_label %} · {{ preview.tab_label }}{% endif %}</span>
+    <h3>{{ preview.title }}</h3>
+    {% if preview.subtitle %}<p>{{ preview.subtitle }}</p>{% endif %}
+  </div>
+  <span class="ga-preview-state {% if preview.included %}on{% else %}off{% endif %}">
+    {% if preview.included %}Shown on board{% else %}Hidden on board{% endif %}
+  </span>
+</div>
+{% if preview.kind == "chart" %}
+<div class="ga-preview-chartnote">
+  <b>Chart card</b>
+  <p>{{ preview.subtitle }} This card draws a chart on the live dashboard. Untick it under Data to hide it, or tick it to show it again.</p>
+</div>
+{% elif preview.rows %}
+<div class="gh-table-wrap ga-preview-table">
+  <table class="gh-table">
+    <thead>
+      <tr>{% for h in preview.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for row in preview.rows %}
+      <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+    {% if preview.totals %}
+    <tfoot>
+      <tr>{% for cell in preview.totals %}<td><b>{{ cell }}</b></td>{% endfor %}</tr>
+    </tfoot>
+    {% endif %}
+  </table>
+</div>
+<p class="ga-preview-foot">
+  {% if preview.truncated %}Showing first 60 of {{ preview.total_rows }} rows.{% else %}{{ preview.total_rows }} row{{ preview.total_rows|pluralize }}.{% endif %}
+  Exports and the live board use the full data.
+</p>
+{% else %}
+<div class="ga-preview-empty">
+  <b>No rows yet</b>
+  <p>{{ preview.empty_text|default:"This card has no data in the current scope." }}</p>
+</div>
+{% endif %}
+{% endif %}

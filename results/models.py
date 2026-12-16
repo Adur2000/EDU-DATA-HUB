@@ -233,6 +233,11 @@ class SchoolGroup(models.Model):
     last_payment_reference = models.CharField(max_length=120, blank=True, default="")
     last_payment_date = models.DateField(null=True, blank=True)
 
+    # Group head office Custom analytics: cards and columns hidden from the
+    # group-wide default board. Named views live in GroupAnalyticsView.
+    analytics_hidden_sections = models.JSONField(default=list, blank=True)
+    analytics_hidden_columns = models.JSONField(default=dict, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -2391,6 +2396,35 @@ class AnalyticsView(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.school.name})"
+
+
+class GroupAnalyticsView(models.Model):
+    """A saved Custom analytics board for a group head office.
+
+    ``config`` mirrors the group default fields:
+    ``{"hidden_sections": [...], "hidden_columns": {...}}``.
+    """
+
+    group = models.ForeignKey(
+        SchoolGroup, on_delete=models.CASCADE, related_name="analytics_views")
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True,
+        blank=True, related_name="group_analytics_views")
+    name = models.CharField(max_length=80)
+    config = models.JSONField(default=dict, blank=True)
+    is_shared = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "name"]
+        indexes = [
+            models.Index(fields=["group", "owner"]),
+            models.Index(fields=["group", "is_shared"]),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.group.name})"
 
 
 class StudentIdFormat(models.Model):

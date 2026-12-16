@@ -64,7 +64,89 @@
     font-size:12px;font-weight:700;cursor:pointer;min-height:34px;}
   .ga-range-link{font-size:11.5px;font-weight:700;color:#0f766e;text-decoration:none;}
   .ga-range-note{font-size:11px;color:#7a8b86;margin-left:auto;}
-  @media (max-width:900px){.gh-charts.ga-two{grid-template-columns:1fr;}}
+  /* Custom analytics builder */
+  .ga-custombar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;
+    padding:10px 12px;background:#fff;border:1px solid #e1e9e4;border-radius:12px;}
+  .ga-scope{padding:4px 10px;border-radius:999px;font-size:10.5px;font-weight:800;
+    text-transform:uppercase;letter-spacing:.04em;background:#eef4f2;color:#52655f;}
+  .ga-scope.school{background:#dcfce7;color:#166534;}
+  .ga-scope.shared{background:#dbeafe;color:#1d4ed8;}
+  .ga-modnote{flex:1;min-width:220px;margin:0;font-size:12px;color:#52655f;line-height:1.45;}
+  .ga-builder{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:14px;align-items:start;}
+  .ga-steps{display:flex;flex-direction:column;gap:12px;}
+  .ga-step{background:#fff;border:1px solid #e1e9e4;border-radius:12px;padding:12px;}
+  .ga-stephead{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .ga-stepnum{width:22px;height:22px;border-radius:7px;background:#0f766e;color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;}
+  .ga-stephead h2{margin:0;font-size:13px;color:#0f172a;}
+  .ga-mini{margin-left:auto;font-size:10.5px;font-weight:700;color:#7a8b86;}
+  .ga-select{width:100%;padding:8px 10px;border:1px solid #d7e2dd;border-radius:8px;
+    font-size:12.5px;background:#fff;color:#0f172a;}
+  .ga-stephint{font-size:11px;color:#7a8b86;margin:6px 0;line-height:1.45;}
+  .ga-steprow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;}
+  .ga-btn{padding:7px 12px;border-radius:8px;border:1px solid #d7e2dd;background:#fff;
+    color:#0f766e;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:none;}
+  .ga-btn:hover{background:#f2f8f6;}
+  .ga-btn.primary{background:#0f766e;border-color:#0f766e;color:#fff;}
+  .ga-btn.ghost{color:#52655f;}
+  .ga-btn.small{padding:5px 9px;font-size:11px;}
+  .ga-btn[disabled]{opacity:.5;cursor:not-allowed;}
+  .ga-groupchips{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0;}
+  .ga-gchip{padding:4px 9px;border-radius:999px;border:1px solid #d7e2dd;background:#fff;
+    font-size:10.5px;font-weight:700;color:#52655f;cursor:pointer;}
+  .ga-gchip.is-on{background:#0f766e;border-color:#0f766e;color:#fff;}
+  .ga-group{border:1px solid #e6eeeb;border-radius:10px;margin-bottom:8px;background:#fbfdfc;}
+  .ga-group summary{display:flex;align-items:center;gap:6px;padding:8px 10px;cursor:pointer;
+    font-size:12px;font-weight:700;color:#0f172a;}
+  .ga-groupcount{margin-left:auto;font-size:10.5px;font-weight:600;color:#7a8b86;}
+  .ga-grouptools{display:flex;gap:6px;padding:0 10px 6px;}
+  .ga-grouptools button{border:0;background:none;color:#0f766e;font-size:10.5px;font-weight:700;cursor:pointer;padding:0;}
+  .ga-list{padding:0 8px 8px;display:flex;flex-direction:column;gap:6px;}
+  .ga-row{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border-radius:8px;background:#fff;border:1px solid #eef2f7;}
+  .ga-row.is-hidden{opacity:.62;}
+  .ga-row.is-previewing{border-color:#0f766e;box-shadow:0 0 0 1px rgba(15,118,110,.18);}
+  .ga-rowbody{flex:1;min-width:0;}
+  .ga-rowtitle{border:0;background:none;padding:0;font-size:12px;font-weight:700;color:#0f172a;
+    cursor:pointer;text-align:left;}
+  .ga-rowtitle:hover{color:#0f766e;text-decoration:underline;}
+  .ga-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;}
+  .ga-chiplabel{font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;align-self:center;}
+  .ga-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;
+    background:#f1f7f5;font-size:10px;color:#334155;cursor:pointer;}
+  .ga-chip input{width:12px;height:12px;margin:0;}
+  .ga-previewpane{display:flex;flex-direction:column;gap:12px;min-width:0;}
+  .ga-report{background:#fff;border:1px solid #e1e9e4;border-radius:12px;padding:14px;}
+  .ga-preview-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px;}
+  .ga-preview-kicker{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#0f766e;}
+  .ga-preview-head h3{margin:2px 0;font-size:16px;color:#0f172a;}
+  .ga-preview-head p{margin:0;font-size:11.5px;color:#64748b;}
+  .ga-preview-state{padding:3px 9px;border-radius:999px;font-size:10px;font-weight:800;white-space:nowrap;}
+  .ga-preview-state.on{background:#dcfce7;color:#166534;}
+  .ga-preview-state.off{background:#f1f5f9;color:#64748b;}
+  .ga-preview-table{max-height:420px;overflow:auto;border:1px solid #eef2f7;border-radius:9px;}
+  .ga-preview-foot{font-size:10.5px;color:#94a3b8;margin:8px 0 0;}
+  .ga-preview-empty{padding:22px 12px;text-align:center;color:#64748b;font-size:12px;}
+  .ga-preview-empty b{display:block;color:#0f172a;font-size:13px;margin-bottom:4px;}
+  .ga-preview-chartnote{padding:18px 14px;border:1px dashed #d7e2dd;border-radius:10px;background:#fbfdfc;}
+  .ga-preview-chartnote b{font-size:12px;color:#0f766e;}
+  .ga-preview-chartnote p{margin:4px 0 0;font-size:12px;color:#52655f;line-height:1.5;}
+  .ga-savedlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+  .ga-savedlist li{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #eef2f7;border-radius:9px;font-size:11.5px;}
+  .ga-savedlist li.is-current{border-color:#0f766e;background:#f4fbf8;}
+  .ga-savedbody{flex:1;min-width:0;}
+  .ga-savedbody b{display:block;color:#0f172a;}
+  .ga-savedbody small{color:#7a8b86;font-size:10.5px;}
+  .ga-savebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    margin-top:12px;padding:10px 12px;background:#fff;border:1px solid #e1e9e4;border-radius:12px;font-size:11.5px;color:#52655f;}
+  .ga-dialog{border:1px solid #e1e9e4;border-radius:14px;padding:18px;max-width:420px;width:92%;}
+  .ga-dialog::backdrop{background:rgba(15,23,42,.45);}
+  .ga-dialog h2{margin:0 0 6px;font-size:16px;}
+  .ga-dialog p{margin:0 0 10px;font-size:12px;color:#52655f;}
+  .ga-dialog label{display:block;font-size:11px;font-weight:700;color:#52655f;margin-bottom:4px;}
+  .ga-dialog input[type=text]{width:100%;padding:8px 10px;border:1px solid #d7e2dd;border-radius:8px;font-size:13px;}
+  .ga-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
+  .ga-hiddenform{display:none;}
+  @media (max-width:900px){.gh-charts.ga-two{grid-template-columns:1fr;}.ga-builder{grid-template-columns:1fr;}}
   @media (max-width:700px){
     .ga-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap;}
     .ga-range{gap:6px;padding:10px;}
@@ -113,7 +195,173 @@
   <span class="ga-range-note">{% if range_label %}Charts and totals cover <b>{{ range_label }}</b>. The Attendance tab shows the last 30 days.{% else %}Charts cover all time. The Attendance tab shows the last 30 days.{% endif %}</span>
 </form>
 
-{% if active_tab == "overview" %}
+{% if active_tab == "modify" %}
+
+<form id="gaShareForm" method="post" action="{% url 'group_analytics_view_share' %}{% if scope_qs %}?{{ scope_qs }}{% endif %}" class="ga-hiddenform">
+  {% csrf_token %}
+  <input type="hidden" name="view" value="{{ active_view_obj.pk }}">
+</form>
+<form id="gaDeleteForm" method="post" action="{% url 'group_analytics_view_delete' %}{% if scope_qs %}?{{ scope_qs }}{% endif %}" class="ga-hiddenform"
+      onsubmit="return confirm('Delete this view? The group default and other views are not affected.');">
+  {% csrf_token %}
+  <input type="hidden" name="view" value="{{ active_view_obj.pk }}">
+</form>
+<form id="gaViewForm" method="get" action="{% url 'group_analytics' %}" class="ga-hiddenform">
+  <input type="hidden" name="tab" value="modify">
+  {% if scope_campus %}<input type="hidden" name="campus" value="{{ scope_campus.pk }}">{% endif %}
+  {% if range_start %}<input type="hidden" name="start" value="{{ range_start|date:'Y-m-d' }}">{% endif %}
+  {% if range_end %}<input type="hidden" name="end" value="{{ range_end|date:'Y-m-d' }}">{% endif %}
+  {% if preview.key %}<input type="hidden" name="preview" value="{{ preview.key }}">{% endif %}
+</form>
+
+<div class="ga-custombar">
+  <span class="ga-scope {% if view_scope == 'group' %}school{% elif view_shared %}shared{% endif %}">
+    {% if view_scope == "group" %}Group-wide{% elif view_shared %}Shared{% else %}Private{% endif %}
+  </span>
+  <p class="ga-modnote">Changes apply to <strong>{{ view_name }}</strong> only. Pick the cards and columns you want on the group analytics board. Nothing is deleted.</p>
+  <div class="ga-steprow">
+    {% if can_share %}
+    <button type="submit" form="gaShareForm" class="ga-btn small">{% if view_shared %}Make private{% else %}Share view{% endif %}</button>
+    {% endif %}
+    {% if can_delete %}
+    <button type="submit" form="gaDeleteForm" class="ga-btn small ghost">Delete</button>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" action="{% url 'group_analytics_preferences' %}{% if scope_qs %}?{{ scope_qs }}{% endif %}" id="gaModForm">
+  {% csrf_token %}
+  <input type="hidden" name="view" value="{{ active_view }}">
+  <div class="ga-builder">
+    <aside class="ga-steps" aria-label="Group report builder">
+      <section class="ga-step">
+        <div class="ga-stephead"><span class="ga-stepnum">1</span><h2>Start from</h2></div>
+        <label class="ga-stephint" for="gaViewSelect">Analytics view</label>
+        <select class="ga-select" id="gaViewSelect" name="view" form="gaViewForm"
+                onchange="document.getElementById('gaViewForm').submit()">
+          {% for v in views %}
+          <option value="{{ v.id }}"{% if v.id == active_view %} selected{% endif %}>{{ v.label }}</option>
+          {% endfor %}
+        </select>
+        <p class="ga-stephint">{{ view_name }} · {% if view_shared %}visible to the group head office{% elif view_scope == "group" %}the shared starting point{% else %}only visible to you{% endif %}.</p>
+        <div class="ga-steprow">
+          <button type="button" class="ga-btn small" id="gaNewView">+ New view</button>
+        </div>
+      </section>
+
+      <section class="ga-step">
+        <div class="ga-stephead"><span class="ga-stepnum">2</span><h2>Data</h2>
+          <span class="ga-mini">{{ cards_shown }} of {{ cards_total }}</span></div>
+        <div class="ga-steprow">
+          <span class="ga-stephint"><strong data-card-count>{{ cards_shown }}</strong> cards in this view</span>
+          <button type="button" class="ga-btn small" data-select-all>Select all</button>
+          <button type="button" class="ga-btn small ghost" data-clear-all>Clear</button>
+        </div>
+        <p class="ga-stephint">Ticked cards show on the board. Click a card name to preview it. Untick columns to hide them from that card.</p>
+        <div class="ga-groupchips" role="group" aria-label="Filter cards by section">
+          <button type="button" class="ga-gchip is-on" data-cat="all">All</button>
+          {% for g in modify_groups %}
+          <button type="button" class="ga-gchip" data-cat="{{ g.key }}">{{ g.label }} <span>{{ g.total }}</span></button>
+          {% endfor %}
+        </div>
+        <div data-card-list>
+          {% for g in modify_groups %}
+          <details class="ga-group" data-group-block="{{ g.key }}"{% if forloop.first %} open{% endif %}>
+            <summary>
+              <span>{{ g.label }}</span>
+              <span class="ga-groupcount" data-group-count="{{ g.key }}" data-total="{{ g.total }}">{{ g.shown }} of {{ g.total }} shown</span>
+            </summary>
+            <div class="ga-grouptools">
+              <button type="button" data-group-all="{{ g.key }}">Select all</button>
+              <button type="button" data-group-none="{{ g.key }}">Clear</button>
+            </div>
+            <div class="ga-list">
+              {% for c in g.cards %}
+              <div class="ga-row{% if c.hidden %} is-hidden{% endif %}{% if c.key == preview.key %} is-previewing{% endif %}" data-row data-group="{{ g.key }}">
+                <input type="checkbox" id="card_{{ c.key }}" name="show_section" value="{{ c.key }}" data-card{% if not c.hidden %} checked{% endif %} aria-label="Show {{ c.title }}">
+                <div class="ga-rowbody">
+                  <button type="button" class="ga-rowtitle"
+                          data-preview-key="{{ c.key }}"
+                          data-preview-url="{% url 'group_analytics_preview' %}?card={{ c.key }}{% if base_qs %}&{{ base_qs }}{% endif %}"
+                          data-preview-href="{% url 'group_analytics' %}?tab=modify&preview={{ c.key }}{% if base_qs %}&{{ base_qs }}{% endif %}"
+                          title="Preview {{ c.title }}">{{ c.title }}</button>
+                  {% if c.headers|length > 1 %}
+                  <div class="ga-chips">
+                    <span class="ga-chiplabel">Columns</span>
+                    {% for h in c.headers %}
+                    <label class="ga-chip" title="{{ h|default:'Column' }}">
+                      <input type="checkbox" name="col_{{ c.key }}" value="{{ forloop.counter0 }}" data-col{% if forloop.counter0 not in c.hidden_cols %} checked{% endif %}>
+                      <span>{{ h|default:"—"|truncatechars:18 }}</span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </details>
+          {% empty %}
+          <p class="ga-empty-note">No analytics cards are available yet.</p>
+          {% endfor %}
+        </div>
+      </section>
+
+      <div class="ga-steprow">
+        <button type="submit" class="ga-btn primary">Save changes</button>
+        <a class="ga-btn ghost" href="{% url 'group_analytics' %}?tab=modify{% if base_qs %}&{{ base_qs }}{% endif %}">Reset</a>
+      </div>
+    </aside>
+
+    <section class="ga-previewpane" aria-label="Live report preview">
+      <div class="ga-report">
+        <div id="gaPreviewPane" aria-live="polite">
+          {% include "results/_group_analytics_preview.html" %}
+        </div>
+      </div>
+      <div class="ga-report">
+        <div class="ga-preview-head"><div><span class="ga-preview-kicker">Saved views</span><h3>Group analytics views</h3></div></div>
+        <ul class="ga-savedlist">
+          {% for v in views %}
+          <li class="{% if v.id == active_view %}is-current{% endif %}">
+            <div class="ga-savedbody">
+              <b>{{ v.label }}</b>
+              <small>{% if v.owner and v.id != "group" and v.id != "my" %}{{ v.owner }} · {% endif %}{{ v.updated_label }}</small>
+            </div>
+            <span class="ga-scope {% if v.scope_label == 'Group-wide' %}school{% elif v.scope_label == 'Shared' %}shared{% endif %}">{{ v.scope_label }}</span>
+            <a class="ga-btn small" href="{% url 'group_analytics' %}?tab=modify{% if v.id != 'group' %}&view={{ v.id }}{% endif %}{% if scope_qs %}&{{ scope_qs }}{% endif %}">Open</a>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="ga-savebar">
+    <span>Cards and columns are saved together for this view. Exports and the live board follow this view.</span>
+    <div class="ga-steprow">
+      <a class="ga-btn ghost" href="{% url 'group_analytics' %}?tab=modify{% if base_qs %}&{{ base_qs }}{% endif %}">Cancel</a>
+      <button type="submit" class="ga-btn primary">Save changes</button>
+    </div>
+  </div>
+</form>
+
+<dialog class="ga-dialog" id="gaNewViewDialog">
+  <form method="post" action="{% url 'group_analytics_view_create' %}{% if scope_qs %}?{{ scope_qs }}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="source" value="{{ active_view }}">
+    <h2>Create a view</h2>
+    <p>Start from a copy of <strong>{{ view_name }}</strong>. The new view is private until you share it.</p>
+    <label for="gaViewName">View name</label>
+    <input type="text" id="gaViewName" name="name" maxlength="80" required placeholder="e.g. Board meeting pack" autocomplete="off">
+    <div class="ga-dialog-actions">
+      <button type="button" class="ga-btn ghost" data-close-dialog>Cancel</button>
+      <button type="submit" class="ga-btn primary">Create view</button>
+    </div>
+  </form>
+</dialog>
+
+{% elif active_tab == "overview" %}
 
 <div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green">
@@ -154,6 +402,7 @@
 </div>
 
 <div class="gh-charts" id="charts">
+  {% if "ov_subjects_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Subject performance</h2><p>Average marks, {{ charts.scope }}.</p></div>
@@ -164,7 +413,9 @@
     <div class="gh-chart-frame gh-chart-no-data">No subject results published yet</div>
     {% endif %}
   </div>
+  {% endif %}
 
+  {% if "ov_trend_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Performance trend</h2><p>Average marks across the latest exams.</p></div>
@@ -175,7 +426,9 @@
     <div class="gh-chart-frame gh-chart-no-data">No exam results published yet</div>
     {% endif %}
   </div>
+  {% endif %}
 
+  {% if "ov_levels_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Performance level distribution</h2><p>Every published result, {{ charts.scope }}.</p></div>
@@ -197,7 +450,9 @@
     <p class="gh-chart-empty">No published results yet.</p>
     {% endif %}
   </div>
+  {% endif %}
 
+  {% if "ov_fees_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Fees collection</h2><p>Paid against billed, {{ charts.scope }}.</p></div>
@@ -212,7 +467,9 @@
     <div class="gh-chart-frame gh-donut-frame gh-chart-no-data">No invoices billed yet</div>
     {% endif %}
   </div>
+  {% endif %}
 
+  {% if "ov_attendance_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card gh-chart-wide">
     <div class="gh-card-head">
       <div><h2>Attendance analytics</h2><p>Present and absent marks, last 30 days, {{ charts.scope }}.</p></div>
@@ -223,7 +480,9 @@
     <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
     {% endif %}
   </div>
+  {% endif %}
 
+  {% if "ov_campus_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card gh-chart-wide">
     <div class="gh-card-head">
       <div><h2>Campus scorecard</h2><p>Average score, attendance rate and collection rate, side by side.</p></div>
@@ -234,9 +493,11 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 
 <div class="gh-two-col">
+  {% if "ov_campus_compare" not in hidden_sections %}
   <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div><h2>Campus comparison</h2><p>Average score, attendance and collection, side by side.</p></div>
@@ -244,15 +505,15 @@
     </div>
     <div class="gh-table-wrap">
       <table class="gh-table gh-stack-table">
-        <thead><tr><th>Campus</th><th>Avg score</th><th>Attendance</th><th>Collected</th><th>Standing</th></tr></thead>
+        <thead><tr>{% if 0 in card_cols.ov_campus_compare %}<th>Campus</th>{% endif %}{% if 1 in card_cols.ov_campus_compare %}<th>Avg score</th>{% endif %}{% if 2 in card_cols.ov_campus_compare %}<th>Attendance</th>{% endif %}{% if 3 in card_cols.ov_campus_compare %}<th>Collected</th>{% endif %}{% if 4 in card_cols.ov_campus_compare %}<th>Standing</th>{% endif %}</tr></thead>
         <tbody>
           {% for row in campus_rows %}
           <tr>
-            <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-            <td class="gh-mono" data-label="Avg score">{{ row.score }}</td>
-            <td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>
-            <td class="gh-mono" data-label="Collected">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</td>
-            <td data-label="Standing"><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
+            {% if 0 in card_cols.ov_campus_compare %}<td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>{% endif %}
+            {% if 1 in card_cols.ov_campus_compare %}<td class="gh-mono" data-label="Avg score">{{ row.score }}</td>{% endif %}
+            {% if 2 in card_cols.ov_campus_compare %}<td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>{% endif %}
+            {% if 3 in card_cols.ov_campus_compare %}<td class="gh-mono" data-label="Collected">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</td>{% endif %}
+            {% if 4 in card_cols.ov_campus_compare %}<td data-label="Standing"><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>{% endif %}
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No campuses in this scope yet.</td></tr>
@@ -261,7 +522,9 @@
       </table>
     </div>
   </div>
+  {% endif %}
 
+  {% if "ov_attention" not in hidden_sections %}
   <div class="gh-card">
     <div class="gh-card-head">
       <div><h2>Needs attention</h2><p>The campuses that need a follow-up first.</p></div>
@@ -280,9 +543,11 @@
     <p class="ga-empty-note">Every campus is on track. No follow-up items right now.</p>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 
 <div class="gh-two-col">
+  {% if "ov_top" not in hidden_sections %}
   <div class="gh-card">
     <div class="gh-card-head">
       <div><h2>Top learners</h2><p>Best average marks, {{ charts.scope|lower }}.</p></div>
@@ -305,7 +570,9 @@
     <p class="ga-empty-note">No published results yet.</p>
     {% endif %}
   </div>
+  {% endif %}
 
+  {% if "ov_weak" not in hidden_sections %}
   <div class="gh-card">
     <div class="gh-card-head">
       <div><h2>Learners to support</h2><p>Lowest average marks, {{ charts.scope|lower }}.</p></div>
@@ -327,6 +594,7 @@
     <p class="ga-empty-note">No published results yet.</p>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 
 {% elif active_tab == "academics" %}
@@ -363,6 +631,7 @@
 
 {% if academics.average or academics.results %}
 <div class="gh-charts ga-two">
+  {% if "ac_campus_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Average score by campus</h2><p>Mean marks for every campus in scope.</p></div>
@@ -373,6 +642,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "ac_subjects_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Subject performance</h2><p>Average marks by subject, best ten.</p></div>
@@ -383,6 +654,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No subject results published yet</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "ac_exams_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Exam performance trend</h2><p>Average marks across the latest exams.</p></div>
@@ -393,6 +666,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No exams captured yet</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "ac_levels_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Performance level mix</h2><p>Share of results in each grade band.</p></div>
@@ -403,23 +678,25 @@
     <div class="gh-chart-frame gh-chart-no-data">No published results yet</div>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 {% endif %}
 
 <div class="gh-two-col">
+  {% if "ac_subjects" not in hidden_sections %}
   <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div><h2>Subject standings</h2><p>Best performing subjects, {{ charts.scope }}.</p></div>
     </div>
     <div class="gh-table-wrap">
       <table class="gh-table gh-stack-table">
-        <thead><tr><th>Subject</th><th>Entries</th><th>Average</th></tr></thead>
+        <thead><tr>{% if 0 in card_cols.ac_subjects %}<th>Subject</th>{% endif %}{% if 1 in card_cols.ac_subjects %}<th>Entries</th>{% endif %}{% if 2 in card_cols.ac_subjects %}<th>Average</th>{% endif %}</tr></thead>
         <tbody>
           {% for row in academics.subject_rows %}
           <tr>
-            <td>{{ row.subject|default:"Unassigned" }}</td>
-            <td class="gh-mono" data-label="Entries">{{ row.entries }}</td>
-            <td class="gh-mono" data-label="Average">{{ row.average }}</td>
+            {% if 0 in card_cols.ac_subjects %}<td>{{ row.subject|default:"Unassigned" }}</td>{% endif %}
+            {% if 1 in card_cols.ac_subjects %}<td class="gh-mono" data-label="Entries">{{ row.entries }}</td>{% endif %}
+            {% if 2 in card_cols.ac_subjects %}<td class="gh-mono" data-label="Average">{{ row.average }}</td>{% endif %}
           </tr>
           {% empty %}
           <tr><td colspan="3" class="gh-empty">No subject results yet.</td></tr>
@@ -428,7 +705,9 @@
       </table>
     </div>
   </div>
+  {% endif %}
 
+  {% if "ac_exams" not in hidden_sections %}
   <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div><h2>Exams captured</h2><p>Average per exam across {{ charts.scope|lower }}.</p></div>
@@ -436,15 +715,15 @@
     </div>
     <div class="gh-table-wrap">
       <table class="gh-table gh-stack-table">
-        <thead><tr><th>Exam</th><th>Term</th><th>Year</th><th>Entries</th><th>Average</th></tr></thead>
+        <thead><tr>{% if 0 in card_cols.ac_exams %}<th>Exam</th>{% endif %}{% if 1 in card_cols.ac_exams %}<th>Term</th>{% endif %}{% if 2 in card_cols.ac_exams %}<th>Year</th>{% endif %}{% if 3 in card_cols.ac_exams %}<th>Entries</th>{% endif %}{% if 4 in card_cols.ac_exams %}<th>Average</th>{% endif %}</tr></thead>
         <tbody>
           {% for row in academics.exam_rows %}
           <tr>
-            <td>{{ row.exam }}</td>
-            <td data-label="Term">{{ row.term|default:"—" }}</td>
-            <td class="gh-mono" data-label="Year">{{ row.year|default:"—" }}</td>
-            <td class="gh-mono" data-label="Entries">{{ row.entries }}</td>
-            <td class="gh-mono" data-label="Average">{{ row.average }}</td>
+            {% if 0 in card_cols.ac_exams %}<td>{{ row.exam }}</td>{% endif %}
+            {% if 1 in card_cols.ac_exams %}<td data-label="Term">{{ row.term|default:"—" }}</td>{% endif %}
+            {% if 2 in card_cols.ac_exams %}<td class="gh-mono" data-label="Year">{{ row.year|default:"—" }}</td>{% endif %}
+            {% if 3 in card_cols.ac_exams %}<td class="gh-mono" data-label="Entries">{{ row.entries }}</td>{% endif %}
+            {% if 4 in card_cols.ac_exams %}<td class="gh-mono" data-label="Average">{{ row.average }}</td>{% endif %}
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No exams captured yet.</td></tr>
@@ -453,21 +732,23 @@
       </table>
     </div>
   </div>
+  {% endif %}
 </div>
 
+{% if "ac_campus" not in hidden_sections %}
 <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Scores by campus</h2><p>Average marks and entries for every campus in scope.</p></div>
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
-      <thead><tr><th>Campus</th><th>Average score</th><th>Results graded</th></tr></thead>
+      <thead><tr>{% if 0 in card_cols.ac_campus %}<th>Campus</th>{% endif %}{% if 1 in card_cols.ac_campus %}<th>Average score</th>{% endif %}{% if 2 in card_cols.ac_campus %}<th>Results graded</th>{% endif %}</tr></thead>
       <tbody>
         {% for row in academics.campus_rows %}
         <tr>
-          <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-          <td class="gh-mono" data-label="Average score">{{ row.average|default_if_none:"—" }}</td>
-          <td class="gh-mono" data-label="Results graded">{{ row.entries }}</td>
+          {% if 0 in card_cols.ac_campus %}<td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>{% endif %}
+          {% if 1 in card_cols.ac_campus %}<td class="gh-mono" data-label="Average score">{{ row.average|default_if_none:"—" }}</td>{% endif %}
+          {% if 2 in card_cols.ac_campus %}<td class="gh-mono" data-label="Results graded">{{ row.entries }}</td>{% endif %}
         </tr>
         {% empty %}
         <tr><td colspan="3" class="gh-empty">No campuses in this scope yet.</td></tr>
@@ -476,8 +757,10 @@
     </table>
   </div>
 </div>
+{% endif %}
 
 <div class="gh-two-col">
+  {% if "ac_top" not in hidden_sections %}
   <div class="gh-card">
     <div class="gh-card-head">
       <div><h2>Top learners</h2><p>Best average marks, {{ charts.scope|lower }}.</p></div>
@@ -499,6 +782,8 @@
     <p class="ga-empty-note">No published results yet.</p>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "ac_weak" not in hidden_sections %}
   <div class="gh-card">
     <div class="gh-card-head">
       <div><h2>Learners to support</h2><p>Lowest average marks, {{ charts.scope|lower }}.</p></div>
@@ -520,6 +805,7 @@
     <p class="ga-empty-note">No published results yet.</p>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 
 {% elif active_tab == "attendance" %}
@@ -556,6 +842,7 @@
 </div>
 
 <div class="gh-charts ga-two">
+  {% if "at_campus_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Attendance rate by campus</h2><p>Present or late marks, last 30 days.</p></div>
@@ -566,6 +853,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "at_status_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Attendance status split</h2><p>Every mark in the last 30 days.</p></div>
@@ -576,6 +865,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "at_trend_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card ga-span-all">
     <div class="gh-card-head">
       <div><h2>Attendance trend</h2><p>Present and absent marks, day by day, last 30 days.</p></div>
@@ -586,6 +877,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "at_classes_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card ga-span-all">
     <div class="gh-card-head">
       <div><h2>Lowest class attendance rates</h2><p>Classes with the most missed sessions, lowest first.</p></div>
@@ -596,24 +889,26 @@
     <div class="gh-chart-frame gh-chart-no-data">No class attendance marked yet</div>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 
 <div class="gh-two-col">
+  {% if "at_campus" not in hidden_sections %}
   <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div><h2>Attendance by campus</h2><p>Present and absent marks for every campus in scope.</p></div>
     </div>
     <div class="gh-table-wrap">
       <table class="gh-table gh-stack-table">
-        <thead><tr><th>Campus</th><th>Present</th><th>Late</th><th>Absent</th><th>Rate</th></tr></thead>
+        <thead><tr>{% if 0 in card_cols.at_campus %}<th>Campus</th>{% endif %}{% if 1 in card_cols.at_campus %}<th>Present</th>{% endif %}{% if 2 in card_cols.at_campus %}<th>Late</th>{% endif %}{% if 3 in card_cols.at_campus %}<th>Absent</th>{% endif %}{% if 4 in card_cols.at_campus %}<th>Rate</th>{% endif %}</tr></thead>
         <tbody>
           {% for row in attendance_rows %}
           <tr>
-            <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
-            <td class="gh-mono" data-label="Present">{{ row.present }}</td>
-            <td class="gh-mono" data-label="Late">{{ row.late }}</td>
-            <td class="gh-mono" data-label="Absent">{{ row.absent }}</td>
-            <td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 75 %}low{% elif row.pct < 85 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>
+            {% if 0 in card_cols.at_campus %}<td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>{% endif %}
+            {% if 1 in card_cols.at_campus %}<td class="gh-mono" data-label="Present">{{ row.present }}</td>{% endif %}
+            {% if 2 in card_cols.at_campus %}<td class="gh-mono" data-label="Late">{{ row.late }}</td>{% endif %}
+            {% if 3 in card_cols.at_campus %}<td class="gh-mono" data-label="Absent">{{ row.absent }}</td>{% endif %}
+            {% if 4 in card_cols.at_campus %}<td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 75 %}low{% elif row.pct < 85 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>{% endif %}
           </tr>
           {% empty %}
           <tr><td colspan="5" class="gh-empty">No campuses in this scope yet.</td></tr>
@@ -622,21 +917,23 @@
       </table>
     </div>
   </div>
+  {% endif %}
 
+  {% if "at_classes" not in hidden_sections %}
   <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
     <div class="gh-card-head">
       <div><h2>Attendance by class</h2><p>Lowest rates first, {{ charts.scope|lower }}.</p></div>
     </div>
     <div class="gh-table-wrap">
       <table class="gh-table gh-stack-table">
-        <thead><tr><th>Campus</th><th>Class</th><th>Marks</th><th>Rate</th></tr></thead>
+        <thead><tr>{% if 0 in card_cols.at_classes %}<th>Campus</th>{% endif %}{% if 1 in card_cols.at_classes %}<th>Class</th>{% endif %}{% if 2 in card_cols.at_classes %}<th>Marks</th>{% endif %}{% if 3 in card_cols.at_classes %}<th>Rate</th>{% endif %}</tr></thead>
         <tbody>
           {% for row in attendance_classes %}
           <tr>
-            <td>{{ row.campus }}</td>
-            <td data-label="Class">{{ row.label }}</td>
-            <td class="gh-mono" data-label="Marks">{{ row.total }}</td>
-            <td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 75 %}low{% elif row.pct < 85 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>
+            {% if 0 in card_cols.at_classes %}<td>{{ row.campus }}</td>{% endif %}
+            {% if 1 in card_cols.at_classes %}<td data-label="Class">{{ row.label }}</td>{% endif %}
+            {% if 2 in card_cols.at_classes %}<td class="gh-mono" data-label="Marks">{{ row.total }}</td>{% endif %}
+            {% if 3 in card_cols.at_classes %}<td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 75 %}low{% elif row.pct < 85 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>{% endif %}
           </tr>
           {% empty %}
           <tr><td colspan="4" class="gh-empty">No attendance marked in the last 30 days.</td></tr>
@@ -645,23 +942,25 @@
       </table>
     </div>
   </div>
+  {% endif %}
 </div>
 
+{% if "at_chronic" not in hidden_sections %}
 <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Learners below 75%</h2><p>At least five marked days and under 75% attendance.</p></div>
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
-      <thead><tr><th>Learner</th><th>Campus</th><th>Present</th><th>Marked</th><th>Rate</th></tr></thead>
+      <thead><tr>{% if 0 in card_cols.at_chronic %}<th>Learner</th>{% endif %}{% if 1 in card_cols.at_chronic %}<th>Campus</th>{% endif %}{% if 2 in card_cols.at_chronic %}<th>Present</th>{% endif %}{% if 3 in card_cols.at_chronic %}<th>Marked</th>{% endif %}{% if 4 in card_cols.at_chronic %}<th>Rate</th>{% endif %}</tr></thead>
       <tbody>
         {% for row in attendance_chronic %}
         <tr>
-          <td>{{ row.name }} <span class="gh-campus-code">{{ row.student_id }}</span></td>
-          <td data-label="Campus">{{ row.campus }}</td>
-          <td class="gh-mono" data-label="Present">{{ row.present }}</td>
-          <td class="gh-mono" data-label="Marked">{{ row.total }}</td>
-          <td data-label="Rate"><span class="ga-pct low">{{ row.pct|floatformat:1 }}%</span></td>
+          {% if 0 in card_cols.at_chronic %}<td>{{ row.name }} <span class="gh-campus-code">{{ row.student_id }}</span></td>{% endif %}
+          {% if 1 in card_cols.at_chronic %}<td data-label="Campus">{{ row.campus }}</td>{% endif %}
+          {% if 2 in card_cols.at_chronic %}<td class="gh-mono" data-label="Present">{{ row.present }}</td>{% endif %}
+          {% if 3 in card_cols.at_chronic %}<td class="gh-mono" data-label="Marked">{{ row.total }}</td>{% endif %}
+          {% if 4 in card_cols.at_chronic %}<td data-label="Rate"><span class="ga-pct low">{{ row.pct|floatformat:1 }}%</span></td>{% endif %}
         </tr>
         {% empty %}
         <tr><td colspan="5" class="gh-empty">No learner is below 75% attendance.</td></tr>
@@ -670,6 +969,7 @@
     </table>
   </div>
 </div>
+{% endif %}
 
 {% elif active_tab == "finance" %}
 
@@ -710,6 +1010,7 @@
 </div>
 
 <div class="gh-charts">
+  {% if "fi_fees_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Fees collection</h2><p>Paid against billed, {{ charts.scope }}.</p></div>
@@ -724,6 +1025,8 @@
     <div class="gh-chart-frame gh-donut-frame gh-chart-no-data">No invoices billed yet</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "fi_monthly_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Monthly collections</h2><p>Cash received, last eight months.</p></div>
@@ -734,6 +1037,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No fee payments recorded yet</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "fi_campus_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card gh-chart-wide">
     <div class="gh-card-head">
       <div><h2>Finance by campus</h2><p>Billed, collected and outstanding for every campus.</p></div>
@@ -744,27 +1049,31 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 
+{% if "fi_campus" not in hidden_sections %}
 <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Collections by campus</h2><p>Billed, collected and outstanding for every campus.</p></div>
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
-      <thead><tr><th>Campus</th><th>Billed</th><th>Collected</th><th>Outstanding</th><th>Rate</th></tr></thead>
+      <thead><tr>{% if 0 in card_cols.fi_campus %}<th>Campus</th>{% endif %}{% if 1 in card_cols.fi_campus %}<th>Billed</th>{% endif %}{% if 2 in card_cols.fi_campus %}<th>Collected</th>{% endif %}{% if 3 in card_cols.fi_campus %}<th>Outstanding</th>{% endif %}{% if 4 in card_cols.fi_campus %}<th>Rate</th>{% endif %}</tr></thead>
       <tbody>
         {% for row in finance_rows %}
         <tr>
+          {% if 0 in card_cols.fi_campus %}
           <td>
             <span class="gh-campus-name">{{ row.school.name }}</span>
             <span class="gh-campus-code">{{ row.school.code }}</span>
             {% if row.desk_url %}<a class="gh-att-link-sm" href="{{ row.desk_url }}" style="display:inline;margin-left:6px;font-size:11px;font-weight:700;color:#0f766e;text-decoration:none;">Accountant →</a>{% endif %}
           </td>
-          <td class="gh-mono" data-label="Billed">KES {{ row.billed|floatformat:0|intcomma }}</td>
-          <td class="gh-mono" data-label="Collected">KES {{ row.paid|floatformat:0|intcomma }}</td>
-          <td class="gh-mono" data-label="Outstanding">KES {{ row.balance|floatformat:0|intcomma }}</td>
-          <td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 50 %}low{% elif row.pct < 75 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>
+          {% endif %}
+          {% if 1 in card_cols.fi_campus %}<td class="gh-mono" data-label="Billed">KES {{ row.billed|floatformat:0|intcomma }}</td>{% endif %}
+          {% if 2 in card_cols.fi_campus %}<td class="gh-mono" data-label="Collected">KES {{ row.paid|floatformat:0|intcomma }}</td>{% endif %}
+          {% if 3 in card_cols.fi_campus %}<td class="gh-mono" data-label="Outstanding">KES {{ row.balance|floatformat:0|intcomma }}</td>{% endif %}
+          {% if 4 in card_cols.fi_campus %}<td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 50 %}low{% elif row.pct < 75 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>{% endif %}
         </tr>
         {% empty %}
         <tr><td colspan="5" class="gh-empty">No campuses in this scope yet.</td></tr>
@@ -773,6 +1082,7 @@
     </table>
   </div>
 </div>
+{% endif %}
 
 {% elif active_tab == "campuses" %}
 
@@ -808,6 +1118,7 @@
 </div>
 
 <div class="gh-charts ga-two">
+  {% if "ca_scorecard_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Campus scorecard</h2><p>Average score, attendance rate and collection rate.</p></div>
@@ -818,6 +1129,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "ca_radar_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Performance radar</h2><p>Top 6 campuses, all three measures on one 0–100 scale.</p></div>
@@ -828,6 +1141,8 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
+  {% endif %}
+  {% if "ca_students_chart" not in hidden_sections %}
   <div class="gh-card gh-chart-card ga-span-all">
     <div class="gh-card-head">
       <div><h2>Students and teachers by campus</h2><p>Headcount side by side.</p></div>
@@ -838,8 +1153,10 @@
     <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 
+{% if "ca_compare" not in hidden_sections %}
 <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
   <div class="gh-card-head">
     <div><h2>Campus comparison</h2><p>Average score, attendance and collection, side by side.</p></div>
@@ -847,20 +1164,22 @@
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
-      <thead><tr><th>Campus</th><th>Avg score</th><th>Attendance</th><th>Collected</th><th>Outstanding</th><th>Standing</th></tr></thead>
+      <thead><tr>{% if 0 in card_cols.ca_compare %}<th>Campus</th>{% endif %}{% if 1 in card_cols.ca_compare %}<th>Avg score</th>{% endif %}{% if 2 in card_cols.ca_compare %}<th>Attendance</th>{% endif %}{% if 3 in card_cols.ca_compare %}<th>Collected</th>{% endif %}{% if 4 in card_cols.ca_compare %}<th>Outstanding</th>{% endif %}{% if 5 in card_cols.ca_compare %}<th>Standing</th>{% endif %}</tr></thead>
       <tbody>
         {% for row in campus_rows %}
         <tr>
+          {% if 0 in card_cols.ca_compare %}
           <td>
             <span class="gh-campus-name">{{ row.school.name }}</span>
             <span class="gh-campus-code">{{ row.school.code }}</span>
             {% if row.analytics_url %}<a href="{{ row.analytics_url }}" style="display:inline;margin-left:6px;font-size:11px;font-weight:700;color:#0f766e;text-decoration:none;">Analytics →</a>{% endif %}
           </td>
-          <td class="gh-mono" data-label="Avg score">{{ row.score }}</td>
-          <td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>
-          <td class="gh-mono" data-label="Collected">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</td>
-          <td class="gh-mono" data-label="Outstanding">KES {{ row.outstanding_short }}</td>
-          <td data-label="Standing"><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>
+          {% endif %}
+          {% if 1 in card_cols.ca_compare %}<td class="gh-mono" data-label="Avg score">{{ row.score }}</td>{% endif %}
+          {% if 2 in card_cols.ca_compare %}<td class="gh-mono" data-label="Attendance">{{ row.attendance }}</td>{% endif %}
+          {% if 3 in card_cols.ca_compare %}<td class="gh-mono" data-label="Collected">{% if row.collection_pct is not None %}{{ row.collection_pct }}%{% else %}—{% endif %}</td>{% endif %}
+          {% if 4 in card_cols.ca_compare %}<td class="gh-mono" data-label="Outstanding">KES {{ row.outstanding_short }}</td>{% endif %}
+          {% if 5 in card_cols.ca_compare %}<td data-label="Standing"><span class="gh-status {% if row.status == 'On track' %}ok{% elif row.status == 'Watch' %}watch{% else %}critical{% endif %}">{{ row.status }}</span></td>{% endif %}
         </tr>
         {% empty %}
         <tr><td colspan="6" class="gh-empty">No campuses in this scope yet.</td></tr>
@@ -869,7 +1188,100 @@
     </table>
   </div>
 </div>
+{% endif %}
 
+{% endif %}
+
+{% if active_tab == "modify" %}
+<script>
+(function () {
+  var form = document.getElementById('gaModForm');
+  if (!form) return;
+  function updateCounts() {
+    var cards = form.querySelectorAll('[data-card]');
+    var on = 0;
+    cards.forEach(function (c) { if (c.checked) on++; });
+    form.querySelectorAll('[data-card-count]').forEach(function (el) { el.textContent = on; });
+    form.querySelectorAll('[data-group-block]').forEach(function (block) {
+      var boxes = block.querySelectorAll('[data-card]');
+      var checked = block.querySelectorAll('[data-card]:checked').length;
+      var counter = block.querySelector('[data-group-count]');
+      if (counter) counter.textContent = checked + ' of ' + boxes.length + ' shown';
+      block.querySelectorAll('[data-row]').forEach(function (row) {
+        var box = row.querySelector('[data-card]');
+        row.classList.toggle('is-hidden', !(box && box.checked));
+      });
+    });
+  }
+  form.addEventListener('change', function (e) {
+    if (e.target.matches('[data-card]')) updateCounts();
+  });
+  form.querySelectorAll('[data-select-all]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      form.querySelectorAll('[data-card]').forEach(function (c) { c.checked = true; });
+      updateCounts();
+    });
+  });
+  form.querySelectorAll('[data-clear-all]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      form.querySelectorAll('[data-card]').forEach(function (c) { c.checked = false; });
+      updateCounts();
+    });
+  });
+  form.querySelectorAll('[data-group-all]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-group-all');
+      form.querySelectorAll('[data-group-block="' + key + '"] [data-card]').forEach(function (c) { c.checked = true; });
+      updateCounts();
+    });
+  });
+  form.querySelectorAll('[data-group-none]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-group-none');
+      form.querySelectorAll('[data-group-block="' + key + '"] [data-card]').forEach(function (c) { c.checked = false; });
+      updateCounts();
+    });
+  });
+  form.querySelectorAll('.ga-gchip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      form.querySelectorAll('.ga-gchip').forEach(function (c) { c.classList.remove('is-on'); });
+      chip.classList.add('is-on');
+      var cat = chip.getAttribute('data-cat');
+      form.querySelectorAll('[data-group-block]').forEach(function (block) {
+        block.style.display = (cat === 'all' || block.getAttribute('data-group-block') === cat) ? '' : 'none';
+      });
+    });
+  });
+  var pane = document.getElementById('gaPreviewPane');
+  form.querySelectorAll('[data-preview-url]').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      form.querySelectorAll('[data-row]').forEach(function (r) { r.classList.remove('is-previewing'); });
+      var row = btn.closest('[data-row]');
+      if (row) row.classList.add('is-previewing');
+      fetch(btn.getAttribute('data-preview-url'), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+        .then(function (r) { return r.json(); })
+        .then(function (data) { if (pane && data.html) pane.innerHTML = data.html; })
+        .catch(function () { window.location.href = btn.getAttribute('data-preview-href'); });
+    });
+  });
+  var dialog = document.getElementById('gaNewViewDialog');
+  var openBtn = document.getElementById('gaNewView');
+  if (openBtn && dialog) {
+    openBtn.addEventListener('click', function () {
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+    });
+  }
+  if (dialog) {
+    dialog.querySelectorAll('[data-close-dialog]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
+      });
+    });
+  }
+  updateCounts();
+})();
+</script>
 {% endif %}
 
 {{ charts|json_script:"gh-chart-data" }}
