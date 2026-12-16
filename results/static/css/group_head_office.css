@@ -2368,7 +2368,84 @@ a.gh-avatar img {
     min-width: 70px;
 }
 .je-progress i { display: block; height: 100%; background: linear-gradient(90deg, #0f766e, #2bb59c); }
+.je-field-wide { grid-column: 1 / -1; }
+.je-hint { font-size: 11px; color: #64748b; line-height: 1.45; }
+.je-section-title {
+    margin: 4px 0 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #0f766e;
+}
+.je-create form > .je-section-title:not(:first-of-type) {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #eef2f7;
+}
+.je-pick-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+.je-submit-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+    padding-top: 14px;
+    border-top: 1px solid #eef2f7;
+}
+.je-filtercard { padding: 12px 16px; }
+.je-filterbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.je-filterlabel {
+    font-size: 11px;
+    font-weight: 800;
+    color: #0f766e;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+.je-filterselect {
+    min-width: 220px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 13px;
+    font-family: inherit;
+}
+.je-filternote {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: #64748b;
+    flex: 1 1 240px;
+}
+.je-filternote b { color: #0f172a; }
+@media (max-width: 900px) {
+    .je-pick-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 720px) {
     .gh-subtabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
     .je-form-grid { grid-template-columns: 1fr; }
+    .je-field input[type=text], .je-field input[type=number],
+    .je-field input[type=date], .je-field select, .je-field textarea,
+    .je-filterselect { min-height: 42px; font-size: 16px; width: 100%; box-sizing: border-box; }
+    .je-create .gh-card-head { margin-bottom: 8px; }
+    .je-submit-row .je-btn { width: 100%; min-height: 42px; text-align: center; }
+    .je-filterbar { flex-direction: column; align-items: stretch; gap: 8px; }
+    .je-filterselect { min-width: 0; width: 100%; }
+    .je-filterbar > .je-btn { width: 100%; min-height: 42px; text-align: center; }
+    .je-filternote { flex-basis: auto; justify-content: space-between; }
+    .je-filternote .je-btn { min-height: 36px; padding: 6px 12px; }
 }

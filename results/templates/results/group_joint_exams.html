@@ -4,7 +4,6 @@
 
 <div class="gh-crumbs">
   <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
-  <a href="{% url 'group_academics' %}">Academic hub</a><span>/</span>
   Joint Exams
 </div>
 
@@ -14,16 +13,11 @@
     <p class="gh-kicker">Mock and joint exams for every campus · grading scale chosen per exam</p>
   </div>
   <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_academics' %}">Academic hub</a>
-    <a class="gh-btn" href="{% url 'group_exam_results' %}">Exam results</a>
-    <a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>
+    <a class="gh-btn" href="{% url 'group_exam_results' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Exam results</a>
+    <a class="gh-btn" href="{% url 'group_analytics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Data analytics</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Group reports</a>
   </div>
 </div>
-
-<nav class="gh-subtabs" aria-label="Academic hub sections">
-  <a class="gh-subtab" href="{% url 'group_academics' %}">Academic Hub</a>
-  <a class="gh-subtab is-active" href="{% url 'group_joint_exams' %}">Joint Exams</a>
-</nav>
 
 <div class="gh-kpis">
   <div class="gh-kpi k-green">
@@ -48,7 +42,7 @@
   </div>
 </div>
 
-<div class="gh-card">
+<div class="gh-card je-create" id="create">
   <div class="gh-card-head">
     <div>
       <h2>Create a Mock or Joint exam</h2>
@@ -57,6 +51,8 @@
   </div>
   <form method="post" action="{% url 'group_joint_exams' %}">
     {% csrf_token %}
+
+    <p class="je-section-title">1 · Exam details</p>
     <div class="je-form-grid">
       <div class="je-field">
         <label for="jeName">Exam name *</label>
@@ -94,7 +90,7 @@
         <label for="jeEnd">End date</label>
         <input id="jeEnd" type="date" name="end_date" value="{{ form.end_date|default:'' }}">
       </div>
-      <div class="je-field">
+      <div class="je-field je-field-wide">
         <label for="jeGrading">Grading system for this exam</label>
         <select id="jeGrading" name="grading_system">
           <option value="">Default joint scale (A–E, pass at 50%)</option>
@@ -104,57 +100,66 @@
           </option>
           {% endfor %}
         </select>
-        <span class="gh-kpi-note">Used only for this joint exam's ranking and analysis. It does not change any school's own grading system.</span>
+        <span class="je-hint">Used only for this joint exam's ranking and analysis. It does not change any school's own grading system.</span>
       </div>
     </div>
 
-    <div class="je-field">
-      <label>Campuses taking the exam *</label>
-      <div class="je-check-grid">
-        {% for school in campuses %}
-        <label class="je-check">
-          <input type="checkbox" name="campuses" value="{{ school.pk }}"
-                 {% if school.pk|stringformat:"s" in selected_campuses %}checked{% endif %}>
-          <span>{{ school.name }}</span>
-        </label>
-        {% empty %}
-        <span class="gh-empty">This group has no campuses yet.</span>
-        {% endfor %}
+    <p class="je-section-title">2 · Campuses and subjects</p>
+    <div class="je-pick-grid">
+      <div class="je-field">
+        <label>Campuses taking the exam *</label>
+        <div class="je-check-grid">
+          {% for school in campuses %}
+          <label class="je-check">
+            <input type="checkbox" name="campuses" value="{{ school.pk }}"
+                   {% if school.pk|stringformat:"s" in selected_campuses %}checked{% endif %}>
+            <span>{{ school.name }}</span>
+          </label>
+          {% empty %}
+          <span class="gh-empty">This group has no campuses yet.</span>
+          {% endfor %}
+        </div>
+        <span class="je-hint">Pick every campus that will sit the exam.</span>
+      </div>
+
+      <div class="je-field">
+        <label>Subjects in the joint exam *</label>
+        <div class="je-check-grid">
+          {% for subject in subject_options %}
+          <label class="je-check">
+            <input type="checkbox" name="subjects" value="{{ subject }}"
+                   {% if subject in selected_subjects %}checked{% endif %}>
+            <span>{{ subject }}</span>
+          </label>
+          {% empty %}
+          <span class="gh-empty">No subjects exist in this group's campuses yet.</span>
+          {% endfor %}
+        </div>
+        <span class="je-hint">Only marks in these subjects count in the joint ranking. Match subject names across campuses.</span>
       </div>
     </div>
 
-    <div class="je-field">
-      <label>Subjects in the joint exam *</label>
-      <div class="je-check-grid">
-        {% for subject in subject_options %}
-        <label class="je-check">
-          <input type="checkbox" name="subjects" value="{{ subject }}"
-                 {% if subject in selected_subjects %}checked{% endif %}>
-          <span>{{ subject }}</span>
-        </label>
-        {% empty %}
-        <span class="gh-empty">No subjects exist in this group's campuses yet.</span>
-        {% endfor %}
-      </div>
-      <span class="gh-kpi-note">Only marks in these subjects count in the joint ranking. Match subject names across campuses.</span>
-    </div>
-
+    <p class="je-section-title">3 · Instructions</p>
     <div class="je-field">
       <label for="jeNotes">Instructions for schools</label>
       <textarea id="jeNotes" name="instructions" rows="2"
                 placeholder="Optional note shown to the head office team">{{ form.instructions|default:'' }}</textarea>
     </div>
 
-    <button type="submit" class="je-btn primary">Create joint exam</button>
+    <div class="je-submit-row">
+      <button type="submit" class="je-btn primary">Create joint exam</button>
+      <span class="je-hint">You can close, publish or archive the exam from its detail page.</span>
+    </div>
   </form>
 </div>
 
-<div class="gh-card">
+<div class="gh-card" id="exams">
   <div class="gh-card-head">
     <div>
       <h2>All joint exams</h2>
       <p>Open an exam to monitor campuses, approve pending marks and view joint results.</p>
     </div>
+    <span class="gh-card-asof">{{ exams|length }} exam{{ exams|length|pluralize }}</span>
   </div>
   <div class="gh-table-wrap">
     <table class="gh-table gh-stack-table">
@@ -194,6 +199,63 @@
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<div class="gh-two-col">
+  <div class="gh-card" id="approvals" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+    <div class="gh-card-head">
+      <div>
+        <h2>Pending exam approvals</h2>
+        <p>Result sheets waiting for an admin decision, every campus in scope.</p>
+      </div>
+      <span class="gh-card-asof">{{ pending_approvals|length }} shown</span>
+    </div>
+    <div class="gh-table-wrap">
+      <table class="gh-table gh-stack-table">
+        <thead><tr><th>Campus</th><th>Learner</th><th>Exam</th><th>Submitted by</th></tr></thead>
+        <tbody>
+          {% for row in pending_approvals %}
+          <tr>
+            <td>{{ row.result.school.name }}</td>
+            <td data-label="Learner">{{ row.result.student.name }}</td>
+            <td data-label="Exam">{{ row.result.exam.name|default:"—" }}</td>
+            <td data-label="Submitted by">{{ row.submitted_by.get_full_name|default:row.submitted_by.username }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="gh-empty">No exam results are waiting for approval.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="gh-card" id="uploads" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
+    <div class="gh-card-head">
+      <div>
+        <h2>Recent results uploads</h2>
+        <p>Marks workbooks imported across every campus in scope.</p>
+      </div>
+      <span class="gh-card-asof">{{ recent_uploads|length }} shown</span>
+    </div>
+    <div class="gh-table-wrap">
+      <table class="gh-table gh-stack-table">
+        <thead><tr><th>Campus</th><th>Exam</th><th>File</th><th>Saved</th><th>When</th></tr></thead>
+        <tbody>
+          {% for row in recent_uploads %}
+          <tr>
+            <td>{{ row.school.name }}</td>
+            <td data-label="Exam">{% if row.exam_name %}{{ row.exam_name }}{% elif row.exam %}{{ row.exam.name }}{% else %}—{% endif %}</td>
+            <td class="gh-muted-cell" title="{{ row.original_filename }}" data-label="File">{{ row.original_filename|default:"—" }}</td>
+            <td class="gh-mono" data-label="Saved">{{ row.saved_count }}</td>
+            <td class="gh-muted-cell" data-label="When">{{ row.created_at|date:"d M Y H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="gh-empty">No results workbooks have been uploaded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 

@@ -171,8 +171,11 @@
     <h1>Analytics</h1>
     <p class="gh-kicker">Collective performance, attendance and fees · {{ scope_label }}</p>
   </div>
-  <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Academic hub</a>
+  <div class="gh-hero-actions ga-exports">
+    <a class="gh-btn" href="{% url 'group_analytics_export_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}" title="Download the chosen cards as a PDF board pack">PDF</a>
+    <a class="gh-btn" href="{% url 'group_analytics_export_xlsx' %}{% if base_qs %}?{{ base_qs }}{% endif %}" title="Download the chosen cards and columns as an Excel workbook">Excel</a>
+    <a class="gh-btn" href="{% url 'group_analytics_export_csv' %}{% if base_qs %}?{{ base_qs }}{% endif %}" title="Download the chosen cards and columns as CSV files">CSV</a>
+    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Joint Exams</a>
     <a class="gh-btn" href="{% url 'group_exam_results' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Exam results</a>
     <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Group reports</a>
   </div>
@@ -340,6 +343,9 @@
   <div class="ga-savebar">
     <span>Cards and columns are saved together for this view. Exports and the live board follow this view.</span>
     <div class="ga-steprow">
+      <a class="ga-btn ghost" href="{% url 'group_analytics_export_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}">PDF</a>
+      <a class="ga-btn ghost" href="{% url 'group_analytics_export_xlsx' %}{% if base_qs %}?{{ base_qs }}{% endif %}">Excel</a>
+      <a class="ga-btn ghost" href="{% url 'group_analytics_export_csv' %}{% if base_qs %}?{{ base_qs }}{% endif %}">CSV</a>
       <a class="ga-btn ghost" href="{% url 'group_analytics' %}?tab=modify{% if base_qs %}&{{ base_qs }}{% endif %}">Cancel</a>
       <button type="submit" class="ga-btn primary">Save changes</button>
     </div>

@@ -1008,7 +1008,7 @@ _SECTION_LAYOUT = (
         ("admissions_centre", "Admissions Centre", "userplus", "module_admissions:overview", None, ("head",)),
         ("google_forms", "Google Forms", "upload", "module_admissions:connections", None, ("head",)),
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
-        ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
+        ("academics", "Joint Exams", "hub", "group_academics", None, ("head",)),
         ("exam_results", "Exam Results", "check", "group_exam_results", None, ("head",)),
         ("data_analytics", "Data Analytics", "chart", "group_analytics", None, ("head",)),
         # One attendance hub (overview, students, teachers, weekly) instead of

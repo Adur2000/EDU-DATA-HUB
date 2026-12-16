@@ -1479,20 +1479,29 @@ def teacher_report_cards(request):
     teacher = _teacher_of(user)
     school = _school_of(user)
     classes = _teacher_report_classes(teacher, school)
-    from .views import school_terms
-    terms = school_terms(school).order_by("name")
-    years = sorted({
-        y for y in Exam.objects.filter(school=school)
-        .values_list("year", flat=True) if y
-    }, reverse=True)
+    from .views import report_card_term_options, report_card_year_options
+    terms = report_card_term_options(school)
+    school_exams = list(Exam.objects.filter(school=school).select_related("term"))
+    years = report_card_year_options(school, school_exams, terms)
     sel_class = (request.GET.get("class") or "").strip()
     sel_student = (request.GET.get("student") or "").strip()
     sel_term = (request.GET.get("term") or "").strip()
     sel_year = (request.GET.get("year") or "").strip()
+    # The student list always has options: all learners in the teacher's
+    # classes before a class is picked, then that class's learners.
+    student_options = Student.objects.filter(school=school).order_by("name")
+    class_ids = list(classes.values_list("id", flat=True))
+    if sel_class.isdigit():
+        klass = classes.filter(pk=sel_class).first()
+        if klass:
+            student_options = student_options.filter(student_class=klass)
+    elif class_ids:
+        student_options = student_options.filter(student_class_id__in=class_ids)
     ctx = {
         "classes": classes,
         "terms": terms[:24],
         "years": years,
+        "student_options": student_options,
         "selected_class": sel_class,
         "selected_student": sel_student,
         "selected_term": sel_term,
@@ -1523,7 +1532,6 @@ def teacher_report_cards(request):
             ctx["has_publications"] = bool(published_exams)
             ctx["chosen_exam"] = chosen
             ctx["exam_id"] = chosen.id if chosen else ""
-            ctx["student_options"] = students_qs
             if sel_student.isdigit():
                 students_qs = students_qs.filter(pk=sel_student)
             ctx["students"] = students_qs

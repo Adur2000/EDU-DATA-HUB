@@ -13,7 +13,7 @@
     <p class="gh-kicker">Approved results · every campus, one register</p>
   </div>
   <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Academic hub</a>
+    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Joint Exams</a>
     <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}#approvals">Pending approvals</a>
     <a class="gh-btn gh-btn-teal" href="{% url 'group_analytics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Analytics</a>
   </div>

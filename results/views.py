@@ -2411,6 +2411,38 @@ def school_terms(school):
         return qs
     return Term.objects.filter(school__isnull=True)
 
+
+def report_card_term_options(school):
+    """Every term a report card filter may use: school terms + global terms.
+
+    A school can have a mix of its own terms and legacy global terms, and
+    some schools only have global terms. Show both, with the school's own
+    term winning when two share a name, so the Term dropdown is never empty.
+    """
+    if school is None:
+        qs = Term.objects.filter(school__isnull=True)
+    else:
+        qs = Term.objects.filter(Q(school=school) | Q(school__isnull=True))
+    seen, out = set(), []
+    for term in qs.order_by("name", "-school_id"):
+        key = (term.name or "").strip().lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        out.append(term)
+    return out
+
+
+def report_card_year_options(school, exams, terms):
+    """Years for the Year of Examination filter from exams and term years."""
+    years = {e.year for e in exams if getattr(e, "year", None)}
+    for term in terms or []:
+        academic_year = getattr(term, "academic_year", None)
+        name = str(getattr(academic_year, "name", "") or "").strip()
+        if name[:4].isdigit():
+            years.add(int(name[:4]))
+    return sorted(years, reverse=True)
+
 # ---------------- TEACHERS CRUD ----------------
 
 from django.db.models import Prefetch
@@ -3476,8 +3508,8 @@ def student_report(request):
         Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
         if school else Exam.objects.none()
     )
-    term_options = school_terms(school).order_by("name") if school else Term.objects.none()
-    year_options = sorted({e.year for e in all_exams if e.year}, reverse=True)
+    term_options = report_card_term_options(school) if school else []
+    year_options = report_card_year_options(school, all_exams, term_options)
     exams = all_exams
     if term_id.isdigit():
         exams = [e for e in exams if e.term_id == int(term_id)]
@@ -10729,45 +10761,18 @@ def group_attendance(request):
 
 @login_required
 def group_academics(request):
-    """Academic performance across every campus."""
-    from . import group_office
+    """Group Academic Hub opens the Joint Exams desk.
 
-    group, error = _group_page(request)
-    if error is not None:
-        return error
-
-    campus = group_office.scope_context(request, group)[0]
-    report = group_office.academics_report(group, campus)
-
-    # The two desks that only exist per campus (marks uploads and exam
-    # approval) get an all-campus list here, so the head office can monitor
-    # them for every school at once instead of being sent to one.
-    from .group_access import campus_queryset
-
-    campus_ids = ([campus.pk] if campus is not None else list(
-        campus_queryset(group).values_list("pk", flat=True)))
-    recent_uploads = list(
-        ResultUpload.objects.filter(school_id__in=campus_ids)
-        .select_related("school", "exam", "uploaded_by")
-        .order_by("-created_at")[:10]) if campus_ids else []
-    pending_approvals = list(
-        ResultApproval.objects
-        .filter(status="pending", result__school_id__in=campus_ids)
-        .select_related("result__school", "result__student", "result__exam",
-                        "submitted_by")
-        .order_by("-created_at")[:10]) if campus_ids else []
-
-    context = group_office.shell(request, group, "academics", campus)
-    context.update(report)
-    context.update({"scope_campus": campus,
-                    "recent_uploads": recent_uploads,
-                    "pending_approvals": pending_approvals})
-    return render(request, "results/group_academics.html", context)
+    The old Academic Hub board duplicated Data Analytics, so the page only
+    shows Joint Exams (create, monitor, approve and open each exam) together
+    with the pending-approval and upload lists the quick actions point to.
+    """
+    return group_joint_exams(request)
 
 
 @login_required
 def group_joint_exams(request):
-    """Joint Exams tab inside Academic Hub: list and create group exams."""
+    """Joint Exams desk: list and create group exams, approvals and uploads."""
     from datetime import date
 
     from . import group_office, joint_exams
@@ -10805,6 +10810,22 @@ def group_joint_exams(request):
             "subjects": exam.subjects.count(),
             "totals": monitor["totals"],
         })
+    # Pending approvals and uploads for every campus in scope, so the quick
+    # actions (Upload Summary, Exam Approval) land on real lists.
+    from .group_access import campus_queryset
+
+    campus_ids = ([campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True)))
+    recent_uploads = list(
+        ResultUpload.objects.filter(school_id__in=campus_ids)
+        .select_related("school", "exam", "uploaded_by")
+        .order_by("-created_at")[:10]) if campus_ids else []
+    pending_approvals = list(
+        ResultApproval.objects
+        .filter(status="pending", result__school_id__in=campus_ids)
+        .select_related("result__school", "result__student", "result__exam",
+                        "submitted_by")
+        .order_by("-created_at")[:10]) if campus_ids else []
     context = group_office.shell(request, group, "academics", campus)
     context.update({
         "exams": rows,
@@ -10818,6 +10839,9 @@ def group_joint_exams(request):
         if request.method == "POST" else [],
         "selected_subjects": [str(v) for v in request.POST.getlist("subjects")]
         if request.method == "POST" else [],
+        "scope_campus": campus,
+        "recent_uploads": recent_uploads,
+        "pending_approvals": pending_approvals,
     })
     return render(request, "results/group_joint_exams.html", context)
 
@@ -11537,6 +11561,361 @@ def group_analytics_view_delete(request):
     messages.success(
         request, f"“{name}” deleted. The group default is unchanged.")
     return redirect(_group_analytics_back(request))
+
+
+def _group_chart_table(key, charts):
+    """(headers, rows) for one group chart card, from its chart data."""
+    def series(labels, columns):
+        labels = labels or []
+        headers = ["Label"] + [c[0] for c in columns]
+        rows = []
+        for index, label in enumerate(labels):
+            row = [str(label)]
+            for _name, values in columns:
+                value = values[index] if values and index < len(values) else ""
+                row.append("" if value is None else str(value))
+            rows.append(row)
+        return headers, rows
+
+    def pair(series_data, first="Label", second="Value"):
+        series_data = series_data or {}
+        return series(series_data.get("labels"),
+                      [(second, series_data.get("values") or [])])
+
+    if key == "ov_subjects_chart":
+        return pair(charts.get("subjects"), "Subject", "Average marks")
+    if key == "ac_subjects_chart":
+        return pair(charts.get("academics_subjects"), "Subject", "Average marks")
+    if key == "ov_trend_chart":
+        return pair(charts.get("trend"), "Exam", "Average marks")
+    if key == "ac_exams_chart":
+        return pair(charts.get("academics_exams"), "Exam", "Average marks")
+    if key == "ac_campus_chart":
+        data = charts.get("academics_campus") or {}
+        return series(data.get("labels"), [
+            ("Average score", data.get("values") or []),
+            ("Entries", data.get("entries") or [])])
+    if key in ("ov_levels_chart", "ac_levels_chart"):
+        rows = (charts.get("levels") or {}).get("rows") or []
+        if rows:
+            return ["Level", "Results"], [
+                [str(r.get("level", "")), str(r.get("count", 0))] for r in rows]
+        return pair(charts.get("level_series"), "Level", "Results")
+    if key in ("ov_fees_chart", "fi_fees_chart"):
+        return pair(charts.get("fees"), "Bucket", "Amount")
+    if key in ("ov_attendance_chart", "at_trend_chart"):
+        data = charts.get("attendance") or {}
+        return series(data.get("labels"), [
+            ("Present", data.get("present") or []),
+            ("Absent", data.get("absent") or [])])
+    if key in ("ov_campus_chart", "ca_scorecard_chart", "ca_radar_chart"):
+        data = charts.get("campus_compare") or {}
+        return series(data.get("labels"), [
+            ("Avg score", data.get("scores") or []),
+            ("Attendance %", data.get("attendance") or []),
+            ("Collection %", data.get("collection") or [])])
+    if key == "ca_students_chart":
+        data = charts.get("campus_compare") or {}
+        return series(data.get("labels"), [
+            ("Students", data.get("students") or []),
+            ("Teachers", data.get("teachers") or [])])
+    if key == "fi_monthly_chart":
+        return pair(charts.get("finance_monthly"), "Month", "Collected")
+    if key == "fi_campus_chart":
+        data = charts.get("finance_campus") or {}
+        return series(data.get("labels"), [
+            ("Billed", data.get("billed") or []),
+            ("Collected", data.get("collected") or []),
+            ("Outstanding", data.get("outstanding") or [])])
+    if key == "at_campus_chart":
+        data = charts.get("attendance_by_campus") or {}
+        return series(data.get("labels"), [
+            ("Present", data.get("present") or []),
+            ("Absent", data.get("absent") or []),
+            ("Rate %", data.get("rates") or [])])
+    if key == "at_status_chart":
+        return pair(charts.get("attendance_status"), "Status", "Marks")
+    if key == "at_classes_chart":
+        data = charts.get("attendance_classes") or {}
+        return series(data.get("labels"), [("Rate %", data.get("rates") or [])])
+    return [], []
+
+
+def _group_analytics_export_pack(request, group):
+    """Chosen cards and visible columns of the active group analytics view."""
+    from . import group_analytics_custom as custom, group_office
+
+    campus = group_office.scope_context(request, group)[0]
+    start, end = group_office.parse_date_range(request)
+    report = group_office.analytics_report(group, campus, start=start, end=end)
+    attendance = group_office.attendance_report(group, campus)
+    finance = group_office.finance_report(group, campus, start=start, end=end)
+    charts = dict(report.get("charts", {}))
+    charts.update(group_office.analytics_charts(
+        group, campus, start=start, end=end))
+    counts = finance.get("counts", {})
+    charts["fees"] = {
+        "labels": ["Collected", "Outstanding"],
+        "values": [round(float(counts.get("paid") or 0)),
+                   round(float(counts.get("balance") or 0))],
+        "pct": counts.get("collection_pct"),
+    }
+    campus_rows = report.get("campus_rows", [])
+    charts["campus_compare"] = {
+        "labels": [row["school"].name for row in campus_rows],
+        "scores": [row.get("score_value") for row in campus_rows],
+        "attendance": [row.get("attendance_pct") for row in campus_rows],
+        "collection": [row.get("collection_pct") for row in campus_rows],
+        "students": [row.get("students", 0) for row in campus_rows],
+        "teachers": [row.get("teachers", 0) for row in campus_rows],
+    }
+    attention = group_office.attention_items(report["campus_rows"])
+    cards = custom.build_cards(report, attendance, finance, charts, attention)
+    selected_view, view_token = custom.resolve_view(request, group)
+    if selected_view is not None:
+        config = custom.clean_config(selected_view.config)
+    else:
+        config = custom.group_config(group)
+    hidden, card_cols = custom.apply_config(cards, config)
+    view_name = (selected_view.name if selected_view is not None else
+                 (custom.MY_VIEW_NAME if view_token == "my"
+                  else "Group default"))
+    scope_parts = [campus.name if campus is not None else "All campuses"]
+    if start is not None or end is not None:
+        scope_parts.append(group_office.range_label(start, end))
+    if selected_view is not None or view_token == "my":
+        scope_parts.append(view_name)
+    sections = []
+    for card in cards:
+        if card["key"] in hidden:
+            continue
+        headers = list(card.get("headers") or [])
+        rows = list(card.get("rows") or [])
+        if card.get("kind") == "chart" or not headers:
+            headers, rows = _group_chart_table(card["key"], charts)
+            if not headers:
+                headers, rows = ["Note"], [[card.get("subtitle") or "Chart card"]]
+        else:
+            kept = card_cols.get(card["key"]) or list(range(len(headers)))
+            headers = [headers[i] for i in kept if i < len(headers)]
+            rows = [[row[i] if i < len(row) else "" for i in kept]
+                    for row in rows]
+        sections.append({
+            "key": card["key"], "tab": card["tab"],
+            "tab_label": card.get("tab_label", ""),
+            "title": card["title"],
+            "subtitle": card.get("subtitle", ""),
+            "headers": headers, "rows": rows,
+            "empty": card.get("empty") or "No data in this scope yet.",
+            "ncols": max(len(headers), 1),
+        })
+    return {
+        "group": group, "sections": sections, "view_name": view_name,
+        "scope_label": " · ".join(scope_parts),
+    }
+
+
+def _group_export_chart_png(section):
+    """Chart PNG for a section, or None when nothing can be drawn."""
+    from . import analytics as ana
+    try:
+        return ana._chart_png(section)
+    except Exception:
+        return None
+
+
+@login_required
+def group_analytics_export_xlsx(request):
+    """Excel workbook: summary + one sheet per chosen group analytics card."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from django.utils import timezone as _tz
+    from . import analytics as ana
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    pack = _group_analytics_export_pack(request, group)
+    wb = Workbook()
+    used = set()
+    ws = wb.active
+    ws.title = ana._sheet_title("Summary", used)
+    ws["A1"] = group.name
+    ws["A1"].font = Font(bold=True, size=15, color="12305A")
+    ws["A2"] = f"Group analytics · {pack['view_name']} · {pack['scope_label']}"
+    ws["A2"].font = Font(size=10, color="64748B")
+    ws["A3"] = _tz.localtime().strftime("Exported %d %b %Y, %H:%M")
+    ws["A3"].font = Font(size=9, color="94A3B8")
+    row = 5
+    ws.cell(row=row, column=1, value="Cards in this export").font = Font(bold=True)
+    row += 1
+    for section in pack["sections"]:
+        ws.cell(row=row, column=1, value=section["title"])
+        ws.cell(row=row, column=2, value=section.get("tab_label", ""))
+        row += 1
+    ws.column_dimensions["A"].width = 42
+    ws.column_dimensions["B"].width = 22
+
+    head_fill = PatternFill("solid", fgColor="087F5B")
+    head_font = Font(bold=True, color="FFFFFF", size=10)
+    for section in pack["sections"]:
+        ws = wb.create_sheet(ana._sheet_title(section["title"], used))
+        ws["A1"] = section["title"]
+        ws["A1"].font = Font(bold=True, size=13, color="12305A")
+        ws["A2"] = section.get("subtitle") or section.get("tab_label", "")
+        ws["A2"].font = Font(size=9, color="64748B")
+        row = 4
+        headers = section.get("headers") or []
+        if headers:
+            for col, header in enumerate(headers, 1):
+                cell = ws.cell(row=row, column=col, value=header)
+                cell.fill, cell.font = head_fill, head_font
+                cell.alignment = Alignment(horizontal="center", wrap_text=True)
+            ws.freeze_panes = ws.cell(row=row + 1, column=1)
+            row += 1
+            for data_row in section.get("rows") or []:
+                for col, value in enumerate(data_row, 1):
+                    ws.cell(row=row, column=col,
+                            value=ana._cell_text(value))
+                row += 1
+        else:
+            ws.cell(row=row, column=1, value=section.get("empty"))
+        for col in range(1, min(max(len(headers), 3), 12) + 1):
+            ws.column_dimensions[get_column_letter(col)].width = 18
+        ws.sheet_view.showGridLines = False
+        png = _group_export_chart_png(section)
+        if png:
+            import io
+            from openpyxl.drawing.image import Image as XLImage
+            chart = XLImage(io.BytesIO(png))
+            chart.width, chart.height = 760, 276
+            ws.add_image(chart, f"A{row + 2}")
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    wb.save(response)
+    response["Content-Disposition"] = (
+        'attachment; filename="group_analytics_workbook.xlsx"')
+    return response
+
+
+@login_required
+def group_analytics_export_csv(request):
+    """ZIP of one CSV per chosen card, plus summary, filters and charts."""
+    import csv
+    import io
+    import zipfile
+    from django.utils import timezone as _tz
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    pack = _group_analytics_export_pack(request, group)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        summary = io.StringIO()
+        writer = csv.writer(summary)
+        writer.writerow([group.name, "Group analytics export"])
+        writer.writerow(["View", pack["view_name"]])
+        writer.writerow(["Filters", pack["scope_label"]])
+        writer.writerow(["Exported", _tz.localtime().strftime("%d %b %Y %H:%M")])
+        writer.writerow([])
+        writer.writerow(["Card", "Section"])
+        for section in pack["sections"]:
+            writer.writerow([section["title"], section.get("tab_label", "")])
+        zf.writestr("summary.csv", summary.getvalue())
+        for index, section in enumerate(pack["sections"], 1):
+            out = io.StringIO()
+            writer = csv.writer(out)
+            writer.writerow([section["title"]])
+            if section.get("subtitle"):
+                writer.writerow([section["subtitle"]])
+            writer.writerow([])
+            if section.get("headers"):
+                writer.writerow(section["headers"])
+                for row in section.get("rows") or []:
+                    writer.writerow([str(c) if c is not None else "" for c in row])
+            else:
+                writer.writerow([section.get("empty")])
+            safe = "".join(ch if ch.isalnum() or ch in "-_" else "_"
+                           for ch in section["key"])[:40]
+            zf.writestr(f"{index:02d}_{safe}.csv", out.getvalue())
+            png = _group_export_chart_png(section)
+            if png:
+                zf.writestr(f"charts/{index:02d}_{safe}.png", png)
+        zf.writestr("filters.txt", "\n".join([
+            f"Group: {group.name}",
+            f"View: {pack['view_name']}",
+            f"Filters: {pack['scope_label']}",
+            f"Exported: {_tz.localtime().strftime('%d %b %Y %H:%M')}",
+        ]) + "\n")
+    response = HttpResponse(buffer.getvalue(), content_type="application/zip")
+    response["Content-Disposition"] = (
+        'attachment; filename="group_analytics_csv.zip"')
+    return response
+
+
+@login_required
+def group_analytics_export_pdf(request):
+    """Branded PDF board pack of the chosen group analytics cards."""
+    import base64
+    from django.utils import timezone as _tz
+    from .group_analytics_custom import TABS
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    pack = _group_analytics_export_pack(request, group)
+    tab_order = [key for key, _label in TABS]
+    labels = dict(TABS)
+    groups = []
+    for tab_key in tab_order:
+        tab_sections = [s for s in pack["sections"] if s["tab"] == tab_key]
+        if not tab_sections:
+            continue
+        rendered_sections = []
+        for section in tab_sections:
+            png = _group_export_chart_png(section)
+            rendered_sections.append({
+                "title": section["title"],
+                "subtitle": section.get("subtitle", ""),
+                "headers": section.get("headers") or [],
+                "rows": [[{"v": c if c is not None else ""} for c in row]
+                         for row in (section.get("rows") or [])],
+                "ncols": max(len(section.get("headers") or []), 1),
+                "empty": section.get("empty") or "No data in this scope yet.",
+                "chart_png": ("data:image/png;base64," +
+                              base64.b64encode(png).decode("ascii")) if png else "",
+                "insights": [],
+            })
+        groups.append({"tab_label": labels.get(tab_key, tab_key),
+                       "sections": rendered_sections})
+    html_content = render_to_string("results/analytics_pdf.html", {
+        "title": "Group Analytics Board Pack",
+        "school_logo_url": "",
+        "school_name": group.name,
+        "report_heading": "Group Analytics Board Pack",
+        "subtitle": f"{pack['view_name']} · {pack['scope_label']}",
+        "today": _tz.localdate(),
+        "watermark": (group.name[:14].upper() if group.name else "GROUP"),
+        "kpi_band": [],
+        "kpi_w": 100,
+        "insights": [
+            f"Cards: {len(pack['sections'])} · View: {pack['view_name']} · Scope: {pack['scope_label']}",
+        ],
+        "groups": groups,
+        "feature_on": True,
+        "section_key": "",
+        "grading_legend": "",
+        "trend": [],
+    })
+    response = HttpResponse(content_type="application/pdf")
+    status = pisa.CreatePDF(html_content, dest=response)
+    if status.err:
+        return HttpResponse("Could not generate the PDF.", status=500)
+    response["Content-Disposition"] = (
+        'attachment; filename="group_analytics_board_pack.pdf"')
+    return response
 
 
 @login_required

@@ -11,7 +11,7 @@ from django.shortcuts import redirect, render
 from . import grading
 from .grading import get_active_system, grading_legend
 from .models import Exam, Result, SchoolClass, Stream, Student, Subject, Teacher, Term
-from .views import get_school, school_terms
+from .views import get_school, report_card_term_options, report_card_year_options, school_terms
 
 
 @login_required
@@ -219,8 +219,8 @@ def academic_hub(request):
             Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
             if school else Exam.objects.none()
         )
-        term_options = school_terms(school).order_by("name") if school else Term.objects.none()
-        year_options = sorted({e.year for e in all_exams if e.year}, reverse=True)
+        term_options = report_card_term_options(school) if school else []
+        year_options = report_card_year_options(school, all_exams, term_options)
         sel_class_id = (request.GET.get("class_id") or "").strip()
         sel_student_id = (request.GET.get("student_id") or "").strip()
         sel_top_term = (request.GET.get("term_id") or "").strip()
@@ -274,7 +274,7 @@ def academic_hub(request):
                 "years": year_options,
                 "terms": [
                     {"id": t.id, "name": t.name}
-                    for t in Term.objects.filter(school=school).order_by("name")
+                    for t in term_options
                 ],
                 "exams": [
                     {"id": e.id, "name": e.name, "year": e.year,
