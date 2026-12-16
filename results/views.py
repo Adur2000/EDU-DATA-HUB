@@ -12695,22 +12695,50 @@ def schools(request):
     group_rows = []
     total_group_users = 0
     if tab == "groups":
-        for group in (SchoolGroup.objects.select_related("plan", "director")
-                      .annotate(schools_count=Count("schools", distinct=True))
-                      .order_by("name")):
-            school_ids = list(
-                School.objects.filter(group=group)
-                .values_list("id", flat=True))
-            school_users = User.objects.filter(
-                school_id__in=school_ids).count()
-            group_users = User.objects.filter(
-                Q(school_group=group) | Q(directed_school_groups=group)
-            ).distinct().count()
-            total_users = User.objects.filter(
-                Q(school_id__in=school_ids)
-                | Q(school_group=group)
-                | Q(directed_school_groups=group)
-            ).distinct().count()
+        from django.db.models import F
+
+        groups_list = list(
+            SchoolGroup.objects.select_related("plan", "director", "director__school")
+            .annotate(schools_count=Count("schools", distinct=True))
+            .order_by("name"))
+        group_ids = [g.pk for g in groups_list]
+
+        # Grouped counts instead of 3+ queries per group.
+        school_user_counts = {
+            r["school__group_id"]: r["n"]
+            for r in User.objects.filter(school__group_id__in=group_ids)
+            .values("school__group_id").annotate(n=Count("id"))
+        }
+        member_counts = {
+            r["school_group_id"]: r["n"]
+            for r in User.objects.filter(school_group_id__in=group_ids)
+            .values("school_group_id").annotate(n=Count("id"))
+        }
+        # Group members whose school is not already in the same group, so
+        # total users counts the overlap once.
+        member_only_counts = {
+            r["school_group_id"]: r["n"]
+            for r in User.objects.filter(school_group_id__in=group_ids)
+            .filter(Q(school__group_id__isnull=True)
+                    | ~Q(school__group_id=F("school_group_id")))
+            .values("school_group_id").annotate(n=Count("id"))
+        }
+
+        for group in groups_list:
+            school_users = school_user_counts.get(group.pk, 0)
+            director = group.director
+            director_is_member = bool(
+                director and director.school_group_id == group.pk)
+            group_users = member_counts.get(group.pk, 0)
+            if director and not director_is_member:
+                group_users += 1
+            total_users = school_users + member_only_counts.get(group.pk, 0)
+            if director and not director_is_member:
+                director_in_schools = bool(
+                    director.school_id
+                    and director.school.group_id == group.pk)
+                if not director_in_schools:
+                    total_users += 1
             total_group_users += total_users
             group_rows.append({
                 "group": group,

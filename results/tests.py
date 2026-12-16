@@ -3679,6 +3679,44 @@ class ControlTowerSchoolsDirectoryTests(TestCase):
         self.assertIn("Riverside Group", body)
         self.assertNotIn("Directory Academy", body)
 
+    def test_schools_groups_counts_are_grouped_and_do_not_grow_per_group(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from .models import SchoolGroup
+
+        director = User.objects.create_user(
+            username="grp_director", password="x", role="group_admin")
+        main_group = SchoolGroup.objects.create(
+            name="Group Zero", group_type="chain", director=director)
+        campus = School.objects.create(
+            name="Group Campus", code="GRP000", group=main_group)
+        User.objects.create_user(
+            username="grp_school_user", password="x", school=campus)
+        User.objects.create_user(
+            username="grp_member", password="x", school_group=main_group)
+        User.objects.create_user(
+            username="grp_both", password="x", school=campus,
+            school_group=main_group)
+        for i in range(1, 10):
+            group = SchoolGroup.objects.create(
+                name=f"Group {i:02d}", group_type="chain")
+            campus = School.objects.create(
+                name=f"Scale Campus {i}", code=f"GRP{i:03d}", group=group)
+            User.objects.create_user(
+                username=f"grp_scale_{i}", password="x", school=campus)
+
+        self.client.force_login(self.ceo)
+        with CaptureQueriesContext(connection) as queries:
+            resp = self.client.get(reverse("schools"), {"tab": "groups"})
+        self.assertEqual(resp.status_code, 200)
+        row = next(r for r in resp.context["group_rows"]
+                   if r["group"].pk == main_group.pk)
+        self.assertEqual(row["schools_count"], 1)
+        self.assertEqual(row["school_users"], 2)
+        self.assertEqual(row["group_users"], 3)
+        self.assertEqual(row["total_users"], 4)
+        self.assertLess(len(queries), 35)
+
     def test_dashboard_attendance_pass_charts_push_quoted_names(self):
         """Regression: unquoted school names caused a JS ReferenceError that
         killed the Attendance/Pass-by-School charts on the main dashboard."""
