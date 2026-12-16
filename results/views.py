@@ -1562,37 +1562,44 @@ def student_list(request):
         "transfer_in__from_school",
     ).order_by("name")
 
-    # Gender Statistics (school-wide, independent of the filter)
-    male_count = Student.objects.filter(
-        school=request.user.school,
-        gender="Male"
-    ).count()
-
-    female_count = Student.objects.filter(
-        school=request.user.school,
-        gender="Female"
-    ).count()
-
-    # School-wide headline numbers and data-quality counts for the header
-    # metric cards and the "needs attention" chips (never filtered).
+    # School-wide headline, gender, data-quality and lifecycle counts for the
+    # header cards (never filtered). One grouped aggregate replaces twelve
+    # separate COUNT queries.
+    from django.db.models import Count as _Count, Q as _QCount
     school_students = Student.objects.filter(school=request.user.school)
-    all_students = school_students.count()
-    boarder_count = school_students.filter(
-        student_type__in=["Boarding", "Weekly Boarding"]).count()
-    day_count = school_students.filter(student_type="Day Scholar").count()
+    counts = school_students.aggregate(
+        total=_Count("id"),
+        male=_Count("id", filter=_QCount(gender="Male")),
+        female=_Count("id", filter=_QCount(gender="Female")),
+        boarders=_Count("id", filter=_QCount(
+            student_type__in=["Boarding", "Weekly Boarding"])),
+        day=_Count("id", filter=_QCount(student_type="Day Scholar")),
+        no_class=_Count("id", filter=no_class_q),
+        bad_dob=_Count("id", filter=bad_dob_q),
+        no_photo=_Count("id", filter=no_photo_q),
+        active=_Count("id", filter=_QCount(enrolment_state="active")),
+        graduated=_Count("id", filter=_QCount(enrolment_state="graduated")),
+        transferred=_Count("id", filter=_QCount(enrolment_state="transferred")),
+        withdrawn=_Count("id", filter=_QCount(enrolment_state="withdrawn")),
+    )
+    all_students = counts["total"] or 0
+    male_count = counts["male"] or 0
+    female_count = counts["female"] or 0
+    boarder_count = counts["boarders"] or 0
+    day_count = counts["day"] or 0
     warnings = {
-        "no_class": school_students.filter(no_class_q).count(),
-        "bad_dob": school_students.filter(bad_dob_q).count(),
-        "no_photo": school_students.filter(no_photo_q).count(),
+        "no_class": counts["no_class"] or 0,
+        "bad_dob": counts["bad_dob"] or 0,
+        "no_photo": counts["no_photo"] or 0,
     }
     # Admissions lifecycle: what the Centre's enrolment / re-enrolment /
     # transfer / graduation actions did to each learner.
     state_counts = {
         "all": all_students,
-        "active": school_students.filter(enrolment_state="active").count(),
-        "graduated": school_students.filter(enrolment_state="graduated").count(),
-        "transferred": school_students.filter(enrolment_state="transferred").count(),
-        "withdrawn": school_students.filter(enrolment_state="withdrawn").count(),
+        "active": counts["active"] or 0,
+        "graduated": counts["graduated"] or 0,
+        "transferred": counts["transferred"] or 0,
+        "withdrawn": counts["withdrawn"] or 0,
     }
 
     # ---- Pagination: 20 records per page ----
@@ -2197,7 +2204,7 @@ def teacher_list(request):
 
     teachers = Teacher.objects.filter(
         school=school
-    ).prefetch_related("classes")
+    ).prefetch_related("classes__stream", "subjects")
 
     return render(request, "results/teacher_list.html", {
         "teachers": teachers
@@ -2458,7 +2465,7 @@ def teacher_list(request):
 
     teachers = Teacher.objects.filter(
         school=school
-    ).prefetch_related("classes")
+    ).prefetch_related("classes__stream", "subjects")
 
     return render(request, "results/teacher_list.html", {
         "teachers": teachers

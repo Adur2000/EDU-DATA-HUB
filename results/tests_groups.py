@@ -1697,6 +1697,69 @@ class GroupStaffAccessTests(GroupBase):
             reverse("group_exam_results"), {"subject": "Mathematics"})
         self.assertEqual(by_subject.context["entries"], 2)
 
+    def test_group_exam_results_does_not_query_terms_per_row(self):
+        """Exam Results joins each exam's term once, not once per row."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .models import Exam, Result, ResultApproval, Subject, Term
+
+        head = self.head()
+        term_a = Term.objects.create(name="Term 1", school=self.school_a)
+        term_b = Term.objects.create(name="Term 1", school=self.school_b)
+        exam_a = Exam.objects.create(
+            name="Midterm", year=2026, school=self.school_a, term=term_a)
+        exam_b = Exam.objects.create(
+            name="Midterm", year=2026, school=self.school_b, term=term_b)
+        subject = Subject.objects.create(school=self.school_a, name="Maths")
+        for index in range(12):
+            school = self.school_a if index % 2 == 0 else self.school_b
+            exam = exam_a if school == self.school_a else exam_b
+            learner = Student.objects.create(
+                school=school, student_id=f"PERF-{index}",
+                name=f"Perf Learner {index}")
+            result = Result.objects.create(
+                student=learner, subject=subject, exam=exam,
+                school=school, marks=50 + index, submitted_by=head)
+            ResultApproval.objects.create(
+                result=result, status="approved", submitted_by=head)
+
+        self.client.force_login(head)
+        self.client.get(reverse("group_exam_results"))  # warm caches
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse("group_exam_results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["entries"], 12)
+        term_queries = [q["sql"] for q in ctx.captured_queries
+                        if 'FROM "results_term"' in q["sql"]]
+        # One query may read the current term for the page header; the 12
+        # result rows must not add one lazy term query each.
+        self.assertLessEqual(len(term_queries), 1,
+                             "terms must travel with the exam join, not one query per row")
+        self.assertLessEqual(len(ctx), 35)
+
+    def test_group_analytics_does_not_reload_campuses_per_helper(self):
+        """Campuses are read once per request, so adding one does not grow SQL."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        head = self.head()
+        self.client.force_login(head)
+        self.client.get(reverse("group_analytics"))  # warm
+        with CaptureQueriesContext(connection) as first:
+            response = self.client.get(reverse("group_analytics"))
+        self.assertEqual(response.status_code, 200)
+
+        self.attach(self.group, self.school_c)
+        with CaptureQueriesContext(connection) as second:
+            response = self.client.get(reverse("group_analytics"))
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(
+            len(second), len(first) + 2,
+            "group analytics must use grouped campus queries, not one per campus",
+        )
+        self.assertLessEqual(len(second), 60)
+
     def test_head_office_adds_a_group_member_with_a_login(self):
         head = self.head()
         self.client.force_login(head)

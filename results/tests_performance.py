@@ -212,6 +212,76 @@ class PerformanceBudgetTests(TuitionBase):
             resp = self.client.get(reverse(name))
             self.assertEqual(resp.status_code, 200, name)
 
+class TeacherListQueryTests(TuitionBase):
+    """The teachers list must not run one subject or stream query per teacher."""
+
+    def test_teacher_list_prefetches_classes_streams_and_subjects(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .models import SchoolClass, Stream, Subject, Teacher
+
+        subjects = [Subject.objects.create(
+            school=self.school_a, name=f"Perf Subject {i}") for i in range(3)]
+        for i in range(8):
+            stream = Stream.objects.create(
+                school=self.school_a, name=f"Perf Stream {i}")
+            teacher = Teacher.objects.create(
+                school=self.school_a, full_name=f"Perf Teacher {i}")
+            teacher.subjects.set(subjects[:2])
+            SchoolClass.objects.create(
+                school=self.school_a, name=f"Perf Class {i}",
+                stream=stream, teacher=teacher)
+
+        self.client.force_login(self.admin_a)
+        self.client.get(reverse("teacher_list"))  # warm
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse("teacher_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Perf Teacher 7")
+        subject_queries = [q["sql"] for q in ctx.captured_queries
+                           if 'FROM "results_subject"' in q["sql"]]
+        stream_queries = [q["sql"] for q in ctx.captured_queries
+                          if 'FROM "results_stream"' in q["sql"]]
+        self.assertLessEqual(len(subject_queries), 1,
+                             "subjects must be prefetched, not queried per teacher")
+        self.assertLessEqual(len(stream_queries), 1,
+                             "class streams must be joined in the class prefetch")
+        self.assertLessEqual(len(ctx), 22)
+
+
+class StudentListQueryTests(TuitionBase):
+    """The register header counts come from one grouped aggregate query."""
+
+    def test_student_register_counts_are_aggregated_not_per_card(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .models import SchoolClass, Student
+
+        klass = SchoolClass.objects.create(name="Perf Class", school=self.school_a)
+        for i in range(20):
+            Student.objects.create(
+                school=self.school_a, student_class=klass,
+                student_id=f"SP-{i:03d}", name=f"Student Perf {i:02d}",
+                gender="Male" if i % 2 else "Female",
+                student_type="Boarding" if i % 3 == 0 else "Day Scholar",
+                enrolment_state="active" if i < 15 else "graduated",
+            )
+        self.client.force_login(self.admin_a)
+        self.client.get(reverse("student_list"))  # warm
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse("student_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["all_students"], 20)
+        self.assertEqual(response.context["male_count"], 10)
+        self.assertEqual(response.context["female_count"], 10)
+        self.assertEqual(response.context["boarder_count"], 7)
+        self.assertEqual(response.context["state_counts"]["active"], 15)
+        self.assertEqual(response.context["state_counts"]["graduated"], 5)
+        self.assertLessEqual(len(ctx), 50)
+
+
 class ControlTowerPerformanceTests(TuitionBase):
     """The Control Tower dashboard must not grow a query per school.
 

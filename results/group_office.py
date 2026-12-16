@@ -73,6 +73,20 @@ def _counts(queryset, field="school_id"):
             queryset.values(field).annotate(n=Count("id"))}
 
 
+def _office_campuses(group):
+    """The group's campuses, loaded once per group object/request.
+
+    Report helpers and the page shell all need the same campus list. Memoising
+    it on the group instance avoids reloading the same schools for every
+    helper while keeping each request's data fresh.
+    """
+    cached = getattr(group, "_office_campuses", None)
+    if cached is None:
+        cached = list(campus_queryset(group))
+        group._office_campuses = cached
+    return cached
+
+
 def _sums(queryset, field, value_field):
     return {row[field]: row["value"] or Decimal("0") for row in
             queryset.values(field).annotate(value=Sum(value_field))}
@@ -148,7 +162,7 @@ def campus_metrics(group, start=None, end=None, attendance_days=ATTENDANCE_DAYS)
     30-day attendance window applies, unless ``attendance_days`` is ``None``,
     which reports all time.
     """
-    campuses = list(campus_queryset(group))
+    campuses = _office_campuses(group)
     ids = [school.pk for school in campuses]
     if not ids:
         return [], {
@@ -336,7 +350,7 @@ def attention_items(rows):
 
 def scope_context(request, group):
     """(chosen campus or None, select options, label) for the top-bar scope."""
-    campuses = list(campus_queryset(group))
+    campuses = _office_campuses(group)
     raw = (request.GET.get("campus") or "").strip()
     chosen = None
     if raw.isdigit():
@@ -596,8 +610,8 @@ def portfolio_charts(group, campus=None, start=None, end=None):
     numbers/strings so the template can hand them to the browser with
     ``json_script``. ``start``/``end`` restrict result marks to that period.
     """
-    campus_ids = ([campus.pk] if campus is not None else list(
-        campus_queryset(group).values_list("pk", flat=True)))
+    campus_ids = ([campus.pk] if campus is not None else
+                  [school.pk for school in _office_campuses(group)])
     empty = {
         "scope": campus.name if campus is not None else "All campuses",
         "subjects": {"labels": [], "values": []},
@@ -1196,11 +1210,8 @@ def staff_register(group, campus=None, query="", role=""):
 
 def attendance_report(group, campus=None):
     """Attendance for the last 30 days, by campus and by class."""
-    campus_ids = [campus.pk] if campus is not None else list(
-        campus_queryset(group).values_list("pk", flat=True))
-    campuses = list(campus_queryset(group))
-    if campus is not None:
-        campuses = [campus]
+    campuses = [campus] if campus is not None else _office_campuses(group)
+    campus_ids = [school.pk for school in campuses]
     if not campus_ids:
         return {"campus_rows": [], "class_rows": [], "chronic": [],
                 "totals": {"present": 0, "total": 0, "pct": None}}
@@ -1284,7 +1295,7 @@ ATTENDANCE_TABS = (
 
 def _scope_campuses(group, campus):
     """The campuses a page covers, and their ids, for one grouped query."""
-    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campuses = [campus] if campus is not None else _office_campuses(group)
     return campuses, [school.pk for school in campuses]
 
 
@@ -1448,9 +1459,8 @@ def academics_report(group, campus=None, start=None, end=None):
 
     ``start``/``end`` restrict the marks to results recorded in that period.
     """
-    campus_ids = [campus.pk] if campus is not None else list(
-        campus_queryset(group).values_list("pk", flat=True))
-    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campuses = [campus] if campus is not None else _office_campuses(group)
+    campus_ids = [school.pk for school in campuses]
     if not campus_ids:
         return {"campus_rows": [], "subject_rows": [], "exam_rows": [],
                 "results": 0, "average": None}
@@ -1533,7 +1543,7 @@ def finance_report(group, campus=None, start=None, end=None):
             billed=Sum("grand_total"), paid=Sum("paid_amount"),
             balance=Sum("balance")):
         per_campus[row["school_id"]] = row
-    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campuses = [campus] if campus is not None else _office_campuses(group)
     campus_rows = []
     for school in campuses:
         row = per_campus.get(school.pk, {})
@@ -1610,7 +1620,7 @@ def store_report(group, campus=None):
     """
     from modules.erp.models import KitchenRequisition, PurchaseOrder
 
-    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campuses = [campus] if campus is not None else _office_campuses(group)
     ids = [school.pk for school in campuses]
     totals = {"campuses": len(campuses), "items": 0, "low": 0, "out": 0,
               "orders": 0, "requests": 0}
@@ -1658,7 +1668,7 @@ def kitchen_report(group, campus=None):
     )
 
     today = date.today()
-    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campuses = [campus] if campus is not None else _office_campuses(group)
     ids = [school.pk for school in campuses]
     totals = {"campuses": len(campuses), "served": 0, "menus": 0,
               "requests": 0, "waste": 0, "waste_value": Decimal("0")}
@@ -1765,8 +1775,8 @@ def analytics_charts(group, campus=None, start=None, end=None):
     draws its own charts without repeating the campus, subject and exam
     queries.
     """
-    campus_ids = ([campus.pk] if campus is not None else list(
-        campus_queryset(group).values_list("pk", flat=True)))
+    campus_ids = ([campus.pk] if campus is not None else
+                  [school.pk for school in _office_campuses(group)])
     empty = {
         "finance_monthly": {"labels": [], "values": []},
         "attendance_status": {
@@ -1855,7 +1865,7 @@ def exam_results_register(group, campus=None, exam="", klass="",
     """
     from .models import Subject
 
-    campuses = [campus] if campus is not None else list(campus_queryset(group))
+    campuses = [campus] if campus is not None else _office_campuses(group)
     campus_ids = [school.pk for school in campuses]
     empty = {
         "rows": [], "entries": 0, "average": None, "pass_rate": None,
@@ -1870,7 +1880,7 @@ def exam_results_register(group, campus=None, exam="", klass="",
         status="approved").values_list("result_id", flat=True)
     base = (Result.objects.filter(id__in=approved, school_id__in=campus_ids)
             .select_related("student", "student__student_class", "school",
-                            "exam", "subject"))
+                            "exam", "exam__term", "subject"))
 
     filtered = base
     if exam:
