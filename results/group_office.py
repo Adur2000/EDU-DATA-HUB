@@ -1751,6 +1751,66 @@ def analytics_report(group, campus=None):
     }
 
 
+def analytics_charts(group, campus=None):
+    """Extra chart series for the group analytics desk.
+
+    Monthly cash collections for the last eight months and the 30-day
+    attendance status split. The view merges these with the reports it
+    already builds so every analytics tab draws its own charts without
+    repeating the campus, subject and exam queries.
+    """
+    campus_ids = ([campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True)))
+    empty = {
+        "finance_monthly": {"labels": [], "values": []},
+        "attendance_status": {
+            "labels": ["Present", "Late", "Absent"],
+            "values": [0, 0, 0],
+        },
+    }
+    if not campus_ids:
+        return empty
+
+    today = date.today()
+    months = []
+    year, month = today.year, today.month
+    for _ in range(8):
+        months.append((year, month))
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+    months.reverse()
+    first_year, first_month = months[0]
+    fees = Fee.objects.cash().filter(
+        school_id__in=campus_ids,
+        date_paid__date__gte=date(first_year, first_month, 1),
+    )
+    sums = {
+        (row["date_paid__year"], row["date_paid__month"]): float(row["total"] or 0)
+        for row in fees.values("date_paid__year", "date_paid__month")
+        .annotate(total=Sum("amount"))
+    }
+    empty["finance_monthly"] = {
+        "labels": [date(y, m, 1).strftime("%b %y") for y, m in months],
+        "values": [round(sums.get((y, m), 0)) for y, m in months],
+    }
+
+    since = today - timedelta(days=ATTENDANCE_DAYS - 1)
+    att = Attendance.objects.filter(
+        student__school_id__in=campus_ids, date__gte=since,
+    ).aggregate(
+        present=Count("id", filter=Q(status="Present")),
+        late=Count("id", filter=Q(status="Late")),
+        absent=Count("id", filter=Q(status="Absent")),
+    )
+    empty["attendance_status"] = {
+        "labels": ["Present", "Late", "Absent"],
+        "values": [att["present"] or 0, att["late"] or 0, att["absent"] or 0],
+    }
+    return empty
+
+
 def exam_results_register(group, campus=None, exam="", klass="",
                           subject="", query=""):
     """Approved exam results across the campuses in scope.

@@ -43,6 +43,17 @@
   .ga-pct.mid{color:#b45309;}
   .ga-pct.ok{color:#15803d;}
   .ga-empty-note{font-size:12px;color:#94a3b8;padding:14px 0;margin:0;}
+  .gh-charts.ga-two{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .gh-charts.ga-two .ga-span-all{grid-column:1/-1;}
+  .gh-charts.ga-two .gh-chart-wide{grid-column:1/-1;}
+  .ga-insight{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;
+    border:1px solid #dbece7;background:linear-gradient(135deg,#f4fbf8,#ffffff);
+    border-radius:11px;margin:0 0 14px;font-size:12px;color:#334155;line-height:1.5;}
+  .ga-insight b{color:#0f766e;}
+  .ga-insight-ic{flex:0 0 auto;width:22px;height:22px;border-radius:7px;background:#0f766e;
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;}
+  .gh-chart-frame.ga-short{height:190px;}
+  @media (max-width:900px){.gh-charts.ga-two{grid-template-columns:1fr;}}
   @media (max-width:700px){.ga-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap;}}
 </style>
 
@@ -181,6 +192,17 @@
     <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
     {% endif %}
   </div>
+
+  <div class="gh-card gh-chart-card gh-chart-wide">
+    <div class="gh-card-head">
+      <div><h2>Campus scorecard</h2><p>Average score, attendance rate and collection rate, side by side.</p></div>
+    </div>
+    {% if charts.campus_compare.labels %}
+    <div class="gh-chart-frame"><canvas id="ghCampusScoreChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
+  </div>
 </div>
 
 <div class="gh-two-col">
@@ -307,6 +329,51 @@
     <span class="gh-kpi-note">in this scope</span>
   </div>
 </div>
+
+{% if academics.average or academics.results %}
+<div class="gh-charts ga-two">
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Average score by campus</h2><p>Mean marks for every campus in scope.</p></div>
+    </div>
+    {% if charts.academics_campus.labels %}
+    <div class="gh-chart-frame"><canvas id="ghAcadCampusChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Subject performance</h2><p>Average marks by subject, best ten.</p></div>
+    </div>
+    {% if charts.academics_subjects.labels %}
+    <div class="gh-chart-frame"><canvas id="ghAcadSubjectChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No subject results published yet</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Exam performance trend</h2><p>Average marks across the latest exams.</p></div>
+    </div>
+    {% if charts.academics_exams.labels %}
+    <div class="gh-chart-frame"><canvas id="ghAcadExamChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No exams captured yet</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Performance level mix</h2><p>Share of results in each grade band.</p></div>
+    </div>
+    {% if charts.levels.total %}
+    <div class="gh-chart-frame"><canvas id="ghAcadLevelChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No published results yet</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 
 <div class="gh-two-col">
   <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
@@ -457,6 +524,49 @@
   </div>
 </div>
 
+<div class="gh-charts ga-two">
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Attendance rate by campus</h2><p>Present or late marks, last 30 days.</p></div>
+    </div>
+    {% if charts.attendance_by_campus.labels %}
+    <div class="gh-chart-frame"><canvas id="ghAttCampusChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Attendance status split</h2><p>Every mark in the last 30 days.</p></div>
+    </div>
+    {% if attendance_totals.total %}
+    <div class="gh-chart-frame"><canvas id="ghAttStatusChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card ga-span-all">
+    <div class="gh-card-head">
+      <div><h2>Attendance trend</h2><p>Present and absent marks, day by day, last 30 days.</p></div>
+    </div>
+    {% if charts.attendance.total %}
+    <div class="gh-chart-frame"><canvas id="ghAttTrendChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No attendance marked in the last 30 days</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card ga-span-all">
+    <div class="gh-card-head">
+      <div><h2>Lowest class attendance rates</h2><p>Classes with the most missed sessions, lowest first.</p></div>
+    </div>
+    {% if charts.attendance_classes.labels %}
+    <div class="gh-chart-frame ga-short"><canvas id="ghAttClassChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No class attendance marked yet</div>
+    {% endif %}
+  </div>
+</div>
+
 <div class="gh-two-col">
   <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
     <div class="gh-card-head">
@@ -568,8 +678,8 @@
   </div>
 </div>
 
-<div class="gh-two-col">
-  <div class="gh-card">
+<div class="gh-charts">
+  <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
       <div><h2>Fees collection</h2><p>Paid against billed, {{ charts.scope }}.</p></div>
     </div>
@@ -583,33 +693,63 @@
     <div class="gh-chart-frame gh-donut-frame gh-chart-no-data">No invoices billed yet</div>
     {% endif %}
   </div>
-
-  <div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
+  <div class="gh-card gh-chart-card">
     <div class="gh-card-head">
-      <div><h2>Collections by campus</h2><p>Billed, collected and outstanding for every campus.</p></div>
+      <div><h2>Monthly collections</h2><p>Cash received, last eight months.</p></div>
     </div>
-    <div class="gh-table-wrap">
-      <table class="gh-table gh-stack-table">
-        <thead><tr><th>Campus</th><th>Billed</th><th>Collected</th><th>Outstanding</th><th>Rate</th></tr></thead>
-        <tbody>
-          {% for row in finance_rows %}
-          <tr>
-            <td>
-              <span class="gh-campus-name">{{ row.school.name }}</span>
-              <span class="gh-campus-code">{{ row.school.code }}</span>
-              {% if row.desk_url %}<a class="gh-att-link-sm" href="{{ row.desk_url }}" style="display:inline;margin-left:6px;font-size:11px;font-weight:700;color:#0f766e;text-decoration:none;">Accountant →</a>{% endif %}
-            </td>
-            <td class="gh-mono" data-label="Billed">KES {{ row.billed|floatformat:0|intcomma }}</td>
-            <td class="gh-mono" data-label="Collected">KES {{ row.paid|floatformat:0|intcomma }}</td>
-            <td class="gh-mono" data-label="Outstanding">KES {{ row.balance|floatformat:0|intcomma }}</td>
-            <td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 50 %}low{% elif row.pct < 75 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="5" class="gh-empty">No campuses in this scope yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    {% if charts.finance_monthly.values %}
+    <div class="gh-chart-frame"><canvas id="ghFinMonthlyChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No fee payments recorded yet</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Billed vs collected</h2><p>Fees by campus in scope.</p></div>
     </div>
+    {% if charts.finance_campus.labels %}
+    <div class="gh-chart-frame"><canvas id="ghFinCampusMiniChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card gh-chart-wide">
+    <div class="gh-card-head">
+      <div><h2>Finance by campus</h2><p>Billed, collected and outstanding for every campus.</p></div>
+    </div>
+    {% if charts.finance_campus.labels %}
+    <div class="gh-chart-frame"><canvas id="ghFinCampusChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="gh-card" data-gh-pager data-page-size="10" data-pager-item="tbody tr">
+  <div class="gh-card-head">
+    <div><h2>Collections by campus</h2><p>Billed, collected and outstanding for every campus.</p></div>
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead><tr><th>Campus</th><th>Billed</th><th>Collected</th><th>Outstanding</th><th>Rate</th></tr></thead>
+      <tbody>
+        {% for row in finance_rows %}
+        <tr>
+          <td>
+            <span class="gh-campus-name">{{ row.school.name }}</span>
+            <span class="gh-campus-code">{{ row.school.code }}</span>
+            {% if row.desk_url %}<a class="gh-att-link-sm" href="{{ row.desk_url }}" style="display:inline;margin-left:6px;font-size:11px;font-weight:700;color:#0f766e;text-decoration:none;">Accountant →</a>{% endif %}
+          </td>
+          <td class="gh-mono" data-label="Billed">KES {{ row.billed|floatformat:0|intcomma }}</td>
+          <td class="gh-mono" data-label="Collected">KES {{ row.paid|floatformat:0|intcomma }}</td>
+          <td class="gh-mono" data-label="Outstanding">KES {{ row.balance|floatformat:0|intcomma }}</td>
+          <td data-label="Rate"><span class="ga-pct {% if row.pct is None %}ok{% elif row.pct < 50 %}low{% elif row.pct < 75 %}mid{% else %}ok{% endif %}">{% if row.pct is not None %}{{ row.pct|floatformat:1 }}%{% else %}—{% endif %}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="gh-empty">No campuses in this scope yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 </div>
 
@@ -643,6 +783,39 @@
     <span class="gh-kpi-label">Attendance</span>
     <span class="gh-kpi-value">{% if totals.attendance_pct %}{{ totals.attendance_pct|floatformat:1 }}%{% else %}—{% endif %}</span>
     <span class="gh-kpi-note">last 30 days</span>
+  </div>
+</div>
+
+<div class="gh-charts ga-two">
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Campus scorecard</h2><p>Average score, attendance rate and collection rate.</p></div>
+    </div>
+    {% if charts.campus_compare.labels %}
+    <div class="gh-chart-frame"><canvas id="ghCompareChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card">
+    <div class="gh-card-head">
+      <div><h2>Performance radar</h2><p>All three measures on one 0–100 scale.</p></div>
+    </div>
+    {% if charts.campus_compare.labels %}
+    <div class="gh-chart-frame"><canvas id="ghRadarChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
+  </div>
+  <div class="gh-card gh-chart-card ga-span-all">
+    <div class="gh-card-head">
+      <div><h2>Students and teachers by campus</h2><p>Headcount side by side.</p></div>
+    </div>
+    {% if charts.campus_compare.labels %}
+    <div class="gh-chart-frame"><canvas id="ghStudentsChart"></canvas></div>
+    {% else %}
+    <div class="gh-chart-frame gh-chart-no-data">No campuses in this scope</div>
+    {% endif %}
   </div>
 </div>
 
@@ -686,7 +859,8 @@
     var node = document.getElementById('gh-chart-data');
     if (!node || typeof Chart === 'undefined') return;
     var data = JSON.parse(node.textContent);
-    var muted = '#6b7f77', border = '#e1e9e4', teal = '#0f766e';
+    var muted = '#6b7f77', border = '#e1e9e4', teal = '#0f766e', ink = '#0f172a';
+    var palette = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
     Chart.defaults.font.family = '"Inter", "Segoe UI", system-ui, sans-serif';
     Chart.defaults.font.size = 11;
     Chart.defaults.color = muted;
@@ -697,10 +871,46 @@
       y: { beginAtZero: true, grid: { color: border }, border: { display: false },
            ticks: { color: muted, precision: 0 } }
     };
+    var pctScale = {
+      x: { grid: { display: false }, border: { color: border },
+           ticks: { color: muted, maxRotation: 45, autoSkip: true } },
+      y: { beginAtZero: true, max: 100, grid: { color: border },
+           border: { display: false }, ticks: { color: muted },
+           title: { display: true, text: '%', color: muted } }
+    };
     function make(id, config) {
       var canvas = document.getElementById(id);
       if (canvas) new Chart(canvas, config);
     }
+    function num(v) { return (v === null || v === undefined || isNaN(v)) ? null : v; }
+    function barDataset(label, values, color, extra) {
+      var ds = { label: label, data: values, backgroundColor: color, borderRadius: 4, maxBarThickness: 30 };
+      if (extra) { Object.keys(extra).forEach(function (k) { ds[k] = extra[k]; }); }
+      return ds;
+    }
+    function lineDataset(label, values, color, rgba) {
+      return { label: label, data: values, borderColor: color,
+               backgroundColor: rgba, fill: true, tension: .32,
+               pointRadius: 2.5, pointBackgroundColor: color, borderWidth: 2 };
+    }
+    function doughnut(id, labels, values) {
+      if (!document.getElementById(id)) return;
+      if (!values || !values.reduce(function (a, b) { return a + (b || 0); }, 0)) return;
+      make(id, {
+        type: 'doughnut',
+        data: { labels: labels, datasets: [{ data: values, backgroundColor: palette, borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '66%',
+                   plugins: { legend: { position: 'bottom',
+                                        labels: { boxWidth: 10, usePointStyle: true } } } }
+      });
+    }
+    function moneyTick(value) {
+      if (value >= 1000000) return 'KES ' + (value / 1000000).toFixed(1) + 'M';
+      if (value >= 1000) return 'KES ' + Math.round(value / 1000) + 'k';
+      return 'KES ' + value;
+    }
+    var moneyTooltip = { callbacks: { label: function (ctx) {
+      return ctx.dataset.label + ': KES ' + Number(ctx.raw || 0).toLocaleString(); } } };
 
     make('ghSubjectChart', {
       type: 'bar',
@@ -719,32 +929,179 @@
       options: { responsive: true, maintainAspectRatio: false,
                  plugins: { legend: { display: false } }, scales: scale }
     });
-    if (data.fees.values.reduce(function (a, b) { return a + b; }, 0)) {
-      make('ghFeesChart', {
-        type: 'doughnut',
-        data: { labels: data.fees.labels, datasets: [{
-          data: data.fees.values,
-          backgroundColor: ['#0f766e', '#d9e6e1'], borderWidth: 0 }] },
-        options: { responsive: true, maintainAspectRatio: false, cutout: '70%',
-                   plugins: { legend: { position: 'bottom',
-                                        labels: { boxWidth: 10, usePointStyle: true } } } }
-      });
-    }
+    doughnut('ghFeesChart', data.fees.labels, data.fees.values);
     make('ghAttendanceChart', {
       type: 'line',
       data: { labels: data.attendance.labels, datasets: [
-        { label: 'Present', data: data.attendance.present, borderColor: '#0f766e',
-          backgroundColor: 'rgba(15,118,110,.14)', fill: true, tension: .3,
-          pointRadius: 0, borderWidth: 2 },
-        { label: 'Absent', data: data.attendance.absent, borderColor: '#b45309',
-          backgroundColor: 'rgba(180,83,9,.10)', fill: true, tension: .3,
-          pointRadius: 0, borderWidth: 2 }
+        lineDataset('Present', data.attendance.present, teal, 'rgba(15,118,110,.14)'),
+        lineDataset('Absent', data.attendance.absent, '#b45309', 'rgba(180,83,9,.10)')
       ] },
       options: { responsive: true, maintainAspectRatio: false,
                  interaction: { mode: 'index', intersect: false },
                  plugins: { legend: { position: 'top', align: 'end',
                                       labels: { boxWidth: 8, usePointStyle: true } } },
                  scales: scale }
+    });
+
+    // Campus scorecard (overview + campuses tab)
+    ['ghCampusScoreChart', 'ghCompareChart'].forEach(function (id) {
+      if (!document.getElementById(id)) return;
+      make(id, {
+        type: 'bar',
+        data: { labels: data.campus_compare.labels, datasets: [
+          barDataset('Avg score', data.campus_compare.scores, '#0f766e'),
+          barDataset('Attendance %', data.campus_compare.attendance, '#2563eb'),
+          barDataset('Collection %', data.campus_compare.collection, '#d97706')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   interaction: { mode: 'index', intersect: false },
+                   plugins: { legend: { position: 'top', align: 'end',
+                                        labels: { boxWidth: 8, usePointStyle: true } } },
+                   scales: pctScale }
+      });
+    });
+
+    if (document.getElementById('ghRadarChart')) {
+      var radarUp = [
+        barDataset('Avg score', data.campus_compare.scores, 'rgba(15,118,110,.18)', { borderColor: '#0f766e', borderWidth: 2, pointBackgroundColor: '#0f766e' }),
+        barDataset('Attendance %', data.campus_compare.attendance, 'rgba(37,99,235,.16)', { borderColor: '#2563eb', borderWidth: 2, pointBackgroundColor: '#2563eb' }),
+        barDataset('Collection %', data.campus_compare.collection, 'rgba(217,119,6,.16)', { borderColor: '#d97706', borderWidth: 2, pointBackgroundColor: '#d97706' })
+      ];
+      radarUp.forEach(function (ds) { ds.data = ds.data.map(function (v) { return v === null || v === undefined ? 0 : v; }); });
+      make('ghRadarChart', {
+        type: 'radar',
+        data: { labels: data.campus_compare.labels, datasets: radarUp },
+        options: { responsive: true, maintainAspectRatio: false,
+                   plugins: { legend: { position: 'bottom',
+                                        labels: { boxWidth: 8, usePointStyle: true } } },
+                   scales: { r: { beginAtZero: true, max: 100, ticks: { backdropColor: 'transparent', color: muted },
+                                 grid: { color: border }, angleLines: { color: border },
+                                 pointLabels: { color: ink, font: { size: 10 } } } } }
+      });
+    }
+
+    if (document.getElementById('ghStudentsChart')) {
+      make('ghStudentsChart', {
+        type: 'bar',
+        data: { labels: data.campus_compare.labels, datasets: [
+          barDataset('Students', data.campus_compare.students, '#2563eb'),
+          barDataset('Teachers', data.campus_compare.teachers, '#7c3aed')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   plugins: { legend: { position: 'top', align: 'end',
+                                        labels: { boxWidth: 8, usePointStyle: true } } },
+                   scales: scale }
+      });
+    }
+
+    // Academics tab
+    if (document.getElementById('ghAcadCampusChart')) {
+      make('ghAcadCampusChart', {
+        type: 'bar',
+        data: { labels: data.academics_campus.labels, datasets: [
+          barDataset('Average score', data.academics_campus.values, '#0f766e')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   plugins: { legend: { display: false } }, scales: scale }
+      });
+    }
+    if (document.getElementById('ghAcadSubjectChart')) {
+      make('ghAcadSubjectChart', {
+        type: 'bar',
+        data: { labels: data.academics_subjects.labels, datasets: [
+          barDataset('Average marks', data.academics_subjects.values, '#2563eb')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                   plugins: { legend: { display: false } },
+                   scales: { x: { beginAtZero: true, grid: { color: border }, border: { display: false }, ticks: { color: muted } },
+                             y: { grid: { display: false }, border: { display: false }, ticks: { color: ink } } } }
+      });
+    }
+    if (document.getElementById('ghAcadExamChart')) {
+      make('ghAcadExamChart', {
+        type: 'line',
+        data: { labels: data.academics_exams.labels, datasets: [
+          lineDataset('Average marks', data.academics_exams.values, '#0f766e', 'rgba(15,118,110,.12)')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   plugins: { legend: { display: false } }, scales: scale }
+      });
+    }
+    doughnut('ghAcadLevelChart', data.level_series.labels, data.level_series.values);
+
+    // Attendance tab
+    if (document.getElementById('ghAttCampusChart')) {
+      make('ghAttCampusChart', {
+        type: 'bar',
+        data: { labels: data.attendance_by_campus.labels, datasets: [
+          barDataset('Attendance %', data.attendance_by_campus.rates.map(function (v) {
+            return v === null || v === undefined ? 0 : Number(Number(v).toFixed(1));
+          }), '#0f766e')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   plugins: { legend: { display: false } }, scales: pctScale }
+      });
+    }
+    doughnut('ghAttStatusChart', data.attendance_status.labels, data.attendance_status.values);
+    if (document.getElementById('ghAttTrendChart')) {
+      make('ghAttTrendChart', {
+        type: 'line',
+        data: { labels: data.attendance.labels, datasets: [
+          lineDataset('Present', data.attendance.present, teal, 'rgba(15,118,110,.14)'),
+          lineDataset('Absent', data.attendance.absent, '#b45309', 'rgba(180,83,9,.10)')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   interaction: { mode: 'index', intersect: false },
+                   plugins: { legend: { position: 'top', align: 'end',
+                                        labels: { boxWidth: 8, usePointStyle: true } } },
+                   scales: scale }
+      });
+    }
+    if (document.getElementById('ghAttClassChart')) {
+      make('ghAttClassChart', {
+        type: 'bar',
+        data: { labels: data.attendance_classes.labels, datasets: [
+          barDataset('Attendance %', data.attendance_classes.rates.map(function (v) {
+            return v === null || v === undefined ? 0 : Number(Number(v).toFixed(1));
+          }), '#d97706')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                   plugins: { legend: { display: false } },
+                   scales: { x: { beginAtZero: true, max: 100, grid: { color: border },
+                                   border: { display: false }, ticks: { color: muted } },
+                             y: { grid: { display: false }, border: { display: false }, ticks: { color: ink } } } }
+      });
+    }
+
+    // Finance tab
+    if (document.getElementById('ghFinMonthlyChart')) {
+      make('ghFinMonthlyChart', {
+        type: 'bar',
+        data: { labels: data.finance_monthly.labels, datasets: [
+          barDataset('Collected', data.finance_monthly.values, '#0f766e')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   plugins: { legend: { display: false }, tooltip: moneyTooltip },
+                   scales: { x: scale.x, y: { beginAtZero: true, grid: { color: border },
+                                                border: { display: false }, ticks: { color: muted, callback: moneyTick } } } }
+      });
+    }
+    ['ghFinCampusMiniChart', 'ghFinCampusChart'].forEach(function (id) {
+      if (!document.getElementById(id)) return;
+      make(id, {
+        type: 'bar',
+        data: { labels: data.finance_campus.labels, datasets: [
+          barDataset('Billed', data.finance_campus.billed, '#94a3b8'),
+          barDataset('Collected', data.finance_campus.collected, '#0f766e'),
+          barDataset('Outstanding', data.finance_campus.outstanding, '#dc2626')
+        ] },
+        options: { responsive: true, maintainAspectRatio: false,
+                   interaction: { mode: 'index', intersect: false },
+                   plugins: { legend: { position: 'top', align: 'end',
+                                        labels: { boxWidth: 8, usePointStyle: true } }, tooltip: moneyTooltip },
+                   scales: { x: scale.x, y: { beginAtZero: true, grid: { color: border },
+                                                border: { display: false }, ticks: { color: muted, callback: moneyTick } } } }
+      });
     });
   }
   if (document.readyState === 'loading') {

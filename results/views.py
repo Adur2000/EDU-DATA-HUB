@@ -10834,9 +10834,48 @@ def group_reports(request):
     finance = group_office.finance_report(
         group, campus, start=start, end=end)
 
+    # Charts for the printable report: the same figures as the tables below,
+    # so the export page is a visual report and not only a spreadsheet.
+    rows = metrics.get("campus_rows", [])
+    charts = {
+        "campus_compare": {
+            "labels": [row["school"].name for row in rows],
+            "scores": [row.get("score_value") for row in rows],
+            "attendance": [row.get("attendance_pct") for row in rows],
+            "collection": [row.get("collection_pct") for row in rows],
+            "students": [row.get("students", 0) for row in rows],
+        },
+        "academics_campus": {
+            "labels": [row["school"].name
+                       for row in academics.get("campus_rows", [])],
+            "values": [row.get("average")
+                       for row in academics.get("campus_rows", [])],
+            "entries": [row.get("entries", 0)
+                        for row in academics.get("campus_rows", [])],
+        },
+        "academics_subjects": {
+            "labels": [row.get("subject") or "Unassigned"
+                       for row in academics.get("subject_rows", [])[:10]],
+            "values": [row.get("average")
+                       for row in academics.get("subject_rows", [])[:10]],
+        },
+        "finance_campus": {
+            "labels": [row["school"].name
+                       for row in finance.get("campus_rows", [])],
+            "billed": [float(row.get("billed") or 0)
+                       for row in finance.get("campus_rows", [])],
+            "collected": [float(row.get("paid") or 0)
+                          for row in finance.get("campus_rows", [])],
+            "outstanding": [float(row.get("balance") or 0)
+                            for row in finance.get("campus_rows", [])],
+        },
+    }
+    charts.update(group_office.analytics_charts(group, campus))
+
     context = group_office.shell(request, group, "reports", campus)
     context.update({"metrics": metrics, "academics": academics,
                     "finance": finance, "scope_campus": campus,
+                    "charts": charts,
                     "range_start": start, "range_end": end,
                     "range_label": group_office.range_label(start, end)})
     return render(request, "results/group_reports.html", context)
@@ -10936,6 +10975,70 @@ def group_analytics(request):
         "balance": counts.get("balance", 0),
         "collection_pct": counts.get("collection_pct"),
     }
+
+    # Every tab gets its own chart series, built from the reports above so
+    # the page keeps one query per metric for the whole group.
+    charts = dict(report.get("charts", {}))
+    charts.update(group_office.analytics_charts(group, campus))
+    campus_rows = report.get("campus_rows", [])
+    charts["campus_compare"] = {
+        "labels": [row["school"].name for row in campus_rows],
+        "scores": [row.get("score_value") for row in campus_rows],
+        "attendance": [row.get("attendance_pct") for row in campus_rows],
+        "collection": [row.get("collection_pct") for row in campus_rows],
+        "students": [row.get("students", 0) for row in campus_rows],
+        "teachers": [row.get("teachers", 0) for row in campus_rows],
+    }
+    academics_data = report.get("academics", {})
+    charts["academics_campus"] = {
+        "labels": [row["school"].name
+                   for row in academics_data.get("campus_rows", [])],
+        "values": [row.get("average") for row in
+                   academics_data.get("campus_rows", [])],
+        "entries": [row.get("entries", 0) for row in
+                    academics_data.get("campus_rows", [])],
+    }
+    academics_subjects = academics_data.get("subject_rows", [])[:10]
+    charts["academics_subjects"] = {
+        "labels": [row.get("subject") or "Unassigned"
+                   for row in academics_subjects],
+        "values": [row.get("average") for row in academics_subjects],
+    }
+    charts["academics_exams"] = {
+        "labels": [row.get("exam") or "Exam"
+                   for row in academics_data.get("exam_rows", [])][:8],
+        "values": [row.get("average")
+                   for row in academics_data.get("exam_rows", [])][:8],
+    }
+    level_rows = charts.get("levels", {}).get("rows", [])
+    charts["level_series"] = {
+        "labels": [row.get("level") for row in level_rows],
+        "values": [row.get("count", 0) for row in level_rows],
+    }
+    att_rows = attendance.get("campus_rows", [])
+    charts["attendance_by_campus"] = {
+        "labels": [row["school"].name for row in att_rows],
+        "rates": [row.get("pct") for row in att_rows],
+        "present": [row.get("present", 0) for row in att_rows],
+        "absent": [row.get("absent", 0) for row in att_rows],
+    }
+    class_rows = attendance.get("class_rows", [])[:10]
+    charts["attendance_classes"] = {
+        "labels": [f"{row.get('label')} · {row.get('campus')}"
+                   for row in class_rows],
+        "rates": [row.get("pct") for row in class_rows],
+    }
+    finance_rows_chart = finance.get("campus_rows", [])
+    charts["finance_campus"] = {
+        "labels": [row["school"].name for row in finance_rows_chart],
+        "billed": [float(row.get("billed") or 0)
+                   for row in finance_rows_chart],
+        "collected": [float(row.get("paid") or 0)
+                      for row in finance_rows_chart],
+        "outstanding": [float(row.get("balance") or 0)
+                        for row in finance_rows_chart],
+    }
+    report["charts"] = charts
 
     context = group_office.shell(request, group, "data_analytics", campus)
     context.update(report)
