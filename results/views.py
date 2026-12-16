@@ -12395,128 +12395,192 @@ def schools(request):
     if not request.user.is_superuser:  # Control Tower only
         return redirect("dashboard")
 
+    from .models import (
+        SchoolControl, SchoolFeatureAccess, SchoolSubscription,
+    )
+
     q = request.GET.get("q", "").strip()
     st = request.GET.get("status", "")
-
-    school_qs = School.objects.all()
-    if q:
-        school_qs = school_qs.filter(name__icontains=q)
-    school_qs = school_qs.order_by("name")
-
-    rows = []
-    total_students = total_teachers = total_revenue = 0
-    on_plan = active_sub = 0
-    for school in school_qs:
-        _students = Student.objects.filter(school=school).count()
-        _teachers = Teacher.objects.filter(school=school).count()
-        _revenue = float(Fee.objects.filter(school=school)
-                         .aggregate(t=Sum("amount"))["t"] or 0)
-        _res = Result.objects.filter(school=school)
-        _res_count = _res.count()
-        _avg = float(_res.aggregate(avg=Avg("marks"))["avg"] or 0)
-        _att = Attendance.objects.filter(student__school=school)
-        _pres = _att.filter(status="Present").count()
-        _abs = _att.filter(status="Absent").count()
-        plan, sub = plan_for_school(school)
-        _ctrl = SchoolControl.objects.filter(school=school).first()
-        _access = SchoolFeatureAccess.objects.filter(school=school).first()
-        _mods_on = 0
-        if _access is not None:
-            _mods_on = sum(
-                1 for f in _access._meta.fields
-                if f.name not in ("id", "school")
-                and f.get_internal_type() == "BooleanField"
-                and getattr(_access, f.name)
-            )
-        days_left = sub.days_left() if sub and sub.end_date else 0
-        sub_active = bool(sub and sub.is_active and sub.is_valid())
-        suspended = bool(_ctrl and _ctrl.is_suspended)
-        if plan is not None:
-            plan_label = plan.name
-        elif sub is not None:
-            plan_label = sub.get_plan_type_display()
-        else:
-            plan_label = "Free Trial"
-        row_status = "suspended" if suspended else (
-            "active" if sub_active else "inactive")
-        if st and row_status != st:
-            continue
-        def _usage(cur, cap):
-            if not cap:
-                return 100 if cur else 0, ""
-            pct = min(round((cur / cap) * 100), 100)
-            cls = "hot" if pct >= 100 else ("warn" if pct >= 80 else "")
-            return pct, cls
-
-        stud_pct, stud_cls = _usage(_students, plan.max_students if plan else None)
-        teach_pct, teach_cls = _usage(_teachers, plan.max_teachers if plan else None)
-
-        rows.append({
-            "school": school,
-            "students": _students,
-            "teachers": _teachers,
-            "revenue": _revenue,
-            "avg_score": round(_avg, 1),
-            "attendance_rate":
-                round((_pres / (_pres + _abs)) * 100, 1) if (_pres + _abs) else 0,
-            "pass_rate":
-                round((_res.filter(marks__gte=50).count() / _res_count) * 100, 1)
-                if _res_count else 0,
-            "plan": plan_label,
-            "plan_cap": plan.max_students if plan else None,
-            "teacher_cap": plan.max_teachers if plan else None,
-            "sub_active": sub_active,
-            "days_left": days_left,
-            "end_date": sub.end_date if sub else None,
-            "suspended": suspended,
-            "modules_on": _mods_on,
-            "status": row_status,
-            "stud_pct": stud_pct,
-            "stud_class": stud_cls,
-            "teach_pct": teach_pct,
-            "teach_class": teach_cls,
-        })
-        total_students += _students
-        total_teachers += _teachers
-        total_revenue += _revenue
-        if sub_active:
-            active_sub += 1
-        if plan is not None:
-            on_plan += 1
-
-    rows.sort(key=lambda x: x["students"], reverse=True)
-
-    # ---- School groups tab --------------------------------------------
-    # Every group in the system, with its campus and user counts. Each card
-    # opens the group's user list, then one user's details.
     tab = (request.GET.get("tab") or "schools").strip()
     if tab not in ("schools", "groups"):
         tab = "schools"
 
+    rows = []
+    total_students = total_teachers = total_revenue = 0
+    on_plan = active_sub = 0
+
+    # Only the schools tab needs the school rows. The groups tab skips the
+    # whole school aggregation, so switching tabs does not pay for both.
+    if tab == "schools":
+        school_qs = School.objects.select_related("group", "group__plan").all()
+        if q:
+            school_qs = school_qs.filter(name__icontains=q)
+        schools_list = list(school_qs.order_by("name"))
+        ids = [s.pk for s in schools_list]
+
+        # One grouped query per figure instead of ~14 queries per school.
+        student_counts = {
+            r["school_id"]: r["n"]
+            for r in Student.objects.filter(school_id__in=ids)
+            .values("school_id").annotate(n=Count("id"))
+        }
+        teacher_counts = {
+            r["school_id"]: r["n"]
+            for r in Teacher.objects.filter(school_id__in=ids)
+            .values("school_id").annotate(n=Count("id"))
+        }
+        revenue_by_school = {
+            r["school_id"]: r["t"]
+            for r in Fee.objects.filter(school_id__in=ids)
+            .values("school_id").annotate(t=Sum("amount"))
+        }
+        result_stats = {
+            r["school_id"]: r
+            for r in Result.objects.filter(school_id__in=ids)
+            .values("school_id").annotate(
+                n=Count("id"), avg=Avg("marks"),
+                passed=Count("id", filter=Q(marks__gte=50)))
+        }
+        attendance_stats = {
+            r["student__school_id"]: r
+            for r in Attendance.objects.filter(student__school_id__in=ids)
+            .values("student__school_id").annotate(
+                pres=Count("id", filter=Q(status="Present")),
+                absent=Count("id", filter=Q(status="Absent")))
+        }
+        subs_by_school = {}
+        for sub in (SchoolSubscription.objects.filter(school_id__in=ids)
+                    .select_related("plan")):
+            subs_by_school.setdefault(sub.school_id, sub)
+        ctrl_by_school = {
+            c.school_id: c
+            for c in SchoolControl.objects.filter(school_id__in=ids)
+        }
+        access_by_school = {
+            a.school_id: a
+            for a in SchoolFeatureAccess.objects.filter(school_id__in=ids)
+        }
+
+        for school in schools_list:
+            _students = student_counts.get(school.pk, 0)
+            _teachers = teacher_counts.get(school.pk, 0)
+            _revenue = float(revenue_by_school.get(school.pk) or 0)
+            rs = result_stats.get(school.pk) or {}
+            _res_count = rs.get("n", 0)
+            _avg = float(rs.get("avg") or 0)
+            _passed = rs.get("passed", 0)
+            at = attendance_stats.get(school.pk) or {}
+            _pres = at.get("pres", 0)
+            _abs = at.get("absent", 0)
+            sub = subs_by_school.get(school.pk)
+            if sub is not None or (school.group_id and school.group.plan_id):
+                plan, sub = plan_for_school(school, sub)
+            else:
+                plan = None
+            _ctrl = ctrl_by_school.get(school.pk)
+            _access = access_by_school.get(school.pk)
+            _mods_on = 0
+            if _access is not None:
+                _mods_on = sum(
+                    1 for f in _access._meta.fields
+                    if f.name not in ("id", "school")
+                    and f.get_internal_type() == "BooleanField"
+                    and getattr(_access, f.name)
+                )
+            days_left = sub.days_left() if sub and sub.end_date else 0
+            sub_active = bool(sub and sub.is_active and sub.is_valid())
+            suspended = bool(_ctrl and _ctrl.is_suspended)
+            if plan is not None:
+                plan_label = plan.name
+            elif sub is not None:
+                plan_label = sub.get_plan_type_display()
+            else:
+                plan_label = "Free Trial"
+            row_status = "suspended" if suspended else (
+                "active" if sub_active else "inactive")
+            if st and row_status != st:
+                continue
+
+            def _usage(cur, cap):
+                if not cap:
+                    return 100 if cur else 0, ""
+                pct = min(round((cur / cap) * 100), 100)
+                cls = "hot" if pct >= 100 else ("warn" if pct >= 80 else "")
+                return pct, cls
+
+            stud_pct, stud_cls = _usage(
+                _students, plan.max_students if plan else None)
+            teach_pct, teach_cls = _usage(
+                _teachers, plan.max_teachers if plan else None)
+
+            rows.append({
+                "school": school,
+                "students": _students,
+                "teachers": _teachers,
+                "revenue": _revenue,
+                "avg_score": round(_avg, 1),
+                "attendance_rate":
+                    round((_pres / (_pres + _abs)) * 100, 1)
+                    if (_pres + _abs) else 0,
+                "pass_rate":
+                    round((_passed / _res_count) * 100, 1)
+                    if _res_count else 0,
+                "plan": plan_label,
+                "plan_cap": plan.max_students if plan else None,
+                "teacher_cap": plan.max_teachers if plan else None,
+                "sub_active": sub_active,
+                "days_left": days_left,
+                "end_date": sub.end_date if sub else None,
+                "suspended": suspended,
+                "modules_on": _mods_on,
+                "status": row_status,
+                "stud_pct": stud_pct,
+                "stud_class": stud_cls,
+                "teach_pct": teach_pct,
+                "teach_class": teach_cls,
+            })
+            total_students += _students
+            total_teachers += _teachers
+            total_revenue += _revenue
+            if sub_active:
+                active_sub += 1
+            if plan is not None:
+                on_plan += 1
+
+        rows.sort(key=lambda x: x["students"], reverse=True)
+
+    # ---- School groups tab --------------------------------------------
+    # Every group in the system, with its campus and user counts. Each card
+    # opens the group's user list, then one user's details.
+    total_groups = SchoolGroup.objects.count()
     group_rows = []
     total_group_users = 0
-    for group in (SchoolGroup.objects.select_related("plan", "director")
-                  .annotate(schools_count=Count("schools", distinct=True))
-                  .order_by("name")):
-        school_ids = list(
-            School.objects.filter(group=group).values_list("id", flat=True))
-        school_users = User.objects.filter(school_id__in=school_ids).count()
-        group_users = User.objects.filter(
-            Q(school_group=group) | Q(directed_school_groups=group)
-        ).distinct().count()
-        total_users = User.objects.filter(
-            Q(school_id__in=school_ids)
-            | Q(school_group=group)
-            | Q(directed_school_groups=group)
-        ).distinct().count()
-        total_group_users += total_users
-        group_rows.append({
-            "group": group,
-            "schools_count": group.schools_count,
-            "school_users": school_users,
-            "group_users": group_users,
-            "total_users": total_users,
-        })
+    if tab == "groups":
+        for group in (SchoolGroup.objects.select_related("plan", "director")
+                      .annotate(schools_count=Count("schools", distinct=True))
+                      .order_by("name")):
+            school_ids = list(
+                School.objects.filter(group=group)
+                .values_list("id", flat=True))
+            school_users = User.objects.filter(
+                school_id__in=school_ids).count()
+            group_users = User.objects.filter(
+                Q(school_group=group) | Q(directed_school_groups=group)
+            ).distinct().count()
+            total_users = User.objects.filter(
+                Q(school_id__in=school_ids)
+                | Q(school_group=group)
+                | Q(directed_school_groups=group)
+            ).distinct().count()
+            total_group_users += total_users
+            group_rows.append({
+                "group": group,
+                "schools_count": group.schools_count,
+                "school_users": school_users,
+                "group_users": group_users,
+                "total_users": total_users,
+            })
+        total_groups = len(group_rows)
 
     return render(request, "results/schools.html", {
         "schools": rows,
@@ -12531,7 +12595,7 @@ def schools(request):
         "schools_all": School.objects.all().order_by("name"),
         "tab": tab,
         "group_rows": group_rows,
-        "total_groups": len(group_rows),
+        "total_groups": total_groups,
         "total_group_users": total_group_users,
     })
 

@@ -3649,6 +3649,36 @@ class ControlTowerSchoolsDirectoryTests(TestCase):
         resp = self.client.get(reverse("schools"))
         self.assertEqual(resp.status_code, 302)
 
+    def test_schools_query_count_does_not_grow_per_school(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from .models import Student
+
+        for i in range(8):
+            school = School.objects.create(
+                name=f"Scale Academy {i}", code=f"SC{i:03d}")
+            Student.objects.create(
+                school=school, student_id=f"ADM{i}", name=f"Test Student {i}")
+        self.client.force_login(self.ceo)
+        with CaptureQueriesContext(connection) as queries:
+            resp = self.client.get(reverse("schools"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Scale Academy 0", body)
+        self.assertIn("Directory Academy", body)
+        self.assertLess(len(queries), 60)
+
+    def test_schools_groups_tab_lists_groups(self):
+        from .models import SchoolGroup
+
+        SchoolGroup.objects.create(name="Riverside Group", group_type="chain")
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("schools"), {"tab": "groups"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Riverside Group", body)
+        self.assertNotIn("Directory Academy", body)
+
     def test_dashboard_attendance_pass_charts_push_quoted_names(self):
         """Regression: unquoted school names caused a JS ReferenceError that
         killed the Attendance/Pass-by-School charts on the main dashboard."""
