@@ -1,5 +1,6 @@
 
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from .desk_access import desk_required
 from django.http import FileResponse, HttpResponse, HttpResponseForbidden
 from django.http import Http404, JsonResponse, HttpResponseNotModified
@@ -10741,6 +10742,173 @@ def group_academics(request):
                     "recent_uploads": recent_uploads,
                     "pending_approvals": pending_approvals})
     return render(request, "results/group_academics.html", context)
+
+
+@login_required
+def group_joint_exams(request):
+    """Joint Exams tab inside Academic Hub: list and create group exams."""
+    from datetime import date
+
+    from . import group_office, joint_exams
+    from .models import GroupExam
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    campus = group_office.scope_context(request, group)[0]
+
+    if request.method == "POST":
+        try:
+            exam = joint_exams.create_joint_exam(group, request.user, request.POST)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"{exam.get_exam_type_display()} '{exam.name}' created for "
+                f"{exam.campuses.count()} campus(es). Each campus now has a "
+                "normal exam for marks entry.",
+            )
+            return redirect("group_joint_exam_detail", pk=exam.pk)
+
+    exams = list(
+        GroupExam.objects.filter(group=group)
+        .prefetch_related("campuses__school", "subjects")
+    )
+    rows = []
+    for exam in exams:
+        monitor = joint_exams.monitoring(exam)
+        rows.append({
+            "exam": exam,
+            "campuses": exam.campuses.count(),
+            "subjects": exam.subjects.count(),
+            "totals": monitor["totals"],
+        })
+    context = group_office.shell(request, group, "academics", campus)
+    context.update({
+        "exams": rows,
+        "campuses": joint_exams.campuses_in_group(group),
+        "subject_options": joint_exams.available_subjects(group),
+        "exam_types": GroupExam.TYPE_CHOICES,
+        "current_year": date.today().year,
+        "form": request.POST if request.method == "POST" else {},
+        "selected_campuses": [str(v) for v in request.POST.getlist("campuses")]
+        if request.method == "POST" else [],
+        "selected_subjects": [str(v) for v in request.POST.getlist("subjects")]
+        if request.method == "POST" else [],
+    })
+    return render(request, "results/group_joint_exams.html", context)
+
+
+@login_required
+def group_joint_exam_detail(request, pk):
+    """Monitor one group exam, approve for schools, view joint results."""
+    from . import group_office, joint_exams
+    from .models import GroupExam
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    exam = get_object_or_404(GroupExam, pk=pk, group=group)
+    campus = group_office.scope_context(request, group)[0]
+
+    monitor = joint_exams.monitoring(exam)
+    if campus is not None:
+        rows = [row for row in monitor["rows"] if row["school"].pk == campus.pk]
+        totals = {
+            "campuses": len(rows),
+            "batches": sum(r["batches"] for r in rows),
+            "approved_batches": sum(r["approved_batches"] for r in rows),
+            "submitted_batches": sum(r["submitted_batches"] for r in rows),
+            "results": sum(r["results"] for r in rows),
+            "pending": sum(r["pending_approvals"] for r in rows),
+            "published": sum(1 for r in rows if r["published"]),
+        }
+        monitor = {
+            "rows": rows, "subjects": monitor["subjects"], "totals": totals,
+            "has_pending": any(row["has_pending"] for row in rows),
+        }
+    results = joint_exams.results_data(exam, campus=campus)
+    context = group_office.shell(request, group, "academics", campus)
+    context.update({
+        "exam": exam,
+        "monitoring": monitor,
+        "results": results,
+        "scope_campus": campus,
+        "grade_scale": results["grade_scale"],
+    })
+    return render(request, "results/group_joint_exam_detail.html", context)
+
+
+@login_required
+@require_POST
+def group_joint_exam_action(request, pk, action):
+    """Open/close entry, publish, archive or approve pending marks."""
+    from . import joint_exams
+    from .models import GroupExam, School
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    exam = get_object_or_404(GroupExam, pk=pk, group=group)
+
+    if action in ("open", "close", "publish", "archive"):
+        status = {
+            "open": "open", "close": "closed",
+            "publish": "published", "archive": "archived",
+        }[action]
+        joint_exams.set_exam_status(exam, status, request.user)
+        messages.success(
+            request,
+            f"'{exam.name}' is now {exam.get_status_display().lower()}.",
+        )
+    elif action == "approve_all":
+        totals = joint_exams.approve_pending_all(exam, request.user)
+        messages.success(
+            request,
+            f"Approved {totals['batches']} marks batch(es) and "
+            f"{totals['approvals']} result approval(s) across the exam.",
+        )
+    elif action == "approve_campus":
+        school = get_object_or_404(
+            School, pk=request.POST.get("campus"), group=group,
+        )
+        row = exam.campuses.filter(school=school).select_related(
+            "school", "exam").first()
+        if row is None:
+            messages.error(request, "That campus is not part of this exam.")
+        else:
+            totals = joint_exams.approve_pending_for_campus(
+                exam, row, request.user,
+            )
+            messages.success(
+                request,
+                f"{school.name}: approved {totals['batches']} batch(es) and "
+                f"{totals['approvals']} result approval(s).",
+            )
+    else:
+        messages.error(request, "Unknown action.")
+    return redirect("group_joint_exam_detail", pk=exam.pk)
+
+
+@login_required
+def group_joint_exam_export(request, pk, kind, fmt):
+    """Download joint ranking or analysis as Excel or PDF."""
+    from . import group_office, joint_exams
+    from .models import GroupExam
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+    exam = get_object_or_404(GroupExam, pk=pk, group=group)
+    campus = group_office.scope_context(request, group)[0]
+    if kind not in ("results", "analysis"):
+        raise Http404("Unknown export")
+    if fmt not in ("xlsx", "pdf"):
+        raise Http404("Unknown format")
+    return joint_exams.export_joint_exam(
+        request, exam, kind=kind, fmt=fmt, campus=campus,
+    )
 
 
 @login_required

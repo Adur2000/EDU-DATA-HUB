@@ -1,0 +1,320 @@
+{% extends "results/group_head_base.html" %}
+{% load humanize %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  <a href="{% url 'group_academics' %}">Academic hub</a><span>/</span>
+  <a href="{% url 'group_joint_exams' %}">Joint Exams</a><span>/</span>
+  {{ exam.name }}
+</div>
+
+<div class="gh-hero">
+  <div>
+    <h1>{{ exam.name }}</h1>
+    <p class="gh-kicker">
+      {{ exam.get_exam_type_display }} · {{ exam.year }}{% if exam.term_name %} · {{ exam.term_name }}{% endif %}
+      · {{ scope_school.name|default:"All campuses" }}
+    </p>
+  </div>
+  <div class="gh-hero-actions je-actions">
+    {% if exam.status == "open" %}
+    <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'close' %}">
+      {% csrf_token %}
+      <button type="submit" class="je-btn">Close mark entry</button>
+    </form>
+    {% elif exam.status == "closed" %}
+    <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'open' %}">
+      {% csrf_token %}
+      <button type="submit" class="je-btn">Reopen mark entry</button>
+    </form>
+    {% endif %}
+    {% if exam.status != "published" and exam.status != "archived" %}
+    <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'publish' %}">
+      {% csrf_token %}
+      <button type="submit" class="je-btn primary">Publish joint results</button>
+    </form>
+    {% endif %}
+    {% if exam.status == "published" %}
+    <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'archive' %}">
+      {% csrf_token %}
+      <button type="submit" class="je-btn">Archive exam</button>
+    </form>
+    {% endif %}
+    <a class="gh-btn" href="{% url 'group_joint_exams' %}">All joint exams</a>
+  </div>
+</div>
+
+<nav class="gh-subtabs" aria-label="Academic hub sections">
+  <a class="gh-subtab" href="{% url 'group_academics' %}">Academic Hub</a>
+  <a class="gh-subtab is-active" href="{% url 'group_joint_exams' %}">Joint Exams</a>
+</nav>
+
+{% if exam.instructions %}
+<div class="gh-card" style="padding:12px 16px;">
+  <b style="font-size:12px;color:#0f766e;">Instructions for schools</b>
+  <p style="margin:4px 0 0;font-size:12.5px;color:#334155;">{{ exam.instructions }}</p>
+</div>
+{% endif %}
+
+<div class="gh-kpis">
+  <div class="gh-kpi k-green">
+    <span class="gh-kpi-label">Status</span>
+    <span class="gh-kpi-value" style="font-size:15px;">{{ exam.get_status_display }}</span>
+    <span class="gh-kpi-note">{{ exam.campuses.count }} campus{{ exam.campuses.count|pluralize:"es" }} linked</span>
+  </div>
+  <div class="gh-kpi k-blue">
+    <span class="gh-kpi-label">Campuses in scope</span>
+    <span class="gh-kpi-value">{{ monitoring.totals.campuses }}</span>
+    <span class="gh-kpi-note">{{ monitoring.totals.published }} published</span>
+  </div>
+  <div class="gh-kpi k-amber">
+    <span class="gh-kpi-label">Marks batches</span>
+    <span class="gh-kpi-value">{{ monitoring.totals.approved_batches }}/{{ monitoring.totals.batches }}</span>
+    <span class="gh-kpi-note">{{ monitoring.totals.submitted_batches }} waiting approval</span>
+  </div>
+  <div class="gh-kpi k-mint">
+    <span class="gh-kpi-label">Results approved</span>
+    <span class="gh-kpi-value">{{ results.entries|intcomma }}</span>
+    <span class="gh-kpi-note">{{ monitoring.totals.pending }} approval{{ monitoring.totals.pending|pluralize }} pending</span>
+  </div>
+  <div class="gh-kpi k-lime">
+    <span class="gh-kpi-label">Learners ranked</span>
+    <span class="gh-kpi-value">{{ results.learners_count|intcomma }}</span>
+    <span class="gh-kpi-note">on the common scale</span>
+  </div>
+  <div class="gh-kpi k-gold">
+    <span class="gh-kpi-label">Group average</span>
+    <span class="gh-kpi-value">{% if results.overall_average is not None %}{{ results.overall_average }}%{% else %}—{% endif %}</span>
+    <span class="gh-kpi-note">joint subjects only</span>
+  </div>
+  <div class="gh-kpi k-red">
+    <span class="gh-kpi-label">Pass rate</span>
+    <span class="gh-kpi-value">{% if results.pass_rate is not None %}{{ results.pass_rate }}%{% else %}—{% endif %}</span>
+    <span class="gh-kpi-note">grade C and above</span>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>Monitoring across campuses</h2>
+      <p>Marks entry, approval and publication progress for every school in scope.</p>
+    </div>
+    {% if monitoring.has_pending %}
+    <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'approve_all' %}">
+      {% csrf_token %}
+      <button type="submit" class="je-btn primary">Approve all pending</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead>
+        <tr>
+          <th>Campus</th><th>Status</th><th>Batches</th><th>Results</th>
+          <th>Pending</th><th>Published</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in monitoring.rows %}
+        <tr>
+          <td>
+            <span class="gh-campus-name">{{ row.school.name }}</span>
+            <span class="gh-campus-code">{{ row.school.code }}</span>
+          </td>
+          <td data-label="Status"><span class="je-pill {{ row.tone }}">{{ row.status }}</span></td>
+          <td data-label="Batches">
+            <div class="gh-mono">{{ row.approved_batches }}/{{ row.batches }} approved</div>
+            <div class="je-progress"><i style="width:{{ row.progress }}%"></i></div>
+            {% if row.submitted_batches %}<span class="gh-kpi-note">{{ row.submitted_batches }} submitted</span>{% endif %}
+          </td>
+          <td class="gh-mono" data-label="Results">{{ row.approved_results }}/{{ row.results }}</td>
+          <td class="gh-mono" data-label="Pending">{{ row.pending_approvals }}</td>
+          <td data-label="Published">
+            {% if row.published %}<span class="je-pill ok">Published</span>
+            {% else %}<span class="je-pill muted">Not yet</span>{% endif %}
+          </td>
+          <td data-label="Actions">
+            {% if row.has_pending %}
+            <form method="post" action="{% url 'group_joint_exam_action' exam.pk 'approve_campus' %}" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="campus" value="{{ row.school.pk }}">
+              <button type="submit" class="je-btn">Approve pending</button>
+            </form>
+            {% else %}
+            <span class="gh-kpi-note">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="gh-empty">No campuses in this scope.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>Subject progress grid</h2>
+      <p>Every subject in the joint exam, campus by campus.</p>
+    </div>
+  </div>
+  <div class="je-matrix-wrap">
+    <table class="je-matrix">
+      <thead>
+        <tr>
+          <th>Campus</th>
+          {% for subject in monitoring.subjects %}<th>{{ subject.name }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in monitoring.rows %}
+        <tr>
+          <td>{{ row.school.name }}</td>
+          {% for cell in row.subject_cells %}
+          <td><span class="je-pill {{ cell.tone }}">{{ cell.label }}</span></td>
+          {% endfor %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="99" class="gh-empty">No campuses in this scope.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head">
+    <div>
+      <h2>Joint results and analysis</h2>
+      <p>Common grading scale · {{ results.learners_count }} learner{{ results.learners_count|pluralize }} ranked from {{ results.entries }} approved subject entries.</p>
+    </div>
+    <div class="je-actions">
+      <a class="je-btn" href="{% url 'group_joint_exam_export' exam.pk 'results' 'xlsx' %}{% if scope_campus %}?campus={{ scope_campus.pk }}{% endif %}">Results Excel</a>
+      <a class="je-btn" href="{% url 'group_joint_exam_export' exam.pk 'results' 'pdf' %}{% if scope_campus %}?campus={{ scope_campus.pk }}{% endif %}">Results PDF</a>
+      <a class="je-btn" href="{% url 'group_joint_exam_export' exam.pk 'analysis' 'xlsx' %}{% if scope_campus %}?campus={{ scope_campus.pk }}{% endif %}">Analysis Excel</a>
+      <a class="je-btn" href="{% url 'group_joint_exam_export' exam.pk 'analysis' 'pdf' %}{% if scope_campus %}?campus={{ scope_campus.pk }}{% endif %}">Analysis PDF</a>
+    </div>
+  </div>
+
+  {% if results.learner_rows %}
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead>
+        <tr><th>Rank</th><th>Learner</th><th>Campus</th><th>Class</th><th>Subjects</th><th>Average %</th><th>Grade</th><th>Remark</th></tr>
+      </thead>
+      <tbody>
+        {% for row in results.learner_rows|slice:":100" %}
+        <tr>
+          <td class="gh-mono" data-label="Rank">{{ row.rank }}</td>
+          <td>
+            <span class="gh-campus-name">{{ row.name }}</span>
+            <span class="gh-campus-code">{{ row.student_id }}</span>
+          </td>
+          <td data-label="Campus">{{ row.campus }}</td>
+          <td data-label="Class">{{ row.klass }}</td>
+          <td class="gh-mono" data-label="Subjects">{{ row.taken }}</td>
+          <td class="gh-mono" data-label="Average %">{{ row.average }}%</td>
+          <td data-label="Grade"><span class="je-pill {% if row.grade.pass %}ok{% else %}critical{% endif %}">{{ row.grade.code }}</span></td>
+          <td data-label="Remark">{{ row.grade.name }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="gh-empty">No approved results yet. Schools enter marks as usual; approve pending marks here or in each school to build the joint ranking.</p>
+  {% endif %}
+</div>
+
+{% if results.learner_rows %}
+<div class="gh-two-col">
+  <div class="gh-card">
+    <div class="gh-card-head"><div><h2>Campus league</h2><p>Ranked by average percentage on the joint subjects.</p></div></div>
+    <div class="gh-table-wrap">
+      <table class="gh-table gh-stack-table">
+        <thead><tr><th>Rank</th><th>Campus</th><th>Learners</th><th>Entries</th><th>Average %</th><th>Pass rate %</th></tr></thead>
+        <tbody>
+          {% for row in results.campus_rows %}
+          <tr>
+            <td class="gh-mono" data-label="Rank">{{ row.rank }}</td>
+            <td>{{ row.school.name }}</td>
+            <td class="gh-mono" data-label="Learners">{{ row.learners }}</td>
+            <td class="gh-mono" data-label="Entries">{{ row.entries }}</td>
+            <td class="gh-mono" data-label="Average %">{% if row.average is not None %}{{ row.average }}%{% else %}—{% endif %}</td>
+            <td class="gh-mono" data-label="Pass rate %">{% if row.pass_rate is not None %}{{ row.pass_rate }}%{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="gh-card">
+    <div class="gh-card-head"><div><h2>Subject analysis</h2><p>Average, highest, lowest and pass rate per subject.</p></div></div>
+    <div class="gh-table-wrap">
+      <table class="gh-table gh-stack-table">
+        <thead><tr><th>Subject</th><th>Entries</th><th>Campuses</th><th>Average %</th><th>Highest %</th><th>Lowest %</th><th>Pass rate %</th></tr></thead>
+        <tbody>
+          {% for row in results.subject_rows %}
+          <tr>
+            <td>{{ row.subject }}</td>
+            <td class="gh-mono" data-label="Entries">{{ row.entries }}</td>
+            <td class="gh-mono" data-label="Campuses">{{ row.campuses }}</td>
+            <td class="gh-mono" data-label="Average %">{% if row.average is not None %}{{ row.average }}%{% else %}—{% endif %}</td>
+            <td class="gh-mono" data-label="Highest %">{% if row.highest is not None %}{{ row.highest }}%{% else %}—{% endif %}</td>
+            <td class="gh-mono" data-label="Lowest %">{% if row.lowest is not None %}{{ row.lowest }}%{% else %}—{% endif %}</td>
+            <td class="gh-mono" data-label="Pass rate %">{% if row.pass_rate is not None %}{{ row.pass_rate }}%{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="gh-card">
+  <div class="gh-card-head"><div><h2>Grade distribution</h2><p>Learners per grade on the common joint scale.</p></div></div>
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead><tr><th>Grade</th><th>Remark</th><th>From</th><th>Learners</th><th>Share %</th></tr></thead>
+      <tbody>
+        {% for row in results.grade_rows %}
+        <tr>
+          <td><span class="je-pill {% if row.pass %}ok{% else %}critical{% endif %}">{{ row.code }}</span></td>
+          <td>{{ row.name }}</td>
+          <td class="gh-mono" data-label="From">{{ row.min }}%</td>
+          <td class="gh-mono" data-label="Learners">{{ row.count }}</td>
+          <td class="gh-mono" data-label="Share %">{{ row.percent }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="gh-card">
+  <div class="gh-card-head"><div><h2>Common grading scale</h2><p>Used for every learner in the joint ranking, whatever the school's own report card scale.</p></div></div>
+  <div class="gh-table-wrap">
+    <table class="gh-table gh-stack-table">
+      <thead><tr><th>Grade</th><th>Remark</th><th>Minimum %</th><th>Points</th><th>Pass</th></tr></thead>
+      <tbody>
+        {% for band in grade_scale %}
+        <tr>
+          <td><span class="je-pill {% if band.pass %}ok{% else %}critical{% endif %}">{{ band.code }}</span></td>
+          <td>{{ band.name }}</td>
+          <td class="gh-mono" data-label="Minimum %">{{ band.min }}%</td>
+          <td class="gh-mono" data-label="Points">{{ band.points }}</td>
+          <td data-label="Pass">{% if band.pass %}Yes{% else %}No{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

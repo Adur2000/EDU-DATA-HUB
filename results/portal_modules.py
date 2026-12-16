@@ -411,6 +411,15 @@ def teacher_marks_entry(request):
         exam = get_object_or_404(Exam, pk=sel_exam, school=school)
         subject = get_object_or_404(Subject, pk=sel_subject, school=school)
 
+        if (exam.group_exam_id
+                and exam.group_exam.status in ("closed", "published", "archived")):
+            messages.warning(
+                request,
+                f"Mark entry for '{exam.name}' is "
+                f"{exam.group_exam.get_status_display().lower()} by the group head office.",
+            )
+            return redirect("teacher_marks_entry")
+
         batch = MarkEntryBatch.objects.filter(
             school_class=klass, exam=exam, subject=subject).first()
         if batch and batch.status in ("submitted", "approved"):
@@ -906,6 +915,14 @@ def admin_marks_entry(request):
         klass = get_object_or_404(SchoolClass, pk=sel_class, school=school)
         exam = get_object_or_404(Exam, pk=sel_exam, school=school)
         subject = get_object_or_404(Subject, pk=sel_subject, school=school)
+        if (exam.group_exam_id
+                and exam.group_exam.status in ("published", "archived")):
+            messages.warning(
+                request,
+                f"'{exam.name}' is {exam.group_exam.get_status_display().lower()} "
+                "by the group head office. Marks can no longer be changed.",
+            )
+            return redirect("admin_marks_entry")
         students = Student.objects.filter(school=school, student_class=klass).order_by("name")
         existing = {m.student_id: m for m in MarkEntry.objects.filter(
             school_class=klass, exam=exam, subject=subject)}
@@ -969,6 +986,14 @@ def admin_marks_batch_action(request, batch_id, action):
         return golive
     school = _admin_school(request)
     batch = get_object_or_404(MarkEntryBatch, pk=batch_id, school=school)
+    if (batch.exam.group_exam_id
+            and batch.exam.group_exam.status in ("published", "archived")):
+        messages.error(
+            request,
+            f"'{batch.exam.name}' is {batch.exam.group_exam.get_status_display().lower()} "
+            "by the group head office. This batch is locked.",
+        )
+        return redirect("/school-admin/marks-entry/?tab=queue")
     now = timezone.now()
     if action == "approve":
         with transaction.atomic():
@@ -1005,7 +1030,8 @@ def admin_marks_bulk_approve(request):
     ids = request.POST.getlist("batch")
     now = timezone.now()
     batches = list(MarkEntryBatch.objects.filter(
-        school=school, pk__in=ids, status="submitted"))
+        school=school, pk__in=ids, status="submitted"
+    ).exclude(exam__group_exam__status__in=("published", "archived")))
     written = 0
     with transaction.atomic():
         for batch in batches:

@@ -2234,3 +2234,141 @@ a.gh-avatar img {
         background: #16291f;
     }
 }
+
+/* ---------- academic hub sub-tabs and joint exams ---------- */
+.gh-subtabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0 0 16px;
+    padding: 4px;
+    background: #fff;
+    border: 1px solid #e1e9e4;
+    border-radius: 12px;
+    width: fit-content;
+    max-width: 100%;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
+}
+.gh-subtab {
+    padding: 8px 16px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #52655f;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.gh-subtab:hover { background: #f2f8f6; color: #0f766e; }
+.gh-subtab.is-active { background: #0f766e; color: #fff; }
+.je-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+.je-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.je-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #52655f;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+.je-field input[type=text], .je-field input[type=number],
+.je-field input[type=date], .je-field select, .je-field textarea {
+    padding: 8px 10px;
+    border: 1px solid #d7e2dd;
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: #0f172a;
+    background: #fff;
+    font-family: inherit;
+}
+.je-check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 6px;
+    max-height: 210px;
+    overflow: auto;
+    padding: 8px;
+    border: 1px solid #e1e9e4;
+    border-radius: 10px;
+    background: #fbfdfc;
+}
+.je-check {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    font-size: 12px;
+    color: #1e293b;
+    padding: 4px 6px;
+    border-radius: 7px;
+}
+.je-check:hover { background: #f1f7f5; }
+.je-matrix-wrap { overflow-x: auto; }
+.je-matrix {
+    border-collapse: collapse;
+    font-size: 11px;
+    min-width: 680px;
+    width: 100%;
+}
+.je-matrix th, .je-matrix td {
+    padding: 7px 8px;
+    border-bottom: 1px solid #eef2f7;
+    text-align: left;
+    white-space: nowrap;
+}
+.je-matrix th {
+    background: #f1f7f5;
+    color: #334155;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+.je-matrix td:first-child, .je-matrix th:first-child {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 1;
+    font-weight: 700;
+}
+.je-matrix th:first-child { background: #f1f7f5; z-index: 2; }
+.je-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    background: #eef4f2;
+    color: #52655f;
+}
+.je-pill.ok { background: #dcfce7; color: #166534; }
+.je-pill.watch { background: #fef3c7; color: #92400e; }
+.je-pill.critical { background: #fee2e2; color: #991b1b; }
+.je-pill.muted { background: #f1f5f9; color: #94a3b8; }
+.je-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.je-btn {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid #d7e2dd;
+    background: #fff;
+    color: #0f766e;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+}
+.je-btn:hover { background: #f2f8f6; }
+.je-btn.primary { background: #0f766e; border-color: #0f766e; color: #fff; }
+.je-btn.danger { color: #b91c1c; border-color: #fecaca; }
+.je-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: #eef4f2;
+    overflow: hidden;
+    min-width: 70px;
+}
+.je-progress i { display: block; height: 100%; background: linear-gradient(90deg, #0f766e, #2bb59c); }
+@media (max-width: 720px) {
+    .gh-subtabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+    .je-form-grid { grid-template-columns: 1fr; }
+}

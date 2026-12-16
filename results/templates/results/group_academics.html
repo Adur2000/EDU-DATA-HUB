@@ -14,9 +14,15 @@
   </div>
   <div class="gh-hero-actions">
     <a class="gh-btn" href="{% url 'group_attendance' %}">Attendance</a>
-    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}">Group reports</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_joint_exams' %}">Joint Exams</a>
+    <a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>
   </div>
 </div>
+
+<nav class="gh-subtabs" aria-label="Academic hub sections">
+  <a class="gh-subtab is-active" href="{% url 'group_academics' %}">Academic Hub</a>
+  <a class="gh-subtab" href="{% url 'group_joint_exams' %}">Joint Exams</a>
+</nav>
 
 <div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green"><span class="gh-kpi-label">Group average</span><span class="gh-kpi-value">{% if average %}{{ average }}{% else %}—{% endif %}</span><span class="gh-kpi-note">marks across all subjects</span></div>

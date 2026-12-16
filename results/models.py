@@ -1212,11 +1212,109 @@ class Exam(models.Model):
         help_text="Only active exams appear in the upload marks dropdown"
     )
 
+    # Set when this school exam is the campus copy of a group mock/joint exam.
+    group_exam = models.ForeignKey(
+        "GroupExam",
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name="school_exams",
+    )
+
     class Meta:
         unique_together = ("name", "year", "school", "term")
 
     def __str__(self):
         return f"{self.name} - {self.term} ({self.year})"
+
+
+class GroupExam(models.Model):
+    """A mock or joint exam set by a group head office for chosen campuses."""
+
+    TYPE_CHOICES = [
+        ("mock", "Mock Exam"),
+        ("joint", "Joint Exam"),
+    ]
+    STATUS_CHOICES = [
+        ("open", "Mark entry open"),
+        ("closed", "Mark entry closed"),
+        ("published", "Results published"),
+        ("archived", "Archived"),
+    ]
+
+    group = models.ForeignKey(
+        SchoolGroup, on_delete=models.CASCADE, related_name="joint_exams"
+    )
+    name = models.CharField(max_length=120)
+    exam_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default="mock")
+    year = models.PositiveIntegerField()
+    term_name = models.CharField(max_length=40, blank=True, default="")
+    max_score = models.PositiveIntegerField(default=100)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    instructions = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="open")
+    created_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="joint_exams_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    published_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="joint_exams_published",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-year", "-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["group", "name", "year", "term_name"],
+                name="unique_group_exam_name_per_group_year_term",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.year} {self.term_name})".strip()
+
+
+class GroupExamSubject(models.Model):
+    """One subject paper in a group exam, with its own maximum score."""
+
+    group_exam = models.ForeignKey(
+        GroupExam, on_delete=models.CASCADE, related_name="subjects"
+    )
+    name = models.CharField(max_length=120)
+    max_score = models.PositiveIntegerField(default=100)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        unique_together = [("group_exam", "name")]
+
+    def __str__(self):
+        return f"{self.name} ({self.group_exam.name})"
+
+
+class GroupExamCampus(models.Model):
+    """A campus taking part in a group exam, linked to its normal school exam."""
+
+    group_exam = models.ForeignKey(
+        GroupExam, on_delete=models.CASCADE, related_name="campuses"
+    )
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="joint_exam_campuses"
+    )
+    exam = models.OneToOneField(
+        Exam, on_delete=models.CASCADE, related_name="joint_campus"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["school__name"]
+        unique_together = [("group_exam", "school")]
+
+    def __str__(self):
+        return f"{self.school.name} · {self.group_exam.name}"
     
 from django.db import models
 from django.utils import timezone
