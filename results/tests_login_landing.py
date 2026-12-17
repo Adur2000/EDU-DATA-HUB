@@ -103,6 +103,25 @@ class LoginLandingTests(TestCase):
                 cache.clear()
                 self._assert_lands(identifier, "school_admin_dashboard")
 
+    def test_cached_logins_stay_valid_with_every_backend_path(self):
+        """A session remembers the backend that signed it in, so the older
+        paths must stay listed after SessionUserBackend was added."""
+        admin = self._user("cached_backend", "admin")
+        for path in (
+            "results.auth_backends.SessionUserBackend",
+            "django.contrib.auth.backends.ModelBackend",
+            "results.portal.PortalBackend",
+            "results.auth_backends.TolerantUsernameBackend",
+        ):
+            with self.subTest(backend=path):
+                self.client.force_login(admin)
+                session = self.client.session
+                session["_auth_user_backend"] = path
+                session.save()
+                response = self.client.get(reverse("student_list"))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.wsgi_request.user.pk, admin.pk)
+
     def test_wrong_password_stays_on_the_sign_in_page_with_an_error(self):
         self._user("wrong_pass", "admin")
         response = self._sign_in("wrong_pass", password="not-it")

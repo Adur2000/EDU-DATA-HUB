@@ -38,7 +38,12 @@ class SessionUserBackend(ModelBackend):
             ).get(pk=user_id)
         except UserModel.DoesNotExist:
             return None
-        return user if self.user_can_authenticate(user) else None
+        if not self.user_can_authenticate(user):
+            return None
+        # Tell avatars.user_with_records that the profile rows are already on
+        # this instance, so it does not repeat the same SELECT on this page.
+        user._records_loaded = True
+        return user
 
 
 class TolerantUsernameBackend(ModelBackend):

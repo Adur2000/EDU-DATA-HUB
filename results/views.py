@@ -230,40 +230,31 @@ def _workload_rows(teachers):
     return rows, unassigned
 
 
-def _fee_balance_rows(students, school=None):
+def _fee_balance_rows(students, school):
     """Real fee position per student — the same billing engine the accountant
     dashboard uses: sum of Invoice.grand_total (tuition + transport + other +
     brought forward) minus payments (Invoice.paid_amount plus Fee records not
     attached to an invoice). Two aggregate queries total.
 
-    With ``school`` set, the two queries read the whole school once, so the
-    page row badges and the school-wide outstanding total share the same
-    result instead of running the aggregates twice.
+    The two queries read the whole school once, so the page row badges and the
+    school-wide outstanding total share the same result.
 
     Returns {student_id: {"billed", "paid", "balance", "status"}} where status
     is "paid" | "partial" | "unpaid" | None (no invoice yet).
     """
     from decimal import Decimal as _D
-    ids = [s.id for s in students]
     out = {}
-    if not ids and school is None:
-        return out
-    if school is not None:
-        invoice_qs = Invoice.objects.filter(student__school=school)
-        fee_qs = Fee.objects.filter(
-            student__school=school, invoice_id__isnull=True)
-    else:
-        invoice_qs = Invoice.objects.filter(student_id__in=ids)
-        fee_qs = Fee.objects.filter(student_id__in=ids, invoice_id__isnull=True)
-    agg = (invoice_qs.values("student_id")
+    agg = (Invoice.objects.filter(student__school=school)
+           .values("student_id")
            .annotate(billed=Sum("grand_total"), paid=Sum("paid_amount")))
     billed = {row["student_id"]: (row["billed"] or _D("0")) for row in agg}
     paid = {row["student_id"]: (row["paid"] or _D("0")) for row in agg}
     direct = dict(
-        fee_qs.values("student_id").annotate(t=Sum("amount"))
+        Fee.objects.filter(student__school=school, invoice_id__isnull=True)
+        .values("student_id").annotate(t=Sum("amount"))
         .values_list("student_id", "t")
     )
-    all_ids = set(ids) | set(billed) | set(direct)
+    all_ids = {s.id for s in students} | set(billed) | set(direct)
     for sid in all_ids:
         b = billed.get(sid, _D("0"))
         p = paid.get(sid, _D("0")) + (direct.get(sid, _D("0")) or _D("0"))
@@ -337,33 +328,28 @@ def _latest_exam_rank_map(school, students):
     if not students:
         return {}
 
-    ids = [s.id for s in students]
+    ids = {s.id for s in students}
     class_of = {s.id: s.student_class_id for s in students}
     class_ids = {c for c in class_of.values() if c}
+    if not class_ids:
+        return {}
 
-    # Which exams each learner has marks in.
+    # One read gives each page learner's exams and each class's latest exam.
     sat = {}
-    for sid, exam_id, year in (
-            Result.objects.filter(student_id__in=ids)
-            .values_list("student_id", "exam_id", "exam__year")):
-        sat.setdefault(sid, []).append((year or 0, exam_id or 0))
-
-    # Preferred exam per class: the most recent one any classmate sat.
-    # One read fills the latest exam for every class on this page.
-    class_latest = {}
-    if class_ids:
-        latest_keys = {}
-        for cls_id, exam_id, year in (
-                Result.objects.filter(
-                    student__student_class_id__in=class_ids,
-                    student__school=school)
-                .values_list("student__student_class_id", "exam_id",
-                             "exam__year")):
-            key = (year or 0, exam_id or 0)
-            if cls_id not in latest_keys or key > latest_keys[cls_id][0]:
-                latest_keys[cls_id] = (key, exam_id)
-        class_latest = {cls_id: pair[1]
-                        for cls_id, pair in latest_keys.items()}
+    class_latest_key = {}
+    for cls_id, sid, exam_id, year in (
+            Result.objects.filter(
+                student__student_class_id__in=class_ids,
+                student__school=school)
+            .values_list("student__student_class_id", "student_id",
+                         "exam_id", "exam__year")):
+        key = (year or 0, exam_id or 0)
+        if sid in ids:
+            sat.setdefault(sid, []).append(key)
+        if cls_id not in class_latest_key or key > class_latest_key[cls_id][0]:
+            class_latest_key[cls_id] = (key, exam_id)
+    class_latest = {cls_id: pair[1]
+                    for cls_id, pair in class_latest_key.items()}
 
     chosen = {}
     for sid, exams in sat.items():
@@ -1722,17 +1708,15 @@ def student_list(request):
     )
 
     from .models import SchoolClass as _SC, Stream as _ST
-    # Evaluate the class list once with streams joined, then hand the cached
-    # queryset to the edit form. The filter and modal no longer read classes
-    # twice or fetch each class's stream one by one.
-    edit_form = StudentForm()
-    class_field = edit_form.fields["student_class"]
-    class_field.queryset = (
+    # Read classes once with their streams, then let the edit form use the
+    # same loaded list instead of querying again while it renders.
+    class_qs = (
         _SC.objects.filter(school=school).select_related("stream")
         .order_by("name"))
-    classes = list(class_field.queryset)
-    # Fix the widget choices to the loaded list: rendering the form would
-    # otherwise clone the queryset and read every class a second time.
+    classes = list(class_qs)
+    edit_form = StudentForm()
+    class_field = edit_form.fields["student_class"]
+    class_field.queryset = class_qs
     class_field.choices = [(c.pk, str(c)) for c in classes]
     if hasattr(_ST, "school"):
         streams = list(_ST.objects.filter(school=school).order_by("name"))

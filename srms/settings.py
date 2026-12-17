@@ -499,6 +499,10 @@ LOGIN_REDIRECT_URL = '/dashboard/'
 
 # Stock backend first (admin/teacher username logins), portal backend second
 # (CODE:STUDENT-ID student logins, CODE:PHONE parent logins).
+# SessionUserBackend loads the signed-in user with the school and profile rows
+# in one query. Keep the older backend paths listed too: a cached login
+# remembers which backend signed it in, and Django ignores paths that are no
+# longer in this list. Removing them would sign those people out.
 AUTHENTICATION_BACKENDS = [
     'results.auth_backends.SessionUserBackend',
     'django.contrib.auth.backends.ModelBackend',

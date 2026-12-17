@@ -50,6 +50,9 @@ def user_with_records(user):
     """
     if not getattr(user, "pk", None):
         return user
+    if getattr(user, "_records_loaded", False):
+        # SessionUserBackend already loaded every picture-bearing row.
+        return user
     try:
         from .feature_access import memo
 
@@ -60,16 +63,12 @@ def user_with_records(user):
 
 
 def _load_user_with_records(user):
-    relations = ("userprofile", "teacher", "staff_record", "student_profile")
-    cache = getattr(getattr(user, "_state", None), "fields_cache", {})
-    if all(relation in cache for relation in relations):
-        # SessionUserBackend already loaded every picture-bearing row.
-        return user
     try:
         from django.contrib.auth import get_user_model
 
         return (get_user_model().objects
-                .select_related(*relations)
+                .select_related("userprofile", "teacher", "staff_record",
+                                "student_profile")
                 .get(pk=user.pk))
     except Exception:
         return user
