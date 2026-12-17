@@ -1,0 +1,59 @@
+{% extends "results/group_head_base.html" %}
+{% block gh_body %}
+
+<div class="gh-crumbs">
+  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
+  {% if scope_school %}<a href="{% url 'group_academics' %}?campus={{ scope_school.pk }}">{{ scope_school.name }}</a>{% else %}All campuses{% endif %}<span>/</span>
+  Academic hub{% if hub_tab == 'joint' %}<span>/</span> Joint Exams{% elif hub_tab == 'results' %}<span>/</span> Exam results{% endif %}
+</div>
+
+<div class="gh-hero gh-ah-hero">
+  <div>
+    <p class="gh-ah-eyebrow">Academic workspace</p>
+    <h1>Academic hub</h1>
+    <p class="gh-kicker">
+      {% if scope_school %}{{ scope_school.name }}{% else %}Every campus together{% endif %}
+      · averages, joint exams, results and approvals in one place
+    </p>
+  </div>
+  <div class="gh-hero-actions">
+    <a class="gh-btn" href="{% url 'group_attendance' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Attendance</a>
+    <a class="gh-btn" href="{% url 'group_analytics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Data analytics</a>
+    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Group reports</a>
+  </div>
+</div>
+
+<nav class="gh-ahtabs" aria-label="Academic hub tabs">
+  {% for tab in hub_tabs %}
+  <a class="gh-ahtab{% if tab.active %} is-active{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>
+    <span class="gh-ahtab-icon" aria-hidden="true">
+      <svg class="gh-ic"><use href="#i-{{ tab.icon }}"/></svg>
+    </span>
+    <span class="gh-ahtab-text">
+      <b>{{ tab.label }}</b>
+      <small>{{ tab.caption }}</small>
+    </span>
+  </a>
+  {% endfor %}
+</nav>
+
+<section class="gh-ah-drill" aria-label="Drill into a school">
+  <div class="gh-ah-drill-head">
+    <span class="gh-ah-drill-title">Drill into a school</span>
+    <span class="gh-ah-drill-note">
+      {% if scope_school %}Showing {{ scope_school.name }}. Choose All campuses to return to the group view.{% else %}Choose a campus to focus every Academic Hub tab on that school.{% endif %}
+    </span>
+  </div>
+  <div class="gh-ah-drill-list">
+    {% for row in hub_campus_links %}
+    <a class="gh-ah-campus{% if row.selected %} is-active{% endif %}" href="{{ row.url }}"{% if row.selected %} aria-current="true"{% endif %}>
+      {% if row.code %}<span class="gh-ah-campus-code">{{ row.code }}</span>{% endif %}
+      <span>{{ row.name }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% block hub_panel %}{% endblock %}
+
+{% endblock %}

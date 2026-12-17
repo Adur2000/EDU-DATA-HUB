@@ -1,23 +1,6 @@
-{% extends "results/group_head_base.html" %}
+{% extends "results/group_academic_hub.html" %}
 {% load humanize %}
-{% block gh_body %}
-
-<div class="gh-crumbs">
-  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
-  Joint Exams
-</div>
-
-<div class="gh-hero">
-  <div>
-    <h1>Joint Exams</h1>
-    <p class="gh-kicker">Mock and joint exams for every campus · grading scale chosen per exam</p>
-  </div>
-  <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_exam_results' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Exam results</a>
-    <a class="gh-btn" href="{% url 'group_analytics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Data analytics</a>
-    <a class="gh-btn gh-btn-teal" href="{% url 'group_reports' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Group reports</a>
-  </div>
-</div>
+{% block hub_panel %}
 
 <div class="gh-kpis">
   <div class="gh-kpi k-green">

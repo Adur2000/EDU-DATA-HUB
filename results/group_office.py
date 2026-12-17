@@ -1022,8 +1022,7 @@ _SECTION_LAYOUT = (
         ("admissions_centre", "Admissions Centre", "userplus", "module_admissions:overview", None, ("head",)),
         ("google_forms", "Google Forms", "upload", "module_admissions:connections", None, ("head",)),
         ("staff", "Teachers and Staff", "users", "group_staff", None, ("head",)),
-        ("academics", "Joint Exams", "hub", "group_academics", None, ("head",)),
-        ("exam_results", "Exam Results", "check", "group_exam_results", None, ("head",)),
+        ("academics", "Academic Hub", "hub", "group_academics", None, ("head",)),
         ("data_analytics", "Data Analytics", "chart", "group_analytics", None, ("head",)),
         # One attendance hub (overview, students, teachers, weekly) instead of
         # three sidebar rows, mirroring the school admin's Attendance Overview.
@@ -1140,7 +1139,11 @@ def nav_sections(user, campus, active_key, enabled_modules=None):
                 url = f"{url}{anchor}"
             links.append({
                 "key": key, "label": label, "icon": icon, "url": url,
-                "active": key == active_key, "locked": False,
+                # Exam Results now lives as a tab inside Academic Hub, so keep
+                # the single Academic Hub sidebar item highlighted there too.
+                "active": (key == active_key or
+                           (key == "academics" and active_key == "exam_results")),
+                "locked": False,
                 # The campus a tool will open is in the tooltip, not a badge:
                 # the badge crowded long labels and the sidebar in the design
                 # has no chips.

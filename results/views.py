@@ -10959,15 +10959,94 @@ def group_attendance(request):
     return render(request, "results/group_attendance.html", context)
 
 
+def _academic_hub_chrome(request, context, active_tab):
+    """Shared tab bar and school drill links for the group Academic Hub."""
+    campus = context.get("scope_school")
+    campus_qs = f"?campus={campus.pk}" if campus else ""
+    context["hub_tab"] = active_tab
+    context["hub_tabs"] = [
+        {"key": "overview", "label": "Overview", "icon": "grid",
+         "caption": "Averages and activity",
+         "url": reverse("group_academics") + campus_qs,
+         "active": active_tab == "overview"},
+        {"key": "joint", "label": "Joint Exams", "icon": "book",
+         "caption": "Create and monitor",
+         "url": reverse("group_joint_exams") + campus_qs,
+         "active": active_tab == "joint"},
+        {"key": "results", "label": "Exam Results", "icon": "check",
+         "caption": "Approved results register",
+         "url": reverse("group_exam_results") + campus_qs,
+         "active": active_tab == "results"},
+    ]
+
+    # School drill links keep the active tab's filters (search, exam, class,
+    # subject) and only change the campus in scope.
+    params = request.GET.copy()
+    params.pop("campus", None)
+
+    def _campus_url(pk):
+        query = params.copy()
+        if pk:
+            query["campus"] = str(pk)
+        encoded = query.urlencode()
+        return f"{request.path}?{encoded}" if encoded else request.path
+
+    links = [{
+        "pk": "", "name": "All campuses", "code": "",
+        "url": _campus_url(None), "selected": campus is None,
+    }]
+    for option in context.get("scope_options", []):
+        links.append({
+            "pk": option["pk"], "name": option["name"],
+            "code": option.get("code", ""),
+            "url": _campus_url(option["pk"]),
+            "selected": bool(campus and campus.pk == option["pk"]),
+        })
+    context["hub_campus_links"] = links
+    return context
+
+
 @login_required
 def group_academics(request):
-    """Group Academic Hub opens the Joint Exams desk.
+    """Group Academic Hub: averages, approvals and uploads for every campus.
 
-    The old Academic Hub board duplicated Data Analytics, so the page only
-    shows Joint Exams (create, monitor, approve and open each exam) together
-    with the pending-approval and upload lists the quick actions point to.
+    Joint Exams and Exam Results are tabs of this hub. Their own URLs, views
+    and POST targets stay unchanged so the head office can still open them
+    directly.
     """
-    return group_joint_exams(request)
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    report = group_office.academics_report(group, campus)
+
+    # Marks uploads and exam approval only exist per campus, so the hub lists
+    # them for every campus in scope.
+    from .group_access import campus_queryset
+
+    campus_ids = ([campus.pk] if campus is not None else list(
+        campus_queryset(group).values_list("pk", flat=True)))
+    recent_uploads = list(
+        ResultUpload.objects.filter(school_id__in=campus_ids)
+        .select_related("school", "exam", "uploaded_by")
+        .order_by("-created_at")[:10]) if campus_ids else []
+    pending_approvals = list(
+        ResultApproval.objects
+        .filter(status="pending", result__school_id__in=campus_ids)
+        .select_related("result__school", "result__student", "result__exam",
+                        "submitted_by")
+        .order_by("-created_at")[:10]) if campus_ids else []
+
+    context = group_office.shell(request, group, "academics", campus)
+    context.update(report)
+    context.update({"scope_campus": campus,
+                    "recent_uploads": recent_uploads,
+                    "pending_approvals": pending_approvals})
+    context = _academic_hub_chrome(request, context, "overview")
+    return render(request, "results/group_academics.html", context)
 
 
 @login_required
@@ -11043,6 +11122,7 @@ def group_joint_exams(request):
         "recent_uploads": recent_uploads,
         "pending_approvals": pending_approvals,
     })
+    context = _academic_hub_chrome(request, context, "joint")
     return render(request, "results/group_joint_exams.html", context)
 
 
@@ -12098,6 +12178,7 @@ def group_exam_results(request):
     context = group_office.shell(request, group, "exam_results", campus)
     context.update(report)
     context.update({"scope_campus": campus})
+    context = _academic_hub_chrome(request, context, "results")
     return render(request, "results/group_exam_results.html", context)
 
 

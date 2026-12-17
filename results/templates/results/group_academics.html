@@ -1,28 +1,5 @@
-{% extends "results/group_head_base.html" %}
-{% block gh_body %}
-
-<div class="gh-crumbs">
-  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
-  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
-  Academic hub
-</div>
-
-<div class="gh-hero">
-  <div>
-    <h1>Academic hub</h1>
-    <p class="gh-kicker">Results and averages · every campus together</p>
-  </div>
-  <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_attendance' %}">Attendance</a>
-    <a class="gh-btn gh-btn-teal" href="{% url 'group_joint_exams' %}">Joint Exams</a>
-    <a class="gh-btn" href="{% url 'group_reports' %}">Group reports</a>
-  </div>
-</div>
-
-<nav class="gh-subtabs" aria-label="Academic hub sections">
-  <a class="gh-subtab is-active" href="{% url 'group_academics' %}">Academic Hub</a>
-  <a class="gh-subtab" href="{% url 'group_joint_exams' %}">Joint Exams</a>
-</nav>
+{% extends "results/group_academic_hub.html" %}
+{% block hub_panel %}
 
 <div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green"><span class="gh-kpi-label">Group average</span><span class="gh-kpi-value">{% if average %}{{ average }}{% else %}—{% endif %}</span><span class="gh-kpi-note">marks across all subjects</span></div>
@@ -33,7 +10,7 @@
 
 <div class="gh-card" data-gh-pager data-page-size="7" data-pager-item="tbody tr">
   <div class="gh-card-head">
-    <div><h2>Campus averages</h2><p>Ranked by mean marks, highest first.</p></div>
+    <div><h2>Campus averages</h2><p>Ranked by mean marks, highest first. Select a campus name to drill into that school.</p></div>
     <span class="gh-card-asof">All subjects, all exams</span>
   </div>
   <div class="gh-table-wrap">
@@ -42,7 +19,12 @@
       <tbody>
         {% for row in campus_rows %}
         <tr>
-          <td><span class="gh-campus-name">{{ row.school.name }}</span><span class="gh-campus-code">{{ row.school.code }}</span></td>
+          <td>
+            <a class="gh-ah-campus-link" href="{% url 'group_academics' %}?campus={{ row.school.pk }}">
+              <span class="gh-campus-name">{{ row.school.name }}</span>
+              <span class="gh-campus-code">{{ row.school.code }}</span>
+            </a>
+          </td>
           <td class="gh-mono" data-label="Result entries">{{ row.entries }}</td>
           <td class="gh-mono" data-label="Average marks">{% if row.average is not None %}{{ row.average }}{% else %}—{% endif %}</td>
           <td data-label="Standing">

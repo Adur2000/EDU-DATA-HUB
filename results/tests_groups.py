@@ -838,6 +838,60 @@ class GroupStaffAccessTests(GroupBase):
             self.assertIn('class="gh-avatar"', body)
             self.assertIn(reverse("my_avatar"), body)
 
+    def test_group_sidebar_has_academic_hub_without_exam_items(self):
+        """The head-office sidebar keeps one Academic Hub item like the school
+        admin dashboard; Joint Exams and Exam Results live inside its tabs."""
+        from .group_office import nav_sections
+
+        sections = nav_sections(
+            self.head(), self.school_a, "academics",
+            set(self.group.plan.modules or []))
+        items = [item for section in sections for item in section["items"]]
+        keys = {item["key"] for item in items}
+        labels = {item["label"] for item in items}
+        self.assertIn("academics", keys)
+        academic = next(item for item in items if item["key"] == "academics")
+        self.assertEqual(academic["label"], "Academic Hub")
+        self.assertEqual(academic["url"], reverse("group_academics"))
+        self.assertNotIn("exam_results", keys)
+        self.assertNotIn("Joint Exams", labels)
+        self.assertNotIn("Exam Results", labels)
+
+    def test_group_academic_hub_tabs_and_school_drill_links(self):
+        """All three Academic Hub tabs share the hub shell, keep the campus in
+        scope, and offer school drill links without changing their own URLs."""
+        self.client.force_login(self.head())
+        campus_qs = f"?campus={self.school_a.pk}"
+        for page, active_tab in (
+                ("group_academics", "overview"),
+                ("group_joint_exams", "joint"),
+                ("group_exam_results", "results")):
+            with self.subTest(page=page):
+                response = self.client.get(
+                    reverse(page), {"campus": self.school_a.pk})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["hub_tab"], active_tab)
+                body = response.content.decode()
+                self.assertIn("Academic hub", body)
+                self.assertIn("Drill into a school", body)
+                self.assertIn("All campuses", body)
+                for label in ("Overview", "Joint Exams", "Exam Results"):
+                    self.assertIn(label, body)
+                self.assertIn(reverse("group_academics") + campus_qs, body)
+                self.assertIn(reverse("group_joint_exams") + campus_qs, body)
+                self.assertIn(reverse("group_exam_results") + campus_qs, body)
+                self.assertIn(
+                    f'href="{reverse(page)}{campus_qs}"', body,
+                    "the selected school drill link must keep the current tab")
+
+        # The overview campus row drills into that school's Academic Hub.
+        body = self.client.get(
+            reverse("group_academics"), {"campus": self.school_b.pk}
+        ).content.decode()
+        self.assertIn(
+            f'href="{reverse("group_academics")}?campus={self.school_b.pk}"',
+            body)
+
     def test_group_academic_hub_lists_uploads_from_every_campus(self):
         """The All campuses academic hub lists marks imports from each school,
         so Upload Summary is not a dead end when no campus is in scope."""

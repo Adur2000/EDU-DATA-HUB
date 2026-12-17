@@ -1,23 +1,5 @@
-{% extends "results/group_head_base.html" %}
-{% block gh_body %}
-
-<div class="gh-crumbs">
-  <a href="{% url 'group_console' %}">{{ group.name }}</a><span>/</span>
-  {% if scope_school %}{{ scope_school.name }}{% else %}All campuses{% endif %}<span>/</span>
-  Exam results
-</div>
-
-<div class="gh-hero">
-  <div>
-    <h1>Exam results</h1>
-    <p class="gh-kicker">Approved results · every campus, one register</p>
-  </div>
-  <div class="gh-hero-actions">
-    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Joint Exams</a>
-    <a class="gh-btn" href="{% url 'group_academics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}#approvals">Pending approvals</a>
-    <a class="gh-btn gh-btn-teal" href="{% url 'group_analytics' %}{% if scope_school %}?campus={{ scope_school.pk }}{% endif %}">Analytics</a>
-  </div>
-</div>
+{% extends "results/group_academic_hub.html" %}
+{% block hub_panel %}
 
 <div class="gh-kpis" id="gh-kpis">
   <div class="gh-kpi k-green"><span class="gh-kpi-label">Result entries</span><span class="gh-kpi-value">{{ entries }}</span><span class="gh-kpi-note">in this scope</span></div>
