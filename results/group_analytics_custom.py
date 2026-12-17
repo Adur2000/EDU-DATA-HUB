@@ -201,7 +201,213 @@ def build_cards(report, attendance, finance, charts, attention=None):
                for row in campus_rows],
               empty="No campuses in this scope yet."),
     ]
+    for card in cards:
+        if card["kind"] != "chart":
+            continue
+        headers, rows = chart_table(card["key"], charts)
+        card["headers"] = headers
+        card["rows"] = rows
+        card["chart"] = chart_spec(card["key"], charts)
+        if not card.get("empty"):
+            card["empty"] = "No chart data in this scope yet."
     return cards
+
+
+def chart_table(key, charts):
+    """(headers, rows) for one group chart card, from its chart data."""
+    def series(labels, columns, first="Label"):
+        labels = labels or []
+        headers = [first] + [c[0] for c in columns]
+        rows = []
+        for index, label in enumerate(labels):
+            row = [str(label)]
+            for _name, values in columns:
+                value = values[index] if values and index < len(values) else ""
+                row.append("" if value is None else str(value))
+            rows.append(row)
+        return headers, rows
+
+    def pair(series_data, first="Label", second="Value"):
+        series_data = series_data or {}
+        return series(series_data.get("labels"),
+                      [(second, series_data.get("values") or [])], first)
+
+    if key == "ov_subjects_chart":
+        return pair(charts.get("subjects"), "Subject", "Average marks")
+    if key == "ac_subjects_chart":
+        return pair(charts.get("academics_subjects"), "Subject", "Average marks")
+    if key == "ov_trend_chart":
+        return pair(charts.get("trend"), "Exam", "Average marks")
+    if key == "ac_exams_chart":
+        return pair(charts.get("academics_exams"), "Exam", "Average marks")
+    if key == "ac_campus_chart":
+        data = charts.get("academics_campus") or {}
+        return series(data.get("labels"), [
+            ("Average score", data.get("values") or []),
+            ("Entries", data.get("entries") or [])], "Campus")
+    if key in ("ov_levels_chart", "ac_levels_chart"):
+        rows = (charts.get("levels") or {}).get("rows") or []
+        if rows:
+            return ["Level", "Results"], [
+                [str(r.get("level", "")), str(r.get("count", 0))] for r in rows]
+        return pair(charts.get("level_series"), "Level", "Results")
+    if key in ("ov_fees_chart", "fi_fees_chart"):
+        return pair(charts.get("fees"), "Bucket", "Amount")
+    if key in ("ov_attendance_chart", "at_trend_chart"):
+        data = charts.get("attendance") or {}
+        return series(data.get("labels"), [
+            ("Present", data.get("present") or []),
+            ("Absent", data.get("absent") or [])], "Date")
+    if key in ("ov_campus_chart", "ca_scorecard_chart", "ca_radar_chart"):
+        data = charts.get("campus_compare") or {}
+        return series(data.get("labels"), [
+            ("Avg score", data.get("scores") or []),
+            ("Attendance %", data.get("attendance") or []),
+            ("Collection %", data.get("collection") or [])], "Campus")
+    if key == "ca_students_chart":
+        data = charts.get("campus_compare") or {}
+        return series(data.get("labels"), [
+            ("Students", data.get("students") or []),
+            ("Teachers", data.get("teachers") or [])], "Campus")
+    if key == "fi_monthly_chart":
+        return pair(charts.get("finance_monthly"), "Month", "Collected")
+    if key == "fi_campus_chart":
+        data = charts.get("finance_campus") or {}
+        return series(data.get("labels"), [
+            ("Billed", data.get("billed") or []),
+            ("Collected", data.get("collected") or []),
+            ("Outstanding", data.get("outstanding") or [])], "Campus")
+    if key == "at_campus_chart":
+        data = charts.get("attendance_by_campus") or {}
+        return series(data.get("labels"), [
+            ("Present", data.get("present") or []),
+            ("Absent", data.get("absent") or []),
+            ("Rate %", data.get("rates") or [])], "Campus")
+    if key == "at_status_chart":
+        return pair(charts.get("attendance_status"), "Status", "Marks")
+    if key == "at_classes_chart":
+        data = charts.get("attendance_classes") or {}
+        return series(data.get("labels"), [("Rate %", data.get("rates") or [])], "Class")
+    return [], []
+
+
+def _chart(kind, labels, series, **options):
+    return {
+        "type": kind,
+        "labels": list(labels or []),
+        "datasets": [
+            {"label": label, "data": list(values or [])}
+            for label, values in series
+        ],
+        "options": options,
+    }
+
+
+def chart_spec(key, charts):
+    """Chart.js-ready spec for one group analytics chart card."""
+    if key == "ov_subjects_chart":
+        data = charts.get("subjects") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Average marks", data.get("values"))])
+    if key == "ov_trend_chart":
+        data = charts.get("trend") or {}
+        return _chart("line", data.get("labels"), [
+            ("Average marks", data.get("values"))])
+    if key == "ov_levels_chart":
+        rows = (charts.get("levels") or {}).get("rows") or []
+        return _chart("doughnut", [r.get("level") for r in rows], [
+            ("Results", [r.get("count", 0) for r in rows])])
+    if key in ("ov_fees_chart", "fi_fees_chart"):
+        data = charts.get("fees") or {}
+        return _chart("doughnut", data.get("labels"), [
+            ("Amount", data.get("values"))])
+    if key in ("ov_attendance_chart", "at_trend_chart"):
+        data = charts.get("attendance") or {}
+        return _chart("line", data.get("labels"), [
+            ("Present", data.get("present")),
+            ("Absent", data.get("absent"))])
+    if key in ("ov_campus_chart", "ca_scorecard_chart"):
+        data = charts.get("campus_compare") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Average score", data.get("scores")),
+            ("Attendance %", data.get("attendance")),
+            ("Collection %", data.get("collection"))],
+            horizontal=True, max=100)
+    if key == "ca_radar_chart":
+        data = charts.get("campus_compare") or {}
+        labels = list(data.get("labels") or [])[:6]
+        return _chart("radar", labels, [
+            ("Average score", list(data.get("scores") or [])[:6]),
+            ("Attendance %", list(data.get("attendance") or [])[:6]),
+            ("Collection %", list(data.get("collection") or [])[:6])],
+            max=100)
+    if key == "ca_students_chart":
+        data = charts.get("campus_compare") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Students", data.get("students")),
+            ("Teachers", data.get("teachers"))], horizontal=True)
+    if key == "ac_campus_chart":
+        data = charts.get("academics_campus") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Average score", data.get("values"))], horizontal=True)
+    if key == "ac_subjects_chart":
+        data = charts.get("academics_subjects") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Average marks", data.get("values"))])
+    if key == "ac_exams_chart":
+        data = charts.get("academics_exams") or {}
+        return _chart("line", data.get("labels"), [
+            ("Average marks", data.get("values"))])
+    if key == "ac_levels_chart":
+        data = charts.get("level_series") or {}
+        return _chart("doughnut", data.get("labels"), [
+            ("Results", data.get("values"))])
+    if key == "at_campus_chart":
+        data = charts.get("attendance_by_campus") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Attendance %", data.get("rates"))],
+            horizontal=True, unit="%", max=100)
+    if key == "at_status_chart":
+        data = charts.get("attendance_status") or {}
+        return _chart("doughnut", data.get("labels"), [
+            ("Marks", data.get("values"))])
+    if key == "at_classes_chart":
+        data = charts.get("attendance_classes") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Attendance %", data.get("rates"))],
+            horizontal=True, unit="%", max=100)
+    if key == "fi_monthly_chart":
+        data = charts.get("finance_monthly") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Collected", data.get("values"))], money=True)
+    if key == "fi_campus_chart":
+        data = charts.get("finance_campus") or {}
+        return _chart("bar", data.get("labels"), [
+            ("Billed", data.get("billed")),
+            ("Collected", data.get("collected")),
+            ("Outstanding", data.get("outstanding"))],
+            horizontal=True, money=True)
+    return None
+
+
+def _has_chart_data(spec):
+    if not spec or not spec.get("labels"):
+        return False
+    has_number = False
+    for dataset in spec.get("datasets") or []:
+        for value in dataset.get("data") or []:
+            if value is None or value == "":
+                continue
+            if isinstance(value, (int, float)):
+                if value != 0:
+                    return True
+                has_number = True
+            else:
+                return True
+    return has_number and any(
+        any(isinstance(v, (int, float)) and v != 0
+            for v in (d.get("data") or []))
+        for d in spec.get("datasets") or [])
 
 
 def clean_config(raw):
@@ -380,6 +586,8 @@ def _fmt(value):
 
 
 def preview_payload(cards, config, focus=""):
+    import json
+
     hidden = set(config.get("hidden_sections") or [])
     hidden_cols = config.get("hidden_columns") or {}
     focus = (focus or "").strip()[:60]
@@ -391,46 +599,60 @@ def preview_payload(cards, config, focus=""):
     if card is None:
         return {"empty": True, "key": "", "title": "Nothing to preview yet",
                 "subtitle": "", "tab_label": "", "headers": [], "rows": [],
-                "totals": [], "included": False, "total_rows": 0,
-                "truncated": False, "kind": "table", "empty_text": ""}
-    headers = card["headers"]
-    rows = card["rows"]
+                "ncols": 0, "totals": [], "included": False,
+                "total_rows": 0, "truncated": False, "kind": "table",
+                "chart": False, "chart_json": "{}", "empty_text": ""}
+    headers = list(card.get("headers") or [])
+    rows = list(card.get("rows") or [])
+    chart = card.get("chart") if card.get("kind") == "chart" else None
+    has_chart = _has_chart_data(chart)
+    if card.get("kind") == "chart" and not has_chart:
+        headers, rows = [], []
     count = len(headers)
     drop = {i for i in hidden_cols.get(card["key"], set())
             if 0 <= i < count}
     if count and len(drop) >= count:
         drop = set()
     kept = [i for i in range(count) if i not in drop]
-    preview_rows = [[row[i] if i < len(row) else "" for i in kept]
-                    for row in rows[:60]]
+    preview_rows = [
+        [{"i": index,
+          "v": row[index] if index < len(row) else ""}
+         for index in kept]
+        for row in rows[:60]
+    ]
     totals = []
     if headers and rows:
         for pos, index in enumerate(kept):
             if pos == 0:
-                totals.append(
-                    f"Total ({len(rows)} row{'s' if len(rows) != 1 else ''})")
+                totals.append({"i": index,
+                               "v": f"Total ({len(rows)} row"
+                                    f"{'s' if len(rows) != 1 else ''})"})
                 continue
             label = headers[index].lower()
             if any(word in label for word in
                    ("%", "rate", "average", "avg", "standing", "score")):
-                totals.append("—")
+                totals.append({"i": index, "v": "—"})
                 continue
             values = [_number(row[index]) for row in rows
                       if index < len(row)]
             values = [v for v in values if v is not None]
             if not values:
-                totals.append("—")
+                totals.append({"i": index, "v": "—"})
                 continue
             prefix = "KES " if "KES" in str(rows[0][index]) else ""
-            totals.append(prefix + _fmt(sum(values)))
+            totals.append({"i": index, "v": prefix + _fmt(sum(values))})
     return {
         "empty": False, "key": card["key"], "title": card["title"],
         "subtitle": card.get("subtitle", ""),
         "tab_label": card.get("tab_label", ""),
-        "headers": [headers[i] for i in kept], "rows": preview_rows,
+        "headers": [{"i": i, "v": headers[i]} for i in kept],
+        "rows": preview_rows, "ncols": max(len(kept), 1),
         "totals": totals, "included": card["key"] not in hidden,
         "total_rows": len(rows), "truncated": len(rows) > 60,
-        "kind": card["kind"], "empty_text": card.get("empty", ""),
+        "kind": card["kind"],
+        "chart": has_chart,
+        "chart_json": json.dumps(chart) if has_chart else "{}",
+        "empty_text": card.get("empty", ""),
     }
 
 

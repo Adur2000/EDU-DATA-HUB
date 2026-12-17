@@ -500,6 +500,7 @@ LOGIN_REDIRECT_URL = '/dashboard/'
 # Stock backend first (admin/teacher username logins), portal backend second
 # (CODE:STUDENT-ID student logins, CODE:PHONE parent logins).
 AUTHENTICATION_BACKENDS = [
+    'results.auth_backends.SessionUserBackend',
     'django.contrib.auth.backends.ModelBackend',
     'results.portal.PortalBackend',
     # Case-insensitive username + email fallback: phone keyboards capitalise

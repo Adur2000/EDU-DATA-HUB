@@ -60,12 +60,16 @@ def user_with_records(user):
 
 
 def _load_user_with_records(user):
+    relations = ("userprofile", "teacher", "staff_record", "student_profile")
+    cache = getattr(getattr(user, "_state", None), "fields_cache", {})
+    if all(relation in cache for relation in relations):
+        # SessionUserBackend already loaded every picture-bearing row.
+        return user
     try:
         from django.contrib.auth import get_user_model
 
         return (get_user_model().objects
-                .select_related("userprofile", "teacher", "staff_record",
-                                "student_profile")
+                .select_related(*relations)
                 .get(pk=user.pk))
     except Exception:
         return user

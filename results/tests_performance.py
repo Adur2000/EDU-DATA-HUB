@@ -279,7 +279,28 @@ class StudentListQueryTests(TuitionBase):
         self.assertEqual(response.context["boarder_count"], 7)
         self.assertEqual(response.context["state_counts"]["active"], 15)
         self.assertEqual(response.context["state_counts"]["graduated"], 5)
-        self.assertLessEqual(len(ctx), 50)
+        school_queries = [q["sql"] for q in ctx.captured_queries
+                          if 'FROM "results_school"' in q["sql"]]
+        stream_queries = [q["sql"] for q in ctx.captured_queries
+                          if 'FROM "results_stream"' in q["sql"]]
+        class_queries = [q["sql"] for q in ctx.captured_queries
+                         if 'FROM "results_schoolclass"' in q["sql"]]
+        student_count_queries = [
+            q["sql"] for q in ctx.captured_queries
+            if 'SELECT COUNT(*) AS "__count" FROM "results_student"' in q["sql"]]
+        self.assertLessEqual(len(school_queries), 1,
+                             "the school must be loaded once, not per row")
+        self.assertLessEqual(len(stream_queries), 1,
+                             "streams must come from one read, not per class")
+        self.assertLessEqual(len(class_queries), 1,
+                             "classes and the edit form must share one read")
+        self.assertEqual(student_count_queries, [],
+                         "the header aggregate count must be reused")
+        group_queries = [q["sql"] for q in ctx.captured_queries
+                         if 'FROM "results_schoolgroup"' in q["sql"]]
+        self.assertEqual(group_queries, [],
+                         "the school and its group must arrive with the login")
+        self.assertLessEqual(len(ctx), 24)
 
 
 class ControlTowerPerformanceTests(TuitionBase):

@@ -127,9 +127,20 @@
   .ga-preview-foot{font-size:10.5px;color:#94a3b8;margin:8px 0 0;}
   .ga-preview-empty{padding:22px 12px;text-align:center;color:#64748b;font-size:12px;}
   .ga-preview-empty b{display:block;color:#0f172a;font-size:13px;margin-bottom:4px;}
-  .ga-preview-chartnote{padding:18px 14px;border:1px dashed #d7e2dd;border-radius:10px;background:#fbfdfc;}
-  .ga-preview-chartnote b{font-size:12px;color:#0f766e;}
-  .ga-preview-chartnote p{margin:4px 0 0;font-size:12px;color:#52655f;line-height:1.5;}
+  .ga-preview-chart{position:relative;height:280px;margin:0 0 12px;padding:10px 8px 6px;border:1px solid #eef2f7;border-radius:10px;background:#fcfefd;}
+  .ga-preview-chart canvas{width:100%!important;height:100%!important;}
+  .ga-preview-table{max-height:330px;overflow:auto;border:1px solid #eef2f7;border-radius:9px;}
+  .ga-preview-none{text-align:center;color:#64748b;padding:14px!important;}
+  .ga-preview tfoot td{border-top:1px solid #d7e2dd;background:#f8fafc;color:#0f172a;font-weight:800;}
+  .ga-preview.is-nochart .ga-preview-chart,.ga-preview.is-compact .ga-preview-chart{display:none;}
+  .ga-preview.is-nototals tfoot{display:none;}
+  .ga-preview.is-compact .ga-preview-table{max-height:420px;}
+  .ga-preview [data-col-orig].is-col-hidden{display:none;}
+  .ga-option{display:flex;align-items:flex-start;gap:8px;margin:7px 0;font-size:11.5px;color:#334155;cursor:pointer;}
+  .ga-option input{margin:2px 0 0;}
+  .ga-option b{display:block;color:#0f172a;font-size:11.5px;}
+  .ga-option small{display:block;color:#7a8b86;font-size:10.5px;line-height:1.35;}
+  .ga-previewpane.is-loading #gaPreviewPane{opacity:.45;transition:opacity .15s;}
   .ga-savedlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
   .ga-savedlist li{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #eef2f7;border-radius:9px;font-size:11.5px;}
   .ga-savedlist li.is-current{border-color:#0f766e;background:#f4fbf8;}
@@ -293,7 +304,7 @@
                     <span class="ga-chiplabel">Columns</span>
                     {% for h in c.headers %}
                     <label class="ga-chip" title="{{ h|default:'Column' }}">
-                      <input type="checkbox" name="col_{{ c.key }}" value="{{ forloop.counter0 }}" data-col{% if forloop.counter0 not in c.hidden_cols %} checked{% endif %}>
+                      <input type="checkbox" name="col_{{ c.key }}" value="{{ forloop.counter0 }}" data-col data-card-key="{{ c.key }}"{% if forloop.counter0 not in c.hidden_cols %} checked{% endif %}>
                       <span>{{ h|default:"—"|truncatechars:18 }}</span>
                     </label>
                     {% endfor %}
@@ -310,13 +321,29 @@
         </div>
       </section>
 
+      <section class="ga-step">
+        <div class="ga-stephead"><span class="ga-stepnum">3</span><h2>Options</h2></div>
+        <label class="ga-option" for="gaOptChart">
+          <input type="checkbox" id="gaOptChart" checked>
+          <span><b>Show chart</b><small>Keep the visual beside the table in the preview.</small></span>
+        </label>
+        <label class="ga-option" for="gaOptTotals">
+          <input type="checkbox" id="gaOptTotals" checked>
+          <span><b>Totals row</b><small>Add up numeric columns at the foot of the preview table.</small></span>
+        </label>
+        <label class="ga-option" for="gaOptCompact">
+          <input type="checkbox" id="gaOptCompact">
+          <span><b>Compact preview</b><small>Hide the chart and tighten the table while you build.</small></span>
+        </label>
+      </section>
+
       <div class="ga-steprow">
         <button type="submit" class="ga-btn primary">Save changes</button>
         <a class="ga-btn ghost" href="{% url 'group_analytics' %}?tab=modify{% if base_qs %}&{{ base_qs }}{% endif %}">Reset</a>
       </div>
     </aside>
 
-    <section class="ga-previewpane" aria-label="Live report preview">
+    <section class="ga-previewpane ga-preview" aria-label="Live report preview">
       <div class="ga-report">
         <div id="gaPreviewPane" aria-live="polite">
           {% include "results/_group_analytics_preview.html" %}
@@ -1203,6 +1230,188 @@
 (function () {
   var form = document.getElementById('gaModForm');
   if (!form) return;
+  var pane = document.getElementById('gaPreviewPane');
+  var wrap = pane ? pane.closest('.ga-preview') : null;
+  var palette = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
+
+  function destroyPreviewCharts() {
+    if (!pane || !window.Chart || !Chart.getChart) return;
+    pane.querySelectorAll('canvas').forEach(function (canvas) {
+      var chart = Chart.getChart(canvas);
+      if (chart) chart.destroy();
+    });
+  }
+
+  function buildPreviewChart(cfg) {
+    var type = cfg.type || 'bar';
+    var opts = cfg.options || {};
+    var labels = cfg.labels || [];
+    var raw = cfg.datasets || [];
+    var multi = raw.length > 1;
+    var datasets = raw.map(function (d, i) {
+      var color = d.color || palette[i % palette.length];
+      var values = (d.data || []).map(function (v) {
+        if (v === null || v === undefined || v === '' || isNaN(Number(v))) return null;
+        return Number(v);
+      });
+      if (type === 'doughnut' || type === 'pie') {
+        return { label: d.label || '', data: values,
+                 backgroundColor: labels.map(function (_, j) { return palette[j % palette.length]; }),
+                 borderColor: '#fff', borderWidth: 1 };
+      }
+      if (type === 'radar') {
+        return { label: d.label || '', data: values, borderColor: color,
+                 backgroundColor: color + '33', borderWidth: 2,
+                 pointBackgroundColor: color, pointRadius: 3 };
+      }
+      if (type === 'line') {
+        return { label: d.label || '', data: values, borderColor: color,
+                 backgroundColor: color + '1f', fill: !multi, tension: .32,
+                 pointRadius: 2.5, pointBackgroundColor: color, borderWidth: 2 };
+      }
+      return { label: d.label || '', data: values,
+               backgroundColor: opts.horizontal && multi ? color : (multi ? color : palette[0]),
+               borderRadius: 4, maxBarThickness: opts.horizontal ? 18 : 34 };
+    });
+    var options = {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: type === 'doughnut' || type === 'radar' || multi,
+                  position: type === 'doughnut' ? 'bottom' : 'top',
+                  labels: { boxWidth: 10, usePointStyle: true, font: { size: 10 } } },
+        tooltip: { callbacks: { label: function (ctx) {
+          var v = ctx.parsed;
+          if (v && typeof v === 'object') { v = v.y !== undefined ? v.y : v.x; }
+          var prefix = ctx.dataset.label ? ctx.dataset.label + ': ' : '';
+          if (opts.money) return prefix + 'KES ' + Number(v || 0).toLocaleString();
+          var text = prefix + (v === null || v === undefined ? '—' : v);
+          if (opts.unit === '%' && v !== null && v !== undefined) text += '%';
+          return text;
+        } } }
+      }
+    };
+    if (type === 'doughnut') {
+      options.cutout = '64%';
+    } else if (type === 'radar') {
+      options.scales = { r: { beginAtZero: true, max: opts.max || 100,
+        ticks: { stepSize: 20, backdropColor: 'transparent', font: { size: 9 } },
+        pointLabels: { font: { size: 10 } }, grid: { color: '#e1e9e4' },
+        angleLines: { color: '#e1e9e4' } } };
+    } else {
+      var horizontal = !!opts.horizontal;
+      var valueAxis = {
+        beginAtZero: true, max: opts.max, grid: { color: '#e1e9e4' },
+        border: { display: false },
+        ticks: { color: '#6b7f77', precision: 0, callback: function (value) {
+          if (opts.money) {
+            if (value >= 1000000) return 'KES ' + (value / 1000000).toFixed(1) + 'M';
+            if (value >= 1000) return 'KES ' + Math.round(value / 1000) + 'k';
+            return 'KES ' + value;
+          }
+          if (opts.unit === '%') return value + '%';
+          return value;
+        } }
+      };
+      var labelAxis = {
+        grid: { display: false }, border: { color: '#e1e9e4' },
+        ticks: { color: '#6b7f77', maxRotation: 45, autoSkip: true, font: { size: 10 } }
+      };
+      if (horizontal) {
+        labelAxis.ticks.autoSkip = false;
+        labelAxis.ticks.callback = function (value) {
+          var label = this.getLabelForValue(value);
+          return label.length > 22 ? label.slice(0, 21) + '…' : label;
+        };
+        options.indexAxis = 'y';
+        options.scales = { x: valueAxis, y: labelAxis };
+      } else {
+        options.scales = { x: labelAxis, y: valueAxis };
+      }
+      if (type === 'line') {
+        options.interaction = { mode: 'index', intersect: false };
+      }
+    }
+    return { type: type, data: { labels: labels, datasets: datasets }, options: options };
+  }
+
+  function renderPreviewCharts() {
+    if (!pane || typeof Chart === 'undefined') return;
+    Chart.defaults.font.family = '"Inter", "Segoe UI", system-ui, sans-serif';
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#6b7f77';
+    Chart.defaults.animation = false;
+    pane.querySelectorAll('canvas[data-ga-chart]').forEach(function (canvas) {
+      if (canvas.getAttribute('data-ga-done')) return;
+      var cfg;
+      try { cfg = JSON.parse(canvas.getAttribute('data-ga-chart') || '{}'); }
+      catch (err) { return; }
+      if (!cfg || !cfg.labels || !cfg.labels.length) return;
+      var frame = canvas.parentElement;
+      if (frame && cfg.options && cfg.options.horizontal) {
+        var rowHeight = (cfg.datasets || []).length > 1 ? 30 : 22;
+        frame.style.height = Math.max(220, Math.min(460, cfg.labels.length * rowHeight + 62)) + 'px';
+      }
+      new Chart(canvas, buildPreviewChart(cfg));
+      canvas.setAttribute('data-ga-done', '1');
+    });
+  }
+
+  function applyPreviewOptions() {
+    if (!wrap) return;
+    var chartOpt = document.getElementById('gaOptChart');
+    var totalsOpt = document.getElementById('gaOptTotals');
+    var compactOpt = document.getElementById('gaOptCompact');
+    wrap.classList.toggle('is-nochart', !!(chartOpt && !chartOpt.checked));
+    wrap.classList.toggle('is-nototals', !!(totalsOpt && !totalsOpt.checked));
+    wrap.classList.toggle('is-compact', !!(compactOpt && compactOpt.checked));
+    if (chartOpt && chartOpt.checked) renderPreviewCharts();
+  }
+
+  function syncPreviewIncluded() {
+    if (!pane || !form) return;
+    var card = pane.querySelector('[data-preview-key]');
+    if (!card) return;
+    var key = card.getAttribute('data-preview-key');
+    var input = form.querySelector('[data-card][value="' + key + '"]');
+    var pill = card.querySelector('.ga-preview-state');
+    if (!input || !pill) return;
+    pill.textContent = input.checked ? 'Shown on board' : 'Hidden on board';
+    pill.classList.toggle('on', input.checked);
+    pill.classList.toggle('off', !input.checked);
+  }
+
+  function applyUnsavedColumns() {
+    if (!form || !pane) return;
+    var card = pane.querySelector('[data-preview-key]');
+    if (!card) return;
+    var key = card.getAttribute('data-preview-key');
+    form.querySelectorAll('[data-col][data-card-key="' + key + '"]').forEach(function (input) {
+      if (input.checked) return;
+      pane.querySelectorAll('[data-col-orig]').forEach(function (cell) {
+        if (cell.getAttribute('data-col-orig') === input.value) cell.classList.add('is-col-hidden');
+      });
+    });
+  }
+
+  function syncPreviewColumn(input) {
+    if (!pane || !input) return;
+    var card = pane.querySelector('[data-preview-key]');
+    if (!card || card.getAttribute('data-preview-key') !== input.getAttribute('data-card-key')) return;
+    pane.querySelectorAll('[data-col-orig]').forEach(function (cell) {
+      if (cell.getAttribute('data-col-orig') === input.value) {
+        cell.classList.toggle('is-col-hidden', !input.checked);
+      }
+    });
+  }
+
+  function bootPreview() {
+    if (!pane) return;
+    applyPreviewOptions();
+    applyUnsavedColumns();
+    syncPreviewIncluded();
+  }
+  window.gaBootPreview = bootPreview;
+
   function updateCounts() {
     var cards = form.querySelectorAll('[data-card]');
     var on = 0;
@@ -1218,9 +1427,12 @@
         row.classList.toggle('is-hidden', !(box && box.checked));
       });
     });
+    syncPreviewIncluded();
   }
   form.addEventListener('change', function (e) {
     if (e.target.matches('[data-card]')) updateCounts();
+    else if (e.target.matches('[data-col]')) syncPreviewColumn(e.target);
+    else if (e.target.matches('#gaOptChart, #gaOptTotals, #gaOptCompact')) applyPreviewOptions();
   });
   form.querySelectorAll('[data-select-all]').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -1258,16 +1470,22 @@
       });
     });
   });
-  var pane = document.getElementById('gaPreviewPane');
   form.querySelectorAll('[data-preview-url]').forEach(function (btn) {
     btn.addEventListener('click', function (ev) {
       ev.preventDefault();
       form.querySelectorAll('[data-row]').forEach(function (r) { r.classList.remove('is-previewing'); });
       var row = btn.closest('[data-row]');
       if (row) row.classList.add('is-previewing');
+      if (wrap) wrap.classList.add('is-loading');
       fetch(btn.getAttribute('data-preview-url'), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
         .then(function (r) { return r.json(); })
-        .then(function (data) { if (pane && data.html) pane.innerHTML = data.html; })
+        .then(function (data) {
+          if (!pane || !data.html) return;
+          destroyPreviewCharts();
+          pane.innerHTML = data.html;
+          bootPreview();
+          if (wrap) wrap.classList.remove('is-loading');
+        })
         .catch(function () { window.location.href = btn.getAttribute('data-preview-href'); });
     });
   });
@@ -1568,6 +1786,7 @@
       ],
       money: true, tooltip: moneyTooltip, legend: true, maxLabel: 24
     });
+    if (window.gaBootPreview) window.gaBootPreview();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);

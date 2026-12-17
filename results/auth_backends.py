@@ -23,6 +23,24 @@ from django.contrib.auth.backends import ModelBackend
 UserModel = get_user_model()
 
 
+class SessionUserBackend(ModelBackend):
+    """Load the signed-in user with the school and profile rows pages need.
+
+    One SELECT with joins replaces the separate school, school-group, group
+    plan and avatar-record queries made on every authenticated request.
+    """
+
+    def get_user(self, user_id):
+        try:
+            user = UserModel._default_manager.select_related(
+                "school__group__plan", "school_group__plan",
+                "userprofile", "teacher", "staff_record", "student_profile",
+            ).get(pk=user_id)
+        except UserModel.DoesNotExist:
+            return None
+        return user if self.user_can_authenticate(user) else None
+
+
 class TolerantUsernameBackend(ModelBackend):
     """Case-insensitive username / email sign-in with password verification."""
 

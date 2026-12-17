@@ -230,11 +230,15 @@ def _workload_rows(teachers):
     return rows, unassigned
 
 
-def _fee_balance_rows(students):
+def _fee_balance_rows(students, school=None):
     """Real fee position per student — the same billing engine the accountant
     dashboard uses: sum of Invoice.grand_total (tuition + transport + other +
     brought forward) minus payments (Invoice.paid_amount plus Fee records not
-    attached to an invoice). Two aggregate queries for the whole page.
+    attached to an invoice). Two aggregate queries total.
+
+    With ``school`` set, the two queries read the whole school once, so the
+    page row badges and the school-wide outstanding total share the same
+    result instead of running the aggregates twice.
 
     Returns {student_id: {"billed", "paid", "balance", "status"}} where status
     is "paid" | "partial" | "unpaid" | None (no invoice yet).
@@ -242,19 +246,25 @@ def _fee_balance_rows(students):
     from decimal import Decimal as _D
     ids = [s.id for s in students]
     out = {}
-    if not ids:
+    if not ids and school is None:
         return out
-    agg = (Invoice.objects.filter(student_id__in=ids)
-           .values("student_id")
+    if school is not None:
+        invoice_qs = Invoice.objects.filter(student__school=school)
+        fee_qs = Fee.objects.filter(
+            student__school=school, invoice_id__isnull=True)
+    else:
+        invoice_qs = Invoice.objects.filter(student_id__in=ids)
+        fee_qs = Fee.objects.filter(student_id__in=ids, invoice_id__isnull=True)
+    agg = (invoice_qs.values("student_id")
            .annotate(billed=Sum("grand_total"), paid=Sum("paid_amount")))
     billed = {row["student_id"]: (row["billed"] or _D("0")) for row in agg}
     paid = {row["student_id"]: (row["paid"] or _D("0")) for row in agg}
     direct = dict(
-        Fee.objects.filter(student_id__in=ids, invoice_id__isnull=True)
-        .values("student_id").annotate(t=Sum("amount"))
+        fee_qs.values("student_id").annotate(t=Sum("amount"))
         .values_list("student_id", "t")
     )
-    for sid in ids:
+    all_ids = set(ids) | set(billed) | set(direct)
+    for sid in all_ids:
         b = billed.get(sid, _D("0"))
         p = paid.get(sid, _D("0")) + (direct.get(sid, _D("0")) or _D("0"))
         bal = b - p
@@ -319,8 +329,9 @@ def _latest_exam_rank_map(school, students):
     * score  = sum(marks) / (n * exam.max_score) * 100 per student
     * competition ranking — ties share the same position
 
-    One query for the marks each learner has + one ranking query per
-    (class, exam) pair — no per-student N+1."""
+        Four reads for the whole page — marks, latest class exams, exam labels
+    and grouped cohort totals — never one query per learner or per class.
+    """
     from .models import Result
     from django.db.models import Sum, Count
     if not students:
@@ -328,6 +339,7 @@ def _latest_exam_rank_map(school, students):
 
     ids = [s.id for s in students]
     class_of = {s.id: s.student_class_id for s in students}
+    class_ids = {c for c in class_of.values() if c}
 
     # Which exams each learner has marks in.
     sat = {}
@@ -337,14 +349,21 @@ def _latest_exam_rank_map(school, students):
         sat.setdefault(sid, []).append((year or 0, exam_id or 0))
 
     # Preferred exam per class: the most recent one any classmate sat.
+    # One read fills the latest exam for every class on this page.
     class_latest = {}
-    for cls_id in {c for c in class_of.values() if c}:
-        class_latest[cls_id] = (
-            Result.objects.filter(student__student_class_id=cls_id,
-                                  student__school=school)
-            .order_by("-exam__year", "-exam_id")
-            .values_list("exam_id", flat=True).first()
-        )
+    if class_ids:
+        latest_keys = {}
+        for cls_id, exam_id, year in (
+                Result.objects.filter(
+                    student__student_class_id__in=class_ids,
+                    student__school=school)
+                .values_list("student__student_class_id", "exam_id",
+                             "exam__year")):
+            key = (year or 0, exam_id or 0)
+            if cls_id not in latest_keys or key > latest_keys[cls_id][0]:
+                latest_keys[cls_id] = (key, exam_id)
+        class_latest = {cls_id: pair[1]
+                        for cls_id, pair in latest_keys.items()}
 
     chosen = {}
     for sid, exams in sat.items():
@@ -353,41 +372,61 @@ def _latest_exam_rank_map(school, students):
         exam_ids = [exam_id for _, exam_id in exams]
         chosen[sid] = preferred if preferred in exam_ids else max(exams)[1]
 
+    chosen_pairs = {
+        (class_of.get(sid), exam_id)
+        for sid, exam_id in chosen.items()
+        if class_of.get(sid) and exam_id
+    }
+    if not chosen_pairs:
+        return {}
+    chosen_exam_ids = {exam_id for _, exam_id in chosen_pairs}
+    chosen_class_ids = {cls_id for cls_id, _ in chosen_pairs}
+    exam_rows = {
+        row[0]: (row[1], row[2] or 100)
+        for row in Exam.objects.filter(pk__in=chosen_exam_ids)
+        .values_list("id", "name", "max_score")
+    }
+    cohort_rows = {}
+    for row in (
+            Result.objects.filter(
+                exam_id__in=chosen_exam_ids,
+                student__student_class_id__in=chosen_class_ids,
+                student__school=school)
+            .values("exam_id", "student__student_class_id", "student_id")
+            .annotate(total=Sum("marks"), n=Count("id"))):
+        key = (row["student__student_class_id"], row["exam_id"])
+        if key in chosen_pairs:
+            cohort_rows.setdefault(key, []).append(
+                (row["student_id"], row["total"], row["n"]))
+
     # Rank each (class, exam) pair once, then read each learner's place.
     cohorts = {}
+    for key in chosen_pairs:
+        exam_row = exam_rows.get(key[1])
+        if not exam_row:
+            cohorts[key] = None
+            continue
+        exam_name, max_score = exam_row
+        scored = []
+        for peer_id, total, n in cohort_rows.get(key, []):
+            n = n or 0
+            pct = (round((total or 0) / (n * max_score) * 100, 4)
+                   if n else 0)
+            scored.append((peer_id, pct))
+        scored.sort(key=lambda t: t[1], reverse=True)
+        ranks, prev, rank = {}, None, 0
+        for i, (peer_id, pct) in enumerate(scored, start=1):
+            if pct != prev:
+                rank, prev = i, pct
+            ranks[peer_id] = rank
+        cohorts[key] = (ranks, exam_name, len(scored))
+
     out = {}
     for sid, exam_id in chosen.items():
         cls_id = class_of.get(sid)
         if not cls_id or not exam_id:
             continue
-        key = (cls_id, exam_id)
-        if key not in cohorts:
-            exam_row = Exam.objects.filter(pk=exam_id).values_list(
-                "name", "max_score").first()
-            if not exam_row:
-                cohorts[key] = None
-                continue
-            exam_name, max_score = exam_row[0], exam_row[1] or 100
-            rows = (Result.objects.filter(
-                        exam_id=exam_id,
-                        student__student_class_id=cls_id,
-                        student__school=school)
-                    .values("student_id")
-                    .annotate(total=Sum("marks"), n=Count("id")))
-            scored = []
-            for row in rows:
-                n = row["n"] or 0
-                pct = (round((row["total"] or 0) / (n * max_score) * 100, 4)
-                       if n else 0)
-                scored.append((row["student_id"], pct))
-            scored.sort(key=lambda t: t[1], reverse=True)
-            ranks, prev, rank = {}, None, 0
-            for i, (peer_id, pct) in enumerate(scored, start=1):
-                if pct != prev:
-                    rank, prev = i, pct
-                ranks[peer_id] = rank
-            cohorts[key] = (ranks, exam_name, len(scored))
-        entry = cohorts[key]
+        entry = cohorts.get((cls_id, exam_id))
         if not entry:
             continue
         ranks, exam_name, cohort_size = entry
@@ -1497,8 +1536,9 @@ def register_view(request):
 @require_perm("can_manage_students")
 def student_list(request):
 
+    school = request.user.school
     students = Student.objects.filter(
-        school=request.user.school
+        school=school
     )
 
     # Gender Filter (preserved across pagination via query string)
@@ -1558,7 +1598,7 @@ def student_list(request):
         students = students.filter(enrolment_state=state_f)
 
     students = students.select_related(
-        "student_class", "student_class__stream", "user",
+        "school", "student_class", "student_class__stream", "user",
         "transfer_in__from_school",
     ).order_by("name")
 
@@ -1566,7 +1606,7 @@ def student_list(request):
     # header cards (never filtered). One grouped aggregate replaces twelve
     # separate COUNT queries.
     from django.db.models import Count as _Count, Q as _QCount
-    school_students = Student.objects.filter(school=request.user.school)
+    school_students = Student.objects.filter(school=school)
     counts = school_students.aggregate(
         total=_Count("id"),
         male=_Count("id", filter=_QCount(gender="Male")),
@@ -1601,19 +1641,26 @@ def student_list(request):
         "transferred": counts["transferred"] or 0,
         "withdrawn": counts["withdrawn"] or 0,
     }
+    # The Admissions surface context processor shows the same register total;
+    # let it reuse this grouped count instead of running COUNT(*) again.
+    request._student_register_total = all_students
 
     # ---- Pagination: 20 records per page ----
     from django.core.paginator import Paginator
     paginator = Paginator(students, 20)
+    if not (q or class_f or stream_f or type_f or issue_f or state_f or gender):
+        # The header aggregate already counted the unfiltered register.
+        paginator.count = all_students
     page_obj = paginator.get_page(request.GET.get("page", 1))
 
-    # Fee badge + rank data for the table columns.
+    # Fee badge + rank data for the table columns. One school-wide fee read
+    # supplies both the page balances and the outstanding total.
     page_students = list(page_obj.object_list)
-    fee_status = _fee_status_rows(page_students)
-    fee_balances = _fee_balance_rows(page_students)
+    fee_balances = _fee_balance_rows(page_students, school=school)
+    fee_status = {sid: fb.get("status") for sid, fb in fee_balances.items()}
     # No school-wide rank aggregate here: the table only shows the latest
     # exam rank per row, and the unused query was a full Result scan.
-    exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
+    exam_ranks = _latest_exam_rank_map(school, page_students)
 
     # Learners who arrived from another campus of the group are read through
     # select_related("transfer_in__from_school") above: one join for the whole
@@ -1668,19 +1715,29 @@ def student_list(request):
         })
 
     # Outstanding fees is a school-wide headline, so it never changes when the
-    # register is filtered. Same billing engine, three aggregate queries.
-    _all_fee = _fee_balance_rows(list(school_students.only("id")))
+    # register is filtered; it comes from the same school-wide balances.
     outstanding_total = sum(
-        (float((fb["balance"] or 0)) for fb in _all_fee.values()
+        (float((fb["balance"] or 0)) for fb in fee_balances.values()
          if (fb["balance"] or 0) > 0), 0.0,
     )
 
     from .models import SchoolClass as _SC, Stream as _ST
-    classes = _SC.objects.filter(school=request.user.school).order_by("name")
+    # Evaluate the class list once with streams joined, then hand the cached
+    # queryset to the edit form. The filter and modal no longer read classes
+    # twice or fetch each class's stream one by one.
+    edit_form = StudentForm()
+    class_field = edit_form.fields["student_class"]
+    class_field.queryset = (
+        _SC.objects.filter(school=school).select_related("stream")
+        .order_by("name"))
+    classes = list(class_field.queryset)
+    # Fix the widget choices to the loaded list: rendering the form would
+    # otherwise clone the queryset and read every class a second time.
+    class_field.choices = [(c.pk, str(c)) for c in classes]
     if hasattr(_ST, "school"):
-        streams = _ST.objects.filter(school=request.user.school).order_by("name")
+        streams = list(_ST.objects.filter(school=school).order_by("name"))
     else:
-        streams = _ST.objects.all().order_by("name")
+        streams = list(_ST.objects.all().order_by("name"))
 
     def _keep(sid):
         f = fee_status.get(sid)
@@ -1693,9 +1750,6 @@ def student_list(request):
         paginator_count = paginator.count
 
     # Widgets for the in-page edit modal (the row payloads fill them in).
-    edit_form = StudentForm()
-    edit_form.fields["student_class"].queryset = classes
-
     return render(
         request,
         "results/student_list.html",
@@ -11303,59 +11357,13 @@ def group_campuses(request):
     return render(request, "results/group_campuses.html", context)
 
 
-@login_required
-def group_analytics(request):
-    """Analytics for every campus (or the campus in scope).
-
-    The school admin's Analytics button opens charts and comparisons; the head
-    office's version of the same desk does that for the whole group, across
-    every campus at once. The tabs mirror the school admin's analytics desk
-    (overview, academics, attendance, finance, campuses) and never leave the
-    analytics workspace for the main group dashboard.
-    """
-    from urllib.parse import urlencode
-
+def _group_analytics_data(group, campus, start, end):
+    """All data and chart series for the group analytics board and preview."""
     from . import group_office
 
-    group, error = _group_page(request)
-    if error is not None:
-        return error
-
-    campus = group_office.scope_context(request, group)[0]
-    start, end = group_office.parse_date_range(request)
     report = group_office.analytics_report(group, campus, start=start, end=end)
     attendance = group_office.attendance_report(group, campus)
     finance = group_office.finance_report(group, campus, start=start, end=end)
-
-    tabs = (
-        ("overview", "Overview"),
-        ("academics", "Academics"),
-        ("attendance", "Attendance"),
-        ("finance", "Finance"),
-        ("campuses", "Campuses"),
-        ("modify", "Custom analytics"),
-    )
-    tab = (request.GET.get("tab") or "overview").strip().lower()
-    if tab not in {key for key, _label in tabs}:
-        tab = "overview"
-
-    base = reverse("group_analytics")
-    campus_query = {"campus": campus.pk} if campus is not None else {}
-    scope_query = dict(campus_query)
-    if start is not None:
-        scope_query["start"] = start.isoformat()
-    if end is not None:
-        scope_query["end"] = end.isoformat()
-    tab_links = []
-    for key, label in tabs:
-        query = dict(scope_query)
-        if key != "overview":
-            query["tab"] = key
-        tab_links.append({
-            "key": key, "label": label, "active": key == tab,
-            "url": base + ("?" + urlencode(query) if query else ""),
-        })
-
     counts = finance.get("counts", {})
     finance_summary = {
         "invoices": counts.get("invoices", 0),
@@ -11367,10 +11375,11 @@ def group_analytics(request):
         "collection_pct": counts.get("collection_pct"),
     }
 
-    # Every tab gets its own chart series, built from the reports above so
-    # the page keeps one query per metric for the whole group.
+    # Every tab and preview card reads the same chart series, built from the
+    # reports above so the group keeps one set of queries for the request.
     charts = dict(report.get("charts", {}))
-    charts.update(group_office.analytics_charts(group, campus, start=start, end=end))
+    charts.update(group_office.analytics_charts(
+        group, campus, start=start, end=end))
     charts["fees"] = {
         "labels": ["Collected", "Outstanding"],
         "values": [round(float(finance_summary["paid"] or 0)),
@@ -11438,10 +11447,64 @@ def group_analytics(request):
                         for row in finance_rows_chart],
     }
     report["charts"] = charts
+    attention = group_office.attention_items(report["campus_rows"])
+    return report, attendance, finance, finance_summary, charts, attention
+
+
+@login_required
+def group_analytics(request):
+    """Analytics for every campus (or the campus in scope).
+
+    The school admin's Analytics button opens charts and comparisons; the head
+    office's version of the same desk does that for the whole group, across
+    every campus at once. The tabs mirror the school admin's analytics desk
+    (overview, academics, attendance, finance, campuses) and never leave the
+    analytics workspace for the main group dashboard.
+    """
+    from urllib.parse import urlencode
+
+    from . import group_office
+
+    group, error = _group_page(request)
+    if error is not None:
+        return error
+
+    campus = group_office.scope_context(request, group)[0]
+    start, end = group_office.parse_date_range(request)
+    report, attendance, finance, finance_summary, charts, attention = (
+        _group_analytics_data(group, campus, start, end))
+
+    tabs = (
+        ("overview", "Overview"),
+        ("academics", "Academics"),
+        ("attendance", "Attendance"),
+        ("finance", "Finance"),
+        ("campuses", "Campuses"),
+        ("modify", "Custom analytics"),
+    )
+    tab = (request.GET.get("tab") or "overview").strip().lower()
+    if tab not in {key for key, _label in tabs}:
+        tab = "overview"
+
+    base = reverse("group_analytics")
+    campus_query = {"campus": campus.pk} if campus is not None else {}
+    scope_query = dict(campus_query)
+    if start is not None:
+        scope_query["start"] = start.isoformat()
+    if end is not None:
+        scope_query["end"] = end.isoformat()
+    tab_links = []
+    for key, label in tabs:
+        query = dict(scope_query)
+        if key != "overview":
+            query["tab"] = key
+        tab_links.append({
+            "key": key, "label": label, "active": key == tab,
+            "url": base + ("?" + urlencode(query) if query else ""),
+        })
 
     from . import group_analytics_custom as custom
 
-    attention = group_office.attention_items(report["campus_rows"])
     cards = custom.build_cards(report, attendance, finance, charts, attention)
     selected_view, view_token = custom.resolve_view(request, group)
     if selected_view is not None:
@@ -11520,15 +11583,10 @@ def group_analytics(request):
 
 def _group_analytics_custom_cards(group, campus, start, end):
     """Build the group analytics card catalogue for the current scope."""
-    from . import group_analytics_custom as custom, group_office
+    from . import group_analytics_custom as custom
 
-    report = group_office.analytics_report(group, campus, start=start, end=end)
-    attendance = group_office.attendance_report(group, campus)
-    finance = group_office.finance_report(group, campus, start=start, end=end)
-    charts = dict(report.get("charts", {}))
-    charts.update(group_office.analytics_charts(
-        group, campus, start=start, end=end))
-    attention = group_office.attention_items(report["campus_rows"])
+    report, attendance, finance, _summary, charts, attention = (
+        _group_analytics_data(group, campus, start, end))
     return custom.build_cards(report, attendance, finance, charts, attention)
 
 
@@ -11793,29 +11851,8 @@ def _group_analytics_export_pack(request, group):
 
     campus = group_office.scope_context(request, group)[0]
     start, end = group_office.parse_date_range(request)
-    report = group_office.analytics_report(group, campus, start=start, end=end)
-    attendance = group_office.attendance_report(group, campus)
-    finance = group_office.finance_report(group, campus, start=start, end=end)
-    charts = dict(report.get("charts", {}))
-    charts.update(group_office.analytics_charts(
-        group, campus, start=start, end=end))
-    counts = finance.get("counts", {})
-    charts["fees"] = {
-        "labels": ["Collected", "Outstanding"],
-        "values": [round(float(counts.get("paid") or 0)),
-                   round(float(counts.get("balance") or 0))],
-        "pct": counts.get("collection_pct"),
-    }
-    campus_rows = report.get("campus_rows", [])
-    charts["campus_compare"] = {
-        "labels": [row["school"].name for row in campus_rows],
-        "scores": [row.get("score_value") for row in campus_rows],
-        "attendance": [row.get("attendance_pct") for row in campus_rows],
-        "collection": [row.get("collection_pct") for row in campus_rows],
-        "students": [row.get("students", 0) for row in campus_rows],
-        "teachers": [row.get("teachers", 0) for row in campus_rows],
-    }
-    attention = group_office.attention_items(report["campus_rows"])
+    report, attendance, finance, _summary, charts, attention = (
+        _group_analytics_data(group, campus, start, end))
     cards = custom.build_cards(report, attendance, finance, charts, attention)
     selected_view, view_token = custom.resolve_view(request, group)
     if selected_view is not None:

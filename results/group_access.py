@@ -37,9 +37,15 @@ def group_for(user):
     """
     if user is None or not getattr(user, "is_authenticated", False):
         return None
-    group = getattr(user, "school_group", None)
-    if group is not None:
-        return group
+    if getattr(user, "school_group_id", None):
+        group = getattr(user, "school_group", None)
+        if group is not None:
+            return group
+    elif ((getattr(user, "role", "") or "").strip().lower()
+          != "group_admin"):
+        # Only group logins can belong to a group; a normal school login
+        # would otherwise pay for a failed director lookup on every request.
+        return None
     return SchoolGroup.objects.filter(director=user).first()
 
 

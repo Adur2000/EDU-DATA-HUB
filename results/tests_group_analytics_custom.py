@@ -54,6 +54,41 @@ class GroupAnalyticsCustomTests(TestCase):
         data = preview.json()
         self.assertIn("Mathematics", data["html"])
 
+    def test_chart_preview_renders_chart_data_table_and_options(self):
+        response = self.client.get(reverse("group_analytics"), {"tab": "modify"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="gaOptChart"')
+        self.assertContains(response, 'id="gaOptTotals"')
+        self.assertContains(response, 'id="gaOptCompact"')
+        self.assertContains(response, "data-ga-chart=")
+        self.assertNotContains(response, "ga-preview-chartnote")
+
+        from . import views as result_views
+        cards = result_views._group_analytics_custom_cards(
+            self.group, None, None, None)
+        subject_card = next(c for c in cards if c["key"] == "ac_subjects_chart")
+        self.assertEqual(subject_card["chart"]["type"], "bar")
+        self.assertIn("Mathematics", subject_card["chart"]["labels"])
+        self.assertEqual(subject_card["headers"], ["Subject", "Average marks"])
+        self.assertIn("Mathematics", subject_card["rows"][0])
+
+        preview = self.client.get(
+            reverse("group_analytics_preview"), {"card": "ac_subjects_chart"})
+        self.assertEqual(preview.status_code, 200)
+        html = preview.json()["html"]
+        self.assertIn("data-ga-chart=", html)
+        self.assertIn("Subject", html)
+        self.assertIn("Mathematics", html)
+        self.assertIn("data-col-orig", html)
+        self.assertIn("Total (1 row)", html)
+
+        # Series that only the main board used to build must be in custom cards.
+        for key in ("ov_campus_chart", "ac_campus_chart", "at_campus_chart",
+                    "fi_campus_chart", "ca_radar_chart", "ac_levels_chart"):
+            card = next(c for c in cards if c["key"] == key)
+            self.assertTrue(card.get("chart"), key)
+            self.assertTrue(card.get("rows"), key)
+
     def test_save_group_default_hides_card_and_column(self):
         response = self.client.post(
             reverse("group_analytics_preferences"), {

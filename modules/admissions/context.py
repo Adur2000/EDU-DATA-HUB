@@ -43,7 +43,11 @@ def admissions_surface(request):
         if school is None:
             return {"adm_surface_tab": tab, "adm_surface": None}
         stats = services.dashboard_stats(school)
-        learners = Student.objects.filter(school=school).count()
+        # The Student register view already counted the school in its header
+        # aggregate; reuse that number instead of a second COUNT(*).
+        learners = getattr(request, "_student_register_total", None)
+        if learners is None:
+            learners = Student.objects.filter(school=school).count()
     except DatabaseError:
         # The app is installed but its tables are not migrated yet.
         return {"adm_surface_tab": tab, "adm_surface": None}

@@ -1527,8 +1527,14 @@ def dashboard_stats(school):
     # One grouped query for the pipeline and one aggregate for the rest:
     # these numbers are requested on the Centre and on the register tab, so
     # six round trips per page became two.
-    by_status = {row["status"]: row["n"]
-                 for row in qs.values("status").annotate(n=Count("id"))}
+    status_rows = list(qs.values("status").annotate(
+        n=Count("id", distinct=True),
+        pending=Count(
+            "id", distinct=True,
+            filter=Q(assessments__outcome="pending")),
+    ))
+    by_status = {row["status"]: row["n"] for row in status_rows}
+    assessments_pending = sum(row["pending"] for row in status_rows)
     totals = qs.aggregate(
         offers_issued=Count("id", filter=Q(offer_record__isnull=False)),
         offers_accepted=Count("id", filter=Q(offer_record__status="accepted")),
@@ -1549,8 +1555,7 @@ def dashboard_stats(school):
                             + by_status.get(STATUS_RECEIVED, 0)
                             + by_status.get(STATUS_UNDER_REVIEW, 0)),
         "documents_missing": by_status.get(STATUS_DOCUMENTS_REQUIRED, 0),
-        "assessments_pending": qs.filter(
-            assessments__outcome="pending").distinct().count(),
+        "assessments_pending": assessments_pending,
         "offers_issued": offers_issued,
         "offers_accepted": offers_accepted,
         "enrolled": enrolled,

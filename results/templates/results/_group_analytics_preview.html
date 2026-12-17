@@ -4,7 +4,7 @@
   <p>Capture some results, attendance or fees and the first card will appear here automatically.</p>
 </div>
 {% else %}
-<div class="ga-preview-head">
+<div class="ga-preview-head" data-preview-key="{{ preview.key }}">
   <div>
     <span class="ga-preview-kicker">Report preview{% if preview.tab_label %} · {{ preview.tab_label }}{% endif %}</span>
     <h3>{{ preview.title }}</h3>
@@ -14,25 +14,28 @@
     {% if preview.included %}Shown on board{% else %}Hidden on board{% endif %}
   </span>
 </div>
-{% if preview.kind == "chart" %}
-<div class="ga-preview-chartnote">
-  <b>Chart card</b>
-  <p>{{ preview.subtitle }} This card draws a chart on the live dashboard. Untick it under Data to hide it, or tick it to show it again.</p>
+{% if preview.chart %}
+<div class="ga-preview-chart">
+  <canvas data-ga-chart="{{ preview.chart_json }}" aria-label="{{ preview.title }} chart" role="img"></canvas>
 </div>
-{% elif preview.rows %}
+{% endif %}
+{% if preview.headers %}
 <div class="gh-table-wrap ga-preview-table">
   <table class="gh-table">
     <thead>
-      <tr>{% for h in preview.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+      <tr>{% for h in preview.headers %}<th data-col-orig="{{ h.i }}">{{ h.v }}</th>{% endfor %}</tr>
     </thead>
     <tbody>
       {% for row in preview.rows %}
-      <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+      <tr>{% for cell in row %}<td data-col-orig="{{ cell.i }}">{{ cell.v }}</td>{% endfor %}</tr>
       {% endfor %}
+      {% if not preview.rows %}
+      <tr><td colspan="{{ preview.ncols }}" class="ga-preview-none">{{ preview.empty_text|default:"No rows in this scope yet." }}</td></tr>
+      {% endif %}
     </tbody>
     {% if preview.totals %}
     <tfoot>
-      <tr>{% for cell in preview.totals %}<td><b>{{ cell }}</b></td>{% endfor %}</tr>
+      <tr>{% for cell in preview.totals %}<td data-col-orig="{{ cell.i }}"><b>{{ cell.v }}</b></td>{% endfor %}</tr>
     </tfoot>
     {% endif %}
   </table>
@@ -41,7 +44,7 @@
   {% if preview.truncated %}Showing first 60 of {{ preview.total_rows }} rows.{% else %}{{ preview.total_rows }} row{{ preview.total_rows|pluralize }}.{% endif %}
   Exports and the live board use the full data.
 </p>
-{% else %}
+{% elif not preview.chart %}
 <div class="ga-preview-empty">
   <b>No rows yet</b>
   <p>{{ preview.empty_text|default:"This card has no data in the current scope." }}</p>
