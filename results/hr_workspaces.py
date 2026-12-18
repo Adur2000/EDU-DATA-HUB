@@ -33,6 +33,8 @@ from .models import (
     StaffRecord,
     StatutoryRule,
     SuggestionFeedback,
+    contracts_without_completed_exit,
+    staff_without_completed_exit,
 )
 from .views import get_school, require_perm
 
@@ -77,7 +79,7 @@ def _existing_photo(person):
 
 def _contracts(school):
     """Active contracts for the school, keyed by user id."""
-    rows = Contract.objects.filter(school=school, is_active=True).select_related("user")
+    rows = contracts_without_completed_exit(school).select_related("user")
     return {row.user_id: row for row in rows}
 
 
@@ -99,7 +101,7 @@ def _month_totals(school, year, month):
 def _staff_rows(school, contracts, limit=30):
     """One row per active employee with their current contract facts."""
     rows = []
-    staff = StaffRecord.objects.filter(school=school).order_by("name")[:limit]
+    staff = staff_without_completed_exit(school).order_by("name")[:limit]
     for member in staff:
         contract = contracts.get(member.user_id)
         rows.append({
@@ -196,9 +198,9 @@ def _payroll_centre(school):
         # Payroll numbers are issued here; the same figures feed the
         # Teachers & Staff directory and every teacher profile.
         "staff_numbers": _staff_rows(school, contracts, limit=200),
-        "missing_payroll": StaffRecord.objects.filter(
-            school=school,
-        ).filter(Q(payroll_number="") | Q(payroll_number__isnull=True)).count(),
+        "missing_payroll": staff_without_completed_exit(school).filter(
+            Q(payroll_number="") | Q(payroll_number__isnull=True),
+        ).count(),
         "readiness": {
             "ready": ready, "unready": unready,
             "advance_employees": advances.count(),
@@ -458,7 +460,10 @@ def _performance(school):
 
 
 def _departments(school):
-    contracts = list(Contract.objects.filter(school=school, is_active=True).only("department", "basic_salary"))
+    contracts = list(
+        contracts_without_completed_exit(school)
+        .only("department", "basic_salary")
+    )
     stats = {}
     for contract in contracts:
         name = contract.department or "Unassigned"
@@ -667,7 +672,7 @@ def _exit_staff_choices(school):
     from .models import sync_teachers_to_staff
 
     sync_teachers_to_staff(school)
-    return StaffRecord.objects.filter(school=school).select_related(
+    return staff_without_completed_exit(school).select_related(
         "user", "teacher"
     ).order_by("name")
 

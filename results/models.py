@@ -5329,6 +5329,28 @@ class StaffRecord(models.Model):
         return f"{self.name} ({self.get_role_display()})"
 
 
+def staff_without_completed_exit(school):
+    """Staff records still offered for new HR and payroll work.
+
+    A completed ExitRequest means the person has left. Keep them out of
+    employee menus and new payroll runs, while keeping their history.
+    """
+    if school is None:
+        return StaffRecord.objects.none()
+    return StaffRecord.objects.filter(school=school).exclude(
+        exit_requests__status="completed"
+    )
+
+
+def contracts_without_completed_exit(school):
+    """Active contracts still counted for new payroll work."""
+    if school is None:
+        return Contract.objects.none()
+    return Contract.objects.filter(school=school, is_active=True).exclude(
+        user__staff_record__exit_requests__status="completed"
+    )
+
+
 # =========================================================
 # TEACHERS ARE STAFF AUTOMATICALLY
 # =========================================================

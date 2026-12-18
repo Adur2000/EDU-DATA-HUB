@@ -20411,6 +20411,11 @@ def hr_set_payroll_number(request, staff_id):
 @require_perm("can_manage_hr")
 def hr_dashboard(request):
     import calendar as cal
+
+    from .models import (
+        User as _User, StaffRecord, contracts_without_completed_exit,
+        staff_without_completed_exit, sync_teachers_to_staff,
+    )
     school = get_school(request.user)
 
     # Counts first (on the full querysets), then the tables are capped so a
@@ -20425,7 +20430,7 @@ def hr_dashboard(request):
     payroll_qs = PayrollRecord.objects.filter(
         school=school).select_related("user").order_by("-year", "-month")
 
-    active_contracts = contracts_qs.filter(is_active=True).count()
+    active_contracts = contracts_without_completed_exit(school).count()
     pending_leaves = leave_qs.filter(status="pending").count()
 
     contracts = list(contracts_qs[:HR_TABLE_LIMIT])
@@ -20466,21 +20471,24 @@ def hr_dashboard(request):
     ) if payroll_month_count else 0
 
     # Staff users — those with a contract or Teacher/SchoolAdmin in this school
-    from .models import User as _User, StaffRecord, sync_teachers_to_staff
-
     # Teachers are staff automatically: keep the registry in sync so the
     # contract / leave / payroll dropdowns list every staff member.
     # (Bulk: 2 queries regardless of staff count — see sync_teachers_to_staff.)
     if school is not None:
         sync_teachers_to_staff(school)
 
-    staff_records = StaffRecord.objects.filter(
+    all_staff_records = StaffRecord.objects.filter(
         school=school
     ).select_related("teacher__user").order_by("name")
 
     # TSC / payroll numbers resolved once here so the HR tables never touch
     # reverse one-to-ones in templates (missing records would 500).
-    staff_by_user = {sr.user_id: sr for sr in staff_records if sr.user_id}
+    staff_by_user = {sr.user_id: sr for sr in all_staff_records if sr.user_id}
+    # Completed leavers stay in historical tables, but are not offered for
+    # new contracts, leave, advances or payslips.
+    staff_records = staff_without_completed_exit(school).select_related(
+        "teacher__user"
+    ).order_by("name")
 
     def _attach_numbers(rows):
         for row in rows:
@@ -20557,7 +20565,8 @@ def hr_dashboard(request):
             "label": row["department"] or "Unassigned",
             "count": row["count"],
         }
-        for row in contracts_qs.filter(is_active=True).values("department")
+        for row in contracts_without_completed_exit(school)
+        .values("department")
         .annotate(count=Count("id")).order_by("-count", "department")[:6]
     ]
     department_total = sum(row["count"] for row in department_breakdown) or 1
@@ -20680,8 +20689,10 @@ def hr_exit_add(request):
     # HR's staff registry (StaffRecord) is the people list the payroll and
     # contract pages use; the legacy Staff table is empty, so reading it here
     # left the Employee dropdown with nothing to choose.
-    staff = StaffRecord.objects.filter(
-        school=school, pk=request.POST.get("staff_id") or 0
+    from .models import staff_without_completed_exit
+
+    staff = staff_without_completed_exit(school).filter(
+        pk=request.POST.get("staff_id") or 0
     ).first()
     exit_type = request.POST.get("exit_type", "")
     wanted = request.POST.get("requested_exit_date") or ""
@@ -21005,7 +21016,7 @@ def reject_leave(request, pk):
 def payroll_runs(request):
     """Payroll Management home: payroll run batches (advanced sidebar UI)."""
     import calendar as cal
-    from .models import StaffRecord
+    from .models import staff_without_completed_exit
 
     school = get_school(request.user)
     runs = list(
@@ -21045,7 +21056,7 @@ def payroll_runs(request):
         "payroll_pending_count": max(payroll_count - paid_count, 0),
         "payroll_net_total": payroll_totals["net"] or Decimal("0"),
         "payroll_gross_total": payroll_totals["gross"] or Decimal("0"),
-        "staff_total": StaffRecord.objects.filter(school=school).count(),
+        "staff_total": staff_without_completed_exit(school).count(),
         "months": [(i, cal.month_name[i]) for i in range(1, 13)],
         "current_year": timezone.now().year,
     })
@@ -21061,6 +21072,8 @@ def payroll_run_create(request):
     creating a run must never invent statutory amounts.
     """
     from django.db import transaction
+
+    from .models import staff_without_completed_exit
     if request.method != "POST":
         return redirect("payroll_runs")
     school = get_school(request.user)
@@ -21085,7 +21098,7 @@ def payroll_run_create(request):
             school=school, name=name, start_date=start, end_date=end,
             created_by=request.user,
         )
-        staff_records = StaffRecord.objects.filter(school=school)
+        staff_records = staff_without_completed_exit(school)
         created = 0
         for staff in staff_records:
             user = resolve_staff_user(staff)
@@ -21437,10 +21450,10 @@ def generate_payroll(request):
     """
     if request.method != "POST":
         return redirect("hr_dashboard")
-    from .models import StaffRecord, resolve_staff_user
+    from .models import resolve_staff_user, staff_without_completed_exit
     school = get_school(request.user)
     staff_id = request.POST.get("staff_id") or request.POST.get("user_id")
-    staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
+    staff = get_object_or_404(staff_without_completed_exit(school), pk=staff_id)
     user   = resolve_staff_user(staff)
 
     # A closed PayrollRun locks its records: block the alternative write

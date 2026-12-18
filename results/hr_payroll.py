@@ -45,6 +45,7 @@ from .models import (
     SalaryAdvance,
     StaffRecord,
     StatutoryRule,
+    contracts_without_completed_exit,
 )
 
 ZERO = Decimal("0.00")
@@ -323,7 +324,7 @@ def calculate_run(run, user=None, rule=None):
     period_end = run.end_date
     rule = rule or StatutoryRule.for_period(school, period_end)
     contracts = (
-        Contract.objects.filter(school=school, is_active=True)
+        contracts_without_completed_exit(school)
         .select_related("user")
         .order_by("id")
     )
@@ -362,7 +363,7 @@ def calculate_period(school, year, month, user=None):
     """Calculate payslips for a month without requiring a run record."""
     rule = StatutoryRule.for_period(school, date(year, month, 1))
     contracts = (
-        Contract.objects.filter(school=school, is_active=True)
+        contracts_without_completed_exit(school)
         .select_related("user").order_by("id")
     )
     stats = {"created": 0, "updated": 0, "locked": 0, "skipped": 0,

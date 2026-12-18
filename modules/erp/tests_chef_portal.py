@@ -194,6 +194,51 @@ class HrExitRequestsTests(TestCase):
         self.assertIn(f'value="{no_login.pk}"', menu)
         self.assertIn("Nora No Login", menu)
 
+    def test_completed_exit_hides_employee_from_exit_menu_and_payroll(self):
+        from results.models import Contract, PayrollRecord, PayrollRun
+
+        Contract.objects.create(
+            school=self.school, user=self.staff.user, contract_type="permanent",
+            start_date=date.today(), basic_salary=50000,
+        )
+        exit_req = ExitRequest.objects.create(
+            school=self.school, staff=self.staff, exit_type="resignation",
+            requested_exit_date=timezone.localdate(), reason="Relocating",
+            status="submitted",
+        )
+        self.client.force_login(self.admin)
+        before = self.client.get(reverse("hr_workspace_slug", args=["exits"]))
+        self.assertContains(before, "Ann Leaver")
+
+        self.client.post(reverse("hr_exit_complete", args=[exit_req.pk]))
+
+        after = self.client.get(reverse("hr_workspace_slug", args=["exits"]))
+        body = after.content.decode()
+        start = body.index('id="hrexStaff"')
+        menu = body[start:body.index("</select>", start)]
+        self.assertNotIn("Ann Leaver", menu)
+
+        payroll = self.client.get(reverse("hr_workspace_slug", args=["payroll-centre"]))
+        self.assertNotContains(payroll, "Ann Leaver")
+        dashboard = self.client.get(reverse("hr_dashboard"))
+        dashboard_body = dashboard.content.decode()
+        start = dashboard_body.index('id="addPayrollModal"')
+        select_start = dashboard_body.index('name="staff_id"', start)
+        payroll_menu = dashboard_body[
+            select_start:dashboard_body.index("</select>", select_start)
+        ]
+        self.assertNotIn("Ann Leaver", payroll_menu)
+
+        self.client.post(reverse("payroll_run_create"), {
+            "name": "After exit",
+            "start_date": str(timezone.localdate()),
+            "end_date": str(timezone.localdate() + timedelta(days=30)),
+        })
+        self.assertTrue(PayrollRun.objects.filter(
+            school=self.school, name="After exit").exists())
+        self.assertFalse(PayrollRecord.objects.filter(
+            school=self.school, user=self.staff.user).exists())
+
     def test_hr_workspace_lists_exit_requests(self):
         ExitRequest.objects.create(
             school=self.school, staff=self.staff, exit_type="resignation",
