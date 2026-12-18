@@ -176,7 +176,7 @@ class HrShellIntegrityTests(TestCase):
 
 
 class CtuitionCompactKpiTests(TuitionBase):
-    """Control Tower Tuition page ships the compact metric layout."""
+    """Control Tower Tuition page uses the shared compact metric layout."""
 
     def test_compact_kpis_and_groups_render(self):
         self.client.force_login(self.ceo)
@@ -184,7 +184,8 @@ class CtuitionCompactKpiTests(TuitionBase):
         self.assertIn("tuition-kpis", body)
         self.assertIn("Customers & entitlements", body)
         self.assertIn("Scale & renewals", body)
-        self.assertIn("padding:7px 9px 6px", body)  # reduced card size
+        self.assertIn('class="ct-kpi-grid"', body)
+        self.assertIn('class="ct-kpi', body)
 
 
 class DjangoCommentSyntaxTests(TestCase):

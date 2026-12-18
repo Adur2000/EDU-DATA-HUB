@@ -90,7 +90,7 @@
                     <td>{{ req.preferred_date|date:"d M"|default:"—" }}</td>
                     <td>{{ req.demo_date|date:"d M"|default:"—" }}</td>
                     <td>{% if req.assigned_to %}{{ req.assigned_to.get_full_name|default:req.assigned_to.username }}{% else %}<span class="st st-pending">Unassigned</span>{% endif %}</td>
-                    <td><span class="st st-{{ req.status }}">{{ req.get_status_display }}</span>{% if req.access_user and req.access_user.is_active %}<br><small style="color:#4ade80;font-weight:700;">🔑 access granted</small>{% endif %}</td>
+                    <td><span class="st st-{{ req.status }}">{{ req.get_status_display }}</span>{% if req.access_user and req.access_user.is_active %}<br><small style="color:#15803d;font-weight:700;">🔑 access granted</small>{% endif %}</td>
                     <td><a class="ct-btn" href="{% url 'website:ct_demo_detail' req.pk %}">Open</a></td>
                 </tr>
                 {% empty %}

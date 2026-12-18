@@ -34,15 +34,9 @@
         {% endfor %}
     {% endif %}
 
-    <!-- ============ OPERATIONAL OVERVIEW (live DB metrics) ============
-         Compact variant: page-scoped overrides shrink the stock ct-kpi cards
-         so 11 metrics read as one dense strip instead of two tall rows. -->
+    <!-- ============ OPERATIONAL OVERVIEW (live DB metrics) ============ -->
     <style>
-        .tuition-kpis .ct-kpi-grid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:7px;margin-bottom:10px;}
-        .tuition-kpis .ct-kpi{padding:7px 9px 6px;border-radius:8px;}
-        .tuition-kpis .ct-kpi .k-label{font-size:8.5px;letter-spacing:.4px;}
-        .tuition-kpis .ct-kpi .k-value{font-size:15px;margin:1px 0 0;}
-        .tuition-kpis .ct-kpi .k-delta{display:block;font-size:9.5px;line-height:1.3;padding:0;margin-top:3px;color:var(--ct-muted);border-radius:0;}
+        .tuition-kpis .ct-kpi .k-delta{display:block;border-radius:0;color:var(--ct-muted);}
         .tuition-kpis .ct-group-label{font-size:9.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--ct-muted);font-weight:700;margin:0 0 6px;}
     </style>
     <section class="tuition-kpis">

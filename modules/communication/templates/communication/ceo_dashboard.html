@@ -10,19 +10,10 @@
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">  <style>
   {# Accent/status tokens come from css/control_tower.css — redeclaring them here pinned the page to the retired indigo/gold identity. #}
   body { background: #f3f6fa; color: #1e293b; }
-  .ct-main { padding: 24px; max-width: 1280px; }
-  .ct-topbar { margin-bottom: 20px; }
-  .ct-topbar h1 { font-size: 26px; margin: 0; }
+  .ct-main { padding: 24px; }
 
   /* KPI strip */
-  .ct-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 22px; }
-  .ct-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(15,23,42,.035), 0 6px 18px rgba(15,23,42,.025); }
-  .ct-kpi .k-label { color: var(--ct-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; }
-  .ct-kpi .k-value { font-size: 30px; font-weight: 800; color: #0f172a; margin-top: 6px; }
   .ct-kpi .k-value .u { font-size: 14px; color: var(--ct-muted); font-weight: 600; }
-  .ct-kpi.gold .k-value { color: var(--ct-gold); }
-  .ct-kpi.green .k-value { color: var(--ct-emerald); }
-  .ct-kpi.red .k-value { color: #b91c1c; }
 
   /* School group */
   .sch-group { margin-bottom: 22px; }
@@ -78,7 +69,7 @@
     .ct-conv .c-meta { align-items: flex-start; }
   }
   @media (max-width: 600px) {
-    .ct-main { padding: 14px 12px 28px; }
+    .ct-main { padding: 12px 12px 24px; }
     .ct-conv .c-info { flex: 1 1 220px; }
     .ct-conv .c-members, .ct-conv .c-preview { white-space: normal; overflow: visible; text-overflow: clip; }
     .ct-conv .c-meta { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }

@@ -639,7 +639,6 @@
         max-height: 165px !important;
     }
     .ct-dashboard .ct-tabs {
-        display: flex;
         width: 100%;
     }
     .ct-dashboard .ct-tab {

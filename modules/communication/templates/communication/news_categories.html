@@ -67,7 +67,7 @@
                 <tbody>
                 {% for c in categories %}
                 <tr {% if not c.is_active %}class="nc-off"{% endif %}>
-                    <td><b style="color:#fff;">{{ c.name }}</b></td>
+                    <td><b style="color:#0f172a;">{{ c.name }}</b></td>
                     <td class="nc-slug">/news/read/?category={{ c.slug }}</td>
                     <td style="color:var(--ct-muted);font-size:12px;">{{ c.description|default:"—" }}</td>
                     <td>{{ c.n }}</td>
