@@ -361,8 +361,8 @@ def _hr_dashboard(school):
     on_leave = LeaveRequest.objects.filter(
         school=school, status="approved", start_date__lte=today, end_date__gte=today,
     ).select_related("user")
-    expiring = Contract.objects.filter(
-        school=school, is_active=True, end_date__isnull=False,
+    expiring = contracts_without_completed_exit(school).filter(
+        end_date__isnull=False,
         end_date__gte=today, end_date__lte=today + timedelta(days=60),
     )
     now = timezone.now()

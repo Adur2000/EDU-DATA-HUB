@@ -238,6 +238,42 @@ class PayrollAutomationTests(TestCase):
         self.assertEqual(
             StatutoryRule.objects.filter(school=self.school).count(), 1)
 
+    def test_ended_contract_is_not_offered_for_payroll_work(self):
+        contract = Contract.objects.get(
+            school=self.school, user=self.employee)
+        contract.is_active = False
+        contract.end_date = date(2026, 10, 31)
+        contract.save(update_fields=["is_active", "end_date"])
+
+        dashboard = self.client.get(reverse("hr_dashboard"))
+        self.assertEqual(dashboard.context["active_contracts"], 0)
+        body = dashboard.content.decode()
+        self.assertIn("Ended", body)
+        start = body.index('id="addPayrollModal"')
+        select_start = body.index('name="staff_id"', start)
+        payroll_menu = body[
+            select_start:body.index("</select>", select_start)
+        ]
+        self.assertNotIn("Evance", payroll_menu)
+
+        centre = self.client.get(
+            reverse("hr_workspace_slug", args=["payroll-centre"]))
+        cards = {
+            card["label"]: card["value"]
+            for card in centre.context["cards"]
+        }
+        self.assertEqual(cards["Eligible employees"], 0)
+
+        runs = self.client.get(reverse("payroll_runs"))
+        self.assertEqual(runs.context["staff_total"], 0)
+
+        self.client.post(reverse("payroll_run_create"), {
+            "name": "After contract end",
+            "start_date": "2026-11-01", "end_date": "2026-11-30",
+        })
+        self.assertFalse(PayrollRecord.objects.filter(
+            school=self.school, user=self.employee).exists())
+
     def test_teacher_cannot_calculate_payroll(self):
         employee_client = self.client_class()
         employee_client.force_login(self.employee)

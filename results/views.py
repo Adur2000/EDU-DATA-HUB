@@ -20488,6 +20488,19 @@ def hr_dashboard(request):
     staff_records = staff_without_completed_exit(school).select_related(
         "teacher__user"
     ).order_by("name")
+    # Staff whose contract has ended are not offered for a new payslip.
+    active_contract_user_ids = set(
+        contracts_without_completed_exit(school).values_list("user_id", flat=True)
+    )
+    ended_contract_user_ids = set(
+        Contract.objects.filter(school=school, is_active=False)
+        .values_list("user_id", flat=True)
+    )
+    payroll_staff_records = [
+        member for member in staff_records
+        if member.user_id not in ended_contract_user_ids
+        or member.user_id in active_contract_user_ids
+    ]
 
     def _attach_numbers(rows):
         for row in rows:
@@ -20626,6 +20639,7 @@ def hr_dashboard(request):
         "active_contracts":   active_contracts,
         "pending_leaves":     pending_leaves,
         "staff_records":      staff_records,
+        "payroll_staff_records": payroll_staff_records,
         "payroll_this_month": payroll_this_month,
         "payroll_month_gross": payroll_month_totals["gross"] or Decimal("0"),
         "payroll_month_deductions": (
@@ -21020,7 +21034,7 @@ def reject_leave(request, pk):
 def payroll_runs(request):
     """Payroll Management home: payroll run batches (advanced sidebar UI)."""
     import calendar as cal
-    from .models import staff_without_completed_exit
+    from .models import contracts_without_completed_exit
 
     school = get_school(request.user)
     runs = list(
@@ -21060,7 +21074,8 @@ def payroll_runs(request):
         "payroll_pending_count": max(payroll_count - paid_count, 0),
         "payroll_net_total": payroll_totals["net"] or Decimal("0"),
         "payroll_gross_total": payroll_totals["gross"] or Decimal("0"),
-        "staff_total": staff_without_completed_exit(school).count(),
+        "staff_total": contracts_without_completed_exit(school)
+        .values("user_id").distinct().count(),
         "months": [(i, cal.month_name[i]) for i in range(1, 13)],
         "current_year": timezone.now().year,
     })
@@ -21077,7 +21092,9 @@ def payroll_run_create(request):
     """
     from django.db import transaction
 
-    from .models import staff_without_completed_exit
+    from .models import (
+        contracts_without_completed_exit, staff_without_completed_exit,
+    )
     if request.method != "POST":
         return redirect("payroll_runs")
     school = get_school(request.user)
@@ -21103,13 +21120,17 @@ def payroll_run_create(request):
             created_by=request.user,
         )
         staff_records = staff_without_completed_exit(school)
+        contracts_by_user = {}
+        for contract in contracts_without_completed_exit(school).order_by("id"):
+            contracts_by_user.setdefault(contract.user_id, contract)
         created = 0
         for staff in staff_records:
             user = resolve_staff_user(staff)
-            contract = Contract.objects.filter(
-                user=user, school=school, is_active=True
-            ).first()
-            basic = contract.basic_salary if contract else Decimal("0")
+            contract = contracts_by_user.get(user.id)
+            if contract is None:
+                # No active contract: ended contracts stay out of new runs.
+                continue
+            basic = contract.basic_salary
             record, was_created = PayrollRecord.objects.get_or_create(
                 user=user, school=school, month=month, year=year,
                 defaults={
