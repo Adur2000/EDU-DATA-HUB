@@ -5351,6 +5351,30 @@ def contracts_without_completed_exit(school):
     )
 
 
+def end_contracts_for_exit(exit_req):
+    """Mark the leaver's active contracts as ended when the exit is done.
+
+    The contract record stays in history but is no longer active, so it
+    matches the person being out of payroll.
+    """
+    staff = getattr(exit_req, "staff", None)
+    user_id = getattr(staff, "user_id", None)
+    if not user_id or not exit_req.school_id:
+        return 0
+    exit_date = exit_req.requested_exit_date
+    contracts = Contract.objects.filter(
+        school_id=exit_req.school_id, user_id=user_id, is_active=True
+    )
+    ended = 0
+    for contract in contracts:
+        contract.is_active = False
+        if exit_date and (contract.end_date is None or contract.end_date > exit_date):
+            contract.end_date = exit_date
+        contract.save(update_fields=["is_active", "end_date"])
+        ended += 1
+    return ended
+
+
 # =========================================================
 # TEACHERS ARE STAFF AUTOMATICALLY
 # =========================================================

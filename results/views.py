@@ -20743,9 +20743,14 @@ def hr_exit_complete(request, pk):
     if school is not None and exit_req.school_id != school.id:
         raise Http404("Exit request not found")
     if request.method == "POST":
-        exit_req.status = "completed"
-        exit_req.clearance_completed = True
-        exit_req.save(update_fields=["status", "clearance_completed"])
+        from django.db import transaction
+        from .models import end_contracts_for_exit
+
+        with transaction.atomic():
+            exit_req.status = "completed"
+            exit_req.clearance_completed = True
+            exit_req.save(update_fields=["status", "clearance_completed"])
+            end_contracts_for_exit(exit_req)
         messages.success(request, "Exit process completed.")
     return _hr_exits_redirect()
 

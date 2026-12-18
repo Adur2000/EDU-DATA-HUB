@@ -197,7 +197,7 @@ class HrExitRequestsTests(TestCase):
     def test_completed_exit_hides_employee_from_exit_menu_and_payroll(self):
         from results.models import Contract, PayrollRecord, PayrollRun
 
-        Contract.objects.create(
+        contract = Contract.objects.create(
             school=self.school, user=self.staff.user, contract_type="permanent",
             start_date=date.today(), basic_salary=50000,
         )
@@ -211,6 +211,10 @@ class HrExitRequestsTests(TestCase):
         self.assertContains(before, "Ann Leaver")
 
         self.client.post(reverse("hr_exit_complete", args=[exit_req.pk]))
+
+        contract.refresh_from_db()
+        self.assertFalse(contract.is_active)
+        self.assertEqual(contract.end_date, exit_req.requested_exit_date)
 
         after = self.client.get(reverse("hr_workspace_slug", args=["exits"]))
         body = after.content.decode()
