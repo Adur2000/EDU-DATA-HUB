@@ -8,6 +8,7 @@ that never leaves the container.
 import io
 import sqlite3
 import sys
+import tarfile
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -268,6 +269,37 @@ class VerifyBackupCommandTests(TestCase):
         with self.assertRaises(CommandError) as caught:
             self._run(self._fake())
         self.assertIn("Size mismatch", str(caught.exception))
+
+
+class SnapshotDataCommandTests(TestCase):
+    """One snapshot must keep the database and the uploaded media together."""
+
+    def test_snapshot_writes_database_backup_and_media_archive(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / "backups"
+            media = root / "media"
+            (media / "profile_pics").mkdir(parents=True)
+            sample = media / "profile_pics" / "sample.jpg"
+            sample.write_bytes(b"fake-jpeg-bytes")
+
+            out = StringIO()
+            with override_settings(MEDIA_ROOT=str(media)):
+                call_command(
+                    "snapshot_data", dest=str(dest), no_upload=True,
+                    stdout=out,
+                )
+
+            db_backups = list(dest.glob("db-*.sqlite3"))
+            media_backups = list(dest.glob("media-*.tar.gz"))
+            self.assertEqual(len(db_backups), 1)
+            self.assertEqual(len(media_backups), 1)
+            self.assertGreater(db_backups[0].stat().st_size, 0)
+            with tarfile.open(media_backups[0], "r:gz") as tar:
+                self.assertIn("media/profile_pics/sample.jpg", tar.getnames())
+                restored = tar.extractfile("media/profile_pics/sample.jpg").read()
+            self.assertEqual(restored, b"fake-jpeg-bytes")
+            self.assertIn("Media snapshot created:", out.getvalue())
 
 
 class RestoreDrillTests(SimpleTestCase):
