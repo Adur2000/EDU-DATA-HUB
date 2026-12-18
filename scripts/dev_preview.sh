@@ -73,6 +73,12 @@ serve_forever() {
   ensure_deps
   while true; do
     "$PYTHON" manage.py migrate --noinput >>"$LOG" 2>&1
+    # Keep a local copy of the live database AND uploaded media in backups/
+    # before serving. The workspace copy is not in git; without this snapshot
+    # a fresh workspace starts with no accounts and no profile pictures.
+    if ! "$PYTHON" manage.py snapshot_data --keep 14 --keep-media 14 >>"$LOG" 2>&1; then
+      echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') warning: data snapshot failed; starting server anyway" >>"$LOG"
+    fi
     echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') starting server on 0.0.0.0:$PORT" >>"$LOG"
     "$PYTHON" -m waitress --listen="0.0.0.0:$PORT" --threads=8 srms.wsgi:application >>"$LOG" 2>&1 &
     server=$!

@@ -67,6 +67,31 @@ store) with `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, then run
 `python manage.py upload_media` once to copy the pictures that are still on
 the old disk. See `docs/DEPLOYMENT.md` §4.
 
+### Preserve the database and uploaded pictures together
+
+The database backup alone does not include profile pictures, school logos or
+photos: those live under `media/`. `snapshot_data` writes both in one step to
+`backups/` (git-ignored — never commit live school data or pictures to GitHub,
+the repository is public).
+
+```bash
+python manage.py snapshot_data            # database backup + media-*.tar.gz
+python manage.py snapshot_data --keep 30 --keep-media 30
+```
+
+`scripts/dev_preview.sh` runs it automatically every time the preview server
+starts, so a copy of the database and media is kept in `backups/`.
+
+- Database: `backups/db-YYYY-MM-DD-HHMM.sqlite3` (or `.dump` on PostgreSQL).
+- Media: `backups/media-YYYY-MM-DD-HHMM.tar.gz`, paths relative to the project
+  root.
+- Restore the database with `restore_database --file backups/db-...`, then
+  extract the pictures at the project root:
+  `tar -xzf backups/media-YYYY-MM-DD-HHMM.tar.gz -C .`
+- With `BACKUP_S3_BUCKET` set, both files are copied to the private bucket
+  (`<prefix>/` and `<prefix>/media/`), so they also survive a lost workspace
+  or server. The archive is written with owner-only permissions.
+
 ### Rehearse a restore
 
 ```bash
