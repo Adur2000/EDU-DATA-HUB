@@ -91,10 +91,6 @@
         {% if user.role == "parent" %}
             <a href="{% url 'parent_fee_statement' %}" class="home-btn">🧾 Receipt Statement</a>
         {% endif %}
-        {% if user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
-            <a href="{% url 'settings' %}" class="home-btn">⚙️ Settings</a>
-            <a href="{% url 'module_documentation:manager_home' %}" class="home-btn">📚 Docs</a>
-        {% endif %}
     </div>
 
     <div style="display:flex; align-items:center; gap:10px;">
