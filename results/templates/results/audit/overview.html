@@ -9,12 +9,12 @@
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
 <style>
   .lg-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
-  .lg-upload{background:#052e16;color:#4ade80;} .lg-download{background:#1e3a8a;color:#93c5fd;}
-  .lg-report_card{background:#3b0764;color:#d8b4fe;} .lg-login{background:#713f12;color:#fde68a;} .lg-view{background:#1f2937;color:#9ca3af;}
+  .lg-upload{background:#ecfdf5;color:#15803d;} .lg-download{background:#eff6ff;color:#1d4ed8;}
+  .lg-report_card{background:#f3e8ff;color:#7e22ce;} .lg-login{background:#fffbeb;color:#b45309;} .lg-view{background:#f1f5f9;color:#475569;}
   .au-bar{height:10px;border-radius:20px;background:linear-gradient(90deg,#f59e0b,#ef4444);min-width:4px;}
-  .au-schoolrow td{cursor:pointer;} .au-schoolrow:hover{background:#111c33;}
+  .au-schoolrow td{cursor:pointer;} .au-schoolrow:hover{background:#f8fafc;}
   .pager{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap;}
-  .t-empty{text-align:center;color:#8ea0bd;padding:30px 0;}
+  .t-empty{text-align:center;color:#64748b;padding:30px 0;}
   .ct-tbl-wrap{overflow-x:auto;}
   .ct-tbl td,.ct-tbl th{font-size:12.5px;}
 </style>
@@ -81,7 +81,7 @@
                 <tbody>
                     {% for r in school_rows %}
                     <tr class="au-schoolrow" onclick="window.location='{% url 'audit_school_detail' r.school_id %}'">
-                        <td><b style="color:#fff;">{{ r.name }}</b></td>
+                        <td><b style="color:#0f172a;">{{ r.name }}</b></td>
                         <td>{{ r.total }}</td>
                         <td>{{ r.uploads }}</td>
                         <td>{{ r.downloads }}</td>
@@ -92,10 +92,10 @@
                         <td style="min-width:90px;">
                             {% if kpis.total %}
                             <div class="au-bar" style="width:{% widthratio r.total kpis.total 100 %}%;"></div>
-                            <small style="color:#8ea0bd;">{% widthratio r.total kpis.total 100 %}%</small>
+                            <small style="color:#64748b;">{% widthratio r.total kpis.total 100 %}%</small>
                             {% endif %}
                         </td>
-                        <td><small style="color:#8ea0bd;">{% if r.last %}{{ r.last|date:"d M · H:i" }}{% else %}—{% endif %}</small></td>
+                        <td><small style="color:#64748b;">{% if r.last %}{{ r.last|date:"d M · H:i" }}{% else %}—{% endif %}</small></td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="10" class="t-empty">No audit events in this range.</td></tr>
@@ -107,14 +107,14 @@
 
     <!-- Module usage -->
     <div class="ct-panel">
-        <h3 style="margin:0 0 12px;color:#fff;">📊 Module usage (all schools, selected range)</h3>
+        <h3 style="margin:0 0 12px;color:#0f172a;">📊 Module usage (all schools, selected range)</h3>
         {% if module_rows %}
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;">
             {% for m in module_rows %}
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <small style="color:#8ea0bd;">{{ m.label }}</small>
-                    <b style="color:#fff;">{{ m.total }}</b>
+                    <small style="color:#64748b;">{{ m.label }}</small>
+                    <b style="color:#0f172a;">{{ m.total }}</b>
                 </div>
                 <div class="au-bar" style="width:{% widthratio m.total module_rows.0.total 100 %}%;margin-top:8px;"></div>
             </div>

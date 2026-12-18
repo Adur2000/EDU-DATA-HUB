@@ -11,20 +11,20 @@
   .nc-compose { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
   @media (max-width: 1000px) { .nc-compose { grid-template-columns: 1fr; } }
 
-  .nc-err { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.45);
-            color: #fecaca; border-radius: 10px; padding: 12px 15px; margin-bottom: 14px; font-size: 13px; }
+  .nc-err { background: #fef2f2; border: 1px solid #fecaca;
+            color: #b91c1c; border-radius: 10px; padding: 12px 15px; margin-bottom: 14px; font-size: 13px; }
   .nc-err ul { margin: 6px 0 0 17px; padding: 0; }
 
   .nc-modes { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
   .nc-mode {
-    flex: 1 1 170px; text-align: left; cursor: pointer; background: rgba(30,41,59,.7);
-    border: 1px solid rgba(51,65,85,.8); border-radius: 10px; padding: 10px 12px;
-    color: #cbd5e1; font-family: inherit; transition: .15s;
+    flex: 1 1 170px; text-align: left; cursor: pointer; background: #fff;
+    border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;
+    color: #475569; font-family: inherit; transition: .15s;
   }
-  .nc-mode b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
+  .nc-mode b { display: block; color: #0f172a; font-size: 13px; margin-bottom: 2px; }
   .nc-mode small { font-size: 10.5px; color: var(--ct-muted); line-height: 1.35; display: block; }
-  .nc-mode:hover { border-color: rgba(99,102,241,.6); }
-  .nc-mode.on { background: rgba(79,70,229,.2); border-color: rgba(129,140,248,.8); }
+  .nc-mode:hover { border-color: #0f766e; }
+  .nc-mode.on { background: #f0fdfa; border-color: #0f766e; }
 
   .nc-field { margin-bottom: 12px; }
   .nc-field label, .nc-lbl {
@@ -33,13 +33,13 @@
   }
   .nc-field input[type="text"], .nc-field input[type="url"], .nc-field input[type="datetime-local"],
   .nc-field input[type="date"], .nc-field select, .nc-field textarea {
-    width: 100%; background: rgba(15,23,42,.75); border: 1px solid rgba(51,65,85,.9);
-    border-radius: 8px; padding: 9px 11px; color: #e2e8f0; font-size: 13.5px; font-family: inherit;
+    width: 100%; background: #fff; border: 1px solid #cbd5e1;
+    border-radius: 8px; padding: 9px 11px; color: #1e293b; font-size: 13.5px; font-family: inherit;
   }
   .nc-field textarea { min-height: 300px; line-height: 1.6; resize: vertical; }
   .nc-field textarea.nc-summary { min-height: 84px; }
   .nc-field input:focus, .nc-field select:focus, .nc-field textarea:focus {
-    outline: none; border-color: var(--ct-blue); box-shadow: 0 0 0 3px rgba(76,141,255,.22);
+    outline: none; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,.12);
   }
   .nc-hint { font-size: 11px; color: var(--ct-muted); margin-top: 5px; line-height: 1.45; }
   .nc-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -47,7 +47,7 @@
   @media (max-width: 700px) { .nc-row2, .nc-row3 { grid-template-columns: 1fr; } }
 
   .nc-flags { display: flex; flex-direction: column; gap: 9px; }
-  .nc-flag { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #cbd5e1; }
+  .nc-flag { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #334155; }
   .nc-flag input { margin-top: 2px; }
   .nc-flag small { display: block; color: var(--ct-muted); font-size: 10.5px; }
 
@@ -55,7 +55,7 @@
   .nc-actions-bar .spacer { flex: 1; }
 
   .nc-preview {
-    display: none; background: #f8fafc; border: 1px solid rgba(51,65,85,.7);
+    display: none; background: #f8fafc; border: 1px solid #e2e8f0;
     border-radius: 10px; padding: 16px; margin-top: 12px; color: #1e293b;
   }
   .nc-preview.on { display: block; }

@@ -8,7 +8,7 @@
 <title>Issues — Control Tower · EduData Hub</title>
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
-<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'issues/issues.css' %}?v=5">
 </head>
 <body class="ct-body">
 {% include "partials/ct_sidebar.html" with active="issues" %}
@@ -70,6 +70,7 @@
   </form>
 
   {% if issues %}
+  <div class="iss-table-wrap">
   <table class="iss-table">
     <thead>
       <tr><th>Ref</th><th>School</th><th>Issue</th><th>Severity</th><th>Status</th><th>Reported</th></tr>
@@ -88,6 +89,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <div class="iss-empty">No issue matches these filters.</div>
   {% endif %}

@@ -9,17 +9,17 @@
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
 <style>
   .lg-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
-  .lg-upload{background:#052e16;color:#4ade80;} .lg-download{background:#1e3a8a;color:#93c5fd;}
-  .lg-report_card{background:#3b0764;color:#d8b4fe;} .lg-login{background:#713f12;color:#fde68a;}
-  .lg-permission{background:#450a0a;color:#fca5a5;} .lg-delete{background:#450a0a;color:#f87171;}
-  .lg-update{background:#1e3a8a;color:#93c5fd;} .lg-view,.lg-other{background:#1f2937;color:#9ca3af;}
-  .av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;flex-shrink:0;}
-  .au-bar{height:8px;border-radius:20px;background:linear-gradient(90deg,#3b82f6,#8b5cf6);min-width:4px;}
+  .lg-upload{background:#ecfdf5;color:#15803d;} .lg-download{background:#eff6ff;color:#1d4ed8;}
+  .lg-report_card{background:#f3e8ff;color:#7e22ce;} .lg-login{background:#fffbeb;color:#b45309;}
+  .lg-permission{background:#fef2f2;color:#b91c1c;} .lg-delete{background:#fef2f2;color:#b91c1c;}
+  .lg-update{background:#eff6ff;color:#1d4ed8;} .lg-view,.lg-other{background:#f1f5f9;color:#475569;}
+  .av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;background:linear-gradient(135deg,#0f766e,#0e7490);color:#fff;flex-shrink:0;}
+  .au-bar{height:8px;border-radius:20px;background:linear-gradient(90deg,#0f766e,#0ea5a4);min-width:4px;}
   .pager{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap;}
-  .t-empty{text-align:center;color:#8ea0bd;padding:26px 0;}
+  .t-empty{text-align:center;color:#64748b;padding:26px 0;}
   .ct-tbl-wrap{overflow-x:auto;}
   .ct-tbl td,.ct-tbl th{font-size:12.5px;}
-  .ct-tbl a{color:#93c5fd;text-decoration:none;}
+  .ct-tbl a{color:#0f766e;text-decoration:none;}
   .ct-tbl a:hover{text-decoration:underline;}
 </style>
   {% include "partials/app_splash_styles.html" %}
@@ -73,7 +73,7 @@
 
     <!-- Who did what: actors -->
     <div class="ct-panel" style="margin-bottom:18px;">
-        <h3 style="margin:0 0 12px;color:#fff;">👤 Users (top {{ actors|length }} by activity — click for full timeline)</h3>
+        <h3 style="margin:0 0 12px;color:#0f172a;">👤 Users (top {{ actors|length }} by activity — click for full timeline)</h3>
         {% if actors %}
         <div class="ct-tbl-wrap">
             <table class="ct-table ct-tbl">
@@ -84,7 +84,7 @@
                         <td>
                             <div style="display:flex;align-items:center;gap:8px;">
                                 <span class="av">{% if a.user__username %}{{ a.user__username|first|upper }}{% else %}⚙{% endif %}</span>
-                                <b style="color:#fff;">
+                                <b style="color:#0f172a;">
                                     {% if a.user_id %}
                                     <a href="{% url 'audit_user_timeline' a.user_id %}?start={{ start }}&end={{ end }}">
                                       {{ a.user__first_name|default:a.user__username }} {{ a.user__last_name }}
@@ -93,10 +93,10 @@
                                 </b>
                             </div>
                         </td>
-                        <td><small style="color:#8ea0bd;">{{ a.user__role|default:a.actor_role|default:"user"|title }}</small></td>
+                        <td><small style="color:#64748b;">{{ a.user__role|default:a.actor_role|default:"user"|title }}</small></td>
                         <td>{{ a.total }}</td>
                         <td style="min-width:80px;"><div class="au-bar" style="width:{% widthratio a.total actors.0.total 100 %}%;"></div></td>
-                        <td><small style="color:#8ea0bd;">{{ a.last|date:"d M · H:i" }}</small></td>
+                        <td><small style="color:#64748b;">{{ a.last|date:"d M · H:i" }}</small></td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -111,8 +111,8 @@
     <!-- Google Forms admission tracking -->
     {% if google_forms %}
     <div class="ct-panel" style="margin-bottom:18px;">
-        <h3 style="margin:0 0 4px;color:#fff;">📝 Google Forms — Admission Centre</h3>
-        <p style="margin:0 0 14px;color:#8ea0bd;font-size:12.5px;">
+        <h3 style="margin:0 0 4px;color:#0f172a;">📝 Google Forms — Admission Centre</h3>
+        <p style="margin:0 0 14px;color:#64748b;font-size:12.5px;">
             Every connected admission form and the responses it delivered in this range.
         </p>
         <div class="ct-kpi-grid" style="margin-bottom:16px;">
@@ -130,12 +130,12 @@
                 <tbody>
                     {% for c in google_forms.connections %}
                     <tr>
-                        <td><b style="color:#fff;">{{ c.name }}</b><br><small style="color:#8ea0bd;">{{ c.category|default:"Admissions" }}{% if c.target_class %} · {{ c.target_class.name }}{% endif %}</small></td>
+                        <td><b style="color:#0f172a;">{{ c.name }}</b><br><small style="color:#64748b;">{{ c.category|default:"Admissions" }}{% if c.target_class %} · {{ c.target_class.name }}{% endif %}</small></td>
                         <td><span class="lg-badge lg-{{ c.status }}">{{ c.status|title }}</span></td>
-                        <td>{% if c.is_accepting_applications %}<span style="color:#4ade80;">Open</span>{% else %}<span style="color:#f87171;">Closed</span>{% endif %}</td>
-                        <td><small style="color:#8ea0bd;">{{ c.last_submission_at|date:"d M Y · H:i"|default:"No responses yet" }}</small></td>
-                        <td><small style="color:#8ea0bd;">{{ c.last_synced_at|date:"d M Y · H:i"|default:"Never" }}</small></td>
-                        <td>{% if c.last_error %}<small style="color:#f87171;">{{ c.last_error|truncatechars:70 }}</small>{% else %}<span style="color:#4ade80;">Healthy</span>{% endif %}</td>
+                        <td>{% if c.is_accepting_applications %}<span style="color:#15803d;">Open</span>{% else %}<span style="color:#b91c1c;">Closed</span>{% endif %}</td>
+                        <td><small style="color:#64748b;">{{ c.last_submission_at|date:"d M Y · H:i"|default:"No responses yet" }}</small></td>
+                        <td><small style="color:#64748b;">{{ c.last_synced_at|date:"d M Y · H:i"|default:"Never" }}</small></td>
+                        <td>{% if c.last_error %}<small style="color:#b91c1c;">{{ c.last_error|truncatechars:70 }}</small>{% else %}<span style="color:#15803d;">Healthy</span>{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -151,10 +151,10 @@
                 <tbody>
                     {% for sub in google_forms.recent %}
                     <tr>
-                        <td><small style="color:#8ea0bd;">{{ sub.received_at|date:"d M Y · H:i" }}</small></td>
+                        <td><small style="color:#64748b;">{{ sub.received_at|date:"d M Y · H:i" }}</small></td>
                         <td>{{ sub.connection.name }}</td>
                         <td><span class="lg-badge lg-{{ sub.status }}">{{ sub.get_status_display }}</span></td>
-                        <td>{% if sub.application %}{{ sub.application }}{% else %}<small style="color:#8ea0bd;">—</small>{% endif %}</td>
+                        <td>{% if sub.application %}{{ sub.application }}{% else %}<small style="color:#64748b;">—</small>{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -166,14 +166,14 @@
 
     <!-- Module usage for this school -->
     <div class="ct-panel" style="margin-bottom:18px;">
-        <h3 style="margin:0 0 12px;color:#fff;">📊 Module usage</h3>
+        <h3 style="margin:0 0 12px;color:#0f172a;">📊 Module usage</h3>
         {% if module_rows %}
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;">
             {% for m in module_rows %}
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <small style="color:#8ea0bd;">{{ m.label }}</small>
-                    <b style="color:#fff;">{{ m.total }}</b>
+                    <small style="color:#64748b;">{{ m.label }}</small>
+                    <b style="color:#0f172a;">{{ m.total }}</b>
                 </div>
                 <div class="au-bar" style="width:{% widthratio m.total module_rows.0.total 100 %}%;margin-top:8px;"></div>
             </div>
@@ -194,20 +194,20 @@
                     <tr>
                         <td>
                             {% if log.user %}
-                            <b style="color:#fff;">{{ log.user.get_full_name|default:log.user.username }}</b><br>
-                            <small style="color:#8ea0bd;">{{ log.actor_role|default:log.user.role|default:"user"|title }}</small>
+                            <b style="color:#0f172a;">{{ log.user.get_full_name|default:log.user.username }}</b><br>
+                            <small style="color:#64748b;">{{ log.actor_role|default:log.user.role|default:"user"|title }}</small>
                             {% else %}
-                            <b style="color:#9ca3af;">System</b>
+                            <b style="color:#475569;">System</b>
                             {% endif %}
                         </td>
                         <td><span class="lg-badge lg-{{ log.action_type|default:'other' }}">{{ log.action_type|default:"action" }}</span></td>
-                        <td style="color:#e2e8f0;">
+                        <td style="color:#334155;">
                             {{ log.action }}
-                            {% if log.action_details %}<br><small style="color:#8ea0bd;">{{ log.action_details }}</small>{% endif %}
+                            {% if log.action_details %}<br><small style="color:#64748b;">{{ log.action_details }}</small>{% endif %}
                         </td>
-                        <td><small style="color:#8ea0bd;">{{ log.module|title|default:"—" }}</small></td>
-                        <td><small style="color:#8ea0bd;">{{ log.ip_address|default:"—" }}</small></td>
-                        <td><small style="color:#8ea0bd;">{{ log.timestamp|date:"d M Y · H:i" }}</small></td>
+                        <td><small style="color:#64748b;">{{ log.module|title|default:"—" }}</small></td>
+                        <td><small style="color:#64748b;">{{ log.ip_address|default:"—" }}</small></td>
+                        <td><small style="color:#64748b;">{{ log.timestamp|date:"d M Y · H:i" }}</small></td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="6" class="t-empty">No events in this range.</td></tr>
@@ -220,7 +220,7 @@
     {% if logs.has_other_pages %}
     <div class="pager">
         {% if logs.has_previous %}<a class="ct-btn" href="?page={{ logs.previous_page_number }}&start={{ start }}&end={{ end }}{% if f_module %}&module={{ f_module }}{% endif %}{% if f_role %}&role={{ f_role }}{% endif %}{% if f_q %}&q={{ f_q }}{% endif %}">← Prev</a>{% endif %}
-        <span style="color:#8ea0bd;font-size:13px;">Page {{ logs.number }} of {{ logs.paginator.num_pages }}</span>
+        <span style="color:#64748b;font-size:13px;">Page {{ logs.number }} of {{ logs.paginator.num_pages }}</span>
         {% if logs.has_next %}<a class="ct-btn" href="?page={{ logs.next_page_number }}&start={{ start }}&end={{ end }}{% if f_module %}&module={{ f_module }}{% endif %}{% if f_role %}&role={{ f_role }}{% endif %}{% if f_q %}&q={{ f_q }}{% endif %}">Next →</a>{% endif %}
     </div>
     {% endif %}

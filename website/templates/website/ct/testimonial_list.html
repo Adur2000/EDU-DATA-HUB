@@ -51,11 +51,11 @@
         <div class="wm-actions" style="margin-top:12px;">
             <form method="post" action="{% url 'website:ct_testimonial_decide' t.pk %}" style="display:inline;">
                 {% csrf_token %}<input type="hidden" name="action" value="approve">
-                <button class="ct-btn" type="submit" style="color:#4ade80;">✔ Approve</button>
+                <button class="ct-btn" type="submit" style="color:#15803d;">✔ Approve</button>
             </form>
             <form method="post" action="{% url 'website:ct_testimonial_decide' t.pk %}" style="display:inline;">
                 {% csrf_token %}<input type="hidden" name="action" value="reject">
-                <button class="ct-btn" type="submit" style="color:#f87171;">✘ Reject</button>
+                <button class="ct-btn" type="submit" style="color:#b91c1c;">✘ Reject</button>
             </form>
         </div>
         {% elif t.reviewed_by %}

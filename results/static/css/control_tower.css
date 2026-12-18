@@ -1577,14 +1577,6 @@ body.ct-body .wm-cred { background: #f0fdf4; border-color: #bbf7d0; }
 body.ct-body .wm-cred code { background: #dcfce7; color: #15803d; }
 body.ct-body .ct-table thead th { background: #f8fafc; }
 
-/* Keep inline legacy grey labels readable on the new light cards. */
-body.ct-body small[style*="#8ea0bd"],
-body.ct-body span[style*="#8ea0bd"],
-body.ct-body div[style*="#8ea0bd"] { color: #64748b !important; }
-body.ct-body [style*="color:#c3cfe4"],
-body.ct-body [style*="color:#aab8d0"],
-body.ct-body [style*="color:#5d7295"] { color: #475569 !important; }
-
 /* Small screens: keep the same compact executive rhythm. */
 @media (max-width: 767px) {
     body.ct-body .ct-main { padding: 12px 12px 24px; }
@@ -1758,63 +1750,4 @@ body.ct-body .ct-badge.group {
     border-color: #ccfbf1;
 }
 
-/* =========================================================
-   FINAL LIGHT-THEME PASS — every Field on white, same palette
-   as the school admin dashboard. Scoped to the CT shell only.
-   ========================================================= */
 body.ct-body { color-scheme: light; }
-
-body.ct-body .ct-main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
-body.ct-body .ct-main select,
-body.ct-body .ct-main textarea {
-    background-color: #fff;
-    border-color: #cbd5e1;
-    color: #1e293b;
-}
-body.ct-body .ct-main input::placeholder,
-body.ct-body .ct-main textarea::placeholder { color: #94a3b8; }
-body.ct-body .ct-main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
-body.ct-body .ct-main select:focus,
-body.ct-body .ct-main textarea:focus {
-    outline: none;
-    border-color: #0f766e;
-    box-shadow: 0 0 0 3px rgba(15, 118, 110, .12);
-}
-
-/* EduSport keeps its own white-on-navy switcher inside the dark top bar. */
-body.ct-body .ct-main .es-topbar .es-org-switch select {
-    background-color: rgba(255, 255, 255, .12) !important;
-    border-color: rgba(255, 255, 255, .28) !important;
-    color: #fff !important;
-}
-
-/* Shared status pills used by the school, group and user pages. */
-body.ct-body .pill {
-    display: inline-block;
-    font-size: 10px;
-    font-weight: 800;
-    padding: 2px 9px;
-    border-radius: 20px;
-    letter-spacing: .4px;
-    text-transform: uppercase;
-    border: 1px solid #e2e8f0;
-    background: #f1f5f9;
-    color: #475569;
-}
-body.ct-body .pill.active,
-body.ct-body .pill.on { background: #ecfdf5; color: #15803d; border-color: #bbf7d0; }
-body.ct-body .pill.trial { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-body.ct-body .pill.suspended,
-body.ct-body .pill.off { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-body.ct-body .pill.expired { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
-
-/* Documentation preview and report action buttons join the teal accent. */
-body.ct-body .doc-preview pre { background: #f1f5f9; color: #334155; }
-body.ct-body .cr-btn-navy,
-body.ct-body .cr-detail-btn,
-body.ct-body .pg-btn.current {
-    background: #0f766e;
-    border-color: #0f766e;
-    color: #fff;
-}
-body.ct-body .cr-btn-navy:hover { background: #115e59; }

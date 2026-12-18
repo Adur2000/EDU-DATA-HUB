@@ -100,7 +100,8 @@
 .iss-filters button{padding:9px 16px;border-radius:9px;border:1px solid #0f766e;background:#0f766e;color:#fff;
   font-weight:800;font-size:12.5px;cursor:pointer;}
 .iss-filters button:hover{background:#115e59;border-color:#115e59;}
-.iss-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;
+.iss-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;}
+.iss-table{width:100%;min-width:680px;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;
   border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.035);}
 .iss-table th{text-align:left;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
   color:#64748b;padding:10px 12px;border-bottom:1px solid #e2e8f0;background:#f8fafc;font-weight:800;}

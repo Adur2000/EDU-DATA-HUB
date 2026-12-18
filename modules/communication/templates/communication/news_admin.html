@@ -14,26 +14,26 @@
 
   .ncs { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10.5px;
          font-weight: 800; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; }
-  .ncs-published { background: rgba(34,197,94,.15); color: #4ade80; border: 1px solid rgba(34,197,94,.35); }
-  .ncs-draft     { background: rgba(142,160,189,.14); color: #cbd5e1; border: 1px solid rgba(142,160,189,.3); }
-  .ncs-scheduled { background: rgba(245,185,66,.15); color: #fbbf24; border: 1px solid rgba(245,185,66,.4); }
-  .ncs-archived  { background: rgba(239,68,68,.14); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
-  .ncs-type      { background: rgba(99,102,241,.16); color: #a5b4fc; border: 1px solid rgba(99,102,241,.4); }
-  .ncs-flag      { background: rgba(239,68,68,.2); color: #fecaca; border: 1px solid rgba(239,68,68,.5);
+  .ncs-published { background: #ecfdf5; color: #15803d; border: 1px solid #bbf7d0; }
+  .ncs-draft     { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+  .ncs-scheduled { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .ncs-archived  { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .ncs-type      { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .ncs-flag      { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
                    margin-left: 6px; }
 
   .nc-head-cell { max-width: 290px; }
-  .nc-head-cell b { display: block; color: #fff; font-size: 13px; line-height: 1.3; }
+  .nc-head-cell b { display: block; color: #0f172a; font-size: 13px; line-height: 1.3; }
   .nc-head-cell small { color: var(--ct-muted); font-size: 11px; }
   .nc-actions { display: flex; gap: 6px; flex-wrap: wrap; }
   .nc-actions .ct-btn { padding: 4px 9px; font-size: 11px; }
   .nc-aud { font-size: 11px; color: var(--ct-muted); white-space: nowrap; }
 
   .nc-recent { display: flex; flex-direction: column; gap: 7px; }
-  .nc-recent-item { display: flex; gap: 10px; align-items: center; background: rgba(30,41,59,.6);
-                    border: 1px solid rgba(51,65,85,.6); border-radius: 9px; padding: 8px 11px; }
+  .nc-recent-item { display: flex; gap: 10px; align-items: center; background: #f8fafc;
+                    border: 1px solid #e2e8f0; border-radius: 9px; padding: 8px 11px; }
   .nc-recent-item .t { flex: 1; min-width: 0; }
-  .nc-recent-item .t b { display: block; font-size: 12.5px; color: #fff; overflow: hidden;
+  .nc-recent-item .t b { display: block; font-size: 12.5px; color: #0f172a; overflow: hidden;
                          text-overflow: ellipsis; white-space: nowrap; }
   .nc-recent-item .t small { font-size: 10.5px; color: var(--ct-muted); }
   .nc-empty { text-align: center; color: var(--ct-muted); padding: 30px 16px; font-size: 13px; }
@@ -43,10 +43,10 @@
   .nc-two .ct-panel { width: 100%; max-width: 100%; }
   @media (max-width: 1000px) { .nc-two { grid-template-columns: minmax(0, 1fr); } }
   .nc-editor-row { display: flex; align-items: center; gap: 8px; padding: 7px 0;
-                   border-bottom: 1px dashed rgba(51,65,85,.7); font-size: 12.5px; }
+                   border-bottom: 1px dashed #eef2f7; font-size: 12.5px; }
   .nc-editor-row:last-child { border-bottom: none; }
   .nc-editor-row .who { flex: 1; min-width: 0; }
-  .nc-editor-row .who b { color: #fff; display: block; font-size: 12.5px; }
+  .nc-editor-row .who b { color: #0f172a; display: block; font-size: 12.5px; }
   .nc-editor-row .who small { color: var(--ct-muted); font-size: 10.5px; }
   .nc-grant { display: flex; gap: 7px; margin-top: 10px; }
   .nc-grant .ct-select { flex: 1; min-width: 0; }
@@ -82,7 +82,7 @@
             <div class="ct-kpi"><div class="k-label">Total articles</div><div class="k-value">{{ counts.total }}</div></div>
             <div class="ct-kpi green"><div class="k-label">Published</div><div class="k-value">{{ counts.published }}</div></div>
             <div class="ct-kpi"><div class="k-label">Drafts</div><div class="k-value">{{ counts.draft }}</div></div>
-            <div class="ct-kpi" style="--x:0"><div class="k-label">Scheduled</div><div class="k-value" style="color:#fbbf24;">{{ counts.scheduled }}</div></div>
+            <div class="ct-kpi" style="--x:0"><div class="k-label">Scheduled</div><div class="k-value" style="color:#b45309;">{{ counts.scheduled }}</div></div>
             <div class="ct-kpi red"><div class="k-label">Archived</div><div class="k-value">{{ counts.archived }}</div></div>
         </div>
     </div>
@@ -146,7 +146,7 @@
                             </small>
                         </td>
                         <td>{{ a.category.name|default:"—" }}</td>
-                        <td>{% if a.source_url %}<a href="{{ a.source_url }}" target="_blank" rel="noopener noreferrer" style="color:#a5b4fc;">{{ a.source_name|default:"link" }}</a>{% elif a.source_name %}{{ a.source_name }}{% else %}—{% endif %}</td>
+                        <td>{% if a.source_url %}<a href="{{ a.source_url }}" target="_blank" rel="noopener noreferrer" style="color:#0f766e;">{{ a.source_name|default:"link" }}</a>{% elif a.source_name %}{{ a.source_name }}{% else %}—{% endif %}</td>
                         <td>{{ a.author_label }}</td>
                         <td><span class="ncs ncs-{{ a.status }}">{{ a.get_status_display }}</span></td>
                         <td>{{ a.published_at|date:"d M Y"|default:"—" }}</td>
@@ -244,7 +244,7 @@
                 <div>
                     {% for e in editors %}
                     <div class="nc-editor-row">
-                        <span class="ct-avatar" style="width:26px;height:26px;font-size:11px;display:flex;align-items:center;justify-content:center;background:rgba(99,102,241,.25);border-radius:7px;">{{ e.user.username|first|upper }}</span>
+                        <span class="ct-avatar" style="width:26px;height:26px;font-size:11px;display:flex;align-items:center;justify-content:center;background:#f0fdfa;color:#0f766e;border-radius:7px;">{{ e.user.username|first|upper }}</span>
                         <div class="who">
                             <b>{{ e.user.get_full_name|default:e.user.username }}</b>
                             <small>{{ e.user.get_role_display|default:e.user.role }} · granted {{ e.created_at|date:"d M Y" }}</small>

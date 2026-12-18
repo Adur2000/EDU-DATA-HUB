@@ -9,47 +9,47 @@
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
 <style>
-  .ex-banner{display:flex;align-items:center;gap:10px;background:rgba(245,185,66,.12);
-    border:1px solid rgba(245,185,66,.45);color:#f5d68a;border-radius:12px;
+  .ex-banner{display:flex;align-items:center;gap:10px;background:#fffbeb;
+    border:1px solid #fde68a;color:#92400e;border-radius:12px;
     padding:12px 16px;font-size:13px;margin-top:6px;line-height:1.5;}
-  .ex-banner b{color:#ffe1a1;}
+  .ex-banner b{color:#92400e;}
   /* Masonry-style columns: each card keeps its natural height and the next
      one flows into the space below, so no row is left with a half-empty gap. */
   .ex-grid{columns:3 300px;column-gap:14px;margin-top:16px;}
   .ex-grid>.ex-sec{break-inside:avoid;display:inline-block;width:100%;margin:0 0 14px;}
   .ex-grid>*,.ex-wide,.ex-scroll{min-width:0;max-width:100%;}
-  .ex-sec{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
+  .ex-sec{background:#fff;border:1px solid #e2e8f0;
     border-radius:14px;padding:18px;}
-  .ex-sec h3{margin:0 0 10px;font-size:15px;color:#f5b942;letter-spacing:.02em;}
+  .ex-sec h3{margin:0 0 10px;font-size:15px;color:#0f766e;letter-spacing:.02em;}
   .ex-tbl{width:100%;border-collapse:collapse;}
-  .ex-tbl td{padding:8px 4px;border-bottom:1px solid #1e2a44;font-size:13px;color:#9fb0cb;}
+  .ex-tbl td{padding:8px 4px;border-bottom:1px solid #eef2f7;font-size:13px;color:#475569;}
   .ex-tbl tr:last-child td{border-bottom:0;}
-  .ex-tbl td:last-child{text-align:right;font-weight:700;color:#e8eefb;}
+  .ex-tbl td:last-child{text-align:right;font-weight:700;color:#0f172a;}
   /* Deep-dive wide sections */
-  .ex-wide{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
+  .ex-wide{background:#fff;border:1px solid #e2e8f0;
     border-radius:14px;padding:18px;margin-top:16px;}
-  .ex-wide h3{margin:0 0 4px;font-size:15px;color:#f5b942;letter-spacing:.02em;}
+  .ex-wide h3{margin:0 0 4px;font-size:15px;color:#0f766e;letter-spacing:.02em;}
   .ex-wide .ex-note{font-size:12px;color:#64748b;margin:0 0 12px;}
   .ex-scroll{overflow-x:auto;}
   .ex-data{width:100%;border-collapse:collapse;min-width:680px;}
-  .ex-data th{color:#8ea0bd;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;
-    padding:8px 10px;border-bottom:1px solid #2b3a5c;text-align:left;white-space:nowrap;}
-  .ex-data td{padding:8px 10px;border-bottom:1px solid #1e2a44;font-size:12.5px;
-    color:#c3cfe4;white-space:nowrap;}
+  .ex-data th{color:#64748b;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;
+    padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap;}
+  .ex-data td{padding:8px 10px;border-bottom:1px solid #eef2f7;font-size:12.5px;
+    color:#475569;white-space:nowrap;}
   .ex-data tr:last-child td{border-bottom:0;}
-  .ex-data td:first-child{color:#e8eefb;font-weight:600;}
+  .ex-data td:first-child{color:#0f172a;font-weight:600;}
   .ex-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;}
   .ex-cols>*{min-width:0;overflow-x:auto;}
-  .ex-bar{height:6px;border-radius:6px;background:#1e2a44;overflow:hidden;min-width:70px;margin-top:4px;}
-  .ex-bar i{display:block;height:100%;background:linear-gradient(90deg,#f5b942,#fbbf24);}
-  .ex-now{color:#4ade80;font-weight:800;}
+  .ex-bar{height:6px;border-radius:6px;background:#e2e8f0;overflow:hidden;min-width:70px;margin-top:4px;}
+  .ex-bar i{display:block;height:100%;background:linear-gradient(90deg,#0f766e,#0ea5a4);}
+  .ex-now{color:#15803d;font-weight:800;}
   .ex-feed{display:grid;grid-template-columns:110px 170px 140px 1fr 170px;gap:10px;
-    padding:9px 6px;border-bottom:1px solid #1e2a44;font-size:12.5px;color:#c3cfe4;align-items:start;}
+    padding:9px 6px;border-bottom:1px solid #eef2f7;font-size:12.5px;color:#475569;align-items:start;}
   .ex-feed:last-child{border-bottom:0;}
-  .ex-feed .ef-when{color:#8ea0bd;}
-  .ex-feed .ef-action{color:#e8eefb;white-space:normal;}
+  .ex-feed .ef-when{color:#64748b;}
+  .ex-feed .ef-action{color:#0f172a;white-space:normal;}
   .ex-tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10.5px;
-    font-weight:700;background:#0f172a;border:1px solid #2b3a5c;color:#9fb0cb;}
+    font-weight:700;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;}
   @media(max-width:1100px){.ex-grid{columns:2 300px;}}
   @media(max-width:700px){.ex-grid{columns:1;}}
   @media(max-width:900px){.ex-cols{grid-template-columns:1fr;}
@@ -116,7 +116,7 @@
         <tr>
           <td>{{ r.0 }}</td><td>{{ r.1 }}</td><td>{{ r.2 }}</td><td>{{ r.3 }}</td>
           <td>{{ r.4 }}</td>
-          <td>{% if r.5 %}<span style="color:#f87171;">{{ r.5 }}</span>{% else %}0{% endif %}</td>
+          <td>{% if r.5 %}<span style="color:#b91c1c;">{{ r.5 }}</span>{% else %}0{% endif %}</td>
           <td>{{ r.6 }}</td>
         </tr>
       {% endfor %}
@@ -142,7 +142,7 @@
       {% for r in ops_rows %}
         <tr>
           <td>{{ r.0 }}</td><td>{{ r.1 }}</td>
-          <td>{% if r.2 == 'Active' %}<span style="color:#4ade80;">{{ r.2 }}</span>{% else %}<span style="color:#f87171;">{{ r.2 }}</span>{% endif %}</td>
+          <td>{% if r.2 == 'Active' %}<span style="color:#15803d;">{{ r.2 }}</span>{% else %}<span style="color:#b91c1c;">{{ r.2 }}</span>{% endif %}</td>
           <td>{{ r.3 }}</td><td>{{ r.4 }}</td><td>{{ r.5 }}</td><td>{{ r.6 }}</td>
           <td>{{ r.7 }}</td><td>{{ r.8 }}</td><td>{{ r.9 }}</td><td>{{ r.10 }}</td>
           <td>{{ r.11 }}</td>
@@ -161,7 +161,7 @@
     <p class="ex-note">Every tuition customer — full-school add-ons and standalone centres — with its plan, entitlement state, renewal date and the tuition fees it has recorded, ordered by renewal urgency.</p>
     <div class="ex-cols">
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">STATUS MIX</b></p>
+        <p class="ex-note"><b style="color:#64748b;">STATUS MIX</b></p>
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Status</th><th>Customers</th><th>Share</th></tr></thead>
           <tbody>
@@ -172,7 +172,7 @@
         </table>
       </div>
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">RENEWAL ATTENTION — NEXT 60 DAYS</b></p>
+        <p class="ex-note"><b style="color:#64748b;">RENEWAL ATTENTION — NEXT 60 DAYS</b></p>
         {% if tuition_renewal_rows %}
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Customer</th><th>Plan</th><th>Ends</th><th>When</th><th>Status</th></tr></thead>
@@ -186,7 +186,7 @@
       </div>
     </div>
     {% if tuition_customer_rows %}
-    <p class="ex-note" style="margin:14px 0 6px;"><b style="color:#8ea0bd;">CUSTOMER BOOK — TOP {{ tuition_customer_rows|length }} BY RENEWAL URGENCY</b></p>
+    <p class="ex-note" style="margin:14px 0 6px;"><b style="color:#64748b;">CUSTOMER BOOK — TOP {{ tuition_customer_rows|length }} BY RENEWAL URGENCY</b></p>
     <div class="ex-scroll">
     <table class="ex-data">
       <thead><tr>
@@ -225,7 +225,7 @@
       </table>
       </div>
       {% if uploader_rows %}
-      <p class="ex-note" style="margin:12px 0 6px;"><b style="color:#8ea0bd;">TOP UPLOADERS</b></p>
+      <p class="ex-note" style="margin:12px 0 6px;"><b style="color:#64748b;">TOP UPLOADERS</b></p>
       <table class="ex-data" style="min-width:0;">
         {% for name, count in uploader_rows %}
         <tr><td>{{ forloop.counter }}. {{ name }}</td><td>{{ count }} marks</td></tr>
@@ -251,7 +251,7 @@
       </table>
       </div>
       {% if generator_rows %}
-      <p class="ex-note" style="margin:12px 0 6px;"><b style="color:#8ea0bd;">WHO GENERATED THE MOST</b></p>
+      <p class="ex-note" style="margin:12px 0 6px;"><b style="color:#64748b;">WHO GENERATED THE MOST</b></p>
       <table class="ex-data" style="min-width:0;">
         {% for name, count in generator_rows %}
         <tr><td>{{ forloop.counter }}. {{ name }}</td><td>{{ count }} runs</td></tr>
@@ -308,7 +308,7 @@
     <p class="ex-note">The public website as a lead machine: demo pipeline, what prospects care about, and the CMS content state.</p>
     <div class="ex-cols">
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">DEMO PIPELINE</b></p>
+        <p class="ex-note"><b style="color:#64748b;">DEMO PIPELINE</b></p>
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Stage</th><th>Leads</th></tr></thead>
           <tbody>
@@ -319,7 +319,7 @@
         </table>
       </div>
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">WHAT PROSPECTS ASK FOR</b></p>
+        <p class="ex-note"><b style="color:#64748b;">WHAT PROSPECTS ASK FOR</b></p>
         {% if website_area_rows %}
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Area of interest</th><th>Requests</th></tr></thead>
@@ -334,7 +334,7 @@
     </div>
     <div class="ex-cols" style="margin-top:14px;">
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">WEBSITE CONTENT (CMS)</b></p>
+        <p class="ex-note"><b style="color:#64748b;">WEBSITE CONTENT (CMS)</b></p>
         <table class="ex-data" style="min-width:0;">
           {% for label, value in website_content_rows %}
             <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
@@ -342,7 +342,7 @@
         </table>
       </div>
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">RECENT LEADS</b></p>
+        <p class="ex-note"><b style="color:#64748b;">RECENT LEADS</b></p>
         {% if website_lead_rows %}
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Requested</th><th>Name</th><th>Organisation</th><th>Stage</th></tr></thead>
@@ -357,7 +357,7 @@
     </div>
     <div class="ex-cols" style="margin-top:14px;">
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">CONSULTATION PIPELINE</b></p>
+        <p class="ex-note"><b style="color:#64748b;">CONSULTATION PIPELINE</b></p>
         {% if website_consultation_rows %}
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Stage</th><th>Requests</th></tr></thead>
@@ -369,7 +369,7 @@
         </table>
         {% endif %}
         {% if website_consultation_topic_rows %}
-        <p class="ex-note" style="margin-top:10px;"><b style="color:#8ea0bd;">CONSULTATION TOPICS</b></p>
+        <p class="ex-note" style="margin-top:10px;"><b style="color:#64748b;">CONSULTATION TOPICS</b></p>
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Topic</th><th>Requests</th></tr></thead>
           <tbody>
@@ -381,7 +381,7 @@
         {% endif %}
       </div>
       <div>
-        <p class="ex-note"><b style="color:#8ea0bd;">RECENT CONSULTATIONS</b></p>
+        <p class="ex-note"><b style="color:#64748b;">RECENT CONSULTATIONS</b></p>
         {% if website_recent_consultation_rows %}
         <table class="ex-data" style="min-width:0;">
           <thead><tr><th>Requested</th><th>Name</th><th>Organisation</th><th>Topic</th><th>Stage</th></tr></thead>
@@ -446,9 +446,9 @@
     This report aggregates live figures across every school in the system;
     figures refresh automatically every couple of minutes.
     Regular (non-confidential) analytics remain on the
-    <a href="{% url 'reports' %}" style="color:#f5b942;">Reports &amp; Analytics</a> page,
+    <a href="{% url 'reports' %}" style="color:#0f766e;">Reports &amp; Analytics</a> page,
     and the website pipeline lives in
-    <a href="{% url 'website:ct_home' %}" style="color:#f5b942;">Website Management</a>.
+    <a href="{% url 'website:ct_home' %}" style="color:#0f766e;">Website Management</a>.
   </p>
 </main>
 {% include "partials/app_speed.html" %}

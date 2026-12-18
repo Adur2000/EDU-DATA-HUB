@@ -25,7 +25,8 @@
   .off{color:#64748b;}
   .mini{font-size:11.5px;color:#64748b;}
   .warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px;}
-  @media(max-width:900px){.gd-grid{grid-template-columns:1fr;}}
+  .gd-grid > *{min-width:0;}
+  @media(max-width:900px){.gd-grid{grid-template-columns:minmax(0,1fr);}}
 </style>
   {% include "partials/app_splash_styles.html" %}
 </head>
@@ -60,7 +61,7 @@
     {% endif %}
 
     <div class="ct-kpi-grid">
-        <div class="ct-kpi"><div class="k-label">Schools / Allowed</div><div class="k-value">{{ kpis.schools }} <span style="font-size:14px;color:#8ea0bd;">of {{ kpis.seat_limit_display }}</span></div></div>
+        <div class="ct-kpi"><div class="k-label">Schools / Allowed</div><div class="k-value">{{ kpis.schools }} <span style="font-size:14px;color:#64748b;">of {{ kpis.seat_limit_display }}</span></div></div>
         <div class="ct-kpi green"><div class="k-label">Students</div><div class="k-value">{{ kpis.students }}</div></div>
         <div class="ct-kpi"><div class="k-label">Teachers</div><div class="k-value">{{ kpis.teachers }}</div></div>
         <div class="ct-kpi gold"><div class="k-label">Days Left</div><div class="k-value">{{ kpis.days_left }}</div></div>
@@ -175,7 +176,7 @@
                         <tbody>
                         {% for row in school_rows %}
                             <tr>
-                                <td><b style="color:#fff;">{{ row.school.name }}</b><div class="mini">{{ row.school.code }}</div></td>
+                                <td><b style="color:#0f172a;">{{ row.school.name }}</b><div class="mini">{{ row.school.code }}</div></td>
                                 <td>{{ row.students }}</td>
                                 <td>{{ row.teachers }}</td>
                                 <td>{{ row.modules_on }}</td>
@@ -278,7 +279,7 @@
                     <div class="f-row"><label>Email</label><input name="email" type="email" class="ct-input" value="{{ group.email|default:'' }}"></div>
                     <div class="f-row"><label>Phone</label><input name="phone" class="ct-input" value="{{ group.phone|default:'' }}"></div>
                     <div class="f-row"><label>Address / notes</label><textarea name="address" class="ct-input" rows="2">{{ group.address|default:'' }}</textarea></div>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:12px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:12px;">
                         <input type="checkbox" name="auto_renew" {% if group.auto_renew %}checked{% endif %}> Auto-renew at expiry
                     </label>
                     <button type="submit" class="ct-btn gold" style="width:100%;">Save details</button>

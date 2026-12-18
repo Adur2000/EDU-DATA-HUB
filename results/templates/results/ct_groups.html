@@ -9,21 +9,21 @@
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
 <style>
   .sg-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-top:16px;}
-  .sg-form{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:22px;}
+  .sg-form{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;}
   .f-row{margin-bottom:14px;}
-  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
-  .ct-input,.ct-select{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
-  .ct-input:focus,.ct-select:focus{outline:none;border-color:#f5b942;}
-  .tip{background:#15223c;border:1px solid #1e2a44;border-radius:12px;padding:14px;font-size:12px;color:#aab8d0;line-height:1.6;}
-  .g-name{font-weight:800;color:#fff;}
-  .g-code{font-size:11px;color:#8ea0bd;letter-spacing:.5px;}
+  .f-row label{display:block;font-size:11px;color:#64748b;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .ct-input,.ct-select{background:#fff;border:1px solid #cbd5e1;color:#1e293b;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+  .ct-input:focus,.ct-select:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.12);}
+  .tip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;font-size:12px;color:#475569;line-height:1.6;}
+  .g-name{font-weight:800;color:#0f172a;}
+  .g-code{font-size:11px;color:#64748b;letter-spacing:.5px;}
   .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
-  .pill.active{background:#064e3b;color:#6ee7b7;}
-  .pill.trial{background:#1e3a8a;color:#bfdbfe;}
-  .pill.suspended{background:#7f1d1d;color:#fecaca;}
-  .pill.expired{background:#3f3f46;color:#d4d4d8;}
-  .seat-bar{height:6px;background:#1e2a44;border-radius:6px;overflow:hidden;margin-top:6px;}
-  .seat-bar span{display:block;height:100%;background:#f5b942;}
+  .pill.active{background:#ecfdf5;color:#15803d;}
+  .pill.trial{background:#eff6ff;color:#1d4ed8;}
+  .pill.suspended{background:#fef2f2;color:#b91c1c;}
+  .pill.expired{background:#f1f5f9;color:#475569;}
+  .seat-bar{height:6px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin-top:6px;}
+  .seat-bar span{display:block;height:100%;background:#0f766e;}
   @media(max-width:900px){.sg-grid{grid-template-columns:1fr;}}
 </style>
   {% include "partials/app_splash_styles.html" %}
@@ -65,7 +65,7 @@
     <div class="sg-grid">
         <!-- CREATE -->
         <div class="ct-panel">
-            <h3 style="margin:0 0 4px;color:#fff;">➕ Create a school group</h3>
+            <h3 style="margin:0 0 4px;color:#0f172a;">➕ Create a school group</h3>
             <p class="p-sub" style="margin:0 0 14px;">Name the group, then add its schools on the next screen. The group plan decides how many schools it may run.</p>
             <form method="post">
                 {% csrf_token %}
@@ -105,12 +105,12 @@
         </div>
 
         <div class="tip">
-            <b style="color:#f5b942;">⚡ How group billing works</b><br>
-            1. A group gets <b style="color:#fff;">one plan</b> from the group catalogue.<br>
-            2. The plan's <b style="color:#fff;">school allowance</b> is the hard cap on campuses.<br>
-            3. When the group pays, the plan cascades to <b style="color:#fff;">every member school</b> — modules, limits and expiry change together.<br>
-            4. A new school added to a live group is <b style="color:#fff;">unlocked immediately</b>.<br>
-            5. Group logins land in the <b style="color:#fff;">Group Console</b>, never one school's dashboard.
+            <b style="color:#0f766e;">⚡ How group billing works</b><br>
+            1. A group gets <b style="color:#0f172a;">one plan</b> from the group catalogue.<br>
+            2. The plan's <b style="color:#0f172a;">school allowance</b> is the hard cap on campuses.<br>
+            3. When the group pays, the plan cascades to <b style="color:#0f172a;">every member school</b> — modules, limits and expiry change together.<br>
+            4. A new school added to a live group is <b style="color:#0f172a;">unlocked immediately</b>.<br>
+            5. Group logins land in the <b style="color:#0f172a;">Group Console</b>, never one school's dashboard.
         </div>
     </div>
 
@@ -138,27 +138,27 @@
                             <div class="g-name">{{ row.group.name }}</div>
                             <div class="g-code">{{ row.group.code }} · {{ row.group.get_group_type_display }}</div>
                         </td>
-                        <td>{% if row.group.plan %}<b style="color:#fff;">{{ row.group.plan.name }}</b><div class="g-code">{{ row.group.plan.get_billing_cycle_display }} · KES {{ row.group.plan.price|floatformat:0 }}</div>{% else %}<span style="color:#e0a03c;">No plan</span>{% endif %}</td>
+                        <td>{% if row.group.plan %}<b style="color:#0f172a;">{{ row.group.plan.name }}</b><div class="g-code">{{ row.group.plan.get_billing_cycle_display }} · KES {{ row.group.plan.price|floatformat:0 }}</div>{% else %}<span style="color:#b45309;">No plan</span>{% endif %}</td>
                         <td>
-                            <b style="color:#fff;">{{ row.group.schools_count }}</b>{% if row.seat_limit %} / {{ row.seat_limit }}{% else %} / ∞{% endif %}
+                            <b style="color:#0f172a;">{{ row.group.schools_count }}</b>{% if row.seat_limit %} / {{ row.seat_limit }}{% else %} / ∞{% endif %}
                             {% if row.seat_limit %}
                             <div class="seat-bar{% if row.seat_pct >= 100 %} full{% endif %}"><span style="width:{{ row.seat_pct }}%"></span></div>
                             {% endif %}
                         </td>
                         <td>{{ row.students }}</td>
                         <td>{{ row.teachers }}</td>
-                        <td><b style="color:#f5b942;">KES {{ row.revenue|floatformat:0 }}</b></td>
+                        <td><b style="color:#0f766e;">KES {{ row.revenue|floatformat:0 }}</b></td>
                         <td>
                             {% if row.group.end_date %}
                                 {{ row.group.end_date|date:"d M Y" }}
-                                <div class="g-code"{% if row.expiring %} style="color:#e0a03c;"{% endif %}>{{ row.days_left }} day{{ row.days_left|pluralize }} left</div>
-                            {% else %}<span style="color:#8ea0bd;">—</span>{% endif %}
+                                <div class="g-code"{% if row.expiring %} style="color:#b45309;"{% endif %}>{{ row.days_left }} day{{ row.days_left|pluralize }} left</div>
+                            {% else %}<span style="color:#64748b;">—</span>{% endif %}
                         </td>
                         <td><span class="pill {{ row.group.effective_status }}">{{ row.group.effective_status|title }}</span></td>
                         <td><a class="ct-btn gold" href="{% url 'ct_group_detail' row.group.id %}">Manage →</a></td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="9" style="text-align:center;color:#8ea0bd;">No school groups yet — create the first one on the left.</td></tr>
+                    <tr><td colspan="9" style="text-align:center;color:#64748b;">No school groups yet — create the first one on the left.</td></tr>
                 {% endfor %}
                 </tbody>
                 {% if portfolio_rows %}
@@ -167,7 +167,7 @@
                         <td><b>Portfolio total</b></td><td></td>
                         <td><b>{{ portfolio.seats }} / {% if portfolio.unlimited %}∞{% else %}{{ portfolio.seat_limit }}{% endif %}</b></td>
                         <td><b>{{ portfolio.students }}</b></td><td><b>{{ portfolio.teachers }}</b></td>
-                        <td><b style="color:#f5b942;">KES {{ portfolio.revenue|floatformat:0 }}</b></td>
+                        <td><b style="color:#0f766e;">KES {{ portfolio.revenue|floatformat:0 }}</b></td>
                         <td colspan="3"></td>
                     </tr>
                 </tfoot>

@@ -8,56 +8,56 @@
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
 <style>
-  .ct-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;border-bottom:1px solid #1e2a44;padding-bottom:10px;}
-  .ct-tab{padding:9px 18px;border:none;border-radius:9px;background:#15223c;color:#8ea0bd;cursor:pointer;font-weight:600;font-size:13px;}
-  .ct-tab.active,.ct-tab:hover{background:#1d3a5f;color:#fff;}
+  .ct-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;border-bottom:1px solid #e2e8f0;padding-bottom:10px;}
+  .ct-tab{padding:9px 18px;border:none;border-radius:9px;background:#fff;color:#475569;cursor:pointer;font-weight:600;font-size:13px;}
+  .ct-tab.active,.ct-tab:hover{background:#0f766e;color:#fff;}
   .ct-pane{display:none;} .ct-pane.active{display:block;}
   .plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}
-  .plan-card{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;border-radius:14px;padding:18px;position:relative;transition:.2s;}
-  .plan-card:hover{border-color:#2b4a7a;transform:translateY(-2px);}
-  .plan-card .p-name{font-size:16px;font-weight:800;color:#fff;}
-  .plan-card .p-price{font-size:22px;font-weight:800;color:#f5b942;margin:6px 0 2px;}
-  .plan-card .p-cycle{font-size:11px;color:#8ea0bd;}
-  .plan-card .p-desc{font-size:12px;color:#aab8d0;margin:8px 0 10px;min-height:32px;}
-  .plan-card .p-feat{list-style:none;margin:0;padding:0;font-size:12px;color:#c3cfe4;}
-  .plan-card .p-feat li{padding:3px 0;border-bottom:1px dashed #1e2a44;}
+  .plan-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;position:relative;transition:.2s;}
+  .plan-card:hover{border-color:#0f766e;transform:translateY(-2px);}
+  .plan-card .p-name{font-size:16px;font-weight:800;color:#0f172a;}
+  .plan-card .p-price{font-size:22px;font-weight:800;color:#0f766e;margin:6px 0 2px;}
+  .plan-card .p-cycle{font-size:11px;color:#64748b;}
+  .plan-card .p-desc{font-size:12px;color:#475569;margin:8px 0 10px;min-height:32px;}
+  .plan-card .p-feat{list-style:none;margin:0;padding:0;font-size:12px;color:#334155;}
+  .plan-card .p-feat li{padding:3px 0;border-bottom:1px dashed #e2e8f0;}
   .plan-card .p-feat li:last-child{border-bottom:none;}
   .plan-card .p-actions{margin-top:12px;display:flex;gap:8px;}
-  .p-tag{position:absolute;top:12px;right:12px;font-size:10px;padding:3px 8px;border-radius:20px;background:#0f766e;color:#99f6e4;font-weight:700;}
-  .p-tag.off{background:#374151;color:#9ca3af;}
-  .p-tag.default{background:#155eef;color:#dbeafe;}
+  .p-tag{position:absolute;top:12px;right:12px;font-size:10px;padding:3px 8px;border-radius:20px;background:#f0fdfa;color:#0f766e;border:1px solid #ccfbf1;font-weight:700;}
+  .p-tag.off{background:#f1f5f9;color:#475569;border-color:#e2e8f0;}
+  .p-tag.default{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;}
   .usage-wrap{margin-top:8px;}
-  .usage-bar{height:7px;background:#1e2a44;border-radius:20px;overflow:hidden;}
-  .usage-bar>i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#22c55e,#4ade80);}
+  .usage-bar{height:7px;background:#e2e8f0;border-radius:20px;overflow:hidden;}
+  .usage-bar>i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#0f766e,#0ea5a4);}
   .usage-bar>i.warn{background:linear-gradient(90deg,#f59e0b,#fbbf24);}
   .usage-bar>i.over{background:linear-gradient(90deg,#ef4444,#f87171);}
-  .usage-lbl{display:flex;justify-content:space-between;font-size:11px;color:#8ea0bd;margin-bottom:3px;}
-  .ct-tbl th,.ct-tbl td{padding:10px 12px;border-bottom:1px solid #1e2a44;font-size:13px;text-align:left;vertical-align:middle;}
-  .ct-tbl th{color:#8ea0bd;font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
+  .usage-lbl{display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-bottom:3px;}
+  .ct-tbl th,.ct-tbl td{padding:10px 12px;border-bottom:1px solid #eef2f7;font-size:13px;text-align:left;vertical-align:middle;}
+  .ct-tbl th{color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
   .st-badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;}
-  .st-active{background:#052e16;color:#4ade80;} .st-expired{background:#450a0a;color:#f87171;} .st-none{background:#1f2937;color:#9ca3af;}
-  .mini-input,.mini-select{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:8px 10px;font-size:13px;width:100%;box-sizing:border-box;}
+  .st-active{background:#ecfdf5;color:#15803d;} .st-expired{background:#fef2f2;color:#b91c1c;} .st-none{background:#f1f5f9;color:#475569;}
+  .mini-input,.mini-select{background:#fff;border:1px solid #cbd5e1;color:#1e293b;border-radius:8px;padding:8px 10px;font-size:13px;width:100%;box-sizing:border-box;}
   .f-row{margin-bottom:12px;}
-  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px;}
+  .f-row label{display:block;font-size:11px;color:#64748b;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px;}
   .mod-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:180px;overflow:auto;}
-  .mod-grid label{display:flex;gap:6px;align-items:center;font-size:12px;color:#c3cfe4;background:#0f172a;border:1px solid #1e2a44;border-radius:6px;padding:5px 8px;}
-  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(2,6,17,.75);z-index:1000;align-items:center;justify-content:center;padding:16px;}
+  .mod-grid label{display:flex;gap:6px;align-items:center;font-size:12px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1000;align-items:center;justify-content:center;padding:16px;}
   .modal-overlay.open{display:flex;}
-  .modal-box{background:#101a30;border:1px solid #2b3a5c;border-radius:14px;padding:22px;width:100%;max-width:560px;max-height:90vh;overflow:auto;}
-  .modal-title{font-size:16px;font-weight:800;color:#fff;margin-bottom:14px;}
+  .modal-box{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;width:100%;max-width:560px;max-height:90vh;overflow:auto;}
+  .modal-title{font-size:16px;font-weight:800;color:#0f172a;margin-bottom:14px;}
   .ct-kpi{padding:11px;}
   .plan-compare{font-size:12px;}
   /* Help Reachout Settings — compact three-column directory */
   .hx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;}
-  .hx-card{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;border-radius:12px;padding:13px;}
-  .hx-card h4{margin:0 0 10px;font-size:12.5px;font-weight:700;color:#fff;letter-spacing:.2px;}
+  .hx-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:13px;}
+  .hx-card h4{margin:0 0 10px;font-size:12.5px;font-weight:700;color:#0f172a;letter-spacing:.2px;}
   .hx-field{margin-bottom:9px;}
-  .hx-field label{display:block;font-size:10px;font-weight:700;color:#8ea0bd;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px;}
-  .hx-in{display:flex;align-items:center;gap:8px;background:#0f172a;border:1px solid #243355;border-radius:9px;padding:0 10px;transition:border-color .15s;}
-  .hx-in:focus-within{border-color:#155eef;}
+  .hx-field label{display:block;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px;}
+  .hx-in{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:0 10px;transition:border-color .15s;}
+  .hx-in:focus-within{border-color:#0f766e;}
   .hx-in .hx-ic{font-size:13px;opacity:.85;}
-  .hx-in input{flex:1;background:transparent;border:0;outline:none;color:#e2e8f0;font:inherit;font-size:12.5px;padding:8px 0;min-width:0;}
-  .hx-in input::placeholder{color:#5a6b8c;}
+  .hx-in input{flex:1;background:transparent;border:0;outline:none;color:#1e293b;font:inherit;font-size:12.5px;padding:8px 0;min-width:0;}
+  .hx-in input::placeholder{color:#94a3b8;}
   @media(max-width:640px){.mod-grid{grid-template-columns:repeat(2,1fr);} .ct-tbl-wrap{overflow-x:auto;}}
   #pane-idformat{padding-top:2px;}
   /* Plan catalog: product families, credibility strip and EduSport tiers */
@@ -133,7 +133,7 @@
     <div class="ct-pane{% if not active_tab or active_tab == 'plans' %} active{% endif %}" id="pane-plans">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
             <div>
-                <h3 style="margin:0;color:#fff;">💳 Subscription Plans</h3>
+                <h3 style="margin:0;color:#0f172a;">💳 Subscription Plans</h3>
                 <p class="p-sub" style="margin:2px 0 0;">Full-school, Tuition-only and EduSport products — one auditable catalog, with paid activation unlocking the right portal automatically.</p>
             </div>
             <button class="ct-btn gold" onclick="openModal('planModal')">➕ Add school / tuition plan</button>
@@ -305,7 +305,7 @@
                     <tbody>
                     {% for g in school_groups %}
                         <tr>
-                            <td><b style="color:#fff;">{{ g.name }}</b><div style="font-size:11px;color:#8ea0bd;">{{ g.code }}</div></td>
+                            <td><b style="color:#0f172a;">{{ g.name }}</b><div style="font-size:11px;color:#64748b;">{{ g.code }}</div></td>
                             <td>{{ g.plan.name|default:"—" }}</td>
                             <td>{{ g.plan.schools_display|default:"—" }}</td>
                             <td>{{ g.schools_count }}</td>
@@ -314,7 +314,7 @@
                             <td><a class="ct-btn gold" href="{% url 'ct_group_detail' g.id %}">Manage</a></td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="7" style="text-align:center;color:#8ea0bd;">No school groups yet — create one under <a href="{% url 'ct_groups' %}" style="color:#f5b942;">School Groups</a>.</td></tr>
+                        <tr><td colspan="7" style="text-align:center;color:#64748b;">No school groups yet — create one under <a href="{% url 'ct_groups' %}" style="color:#0f766e;">School Groups</a>.</td></tr>
                     {% endfor %}
                     </tbody>
                 </table>
@@ -335,7 +335,7 @@
                     <tbody>
                         {% for row in school_rows %}
                         <tr>
-                            <td><b style="color:#fff;">{{ row.school.name }}</b><br><small style="color:#8ea0bd;">{{ row.school.code|default:"—" }}</small></td>
+                            <td><b style="color:#0f172a;">{{ row.school.name }}</b><br><small style="color:#64748b;">{{ row.school.code|default:"—" }}</small></td>
                             <td>
                                 {% if row.plan %}<span class="ct-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">{{ row.plan.name }}</span>
                                 {% else %}<span class="ct-badge" style="background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0;">No plan</span>{% endif %}
@@ -347,7 +347,7 @@
                                         {% if row.plan and row.plan.max_students %}
                                         <i class="{% if row.students >= row.plan.max_students %}over{% endif %}"
                                            style="width:{% widthratio row.students row.plan.max_students 100 %}%"></i>
-                                        {% else %}<i style="width:100%;background:#1e3a8a;"></i>{% endif %}
+                                        {% else %}<i style="width:100%;background:#0f766e;"></i>{% endif %}
                                     </div>
                                 </div>
                             </td>
@@ -357,7 +357,7 @@
                                     <div class="usage-bar">
                                         {% if row.plan and row.plan.max_teachers %}
                                         <i style="width:{% widthratio row.teachers row.plan.max_teachers 100 %}%"></i>
-                                        {% else %}<i style="width:100%;background:#1e3a8a;"></i>{% endif %}
+                                        {% else %}<i style="width:100%;background:#0f766e;"></i>{% endif %}
                                     </div>
                                 </div>
                             </td>
@@ -382,7 +382,7 @@
                             </td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="8" style="text-align:center;color:#8ea0bd;">No schools yet.</td></tr>
+                        <tr><td colspan="8" style="text-align:center;color:#64748b;">No schools yet.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -406,7 +406,7 @@
                 </div>
                 <div class="ct-panel">
                     <h3>👥 Access Control</h3>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="registration_enabled" {% if config.registration_enabled %}checked{% endif %}> Enable Registration
                     </label>
                     <div class="f-row"><label>Default Role</label><input name="default_role" class="mini-input" value="{{ config.default_role|default:'Student' }}"></div>
@@ -418,10 +418,10 @@
                     <div class="f-row"><label>Attendance Threshold %</label><input name="attendance_threshold" class="mini-input" value="{{ config.attendance_threshold|default:75 }}"></div>
                     <div class="f-row"><label>Trial Days</label><input name="trial_days" class="mini-input" value="{{ config.trial_days|default:14 }}"></div>
                     <div class="f-row"><label>Default Subscription Price (KES)</label><input name="subscription_price" class="mini-input" value="{{ config.subscription_price|default:0 }}"></div>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:8px;">
                         <input type="checkbox" name="pdf_enabled" {% if config.pdf_enabled %}checked{% endif %}> Enable PDF Reports
                     </label>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;">
                         <input type="checkbox" name="excel_enabled" {% if config.excel_enabled %}checked{% endif %}> Enable Excel Export
                     </label>
                 </div>
@@ -437,7 +437,7 @@
             {% csrf_token %}
             <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 10px;border-top:1px solid var(--ct-border);padding-top:16px;">
                 <div>
-                    <h3 style="margin:0;color:#fff;font-size:15px;">🆘 Help Reachout Settings</h3>
+                    <h3 style="margin:0;color:#0f172a;font-size:15px;">🆘 Help Reachout Settings</h3>
                     <p class="p-sub" style="margin:2px 0 0;">Shown to every school on <b>Help &amp; Documentation</b> — leave a field blank to hide that card.</p>
                 </div>
                 <span style="font-size:11px;color:var(--ct-muted);">{% if help_contact.updated_at %}Updated {{ help_contact.updated_at|date:"d M Y, H:i" }}{% else %}Not configured yet{% endif %}</span>
@@ -515,11 +515,11 @@
                 <input type="hidden" name="action" value="save_ticker">
                 <h3>📺 Top Ticker (moving headline)</h3>
                     <p class="p-sub">The scrolling bar at the very top of every page.</p>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin:10px 0;">
                         <input type="checkbox" name="ticker_enabled" {% if config.ticker_enabled %}checked{% endif %}>
                         Show the ticker (Okay to appear on screens)
                     </label>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="ticker_on_dashboards" {% if config.ticker_on_dashboards %}checked{% endif %}>
                         Also show on school dashboards &amp; portals
                     </label>
@@ -558,7 +558,7 @@
                         🔴 Currently <b>hidden</b> — tick “Show the update notice across the system” below and save.
                     </div>
                 {% endif %}
-                <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
+                <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin:10px 0;">
                     <input type="checkbox" name="update_notice_enabled" {% if config.update_notice_enabled %}checked{% endif %}>
                     Show the update notice across the system
                 </label>
@@ -588,7 +588,7 @@
         {% else %}
         <div class="ct-panel">
             <h3>🆔 Student ID Format</h3>
-            <p style="font-size:13px;color:#8ea0bd;">Add a school first — the format is set per school.</p>
+            <p style="font-size:13px;color:#64748b;">Add a school first — the format is set per school.</p>
         </div>
         {% endif %}
     </div>
@@ -612,7 +612,7 @@
             <!-- ── Payment Configuration ── -->
             <div class="ct-panel">
                 <h3>⚙️ Payment Config — M-Pesa (Daraja)</h3>
-                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                <p style="font-size:12px;color:#64748b;margin:6px 0 12px;">
                     Platform-wide provider credentials, encrypted at rest and never
                     shown again after saving. Used with each school's PayBill/Till.
                 </p>
@@ -672,7 +672,7 @@
             <!-- ── SMS Configuration ── -->
             <div class="ct-panel">
                 <h3>✉️ SMS Config — Celcom Africa</h3>
-                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                <p style="font-size:12px;color:#64748b;margin:6px 0 12px;">
                     Global SMS credentials, encrypted at rest. Bulk SMS and payment
                     confirmation texts stay in "coming soon" mode until keys are saved.
                 </p>
@@ -693,10 +693,10 @@
                 <form method="post" style="margin-top:12px;">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="save_sms_config">
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="is_active" {% if sms_settings.is_active %}checked{% endif %}> SMS Enabled
                     </label>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="payments_enabled" {% if sms_settings.payments_enabled %}checked{% endif %}> Payment confirmation SMS
                     </label>
                     <div class="f-row"><label>Partner ID</label>
@@ -715,7 +715,7 @@
             <!-- ── WhatsApp Cloud API Configuration ── -->
             <div class="ct-panel">
                 <h3>💬 WhatsApp Cloud API — Meta</h3>
-                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                <p style="font-size:12px;color:#64748b;margin:6px 0 12px;">
                     Platform-wide credentials stored encrypted at rest. Every school's
                     WhatsApp inbox and portal widget reuses this connection — school
                     admins never enter their own tokens.
@@ -752,7 +752,7 @@
             <!-- ── KCB Buni Collections ── -->
             <div class="ct-panel">
                 <h3>🏦 KCB Buni — Bank / Paybill Collections</h3>
-                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                <p style="font-size:12px;color:#64748b;margin:6px 0 12px;">
                     Receive school subscription payments straight to your KCB bank
                     account, paybill or till. Schools choose <b>KCB Buni</b> on their
                     Payment Settings page and approve an STK prompt — funds settle to
@@ -778,7 +778,7 @@
                 <form method="post" style="margin-top:12px;">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="save_kcb_config">
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="kcb_enabled" {% if kcb_settings.enabled %}checked{% endif %}> KCB Buni enabled (offer it to schools)
                     </label>
                     <div class="f-row"><label>Environment</label>
@@ -818,7 +818,7 @@
                         <input readonly value="{{ kcb_callback_url }}" class="mini-input" style="width:100%;opacity:.85;" onclick="this.select()">
                     </div>
                     <details style="margin-top:6px;">
-                        <summary style="cursor:pointer;font-size:12px;color:#8ea0bd;">Advanced endpoint overrides (leave empty for defaults)</summary>
+                        <summary style="cursor:pointer;font-size:12px;color:#64748b;">Advanced endpoint overrides (leave empty for defaults)</summary>
                         <div class="f-row"><label>API base URL</label>
                             <input name="api_base" value="{{ kcb_settings.api_base|default:'' }}" placeholder="Default by environment" class="mini-input" style="width:100%;">
                         </div>
@@ -833,7 +833,7 @@
             <!-- ── Email Configuration ── -->
             <div class="ct-panel">
                 <h3>📧 Email Config — SMTP / Mailgun</h3>
-                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                <p style="font-size:12px;color:#64748b;margin:6px 0 12px;">
                     Works with any provider (Mailgun, SES, SendGrid, Postmark or your
                     own server) via SMTP. Credentials are encrypted at rest. When
                     disabled, email UI is hidden and chat/SMS are unaffected.
@@ -848,10 +848,10 @@
                 <form method="post" style="margin-top:12px;">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="save_email_config">
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="channel_enabled" {% if email_settings.channel_enabled %}checked{% endif %}> Email Channel Enabled (global)
                     </label>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="payment_receipts_enabled" {% if email_settings.payment_receipts_enabled %}checked{% endif %}> Payment confirmation emails
                     </label>
                     <div class="f-row"><label>Provider</label>
@@ -872,7 +872,7 @@
                     <div class="f-row"><label>SMTP Password</label>
                         <input type="password" name="smtp_password" autocomplete="off" placeholder="Not shown" class="mini-input" style="width:100%;">
                     </div>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                    <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:10px;">
                         <input type="checkbox" name="smtp_use_tls" {% if email_settings.smtp_use_tls %}checked{% endif %}> Use TLS (STARTTLS)
                     </label>
                     <div class="f-row"><label>Mailgun API Key (Mailgun API mode)</label>
@@ -901,7 +901,7 @@
     <div class="ct-pane{% if active_tab == 'grading' %} active{% endif %}" id="pane-grading">
         <div class="ct-panel" style="margin-bottom:14px;">
             <h3>🎓 Global Grading Templates</h3>
-            <p style="font-size:12px;color:#8ea0bd;margin:6px 0 0;">
+            <p style="font-size:12px;color:#64748b;margin:6px 0 0;">
                 Platform-wide grading scales. Schools copy a template into their own
                 editable draft (Results → Grading System) and customize it freely —
                 editing a template here never changes a school's live grading.
@@ -914,13 +914,13 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
                 <div>
                     <h3 style="margin-bottom:2px;">{{ tpl.name }}</h3>
-                    <p style="font-size:12px;color:#8ea0bd;margin:0;">{{ tpl.description }}</p>
-                    <p style="font-size:11px;color:#8ea0bd;margin:4px 0 0;">
-                        Type: <b style="color:#c3cfe4;">{{ tpl.get_grading_type_display }}</b>
-                        &middot; Max mark: <b style="color:#c3cfe4;">{{ tpl.max_mark }}</b>
-                        &middot; Passing mark: <b style="color:#c3cfe4;">{{ tpl.passing_mark }}</b>
-                        &middot; Rules: <b style="color:#c3cfe4;">{{ row.rule_count }}</b>
-                        &middot; Schools using: <b style="color:#c3cfe4;">{{ row.schools_using }}</b>
+                    <p style="font-size:12px;color:#64748b;margin:0;">{{ tpl.description }}</p>
+                    <p style="font-size:11px;color:#64748b;margin:4px 0 0;">
+                        Type: <b style="color:#334155;">{{ tpl.get_grading_type_display }}</b>
+                        &middot; Max mark: <b style="color:#334155;">{{ tpl.max_mark }}</b>
+                        &middot; Passing mark: <b style="color:#334155;">{{ tpl.passing_mark }}</b>
+                        &middot; Rules: <b style="color:#334155;">{{ row.rule_count }}</b>
+                        &middot; Schools using: <b style="color:#334155;">{{ row.schools_using }}</b>
                         &middot; Status: <span class="st-badge {% if tpl.status == 'active' %}st-active{% else %}st-none{% endif %}">{{ tpl.status|capfirst }}</span>
                     </p>
                 </div>
@@ -935,7 +935,7 @@
                     <tbody>
                         {% for g in row.legend %}
                         <tr>
-                            <td><b style="color:#fff;">{{ g.grade_code }}</b></td>
+                            <td><b style="color:#0f172a;">{{ g.grade_code }}</b></td>
                             <td>{{ g.grade_name }}</td>
                             <td>{{ g.range }}</td>
                             <td>{{ g.points }}</td>
@@ -1008,13 +1008,13 @@
           {% endfor %}
         </div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:8px;">
         <input type="checkbox" name="pdf_enabled" checked> PDF Reports
       </label>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:8px;">
         <input type="checkbox" name="excel_enabled" checked> Excel Export
       </label>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:14px;">
         <input type="checkbox" name="is_active" checked> Plan enabled and sellable
       </label>
       <p style="font-size:11.5px;color:#64748b;margin:0 0 10px;">Tuition-only plans always keep the Tuition module switched on and create/refresh the customer's tuition entitlement when paid.</p>
@@ -1077,13 +1077,13 @@
           {% endfor %}
         </div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:8px;">
         <input type="checkbox" name="pdf_enabled" {% if p.pdf_enabled %}checked{% endif %}> PDF Reports
       </label>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:8px;">
         <input type="checkbox" name="excel_enabled" {% if p.excel_enabled %}checked{% endif %}> Excel Export
       </label>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:14px;">
         <input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> Plan Enabled
       </label>
       <div id="planEditErr-{{ p.id }}" style="display:none;background:#7f1d1d;color:#fecaca;border:1px solid #b91c1c;border-radius:8px;padding:9px 11px;font-size:12.5px;margin-bottom:10px;"></div>
@@ -1131,7 +1131,7 @@
           {% endfor %}
         </div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;"><input type="checkbox" name="is_active" checked> Plan enabled and sellable</label>
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:14px;"><input type="checkbox" name="is_active" checked> Plan enabled and sellable</label>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="ct-btn ghost" onclick="closeModal('esportPlanModal')">Cancel</button>
         <button type="submit" class="ct-btn gold">Save EduSport plan</button>
@@ -1174,7 +1174,7 @@
           {% endfor %}
         </div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;"><input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> Plan enabled and sellable</label>
+      <label style="display:flex;gap:8px;align-items:center;color:#334155;font-size:13px;margin-bottom:14px;"><input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> Plan enabled and sellable</label>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="ct-btn ghost" onclick="closeModal('esportEdit-{{ p.id }}')">Cancel</button>
         <button type="submit" class="ct-btn gold">Save EduSport plan</button>
@@ -1214,7 +1214,7 @@
 <div class="modal-overlay" id="planWarnModal">
   <div class="modal-box">
     <div class="modal-title">⚠️ Confirm plan change</div>
-    <div id="planWarnBody" style="color:#c3cfe4;font-size:13.5px;line-height:1.55;"></div>
+    <div id="planWarnBody" style="color:#334155;font-size:13.5px;line-height:1.55;"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
       <button type="button" class="ct-btn ghost" onclick="closeModal('planWarnModal')">Cancel</button>
       <button type="button" class="ct-btn gold" id="planWarnProceed">Proceed</button>

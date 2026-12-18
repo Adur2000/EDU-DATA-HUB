@@ -11,26 +11,26 @@
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <style>
   .ex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px;}
-  .ex-card{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;border-radius:14px;padding:18px;transition:.2s;}
-  .ex-card:hover{border-color:#2b4a7a;transform:translateY(-2px);}
+  .ex-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;transition:.2s;}
+  .ex-card:hover{border-color:#0f766e;transform:translateY(-2px);}
   .ex-card .e-ic{font-size:22px;}
-  .ex-card .e-name{font-size:11px;color:#8ea0bd;text-transform:uppercase;letter-spacing:.6px;margin-top:8px;}
-  .ex-card .e-val{font-size:24px;font-weight:800;color:#fff;margin-top:2px;}
-  .ex-card .e-sub{font-size:11px;color:#5d7295;margin-top:2px;}
-  .ex-card.gold{border-top:3px solid #f5b942;} .ex-card.green{border-top:3px solid #22c55e;}
-  .ex-card.cyan{border-top:3px solid #22d3ee;} .ex-card.red{border-top:3px solid #ef4444;}
-  .ex-card.blue{border-top:3px solid #155eef;} .ex-card.pink{border-top:3px solid #ec4899;}
+  .ex-card .e-name{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.6px;margin-top:8px;}
+  .ex-card .e-val{font-size:24px;font-weight:800;color:#0f172a;margin-top:2px;}
+  .ex-card .e-sub{font-size:11px;color:#64748b;margin-top:2px;}
+  .ex-card.gold{border-top:3px solid #0f766e;} .ex-card.green{border-top:3px solid #16a34a;}
+  .ex-card.cyan{border-top:3px solid #0891b2;} .ex-card.red{border-top:3px solid #dc2626;}
+  .ex-card.blue{border-top:3px solid #0f766e;} .ex-card.pink{border-top:3px solid #db2777;}
   .insight-strip{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;}
-  .ct-insight{background:#15223c;border:1px solid #1e2a44;border-radius:20px;padding:7px 14px;font-size:12.5px;color:#c3cfe4;}
-  .ct-insight b{color:#fff;}
-  .rank{display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;font-weight:800;font-size:12px;background:#1e2a44;color:#8ea0bd;}
-  .rank.r1{background:#f5b942;color:#101a30;} .rank.r2{background:#cbd5e1;color:#101a30;} .rank.r3{background:#d97706;color:#fff;}
+  .ct-insight{background:#f8fafc;border:1px solid #e2e8f0;border-radius:20px;padding:7px 14px;font-size:12.5px;color:#334155;}
+  .ct-insight b{color:#0f172a;}
+  .rank{display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;font-weight:800;font-size:12px;background:#f1f5f9;color:#475569;}
+  .rank.r1{background:#fef3c7;color:#b45309;} .rank.r2{background:#f1f5f9;color:#475569;} .rank.r3{background:#ffedd5;color:#c2410c;}
   .lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px;}
-  .lib-card{background:#101a30;border:1px solid #1e2a44;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px;transition:.2s;}
-  .lib-card:hover{border-color:#2b4a7a;}
+  .lib-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px;transition:.2s;}
+  .lib-card:hover{border-color:#0f766e;}
   .lib-card .l-ic{font-size:26px;}
-  .lib-card .l-name{font-weight:700;color:#fff;font-size:13.5px;}
-  .lib-card .l-desc{font-size:11.5px;color:#8ea0bd;flex:1;}
+  .lib-card .l-name{font-weight:700;color:#0f172a;font-size:13.5px;}
+  .lib-card .l-desc{font-size:11.5px;color:#64748b;flex:1;}
   .ct-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   @media(max-width:640px){.ct-tbl-wrap{overflow-x:auto;}}
 </style>
@@ -153,18 +153,18 @@
                     {% for item in school_data %}
                     <tr>
                         <td><span class="rank {% if item.rank == 1 %}r1{% elif item.rank == 2 %}r2{% elif item.rank == 3 %}r3{% endif %}">{{ item.rank }}</span></td>
-                        <td><b style="color:#fff;">{{ item.school.name }}</b><br><small style="color:#8ea0bd;">{{ item.school.code|default:"—" }}</small></td>
+                        <td><b style="color:#0f172a;">{{ item.school.name }}</b><br><small style="color:#64748b;">{{ item.school.code|default:"—" }}</small></td>
                         <td>{{ item.students }}</td>
                         <td>{{ item.teachers }}</td>
                         <td>{{ item.revenue|floatformat:0 }}</td>
                         <td>{{ item.attendance_rate }}%</td>
                         <td>{{ item.pass_rate }}%</td>
                         <td><span class="ct-badge {% if item.plan == 'Enterprise' %}gold{% elif item.plan == 'Free Trial' %}trial{% endif %}">{{ item.plan }}</span></td>
-                        <td>{% if item.sub_active %}<span class="ct-badge active">● Active</span>{% else %}<span class="ct-badge" style="background:#374151;color:#9ca3af;">—</span>{% endif %}</td>
+                        <td>{% if item.sub_active %}<span class="ct-badge active">● Active</span>{% else %}<span class="ct-badge" style="background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;">—</span>{% endif %}</td>
                         <td>{% if is_ceo %}<a class="ct-btn" href="{% url 'ceo_school_control' item.school.id %}">Govern →</a>{% endif %}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="10" style="text-align:center;color:#8ea0bd;">No school data yet.</td></tr>
+                    <tr><td colspan="10" style="text-align:center;color:#64748b;">No school data yet.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
