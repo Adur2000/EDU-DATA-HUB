@@ -80,7 +80,11 @@ python manage.py snapshot_data --keep 30 --keep-media 30
 ```
 
 `scripts/dev_preview.sh` runs it automatically every time the preview server
-starts, so a copy of the database and media is kept in `backups/`.
+starts, and again before the server stops. Before starting Django it runs
+`ensure_live_data`: if `db.sqlite3` is missing or has 0 users, it restores the
+newest valid backup with users; if any uploaded file is missing from `media/`,
+it restores it from the newest media archive. It never overwrites a database
+that has users or an existing file.
 
 - Database: `backups/db-YYYY-MM-DD-HHMM.sqlite3` (or `.dump` on PostgreSQL).
 - Media: `backups/media-YYYY-MM-DD-HHMM.tar.gz`, paths relative to the project

@@ -72,6 +72,11 @@ serve_forever() {
   trap 'exit 0' TERM INT
   ensure_deps
   while true; do
+    # Self-heal first: if the workspace lost db.sqlite3 or media/ (they are
+    # not in git), restore the newest good backup before Django starts.
+    if ! "$PYTHON" manage.py ensure_live_data >>"$LOG" 2>&1; then
+      echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') warning: data recovery check failed" >>"$LOG"
+    fi
     "$PYTHON" manage.py migrate --noinput >>"$LOG" 2>&1
     # Keep a local copy of the live database AND uploaded media in backups/
     # before serving. The workspace copy is not in git; without this snapshot
@@ -139,6 +144,9 @@ case "${1:-status}" in
     ;;
   stop)
     if pid=$(running_pid); then
+      # Save the latest database and media before shutting down, so changes
+      # made since the server started are not lost.
+      "$PYTHON" manage.py snapshot_data --keep 14 --keep-media 14 >>"$LOG" 2>&1 || true
       kill "$pid" 2>/dev/null
       for _ in 1 2 3 4 5 6 7 8 9 10; do
         kill -0 "$pid" 2>/dev/null || break
