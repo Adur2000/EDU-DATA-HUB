@@ -814,10 +814,16 @@ class SchoolForm(forms.ModelForm):
 
 class UserForm(forms.ModelForm):
     password = forms.CharField(widget=forms.PasswordInput)
+    gender = forms.ChoiceField(
+        required=False,
+        choices=[("", "Not set")] + list(User.GENDERS),
+        label="FunZone rival",
+        help_text="Rita for female, Morio for male or not set.",
+    )
 
     class Meta:
         model = User   # <-- FIXED: use User here
-        fields = ["username", "email", "password", "role", "school"]
+        fields = ["username", "email", "password", "role", "school", "gender"]
 
     def save(self, commit=True):
         user = super().save(commit=False)

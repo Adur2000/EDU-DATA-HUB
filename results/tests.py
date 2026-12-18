@@ -2529,6 +2529,32 @@ class AccountManagementPrivacyTests(TestCase):
         resp = self.client.get(reverse("ceo_dashboard"))
         self.assertEqual(resp.status_code, 200)
 
+    def test_control_tower_edit_user_sets_funzone_rival_gender(self):
+        from modules.funzone.rivals import rival_name
+
+        self.client.force_login(self.ceo)
+        page = self.client.get(reverse("edit_user", args=[self.teacher.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'name="gender"')
+        self.assertContains(page, "Not set")
+        self.assertContains(page, "Female")
+
+        response = self.client.post(
+            reverse("edit_user", args=[self.teacher.pk]),
+            {
+                "username": self.teacher.username,
+                "email": self.teacher.email,
+                "password": "new-pass-123",
+                "role": self.teacher.role,
+                "school": self.school.pk,
+                "gender": "female",
+            },
+        )
+        self.assertRedirects(response, reverse("user_list"))
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.gender, "female")
+        self.assertEqual(rival_name(self.teacher), "Rita")
+
 
 class SubscriptionStatusTests(TestCase):
     """An active subscription opens the school dashboard; expired schools are
