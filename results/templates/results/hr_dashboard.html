@@ -746,7 +746,7 @@
         <div class="form-row"><label>Staff member *</label>
             <select name="staff_id" required>
                 <option value="">Select staff</option>
-                {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
+                {% for s in contract_staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
             </select>
         </div>
         <div class="form-grid">

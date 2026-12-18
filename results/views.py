@@ -20413,7 +20413,8 @@ def hr_dashboard(request):
 
     from .models import (
         User as _User, StaffRecord, contracts_without_completed_exit,
-        staff_without_completed_exit, sync_teachers_to_staff,
+        staff_has_ended_contract, staff_without_completed_exit,
+        sync_teachers_to_staff,
     )
     school = get_school(request.user)
 
@@ -20488,19 +20489,13 @@ def hr_dashboard(request):
     staff_records = staff_without_completed_exit(school).select_related(
         "teacher__user"
     ).order_by("name")
-    # Staff whose contract has ended are not offered for a new payslip.
-    active_contract_user_ids = set(
-        contracts_without_completed_exit(school).values_list("user_id", flat=True)
-    )
-    ended_contract_user_ids = set(
-        Contract.objects.filter(school=school, is_active=False)
-        .values_list("user_id", flat=True)
-    )
-    payroll_staff_records = [
+    # Staff whose contract has ended are not offered for a new contract or
+    # payslip, using the same rule as add_contract and generate_payroll.
+    contract_staff_records = [
         member for member in staff_records
-        if member.user_id not in ended_contract_user_ids
-        or member.user_id in active_contract_user_ids
+        if not staff_has_ended_contract(school, member)
     ]
+    payroll_staff_records = contract_staff_records
 
     def _attach_numbers(rows):
         for row in rows:
@@ -20639,6 +20634,7 @@ def hr_dashboard(request):
         "active_contracts":   active_contracts,
         "pending_leaves":     pending_leaves,
         "staff_records":      staff_records,
+        "contract_staff_records": contract_staff_records,
         "payroll_staff_records": payroll_staff_records,
         "payroll_this_month": payroll_this_month,
         "payroll_month_gross": payroll_month_totals["gross"] or Decimal("0"),

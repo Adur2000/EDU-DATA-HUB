@@ -3,7 +3,7 @@
 import os
 import shutil
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -273,6 +273,37 @@ class PayrollAutomationTests(TestCase):
         })
         self.assertFalse(PayrollRecord.objects.filter(
             school=self.school, user=self.employee).exists())
+
+    def test_expired_contract_is_not_offered_in_contract_or_payroll_dropdowns(self):
+        contract = Contract.objects.get(
+            school=self.school, user=self.employee)
+        contract.is_active = True
+        contract.end_date = date.today() - timedelta(days=7)
+        contract.save(update_fields=["is_active", "end_date"])
+
+        future_user = User.objects.create_user(
+            username="auto-future", password="test-password",
+            role="teacher", school=self.school, first_name="Future",
+            last_name="Employee",
+        )
+        StaffRecord.objects.create(
+            school=self.school, user=future_user, name="Future Employee",
+            role="Teacher",
+        )
+        Contract.objects.create(
+            school=self.school, user=future_user, start_date=date(2024, 1, 1),
+            end_date=date.today() + timedelta(days=30),
+            basic_salary=Decimal("50000.00"),
+        )
+
+        dashboard = self.client.get(reverse("hr_dashboard"))
+        body = dashboard.content.decode()
+        for modal_id in ("addContractModal", "addPayrollModal"):
+            start = body.index(f'id="{modal_id}"')
+            select_start = body.index('name="staff_id"', start)
+            menu = body[select_start:body.index("</select>", select_start)]
+            self.assertNotIn("Evance", menu)
+            self.assertIn("Future Employee", menu)
 
     def test_generate_payroll_rejects_ended_contract(self):
         contract = Contract.objects.get(
