@@ -182,6 +182,18 @@ class HrExitRequestsTests(TestCase):
         self.staff = StaffRecord.objects.create(
             school=self.school, user=leaving, name="Ann Leaver", role="Teacher")
 
+    def test_employee_menu_lists_a_staff_record_without_a_login(self):
+        no_login = StaffRecord.objects.create(
+            school=self.school, user=None, name="Nora No Login", role="Teacher")
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("hr_workspace_slug", args=["exits"]))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        start = body.index('id="hrexStaff"')
+        menu = body[start:body.index("</select>", start)]
+        self.assertIn(f'value="{no_login.pk}"', menu)
+        self.assertIn("Nora No Login", menu)
+
     def test_hr_workspace_lists_exit_requests(self):
         ExitRequest.objects.create(
             school=self.school, staff=self.staff, exit_type="resignation",
