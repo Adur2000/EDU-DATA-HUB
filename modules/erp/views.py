@@ -39,7 +39,7 @@ from django.utils.dateparse import parse_date
 
 from results.decorators import subscription_required
 from results.models import (
-    Asset, School, Staff, StoreAdjustment, StoreConsumption, StoreItem,
+    Asset, School, StaffRecord, StoreAdjustment, StoreConsumption, StoreItem,
     format_quantity,
 )
 from results.store_services import stock_totals
@@ -399,17 +399,15 @@ def dashboard(request):
         purchase_orders = PurchaseOrder.objects.filter(school=school).select_related("supplier")
         stock_alerts = StockAlert.objects.filter(school=school)
         depreciations = DepreciationRecord.objects.filter(school=school).select_related("asset")
-        staff_list = Staff.objects.filter(school=school)
+        staff_list = StaffRecord.objects.filter(school=school)
     else:
         suppliers = Supplier.objects.all()
         purchase_orders = PurchaseOrder.objects.all().select_related("supplier")
         stock_alerts = StockAlert.objects.all()
         depreciations = DepreciationRecord.objects.all().select_related("asset")
-        staff_list = Staff.objects.all()
+        staff_list = StaffRecord.objects.all()
 
-    ctx["staff_list"] = staff_list.select_related("user").order_by(
-        "user__first_name", "user__last_name", "user__username"
-    )
+    ctx["staff_list"] = staff_list.select_related("user", "teacher").order_by("name")
     ctx["suppliers"] = suppliers.order_by("name")
 
     # ── ASSETS section ──

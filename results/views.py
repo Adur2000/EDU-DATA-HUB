@@ -48,7 +48,6 @@ from .models import (
     PayrollRun,
     GradingSystem,
     SalaryAdvance,
-    Staff,
     StaffDepartment,
     StaffRecord,
     StatutoryRule,

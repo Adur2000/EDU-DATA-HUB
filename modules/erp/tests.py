@@ -382,6 +382,11 @@ class ErpSectionContentTests(MergeTestBase):
         self.assertNotIn("Performance Reviews", body)
         self.assertNotIn("tab=reviews", body)
 
+    def test_dashboard_staff_list_uses_the_staff_registry(self):
+        response = self.client.get(reverse("module_erp:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.staff, list(response.context["staff_list"]))
+
     def test_po_detail_renders_inside_the_shell(self):
         resp = self.client.get(reverse("module_erp:po_detail", args=[self.po.pk]))
         self.assertEqual(resp.status_code, 200)
