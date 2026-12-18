@@ -20894,11 +20894,17 @@ def hr_review_delete(request, pk):
 def add_contract(request):
     if request.method != "POST":
         return redirect("hr_dashboard")
-    from .models import StaffRecord, resolve_staff_user
+    from .models import (
+        resolve_staff_user, staff_has_ended_contract,
+        staff_without_completed_exit,
+    )
     school = get_school(request.user)
     staff_id = request.POST.get("staff_id") or request.POST.get("user_id")
-    staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
+    staff = get_object_or_404(
+        staff_without_completed_exit(school), pk=staff_id)
     user = resolve_staff_user(staff)
+    if staff_has_ended_contract(school, staff, user):
+        raise Http404("This staff member's contract has ended.")
     Contract.objects.create(
         user=user,
         school=school,
@@ -21475,11 +21481,16 @@ def generate_payroll(request):
     """
     if request.method != "POST":
         return redirect("hr_dashboard")
-    from .models import resolve_staff_user, staff_without_completed_exit
+    from .models import (
+        resolve_staff_user, staff_has_ended_contract,
+        staff_without_completed_exit,
+    )
     school = get_school(request.user)
     staff_id = request.POST.get("staff_id") or request.POST.get("user_id")
     staff = get_object_or_404(staff_without_completed_exit(school), pk=staff_id)
     user   = resolve_staff_user(staff)
+    if staff_has_ended_contract(school, staff, user):
+        raise Http404("This staff member's contract has ended.")
 
     # A closed PayrollRun locks its records: block the alternative write
     # path (this endpoint) exactly as payroll_run_edit already does.

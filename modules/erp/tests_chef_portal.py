@@ -278,3 +278,99 @@ class HrExitRequestsTests(TestCase):
         from modules.erp.views import SECTIONS
 
         self.assertNotIn("people", [section["key"] for section in SECTIONS])
+
+
+class CompletedExitContractBackfillMigrationTests(TestCase):
+    """Migration 0006 closes active contracts for exits completed before it."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Backfill Academy")
+        self.leaver = User.objects.create_user(
+            username="old_leaver", email="old.leaver@academy.test", password="x",
+            role="staff")
+        self.leaver.school = self.school
+        self.leaver.save()
+        self.leaver_record = StaffRecord.objects.create(
+            school=self.school, user=self.leaver, name="Old Leaver", role="Teacher")
+        self.stayer = User.objects.create_user(
+            username="still_here", email="still.here@academy.test", password="x",
+            role="staff")
+        self.stayer.school = self.school
+        self.stayer.save()
+        self.stayer_record = StaffRecord.objects.create(
+            school=self.school, user=self.stayer, name="Still Here", role="Teacher")
+
+    def _run_backfill(self):
+        import importlib
+        from django.apps import apps
+
+        migration = importlib.import_module(
+            "modules.erp.migrations.0006_end_contracts_for_completed_exits")
+        migration.end_contracts_for_completed_exits(apps, None)
+
+    def test_old_completed_exit_ends_active_contracts_with_exit_date(self):
+        from results.models import Contract
+
+        exit_date = date(2025, 3, 31)
+        open_ended = Contract.objects.create(
+            school=self.school, user=self.leaver, contract_type="permanent",
+            start_date=date(2024, 1, 1), basic_salary=50000, is_active=True,
+            end_date=None,
+        )
+        ends_later = Contract.objects.create(
+            school=self.school, user=self.leaver, contract_type="permanent",
+            start_date=date(2024, 1, 1), basic_salary=50000, is_active=True,
+            end_date=date(2026, 12, 31),
+        )
+        ends_earlier = Contract.objects.create(
+            school=self.school, user=self.leaver, contract_type="permanent",
+            start_date=date(2024, 1, 1), basic_salary=50000, is_active=True,
+            end_date=date(2025, 2, 28),
+        )
+        ExitRequest.objects.create(
+            school=self.school, staff=self.leaver_record, exit_type="resignation",
+            requested_exit_date=exit_date, reason="Old completed exit",
+            status="completed",
+        )
+
+        self._run_backfill()
+
+        for contract in (open_ended, ends_later, ends_earlier):
+            contract.refresh_from_db()
+            self.assertFalse(contract.is_active)
+        self.assertEqual(open_ended.end_date, exit_date)
+        self.assertEqual(ends_later.end_date, exit_date)
+        # An earlier recorded end date is kept, not pushed forward.
+        self.assertEqual(ends_earlier.end_date, date(2025, 2, 28))
+
+    def test_backfill_leaves_unfinished_exits_and_ended_contracts_alone(self):
+        from results.models import Contract
+
+        still_active = Contract.objects.create(
+            school=self.school, user=self.stayer, contract_type="permanent",
+            start_date=date(2024, 1, 1), basic_salary=50000, is_active=True,
+        )
+        ExitRequest.objects.create(
+            school=self.school, staff=self.stayer_record, exit_type="resignation",
+            requested_exit_date=date(2025, 4, 30), reason="Still working",
+            status="submitted",
+        )
+        already_ended = Contract.objects.create(
+            school=self.school, user=self.leaver, contract_type="contract",
+            start_date=date(2024, 1, 1), basic_salary=40000, is_active=False,
+            end_date=None,
+        )
+        ExitRequest.objects.create(
+            school=self.school, staff=self.leaver_record, exit_type="resignation",
+            requested_exit_date=date(2025, 3, 31), reason="Old completed exit",
+            status="completed",
+        )
+
+        self._run_backfill()
+
+        still_active.refresh_from_db()
+        already_ended.refresh_from_db()
+        self.assertTrue(still_active.is_active)
+        self.assertIsNone(still_active.end_date)
+        self.assertFalse(already_ended.is_active)
+        self.assertIsNone(already_ended.end_date)

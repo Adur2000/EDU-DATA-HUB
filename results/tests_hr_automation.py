@@ -274,6 +274,73 @@ class PayrollAutomationTests(TestCase):
         self.assertFalse(PayrollRecord.objects.filter(
             school=self.school, user=self.employee).exists())
 
+    def test_generate_payroll_rejects_ended_contract(self):
+        contract = Contract.objects.get(
+            school=self.school, user=self.employee)
+        contract.is_active = False
+        contract.end_date = date(2026, 10, 31)
+        contract.save(update_fields=["is_active", "end_date"])
+
+        response = self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.pk, "month": "11", "year": "2026",
+            "basic_salary": "50000",
+        })
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(PayrollRecord.objects.filter(
+            school=self.school, user=self.employee).exists())
+
+    def test_generate_payroll_rejects_completed_exit(self):
+        from modules.erp.models import ExitRequest
+
+        ExitRequest.objects.create(
+            school=self.school, staff=self.staff, exit_type="resignation",
+            requested_exit_date=date(2026, 10, 31), reason="Left",
+            status="completed",
+        )
+        response = self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.pk, "month": "11", "year": "2026",
+            "basic_salary": "50000",
+        })
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(PayrollRecord.objects.filter(
+            school=self.school, user=self.employee).exists())
+
+    def test_add_contract_rejects_ended_contract(self):
+        contract = Contract.objects.get(
+            school=self.school, user=self.employee)
+        contract.is_active = False
+        contract.end_date = date(2026, 10, 31)
+        contract.save(update_fields=["is_active", "end_date"])
+        before = Contract.objects.count()
+
+        response = self.client.post(reverse("add_contract"), {
+            "staff_id": self.staff.pk, "contract_type": "permanent",
+            "start_date": "2026-11-01", "basic_salary": "50000",
+        })
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(Contract.objects.count(), before)
+
+    def test_add_contract_rejects_completed_exit(self):
+        from modules.erp.models import ExitRequest
+
+        ExitRequest.objects.create(
+            school=self.school, staff=self.staff, exit_type="resignation",
+            requested_exit_date=date(2026, 10, 31), reason="Left",
+            status="completed",
+        )
+        before = Contract.objects.count()
+
+        response = self.client.post(reverse("add_contract"), {
+            "staff_id": self.staff.pk, "contract_type": "permanent",
+            "start_date": "2026-11-01", "basic_salary": "50000",
+        })
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(Contract.objects.count(), before)
+
     def test_teacher_cannot_calculate_payroll(self):
         employee_client = self.client_class()
         employee_client.force_login(self.employee)

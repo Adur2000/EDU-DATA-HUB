@@ -5351,6 +5351,31 @@ def contracts_without_completed_exit(school):
     )
 
 
+def staff_has_ended_contract(school, staff, user=None):
+    """True when a staff member has contracts, but none is still running."""
+    if school is None or staff is None:
+        return False
+    user_ids = set()
+    if getattr(staff, "user_id", None):
+        user_ids.add(staff.user_id)
+    if user is not None:
+        user_id = getattr(user, "pk", user)
+        if user_id:
+            user_ids.add(user_id)
+    teacher = getattr(staff, "teacher", None)
+    if teacher is not None and teacher.user_id:
+        user_ids.add(teacher.user_id)
+    if not user_ids:
+        return False
+    contracts = Contract.objects.filter(school=school, user_id__in=user_ids)
+    if not contracts.exists():
+        return False
+    today = timezone.localdate()
+    return not contracts.filter(is_active=True).filter(
+        Q(end_date__isnull=True) | Q(end_date__gte=today)
+    ).exists()
+
+
 def end_contracts_for_exit(exit_req):
     """Mark the leaver's active contracts as ended when the exit is done.
 
