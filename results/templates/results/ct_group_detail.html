@@ -10,21 +10,21 @@
 <style>
   .gd-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:16px;align-items:start;}
   .f-row{margin-bottom:12px;}
-  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
-  .ct-input,.ct-select,textarea.ct-input{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
-  .ct-input:focus,.ct-select:focus{outline:none;border-color:#f5b942;}
-  .card{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:18px;margin-bottom:16px;}
-  .card h3{margin:0 0 4px;color:#fff;font-size:15px;}
-  .card .p-sub{margin:0 0 14px;font-size:12px;color:#8ea0bd;}
-  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
-  .pill.active{background:#064e3b;color:#6ee7b7;}
-  .pill.trial{background:#1e3a8a;color:#bfdbfe;}
-  .pill.suspended{background:#7f1d1d;color:#fecaca;}
-  .pill.expired{background:#3f3f46;color:#d4d4d8;}
-  .on{color:#34d399;font-weight:800;}
+  .f-row label{display:block;font-size:11px;color:#64748b;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .ct-input,.ct-select,textarea.ct-input{background:#fff;border:1px solid #cbd5e1;color:#1e293b;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+  .ct-input:focus,.ct-select:focus,textarea.ct-input:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.12);}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.035),0 6px 18px rgba(15,23,42,.025);}
+  .card h3{margin:0 0 4px;color:#0f172a;font-size:15px;}
+  .card .p-sub{margin:0 0 14px;font-size:12px;color:#64748b;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;border:1px solid transparent;}
+  .pill.active{background:#ecfdf5;color:#15803d;border-color:#bbf7d0;}
+  .pill.trial{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;}
+  .pill.suspended{background:#fef2f2;color:#b91c1c;border-color:#fecaca;}
+  .pill.expired{background:#f1f5f9;color:#475569;border-color:#e2e8f0;}
+  .on{color:#15803d;font-weight:800;}
   .off{color:#64748b;}
-  .mini{font-size:11.5px;color:#8ea0bd;}
-  .warn{background:#3f1d1d;border:1px solid #7f1d1d;color:#fecaca;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px;}
+  .mini{font-size:11.5px;color:#64748b;}
+  .warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px;}
   @media(max-width:900px){.gd-grid{grid-template-columns:1fr;}}
 </style>
   {% include "partials/app_splash_styles.html" %}
@@ -55,7 +55,7 @@
 
     {% if not group_plans %}
     <div class="warn">No School Group plan exists yet. Create one in
-        <a href="{% url 'settings' %}?tab=plans" style="color:#fecaca;text-decoration:underline;">System Settings → Subscription Plans</a>
+        <a href="{% url 'settings' %}?tab=plans" style="color:#b45309;text-decoration:underline;">System Settings → Subscription Plans</a>
         (product: School group) — until then a group cannot be activated.</div>
     {% endif %}
 
@@ -140,7 +140,7 @@
                                 <td>KES {{ inv.amount|floatformat:0 }}</td>
                                 <td>{{ inv.get_status_display }}</td>
                                 <td>{{ inv.issued_at|date:"d M Y" }}</td>
-                                <td><code style="font-size:11px;color:#f5b942;">{{ inv.payment_reference }}</code></td>
+                                <td><code style="font-size:11px;color:#0f766e;">{{ inv.payment_reference }}</code></td>
                             </tr>
                         {% endfor %}
                         </tbody>
@@ -189,7 +189,7 @@
                                 </td>
                             </tr>
                         {% empty %}
-                            <tr><td colspan="5" style="color:#8ea0bd;text-align:center;">No schools yet — add the first campus above.</td></tr>
+                            <tr><td colspan="5" style="color:#64748b;text-align:center;">No schools yet — add the first campus above.</td></tr>
                         {% endfor %}
                         </tbody>
                     </table>
@@ -204,15 +204,15 @@
                         <thead><tr><th>Login</th><th>Email</th><th>Role</th></tr></thead>
                         <tbody>
                         {% for m in members %}
-                            <tr><td><a href="{% url 'ct_user_detail' m.id %}" style="color:#f5b942;">{{ m.username }}</a></td><td>{{ m.email|default:"—" }}</td><td>{{ m.get_role_display }}</td></tr>
+                            <tr><td><a href="{% url 'ct_user_detail' m.id %}" style="color:#0f766e;">{{ m.username }}</a></td><td>{{ m.email|default:"—" }}</td><td>{{ m.get_role_display }}</td></tr>
                         {% empty %}
-                            <tr><td colspan="3" style="color:#8ea0bd;text-align:center;">No group logins yet.</td></tr>
+                            <tr><td colspan="3" style="color:#64748b;text-align:center;">No group logins yet.</td></tr>
                         {% endfor %}
                         </tbody>
                     </table>
                 </div>
                 <details style="margin-top:12px;">
-                    <summary style="cursor:pointer;color:#f5b942;font-weight:700;font-size:13px;">➕ Create a Group Admin login</summary>
+                    <summary style="cursor:pointer;color:#0f766e;font-weight:700;font-size:13px;">➕ Create a Group Admin login</summary>
                     <form method="post" style="margin-top:12px;">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="add_member">

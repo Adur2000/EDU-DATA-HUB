@@ -255,13 +255,20 @@ function sendReply(convId) {
     });
 }
 
-// Auto-refresh the executive inbox so new school messages appear live
-// (paused while the customer-care number field is focused or edited)
+// Auto-refresh the executive inbox so new school messages appear live.
+// Pause while the tab is hidden or the user is typing in any field, and
+// refresh every 60 seconds so the page stays smooth and uses less data.
 setInterval(function () {
-    var cc = document.querySelector('input[name="whatsapp_number"]');
-    if (cc && (document.activeElement === cc || cc.value.trim() !== cc.defaultValue.trim())) return;
+    if (document.hidden) return;
+    var active = document.activeElement;
+    if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+    var fields = document.querySelectorAll('.ct-search input, .ct-search select, .c-reply input, input[name="whatsapp_number"]');
+    for (var i = 0; i < fields.length; i++) {
+        var f = fields[i];
+        if (f.value && f.defaultValue && f.value.trim() !== f.defaultValue.trim()) return;
+    }
     window.location.reload();
-}, 30000);
+}, 60000);
 </script>
 </body>
 </html>

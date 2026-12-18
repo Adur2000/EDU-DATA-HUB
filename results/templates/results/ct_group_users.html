@@ -8,24 +8,24 @@
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}?v=20261209b">
 <style>
-  .gu-card{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:18px;margin-top:16px;}
-  .gu-card h3{margin:0 0 4px;color:#fff;font-size:15px;}
-  .gu-card .p-sub{margin:0 0 14px;font-size:12px;color:#8ea0bd;}
+  .gu-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-top:16px;box-shadow:0 1px 2px rgba(15,23,42,.035),0 6px 18px rgba(15,23,42,.025);}
+  .gu-card h3{margin:0 0 4px;color:#0f172a;font-size:15px;}
+  .gu-card .p-sub{margin:0 0 14px;font-size:12px;color:#64748b;}
   .gu-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0;}
-  .gu-input{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:280px;box-sizing:border-box;}
-  .gu-input:focus{outline:none;border-color:#f5b942;}
+  .gu-input{background:#fff;border:1px solid #cbd5e1;color:#1e293b;border-radius:8px;padding:10px 12px;font-size:13.5px;width:280px;box-sizing:border-box;}
+  .gu-input:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.12);}
   .gu-tbl-wrap{overflow-x:auto;}
-  .gu-tbl{width:100%;border-collapse:collapse;font-size:13px;}
-  .gu-tbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:#8ea0bd;padding:8px 10px;border-bottom:1px solid #1e2a44;}
-  .gu-tbl td{padding:9px 10px;border-bottom:1px solid #16223a;color:#e2e8f0;vertical-align:middle;}
-  .gu-tbl tr:hover td{background:#132036;}
-  .gu-tbl a{color:#f5b942;text-decoration:none;font-weight:700;}
+  .gu-tbl{width:100%;border-collapse:collapse;font-size:13px;background:#fff;}
+  .gu-tbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:#64748b;padding:8px 10px;border-bottom:1px solid #e2e8f0;background:#f8fafc;}
+  .gu-tbl td{padding:9px 10px;border-bottom:1px solid #eef2f7;color:#334155;vertical-align:middle;}
+  .gu-tbl tr:hover td{background:#f0fdfa;}
+  .gu-tbl a{color:#0f766e;text-decoration:none;font-weight:700;}
   .gu-tbl a:hover{text-decoration:underline;}
-  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
-  .pill.on{background:#064e3b;color:#6ee7b7;}
-  .pill.off{background:#7f1d1d;color:#fecaca;}
-  .gu-empty{text-align:center;color:#8ea0bd;padding:40px 20px;}
-  .back-link{color:#f5b942;text-decoration:none;font-size:12.5px;font-weight:700;}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 9px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;border:1px solid transparent;}
+  .pill.on{background:#ecfdf5;color:#15803d;border-color:#bbf7d0;}
+  .pill.off{background:#fef2f2;color:#b91c1c;border-color:#fecaca;}
+  .gu-empty{text-align:center;color:#64748b;padding:40px 20px;}
+  .back-link{color:#0f766e;text-decoration:none;font-size:12.5px;font-weight:700;}
   @media(max-width:640px){.gu-input{width:100%;}}
 </style>
   {% include "partials/app_splash_styles.html" %}
@@ -93,7 +93,7 @@
         <p class="p-sub">{{ campuses|length }} school{{ campuses|length|pluralize }}.</p>
         <div class="sch-meta" style="display:flex;flex-wrap:wrap;gap:6px;">
             {% for c in campuses %}
-            <a href="{% url 'schools' %}?q={{ c.name|urlencode }}" style="font-size:11.5px;padding:4px 10px;border-radius:20px;background:#15223c;border:1px solid #1e2a44;color:#aab8d0;text-decoration:none;">🏫 {{ c.name }}</a>
+            <a href="{% url 'schools' %}?q={{ c.name|urlencode }}" style="font-size:11.5px;padding:4px 10px;border-radius:20px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;text-decoration:none;">🏫 {{ c.name }}</a>
             {% endfor %}
         </div>
     </div>
