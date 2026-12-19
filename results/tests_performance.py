@@ -8,7 +8,7 @@ back in. Latency is printed but not asserted (CI machines vary).
 """
 import time
 
-from datetime import timedelta
+from datetime import time as clock_time, timedelta
 
 from django.db import connection
 from django.test import TestCase
@@ -17,8 +17,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
-    AuditLog, Teacher, TuitionAttendanceRecord, TuitionRoomAssessment,
-    TuitionRoomPayment, TuitionRoomSession, TuitionRoomStudent,
+    AuditLog, Expense, Fee, FeeItem, FeeStructure, Invoice, SchoolClass,
+    StaffDepartment, StaffRecord, Stream, Student, Subject, Teacher,
+    TeacherPermission, TimeSlot, Timetable, TuitionAttendanceRecord,
+    TuitionRoomAssessment, TuitionRoomPayment, TuitionRoomSession,
+    TuitionRoomStudent,
 )
 from .tests_tuition_security import TuitionBase
 
@@ -211,6 +214,120 @@ class PerformanceBudgetTests(TuitionBase):
         for name in BUDGETS:
             resp = self.client.get(reverse(name))
             self.assertEqual(resp.status_code, 200, name)
+
+class MainPagesQueryBudgetTests(TuitionBase):
+    """Accountant, timetable and staff directory must not grow per-row work.
+
+    Each page is rendered with enough rows to expose a per-row lookup:
+    several invoices/students, 30 lessons across 8 streams, and 8 linked
+    teachers/staff. The original loops cost 85, 72, 308 and 38 queries
+    respectively on the live database.
+    """
+
+    def setUp(self):
+        super().setUp()
+        from decimal import Decimal
+
+        from .models import User
+
+        streams = [Stream.objects.create(
+            school=self.school_a, name=f"Stream {i}") for i in range(8)]
+        classes = [SchoolClass.objects.create(
+            school=self.school_a, name=f"Class {i}", stream=streams[i])
+            for i in range(8)]
+        subjects = [Subject.objects.create(
+            school=self.school_a, name=f"Subject {i}") for i in range(8)]
+        slots = [TimeSlot.objects.create(
+            school=self.school_a, day=day,
+            start_time=clock_time(8, 0), end_time=clock_time(9, 0))
+            for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")]
+
+        department = StaffDepartment.objects.create(
+            school=self.school_a, name="Academics")
+        teachers = []
+        for i in range(8):
+            user = User.objects.create_user(
+                username=f"main_t{i}", email=f"main_t{i}@x.test",
+                password="x", role="teacher")
+            user.school = self.school_a
+            user.save()
+            teacher = Teacher.objects.create(
+                school=self.school_a, full_name=f"Main Teacher {i}",
+                email=f"main_t{i}@x.test", user=user)
+            TeacherPermission.objects.get_or_create(teacher=teacher)
+            staff, _ = StaffRecord.objects.update_or_create(
+                teacher=teacher,
+                defaults={"school": self.school_a, "user": user,
+                          "name": f"Main Teacher {i}", "role": "Teacher",
+                          "department": department},
+            )
+            teachers.append(teacher)
+
+        for class_index in range(6):
+            for slot_index, slot in enumerate(slots):
+                Timetable.objects.create(
+                    school=self.school_a, class_obj=classes[class_index],
+                    stream=streams[class_index],
+                    subject=subjects[(class_index + slot_index) % 8],
+                    teacher=teachers[(class_index + slot_index * 6) % 8],
+                    timeslot=slot)
+
+        learners = [Student.objects.create(
+            school=self.school_a, student_id=f"MP-{i}",
+            name=f"Main Learner {i}", student_class=classes[i])
+            for i in range(3)]
+        structure = FeeStructure.objects.create(
+            school=self.school_a, student_class=classes[0],
+            academic_year=TODAY.year, term="Term 1")
+        FeeItem.objects.create(
+            fee_structure=structure, item_name="Books",
+            amount=Decimal("250.00"), category="other_fee")
+        FeeItem.objects.create(
+            fee_structure=structure, item_name="Activity",
+            amount=Decimal("150.00"), category="other_charge")
+        for index, learner in enumerate(learners):
+            invoice = Invoice.objects.create(
+                school=self.school_a, student=learner,
+                invoice_number=f"MP-INV-{index}", term="Term 1",
+                tuition=Decimal("1000.00"))
+            Fee.objects.create(
+                school=self.school_a, student=learner,
+                amount=Decimal("500.00"), term="Term 1",
+                payment_method=("Cash", "M-Pesa", "Bank")[index],
+                date_paid=timezone.now() - timedelta(days=index))
+            Expense.objects.create(
+                school=self.school_a, category="utilities",
+                amount=Decimal("200.00"), description="Power",
+                date=TODAY - timedelta(days=index))
+
+    def _assert_page_budget(self, url_name, budget):
+        self.client.force_login(self.admin_a)
+        url = reverse(url_name)
+        self.client.get(url)  # warm-up
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200,
+                         f"{url_name} returned {resp.status_code}")
+        self.assertLessEqual(
+            len(ctx), budget,
+            f"{url_name}: {len(ctx)} queries exceeds budget {budget} — "
+            "a query loop came back.\nFirst: "
+            + "\n".join(q["sql"][:160] for q in ctx.captured_queries[:12]),
+        )
+        print(f"PERF {url_name:28s} {len(ctx):3d}/{budget} queries")
+
+    def test_accountant_dashboard_budget(self):
+        self._assert_page_budget("accountant_dashboard", 60)
+
+    def test_timetable_grid_budget(self):
+        self._assert_page_budget("timetable_grid", 25)
+
+    def test_timetable_list_budget(self):
+        self._assert_page_budget("timetable_list", 20)
+
+    def test_teachers_and_staff_budget(self):
+        self._assert_page_budget("teachers_and_staff", 30)
+
 
 class TeacherListQueryTests(TuitionBase):
     """The teachers list must not run one subject or stream query per teacher."""

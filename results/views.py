@@ -17821,7 +17821,8 @@ def timetable_grid(request):
     break_schedule = _timetable_break_schedule(school, timeslots)
     timetable_columns = _timetable_columns(timeslots, break_schedule)
     timetable = Timetable.objects.filter(school=school).select_related(
-        "subject", "class_obj", "stream", "teacher", "timeslot")
+        "subject", "class_obj", "class_obj__stream", "stream", "teacher",
+        "timeslot")
 
     if teacher_view:
         timetable = timetable.filter(
@@ -17890,8 +17891,7 @@ def timetable_grid(request):
         "conflicts": timetable,
         "timeslot_choices": all_slots,
         "timetable_rows": timetable_rows,
-        "lesson_count": timetable.count() if hasattr(timetable, "count")
-                        else len(timetable),
+        "lesson_count": len(timetable),
     })
 
 
@@ -18151,7 +18151,8 @@ def timetable_list(request):
 
     school = get_school(request.user)
 
-    timetable = Timetable.objects.filter(school=school)
+    timetable = Timetable.objects.filter(school=school).select_related(
+        "class_obj", "stream", "subject", "teacher", "timeslot")
 
     return render(request, "results/timetable_list.html", {
         "timetable": timetable
@@ -22195,8 +22196,9 @@ def teachers_and_staff(request):
     if school:
         teachers = list(
             Teacher.objects.filter(school=school)
-            .select_related("staff_record")
-            .prefetch_related("classes")
+            .select_related("user", "teacherpermission", "staff_record",
+                            "staff_record__user", "staff_record__department")
+            .prefetch_related("classes__stream", "subjects")
         )
         for t in teachers:
             sr = getattr(t, "staff_record", None)
@@ -22258,15 +22260,16 @@ def teachers_and_staff(request):
     else:
         staff_list = page_obj
 
+    departments = list(
+        StaffDepartment.objects.filter(school=school, is_active=True)
+        .order_by("name")) if school else []
+
     return render(request, "results/teachers_and_staff.html", {
         "active_tab": tab,
         "staff_list": staff_list,
         "page_obj": page_obj,
         "directory_total": page_obj.paginator.count,
-        "departments": (
-            StaffDepartment.objects.filter(school=school, is_active=True)
-            .order_by("name") if school else StaffDepartment.objects.none()
-        ),
+        "departments": departments,
         "department_f": department_f,
         "roles": StaffRecord.ROLE_CHOICES,
         "docs_on_file": docs_on_file,
@@ -22931,9 +22934,11 @@ def accountant_dashboard(request):
                       .order_by("id").values_list("student_id", "term")):
         latest_term[sid] = term
 
-    students_qs = Student.objects.filter(school=school).select_related("student_class")
+    student_rows = list(
+        Student.objects.filter(school=school)
+        .select_related("student_class").order_by("name"))
     defaulters = []
-    for s in students_qs:
+    for s in student_rows:
         due = float(invoiced_by_student.get(s.id, 0) or 0)
         paid = float(paid_by_student.get(s.id, 0) or 0)
         bal = due - paid
@@ -22962,21 +22967,32 @@ def accountant_dashboard(request):
                 .annotate(t=Sum("amount"))):
         name = row["student__student_class__name"]
         paid_by_class[name] = paid_by_class.get(name, 0.0) + float(row["t"] or 0)
+    class_names = []
+    seen_class_names = set()
+    for s in student_rows:
+        cls_name = s.student_class.name if s.student_class_id else None
+        if cls_name not in seen_class_names:
+            seen_class_names.add(cls_name)
+            class_names.append(cls_name)
     class_fee_stats = []
-    for cls_name in Student.objects.filter(school=school).values_list(
-            "student_class__name", flat=True).distinct():
+    for cls_name in class_names:
         d = float(due_by_class.get(cls_name, 0) or 0)
         p = float(paid_by_class.get(cls_name, 0) or 0)
         class_fee_stats.append({"name": cls_name, "due": d, "paid": p,
                                 "pending": max(d - p, 0.0)})
 
     # ---------------- CHART DATA ----------------
+    from django.db.models.functions import TruncDate, TruncMonth
     monthly_map = {}
-    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
-        if f.date_paid and f.date_paid.year == year_filter:
-            monthly_map[f.date_paid.strftime("%b")] = (
-                monthly_map.get(f.date_paid.strftime("%b"), 0) + float(f.amount or 0)
-            )
+    for row in (Fee.objects.cash()
+                .filter(student__school=school, date_paid__isnull=False,
+                        date_paid__year=year_filter)
+                .annotate(month=TruncMonth("date_paid"))
+                .values("month").annotate(total=Sum("amount"))):
+        month = row["month"]
+        if month:
+            monthly_map[_calendar.month_abbr[month.month]] = float(
+                row["total"] or 0)
     months_ordered = [_calendar.month_abbr[i] for i in range(1, 13)]
     fee_months_json = json.dumps(months_ordered)
     fee_totals_json = json.dumps([monthly_map.get(m, 0) for m in months_ordered])
@@ -23041,7 +23057,8 @@ def accountant_dashboard(request):
 
     invoices = []
     if tab_flags["invoices"]:
-        inv_rows = inv_qs.select_related("student").order_by("-id")[:40]
+        inv_rows = inv_qs.select_related(
+            "student", "student__student_class").order_by("-id")[:40]
         for inv in inv_rows:
             invoices.append({
                 "inv": inv,
@@ -23129,8 +23146,7 @@ def accountant_dashboard(request):
         "form": form,
         # select_related: the students table prints each student's class, and
         # without it every row costs its own lookup against the class table.
-        "students": (Student.objects.filter(school=school)
-                     .select_related("student_class").order_by("name")),
+        "students": student_rows,
         "receipts": receipts,
         "saved_fee": None,
         "fee_structures": fee_structures,
@@ -23154,7 +23170,7 @@ def accountant_dashboard(request):
     from django.contrib.auth import get_user_model as _gum
 
     all_students = []
-    for s in Student.objects.filter(school=school).select_related("student_class"):
+    for s in student_rows:
         due = float(invoiced_by_student.get(s.id, 0) or 0)
         paid = float(paid_by_student.get(s.id, 0) or 0)
         # A transfer credit can be more than the bills here. Clamp pending at
@@ -23183,15 +23199,11 @@ def accountant_dashboard(request):
     # (Fee rows, term-filtered) and invoice balances. Ledger-only totals
     # disagreed with the Invoices and Defaulters tabs on the same page.
     total_paid_amount = collected
-    today_total = float(
-        Fee.objects.cash().filter(student__school=school,
-                                  date_paid__date=timezone.now().date())
-        .aggregate(t=Sum("amount"))["t"] or 0)
+    today_total = 0.0  # filled from the single grouped daily query below
 
     # Per-class summary table (same shape as the old Fees Dashboard summary)
     summary_class_stats = []
-    for cls_name in Student.objects.filter(school=school).values_list(
-            "student_class__name", flat=True).distinct():
+    for cls_name in class_names:
         d = float(due_by_class.get(cls_name, 0) or 0)
         p = float(paid_by_class.get(cls_name, 0) or 0)
         summary_class_stats.append({
@@ -23200,16 +23212,18 @@ def accountant_dashboard(request):
         })
 
     # ---------------- INCOME ANALYTICS ----------------
-    total_income = float(
+    total_income = collected if not term_filter else float(
         Fee.objects.cash().filter(student__school=school)
         .aggregate(t=Sum("amount"))["t"] or 0)
     income_months, income_totals = [], []
-    _mi = _dd2(float)
-    for f in Fee.objects.cash().filter(student__school=school, date_paid__isnull=False):
-        if f.date_paid:
-            _mi[f.date_paid.strftime("%Y-%m")] += float(f.amount or 0)
-    income_months = list(_mi.keys())
-    income_totals = list(_mi.values())
+    for row in (Fee.objects.cash()
+                .filter(student__school=school, date_paid__isnull=False)
+                .annotate(month=TruncMonth("date_paid"))
+                .values("month").annotate(total=Sum("amount"))
+                .order_by("month")):
+        if row["month"]:
+            income_months.append(row["month"].strftime("%Y-%m"))
+            income_totals.append(float(row["total"] or 0))
     income_methods = []
     income_method_totals = []
     for md in (Fee.objects.cash().filter(student__school=school)
@@ -23230,24 +23244,37 @@ def accountant_dashboard(request):
     _today = timezone.now().date()
     _yesterday = _today - timezone.timedelta(days=1)
     day_qs = Fee.objects.cash().filter(student__school=school, date_paid__date=_today)
-    total_today = float(day_qs.aggregate(t=Sum("amount"))["t"] or 0)
+    today_rows = list(day_qs.values("payment_method").annotate(total=Sum("amount")))
+    today_methods = today_rows
+    total_today = sum(float(row["total"] or 0) for row in today_rows)
+    today_total = total_today
     total_yesterday = float(
         Fee.objects.cash().filter(student__school=school, date_paid__date=_yesterday)
         .aggregate(t=Sum("amount"))["t"] or 0)
-    cash_total = float(day_qs.filter(payment_method__iexact="cash")
-                       .aggregate(t=Sum("amount"))["t"] or 0)
-    mpesa_total = float(day_qs.filter(payment_method__iexact="mpesa")
-                        .aggregate(t=Sum("amount"))["t"] or 0)
-    bank_total = float(day_qs.filter(payment_method__iexact="bank")
-                       .aggregate(t=Sum("amount"))["t"] or 0)
+
+    def _today_method_total(name):
+        return sum(float(row["total"] or 0) for row in today_rows
+                   if (row["payment_method"] or "").lower() == name)
+
+    cash_total = _today_method_total("cash")
+    mpesa_total = _today_method_total("mpesa")
+    bank_total = _today_method_total("bank")
+    week_start = _today - timezone.timedelta(days=6)
+    daily_totals = {}
+    for row in (Fee.objects.cash()
+                .filter(student__school=school,
+                        date_paid__date__gte=week_start,
+                        date_paid__date__lte=_today)
+                .annotate(day=TruncDate("date_paid"))
+                .values("day").annotate(total=Sum("amount"))):
+        if row["day"] is not None:
+            daily_totals[row["day"]] = float(row["total"] or 0)
     week_data = []
     for i in range(6, -1, -1):
         day = _today - timezone.timedelta(days=i)
         week_data.append({
             "date": day.strftime("%a"),
-            "total": float(
-                Fee.objects.cash().filter(student__school=school, date_paid__date=day)
-                .aggregate(t=Sum("amount"))["t"] or 0),
+            "total": daily_totals.get(day, 0.0),
         })
 
     # ---------------- PAYMENT METHODS ----------------
@@ -23256,24 +23283,35 @@ def accountant_dashboard(request):
                     .annotate(total_amount=Sum("amount"),
                               total_transactions=_Count("id"))
                     .order_by("-total_amount"))
-    today_methods = (day_qs.values("payment_method")
-                     .annotate(total=Sum("amount")))
+    method_by_day = {}
+    for row in (Fee.objects.cash()
+                .filter(student__school=school,
+                        date_paid__date__gte=week_start,
+                        date_paid__date__lte=_today)
+                .annotate(day=TruncDate("date_paid"))
+                .values("day", "payment_method")
+                .annotate(total=Sum("amount"))):
+        day = row["day"]
+        if day is None:
+            continue
+        key = (row["payment_method"] or "").strip().lower()
+        bucket = method_by_day.setdefault(
+            day, {"cash": 0.0, "mpesa": 0.0, "bank": 0.0})
+        if key == "cash":
+            bucket["cash"] += float(row["total"] or 0)
+        elif key in ("mpesa", "m-pesa"):
+            bucket["mpesa"] += float(row["total"] or 0)
+        elif key == "bank":
+            bucket["bank"] += float(row["total"] or 0)
     method_week_data = []
     for i in range(6, -1, -1):
         day = _today - timezone.timedelta(days=i)
-        day_data = (Fee.objects.cash().filter(student__school=school, date_paid__date=day)
-                    .values("payment_method").annotate(total=Sum("amount")))
-        mc = mm = mb = 0.0
-        for x in day_data:
-            mth = (x["payment_method"] or "").strip().lower()
-            if mth == "cash":
-                mc += float(x["total"] or 0)
-            elif mth in ("mpesa", "m-pesa"):
-                mm += float(x["total"] or 0)
-            elif mth == "bank":
-                mb += float(x["total"] or 0)
+        bucket = method_by_day.get(
+            day, {"cash": 0.0, "mpesa": 0.0, "bank": 0.0})
         method_week_data.append({"date": day.strftime("%a"),
-                                 "cash": mc, "mpesa": mm, "bank": mb})
+                                 "cash": bucket["cash"],
+                                 "mpesa": bucket["mpesa"],
+                                 "bank": bucket["bank"]})
     m_cash = sum(float(m["total_amount"] or 0) for m in methods_data
                  if (m["payment_method"] or "").strip().lower() == "cash")
     m_mpesa = sum(float(m["total_amount"] or 0) for m in methods_data
@@ -23294,8 +23332,15 @@ def accountant_dashboard(request):
             "view": mp.can_view, "edit": mp.can_edit,
         }
     module_perms_json = json.dumps(module_perms)
-    classes = (Student.objects.filter(school=school)
-               .values("student_class__id", "student_class__name").distinct())
+    classes = []
+    seen_classes = set()
+    for s in student_rows:
+        key = (s.student_class_id,
+               s.student_class.name if s.student_class_id else None)
+        if key not in seen_classes:
+            seen_classes.add(key)
+            classes.append({"student_class__id": key[0],
+                            "student_class__name": key[1]})
 
     week_labels = json.dumps([w["date"] for w in week_data])
     week_totals = json.dumps([w["total"] for w in week_data])

@@ -669,7 +669,17 @@ class FeeStructure(models.Model):
         auto_now_add=True
     )
 
+    def _item_rows(self):
+        """Items of this structure, reusing a prefetch cache when present."""
+        cache = getattr(self, "_prefetched_objects_cache", {})
+        if "items" in cache:
+            return list(cache["items"])
+        return None
+
     def total_amount(self):
+        items = self._item_rows()
+        if items is not None:
+            return sum((item.amount for item in items), Decimal("0.00"))
 
         total = self.items.aggregate(
             total=Sum("amount")
@@ -686,12 +696,20 @@ class FeeStructure(models.Model):
         }.get(boarding_type, self.tuition_day_scholar)
 
     def other_fees_total(self):
+        items = self._item_rows()
+        if items is not None:
+            return sum((item.amount for item in items
+                        if item.category == "other_fee"), Decimal("0.00"))
         total = self.items.filter(category="other_fee").aggregate(
             total=Sum("amount")
         )["total"]
         return total or Decimal("0.00")
 
     def other_charges_total(self):
+        items = self._item_rows()
+        if items is not None:
+            return sum((item.amount for item in items
+                        if item.category == "other_charge"), Decimal("0.00"))
         total = self.items.filter(category="other_charge").aggregate(
             total=Sum("amount")
         )["total"]
