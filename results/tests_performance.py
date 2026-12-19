@@ -317,7 +317,7 @@ class MainPagesQueryBudgetTests(TuitionBase):
         print(f"PERF {url_name:28s} {len(ctx):3d}/{budget} queries")
 
     def test_accountant_dashboard_budget(self):
-        self._assert_page_budget("accountant_dashboard", 60)
+        self._assert_page_budget("accountant_dashboard", 45)
 
     def test_timetable_grid_budget(self):
         self._assert_page_budget("timetable_grid", 25)

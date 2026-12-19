@@ -22872,14 +22872,19 @@ def accountant_dashboard(request):
         fee_qs = fee_qs.filter(term=term_filter)
         inv_qs = inv_qs.filter(term=term_filter)
 
-    collected = float(fee_qs.aggregate(t=Sum("amount"))["t"] or 0)
-    invoices_count = inv_qs.count()
-    invoices_value = float(inv_qs.aggregate(t=Sum("grand_total"))["t"] or 0)
-    receipts_count = fee_qs.count()
+    fee_totals = fee_qs.aggregate(t=Sum("amount"), c=Count("id"))
+    collected = float(fee_totals["t"] or 0)
+    receipts_count = fee_totals["c"] or 0
+    invoice_totals = inv_qs.aggregate(
+        c=Count("id"), total=Sum("grand_total"), balance=Sum("balance"))
+    invoices_count = invoice_totals["c"] or 0
+    invoices_value = float(invoice_totals["total"] or 0)
     receipts_value = collected
-    outstanding = float(inv_qs.aggregate(t=Sum("balance"))["t"] or 0)
-    total_expenses = float(Expense.objects.filter(school=school)
-                           .aggregate(t=Sum("amount"))["t"] or 0)
+    outstanding = float(invoice_totals["balance"] or 0)
+    expense_cat_rows = list(
+        Expense.objects.filter(school=school)
+        .values("category").annotate(t=Sum("amount")).order_by("-t"))
+    total_expenses = sum(float(row["t"] or 0) for row in expense_cat_rows)
     net_position = collected - total_expenses
 
     # ---------------- RECEIPTS (with student/class filters + PDF) ----------------
@@ -22891,7 +22896,7 @@ def accountant_dashboard(request):
         receipts_qs = receipts_qs.filter(student_id=student_filter)
     if class_filter:
         receipts_qs = receipts_qs.filter(student__student_class__name=class_filter)
-    receipts = receipts_qs[:40]
+    receipts = list(receipts_qs[:40])
 
     # Receipt history download: a standalone, client-branded report (logo,
     # school name, only the receipt table) with the same student/class/term
@@ -22952,16 +22957,15 @@ def accountant_dashboard(request):
     top_defaulters = defaulters[:10]
 
     # ---------------- CLASS SUMMARY (for defaulters chart) ----------------
-    due_by_class = dict(
-        inv_qs.exclude(student__isnull=True)
-        .values("student__student_class__name").annotate(t=Sum("grand_total"))
-        .values_list("student__student_class__name", "t")
-    )
+    due_by_class = {}
     paid_by_class = {}
     for row in (inv_qs.exclude(student__isnull=True)
                 .values("student__student_class__name")
-                .annotate(t=Sum("paid_amount"))):
-        paid_by_class[row["student__student_class__name"]] = float(row["t"] or 0)
+                .annotate(due=Sum("grand_total"),
+                          paid=Sum("paid_amount"))):
+        name = row["student__student_class__name"]
+        due_by_class[name] = float(row["due"] or 0)
+        paid_by_class[name] = float(row["paid"] or 0)
     for row in (direct_fees.exclude(student__isnull=True)
                 .values("student__student_class__name")
                 .annotate(t=Sum("amount"))):
@@ -22984,31 +22988,35 @@ def accountant_dashboard(request):
     # ---------------- CHART DATA ----------------
     from django.db.models.functions import TruncDate, TruncMonth
     monthly_map = {}
+    monthly_all = []
     for row in (Fee.objects.cash()
-                .filter(student__school=school, date_paid__isnull=False,
-                        date_paid__year=year_filter)
+                .filter(student__school=school, date_paid__isnull=False)
                 .annotate(month=TruncMonth("date_paid"))
-                .values("month").annotate(total=Sum("amount"))):
+                .values("month").annotate(total=Sum("amount"))
+                .order_by("month")):
         month = row["month"]
         if month:
-            monthly_map[_calendar.month_abbr[month.month]] = float(
-                row["total"] or 0)
+            total = float(row["total"] or 0)
+            monthly_all.append((month, total))
+            if month.year == year_filter:
+                monthly_map[_calendar.month_abbr[month.month]] = total
     months_ordered = [_calendar.month_abbr[i] for i in range(1, 13)]
     fee_months_json = json.dumps(months_ordered)
     fee_totals_json = json.dumps([monthly_map.get(m, 0) for m in months_ordered])
 
     exp_month_map = {}
-    for e in Expense.objects.filter(school=school):
-        if e.date and e.date.year == year_filter:
-            m = e.date.strftime("%b") if hasattr(e.date, "strftime") else e.date
-            exp_month_map[m] = exp_month_map.get(m, 0) + float(e.amount or 0)
+    for row in (Expense.objects.filter(school=school, date__year=year_filter)
+                .annotate(month=TruncMonth("date"))
+                .values("month").annotate(total=Sum("amount"))):
+        month = row["month"]
+        if month:
+            exp_month_map[_calendar.month_abbr[month.month]] = float(
+                row["total"] or 0)
     exp_totals_json = json.dumps([exp_month_map.get(m, 0) for m in months_ordered])
 
-    exp_cat_qs = (Expense.objects.filter(school=school)
-                  .values("category").annotate(t=Sum("amount")).order_by("-t"))
     exp_cats_json = json.dumps(
-        [e["category"].replace("_", " ").title() for e in exp_cat_qs])
-    exp_amounts_json = json.dumps([float(e["t"] or 0) for e in exp_cat_qs])
+        [e["category"].replace("_", " ").title() for e in expense_cat_rows])
+    exp_amounts_json = json.dumps([float(e["t"] or 0) for e in expense_cat_rows])
 
     def_class_json = json.dumps([c["name"] or "Unassigned" for c in class_fee_stats])
     def_pending_json = json.dumps([c["pending"] for c in class_fee_stats])
@@ -23023,8 +23031,9 @@ def accountant_dashboard(request):
             "amount": float(f.amount or 0), "date": f.date_paid,
             "type": "in", "fee_id": f.id,
         })
-    for e in (Expense.objects.filter(school=school)
-              .order_by("-date", "-id")[:60]):
+    recent_expenses = list(
+        Expense.objects.filter(school=school).order_by("-date", "-id")[:60])
+    for e in recent_expenses:
         activity.append({
             "icon": "💸", "title": f"Expense — {e.get_category_display()}",
             "meta": (e.description or "")[:60],
@@ -23051,9 +23060,10 @@ def accountant_dashboard(request):
     # ---------------- TAB DATA (only when granted) ----------------
     fee_structures = []
     if tab_flags["fee_structure"]:
-        fee_structures = (FeeStructure.objects.filter(school=school)
-                          .select_related("student_class").prefetch_related("items")
-                          .order_by("-academic_year", "-id")[:30])
+        fee_structures = list(
+            FeeStructure.objects.filter(school=school)
+            .select_related("student_class").prefetch_related("items")
+            .order_by("-academic_year", "-id")[:30])
 
     invoices = []
     if tab_flags["invoices"]:
@@ -23084,30 +23094,34 @@ def accountant_dashboard(request):
     cashbook_entries = []
     bank_accounts = []
     if tab_flags["cashbook"]:
-        cashbook_entries = (CashbookEntry.objects.filter(school=school)
-                            .select_related("bank_account").order_by("-date")[:40])
-        bank_accounts = BankAccount.objects.filter(school=school, is_active=True)
-        cb_inc = float(CashbookEntry.objects.filter(school=school, entry_type="income")
-                       .aggregate(t=Sum("amount"))["t"] or 0)
-        cb_exp = float(CashbookEntry.objects.filter(school=school, entry_type="expense")
-                       .aggregate(t=Sum("amount"))["t"] or 0)
+        from django.db.models import Q as _Q
+        cashbook_entries = list(
+            CashbookEntry.objects.filter(school=school)
+            .select_related("bank_account").order_by("-date")[:40])
+        bank_accounts = list(
+            BankAccount.objects.filter(school=school, is_active=True))
+        cb_totals = CashbookEntry.objects.filter(school=school).aggregate(
+            income=Sum("amount", filter=_Q(entry_type="income")),
+            expense=Sum("amount", filter=_Q(entry_type="expense")))
+        cb_inc = float(cb_totals["income"] or 0)
+        cb_exp = float(cb_totals["expense"] or 0)
     else:
         cb_inc = cb_exp = 0.0
     cashbook_balance = cb_inc - cb_exp
 
     expenses = []
     if tab_flags["expenses"]:
-        expenses = (Expense.objects.filter(school=school)
-                    .select_related("bank_account").order_by("-date")[:40])
+        expenses = recent_expenses[:40]
 
     budgets = []
     if tab_flags["budgets"]:
-        budgets = Budget.objects.filter(school=school).prefetch_related("line_items")
+        budgets = list(Budget.objects.filter(school=school))
 
     payroll_records = []
     if tab_flags["payroll"]:
-        payroll_records = (PayrollRecord.objects.filter(school=school)
-                           .select_related("user").order_by("-year", "-month")[:40])
+        payroll_records = list(
+            PayrollRecord.objects.filter(school=school)
+            .select_related("user").order_by("-year", "-month")[:40])
 
     # ---------------- CONTEXT ----------------
     context = {
@@ -23215,21 +23229,8 @@ def accountant_dashboard(request):
     total_income = collected if not term_filter else float(
         Fee.objects.cash().filter(student__school=school)
         .aggregate(t=Sum("amount"))["t"] or 0)
-    income_months, income_totals = [], []
-    for row in (Fee.objects.cash()
-                .filter(student__school=school, date_paid__isnull=False)
-                .annotate(month=TruncMonth("date_paid"))
-                .values("month").annotate(total=Sum("amount"))
-                .order_by("month")):
-        if row["month"]:
-            income_months.append(row["month"].strftime("%Y-%m"))
-            income_totals.append(float(row["total"] or 0))
-    income_methods = []
-    income_method_totals = []
-    for md in (Fee.objects.cash().filter(student__school=school)
-               .values("payment_method").annotate(total=Sum("amount"))):
-        income_methods.append(md["payment_method"] or "Unknown")
-        income_method_totals.append(float(md["total"] or 0))
+    income_months = [month.strftime("%Y-%m") for month, _total in monthly_all]
+    income_totals = [total for _month, total in monthly_all]
     income_class_labels = []
     income_class_totals = []
     for cd in (Fee.objects.cash().filter(student__school=school)
@@ -23243,47 +23244,10 @@ def accountant_dashboard(request):
     # ---------------- DAILY COLLECTIONS ----------------
     _today = timezone.now().date()
     _yesterday = _today - timezone.timedelta(days=1)
-    day_qs = Fee.objects.cash().filter(student__school=school, date_paid__date=_today)
-    today_rows = list(day_qs.values("payment_method").annotate(total=Sum("amount")))
-    today_methods = today_rows
-    total_today = sum(float(row["total"] or 0) for row in today_rows)
-    today_total = total_today
-    total_yesterday = float(
-        Fee.objects.cash().filter(student__school=school, date_paid__date=_yesterday)
-        .aggregate(t=Sum("amount"))["t"] or 0)
-
-    def _today_method_total(name):
-        return sum(float(row["total"] or 0) for row in today_rows
-                   if (row["payment_method"] or "").lower() == name)
-
-    cash_total = _today_method_total("cash")
-    mpesa_total = _today_method_total("mpesa")
-    bank_total = _today_method_total("bank")
     week_start = _today - timezone.timedelta(days=6)
     daily_totals = {}
-    for row in (Fee.objects.cash()
-                .filter(student__school=school,
-                        date_paid__date__gte=week_start,
-                        date_paid__date__lte=_today)
-                .annotate(day=TruncDate("date_paid"))
-                .values("day").annotate(total=Sum("amount"))):
-        if row["day"] is not None:
-            daily_totals[row["day"]] = float(row["total"] or 0)
-    week_data = []
-    for i in range(6, -1, -1):
-        day = _today - timezone.timedelta(days=i)
-        week_data.append({
-            "date": day.strftime("%a"),
-            "total": daily_totals.get(day, 0.0),
-        })
-
-    # ---------------- PAYMENT METHODS ----------------
-    methods_data = (Fee.objects.cash().filter(student__school=school)
-                    .values("payment_method")
-                    .annotate(total_amount=Sum("amount"),
-                              total_transactions=_Count("id"))
-                    .order_by("-total_amount"))
     method_by_day = {}
+    today_rows = []
     for row in (Fee.objects.cash()
                 .filter(student__school=school,
                         date_paid__date__gte=week_start,
@@ -23294,15 +23258,49 @@ def accountant_dashboard(request):
         day = row["day"]
         if day is None:
             continue
+        amount = float(row["total"] or 0)
+        daily_totals[day] = daily_totals.get(day, 0.0) + amount
         key = (row["payment_method"] or "").strip().lower()
         bucket = method_by_day.setdefault(
             day, {"cash": 0.0, "mpesa": 0.0, "bank": 0.0})
         if key == "cash":
-            bucket["cash"] += float(row["total"] or 0)
+            bucket["cash"] += amount
         elif key in ("mpesa", "m-pesa"):
-            bucket["mpesa"] += float(row["total"] or 0)
+            bucket["mpesa"] += amount
         elif key == "bank":
-            bucket["bank"] += float(row["total"] or 0)
+            bucket["bank"] += amount
+        if day == _today:
+            today_rows.append({"payment_method": row["payment_method"],
+                               "total": amount})
+    today_methods = today_rows
+    total_today = float(daily_totals.get(_today, 0.0))
+    today_total = total_today
+    total_yesterday = float(daily_totals.get(_yesterday, 0.0))
+
+    def _today_method_total(name):
+        return sum(row["total"] for row in today_rows
+                   if (row["payment_method"] or "").lower() == name)
+
+    cash_total = _today_method_total("cash")
+    mpesa_total = _today_method_total("mpesa")
+    bank_total = _today_method_total("bank")
+    week_data = []
+    for i in range(6, -1, -1):
+        day = _today - timezone.timedelta(days=i)
+        week_data.append({
+            "date": day.strftime("%a"),
+            "total": daily_totals.get(day, 0.0),
+        })
+
+    # ---------------- PAYMENT METHODS ----------------
+    methods_data = list(
+        Fee.objects.cash().filter(student__school=school)
+        .values("payment_method")
+        .annotate(total_amount=Sum("amount"),
+                  total_transactions=_Count("id"))
+        .order_by("-total_amount"))
+    income_methods = [m["payment_method"] or "Unknown" for m in methods_data]
+    income_method_totals = [float(m["total_amount"] or 0) for m in methods_data]
     method_week_data = []
     for i in range(6, -1, -1):
         day = _today - timezone.timedelta(days=i)
@@ -23352,8 +23350,9 @@ def accountant_dashboard(request):
     context.update({
         "all_students": all_students,
         "today": timezone.now().date(),
-        "today_receipts": (Fee.objects.cash().filter(
-            student__school=school, date_paid__date=_today)
+        "today_receipts": list(
+            Fee.objects.cash().filter(
+                student__school=school, date_paid__date=_today)
             .select_related("student", "student__student_class")
             .order_by("-date_paid", "-id")[:40]),
         "week_labels": week_labels,
