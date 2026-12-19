@@ -118,7 +118,7 @@ class CTTemplatesPageTests(TestCase):
         self.assertEqual(res.status_code, 404)
 
     def test_every_template_downloads_with_valid_sheet_title(self):
-        """Excel forbids / \ ? * [ ] : in sheet titles — labels like
+        r"""Excel forbids / \ ? * [ ] : in sheet titles — labels like
         "Fees / Payments" and "Results / Marks" used to raise ValueError
         at /import/template/fees/. Every format must download cleanly."""
         self.client.force_login(self.ceo)

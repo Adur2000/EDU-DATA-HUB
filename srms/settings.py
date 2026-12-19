@@ -237,10 +237,12 @@ TEMPLATES = [
 # DJANGO_CACHE_TEMPLATES=1 asks for the cached loaders anyway (the preview
 # server does: it restarts after template edits, and re-parsing dozens of
 # includes on every page load is what made the preview feel slow).
-# Never cache compiled templates while debugging, even if the hosting wrapper
-# exports DJANGO_CACHE_TEMPLATES=1: a cached loader made template edits look
-# unimplemented until the whole ASGI process was restarted.
-if (not DEBUG) and env_bool('DJANGO_CACHE_TEMPLATES', True):
+# The default follows DEBUG (cached in production, live-reloading in local
+# development). DJANGO_CACHE_TEMPLATES=1 explicitly enables the cached loaders
+# even in DEBUG; the preview script sets it so pages do not re-parse templates
+# on every request. Restart the preview server after a template edit when it
+# is on.
+if env_bool('DJANGO_CACHE_TEMPLATES', not DEBUG):
     # APP_DIRS and an explicit 'loaders' list are mutually exclusive; the
     # app-directories loader below takes over what APP_DIRS used to do.
     TEMPLATES[0].pop('APP_DIRS', None)
@@ -363,6 +365,18 @@ WHITENOISE_MAX_AGE = env_int('DJANGO_STATIC_MAX_AGE', 60 * 60 * 24 * 365)
 # fine for development and for a Railway volume that is really mounted.
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
+
+# Tests write uploads through default storage. Give each test run its own
+# throw-away upload folder so a test can never add or change pictures in the
+# live media/ directory or leak fixture files into the live backups.
+if 'test' in sys.argv:
+    import atexit
+    import shutil
+    import tempfile
+
+    _test_media_root = tempfile.mkdtemp(prefix='edudata-test-media-')
+    atexit.register(shutil.rmtree, _test_media_root, ignore_errors=True)
+    MEDIA_ROOT = Path(_test_media_root)
 
 from .media_storage import storage_config as _media_storage_config  # noqa: E402
 

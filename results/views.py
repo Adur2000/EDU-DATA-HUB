@@ -20413,7 +20413,7 @@ def hr_dashboard(request):
 
     from .models import (
         User as _User, StaffRecord, contracts_without_completed_exit,
-        staff_has_ended_contract, staff_without_completed_exit,
+        staff_without_completed_exit, staff_without_ended_contracts,
         sync_teachers_to_staff,
     )
     school = get_school(request.user)
@@ -20491,10 +20491,10 @@ def hr_dashboard(request):
     ).order_by("name")
     # Staff whose contract has ended are not offered for a new contract or
     # payslip, using the same rule as add_contract and generate_payroll.
-    contract_staff_records = [
-        member for member in staff_records
-        if not staff_has_ended_contract(school, member)
-    ]
+    # Resolved in one query so the list does not cost two queries per staff.
+    contract_staff_records = staff_without_ended_contracts(
+        school, staff_records,
+    )
     payroll_staff_records = contract_staff_records
 
     def _attach_numbers(rows):

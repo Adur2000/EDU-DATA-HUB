@@ -57,7 +57,15 @@ def protected_media(request, path):
 
         if not user_may_read_media(user, path):
             return HttpResponse(status=404)
-    return static_serve(request, path, document_root=settings.MEDIA_ROOT)
+    response = static_serve(request, path, document_root=settings.MEDIA_ROOT)
+    # Uploads keep a long browser cache: a new upload gets a new filename, so
+    # the URL changes. Public branding can be cached by shared proxies; private
+    # photos and documents stay browser-private.
+    if path.startswith(PUBLIC_MEDIA_PREFIXES):
+        response["Cache-Control"] = "public, max-age=604800"
+    else:
+        response["Cache-Control"] = "private, max-age=86400"
+    return response
 
 
 urlpatterns = [

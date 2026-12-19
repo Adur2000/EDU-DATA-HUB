@@ -91,7 +91,7 @@ class ReportDateRangeTests(TestCase):
         self.assertIn("Out Range", values)
 
     def test_excel_export_survives_slashes_in_school_or_exam_names(self):
-        """Sheet titles built from school/exam names must be sanitised —
+        r"""Sheet titles built from school/exam names must be sanitised —
         Excel forbids / \ ? * [ ] : in sheet titles (ValueError on save)."""
         self.school.name = "St. Mary's/Nairobi Academy"
         self.school.save(update_fields=["name"])

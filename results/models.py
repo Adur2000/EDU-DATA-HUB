@@ -5376,6 +5376,47 @@ def staff_has_ended_contract(school, staff, user=None):
     ).exists()
 
 
+def staff_without_ended_contracts(school, staff_records):
+    """Bulk version of :func:`staff_has_ended_contract` for staff lists.
+
+    One contract query answers the whole list instead of two queries per
+    staff record, which kept the HR dashboard over its query budget as the
+    staff count grew.
+    """
+    records = list(staff_records)
+    if school is None or not records:
+        return records
+    ids_by_staff = []
+    all_user_ids = set()
+    for staff in records:
+        user_ids = set()
+        if getattr(staff, "user_id", None):
+            user_ids.add(staff.user_id)
+        teacher = getattr(staff, "teacher", None)
+        if teacher is not None and getattr(teacher, "user_id", None):
+            user_ids.add(teacher.user_id)
+        ids_by_staff.append(user_ids)
+        all_user_ids.update(user_ids)
+    if not all_user_ids:
+        return records
+
+    today = timezone.localdate()
+    contracted = set()
+    active = set()
+    rows = Contract.objects.filter(
+        school=school, user_id__in=all_user_ids,
+    ).values_list("user_id", "is_active", "end_date")
+    for user_id, is_active, end_date in rows:
+        contracted.add(user_id)
+        if is_active and (end_date is None or end_date >= today):
+            active.add(user_id)
+
+    return [
+        staff for staff, user_ids in zip(records, ids_by_staff)
+        if not (user_ids & contracted) or (user_ids & active)
+    ]
+
+
 def end_contracts_for_exit(exit_req):
     """Mark the leaver's active contracts as ended when the exit is done.
 
