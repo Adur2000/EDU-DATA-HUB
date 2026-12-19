@@ -86,6 +86,13 @@ newest valid backup with users; if any uploaded file is missing from `media/`,
 it restores it from the newest media archive. It never overwrites a database
 that has users or an existing file.
 
+If an account record points at a profile picture that is still missing from
+`media/`, `python manage.py placeholder_photos` writes a neutral temporary
+picture at that path. It never overwrites an existing file and never changes
+the database field, so uploading the real photo later replaces the
+placeholder normally. The preview supervisor runs it after migrations and
+before `snapshot_data`.
+
 - Database: `backups/db-YYYY-MM-DD-HHMM.sqlite3` (or `.dump` on PostgreSQL).
 - Media: `backups/media-YYYY-MM-DD-HHMM.tar.gz`, paths relative to the project
   root.

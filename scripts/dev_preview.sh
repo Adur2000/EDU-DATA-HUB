@@ -78,6 +78,12 @@ serve_forever() {
       echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') warning: data recovery check failed" >>"$LOG"
     fi
     "$PYTHON" manage.py migrate --noinput >>"$LOG" 2>&1
+    # If an account still points at a photo that is missing from media/,
+    # create a temporary placeholder so lists, avatars and ID cards do not
+    # show a broken image. Existing files are never overwritten.
+    if ! "$PYTHON" manage.py placeholder_photos >>"$LOG" 2>&1; then
+      echo "[supervisor] $(date -u '+%Y-%m-%dT%H:%M:%SZ') warning: placeholder photo check failed" >>"$LOG"
+    fi
     # Keep a local copy of the live database AND uploaded media in backups/
     # before serving. The workspace copy is not in git; without this snapshot
     # a fresh workspace starts with no accounts and no profile pictures.

@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from results import backups, login_throttle, pg_backup
 from results.management.commands import backup_database
-from results.models import BackupLog
+from results.models import BackupLog, School, StaffRecord, Student, Teacher, User
 from results.readiness import email_status, readiness_report
 
 CONSOLE = "django.core.mail.backends.console.EmailBackend"
@@ -300,6 +300,62 @@ class SnapshotDataCommandTests(TestCase):
                 restored = tar.extractfile("media/profile_pics/sample.jpg").read()
             self.assertEqual(restored, b"fake-jpeg-bytes")
             self.assertIn("Media snapshot created:", out.getvalue())
+
+
+class PlaceholderPhotoCommandTests(TestCase):
+    """Missing account photos get a placeholder without touching real files."""
+
+    def test_missing_photos_get_placeholders_and_existing_files_stay(self):
+        from PIL import Image
+
+        with TemporaryDirectory() as tmp:
+            media = Path(tmp)
+            with override_settings(MEDIA_ROOT=str(media)):
+                school = School.objects.create(name="Placeholder School")
+                user = User.objects.create_user(
+                    username="ph_user", password="x", first_name="Test",
+                    last_name="User", image="profile_pics/missing.jpeg",
+                )
+                Teacher.objects.create(
+                    school=school, full_name="Mr. Test Teacher",
+                    photo="teacher_photos/missing.png",
+                )
+                Student.objects.create(
+                    school=school, name="Test Student", student_id="PH1",
+                    photo="student_photos/missing.jpg",
+                )
+                StaffRecord.objects.create(
+                    school=school, name="Test Staff", role="Teacher",
+                    photo="staff_photos/missing.jpeg",
+                )
+                real = media / "teacher_photos" / "real.jpg"
+                real.parent.mkdir(parents=True)
+                real.write_bytes(b"real-photo-bytes")
+                Teacher.objects.create(
+                    school=school, full_name="Real Teacher",
+                    photo="teacher_photos/real.jpg",
+                )
+
+                out = StringIO()
+                call_command("placeholder_photos", stdout=out)
+
+                self.assertEqual(real.read_bytes(), b"real-photo-bytes")
+                for rel in (
+                    "profile_pics/missing.jpeg",
+                    "teacher_photos/missing.png",
+                    "student_photos/missing.jpg",
+                    "staff_photos/missing.jpeg",
+                ):
+                    path = media / rel
+                    self.assertTrue(path.is_file(), rel)
+                    with Image.open(path) as picture:
+                        picture.verify()
+                self.assertEqual(user.image.name, "profile_pics/missing.jpeg")
+                self.assertIn("Added 4 placeholder photo(s)", out.getvalue())
+
+                out = StringIO()
+                call_command("placeholder_photos", stdout=out)
+                self.assertIn("no placeholders added", out.getvalue())
 
 
 class RestoreDrillTests(SimpleTestCase):
